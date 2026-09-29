@@ -19,6 +19,7 @@ pub(crate) mod retain;
 mod sampling;
 mod sets;
 mod sheets;
+mod simplex;
 mod smooth;
 mod tessellation;
 mod write;
