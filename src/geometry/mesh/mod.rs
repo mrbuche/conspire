@@ -10,6 +10,7 @@ mod error;
 mod fit;
 mod from;
 mod into;
+mod patch;
 mod quality;
 mod read;
 mod remesh;
@@ -33,6 +34,7 @@ pub use self::{
     differential::{laplace::Weighting, sizing::Tolerance},
     error::MeshError,
     fit::Fitting,
+    patch::Patch,
     quality::metrics::Verdict,
     read::Input,
     remesh::{AnisotropicSizing, IsotropicSizing, Remeshing, RemeshingMetric},
