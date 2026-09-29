@@ -2,6 +2,7 @@
 pub mod test;
 
 mod base;
+mod basis;
 mod buffer;
 mod connectivity;
 mod decomposition;
@@ -26,6 +27,7 @@ pub use from::Dualization;
 pub use sets::{NodeSet, NodeSets, SideSet, SideSets};
 
 pub use self::{
+    basis::Basis,
     connectivity::{
         Connectivities, Connectivity, polytopal::PolytopalConnectivity,
         primitive::PrimitiveConnectivity,
