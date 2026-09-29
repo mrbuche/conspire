@@ -14,6 +14,7 @@ mod quality;
 mod read;
 mod remesh;
 pub(crate) mod retain;
+mod sampling;
 mod sets;
 mod sheets;
 mod smooth;
