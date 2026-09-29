@@ -43,7 +43,7 @@ pub use self::{
     },
     read::Input,
     remesh::{AnisotropicSizing, IsotropicSizing, Remeshing, RemeshingMetric},
-    reproducing::Basis,
+    reproducing::{Basis, GradientVector, Gradients},
     smooth::Smoothing,
     tessellation::{
         Tessellation,
