@@ -12,7 +12,7 @@ repository = "https://github.com/mrbuche/conspire"
 version = "0.9.2"
 
 [features]
-all = ['cbm', 'fem', 'sph', 'vem']
+all = ['cbm', 'fem', 'meshfree', 'sph', 'vem']
 cbm = ['constitutive', 'geometry']
 constitutive = ['mechanics']
 default = ['std']
@@ -24,6 +24,7 @@ io = ['std']
 kernels = ['elements']
 math = []
 mechanics = ['math']
+meshfree = ['constitutive', 'geometry']
 nightly = []
 physics = ['mechanics', 'std']
 sph = ['constitutive', 'geometry']
