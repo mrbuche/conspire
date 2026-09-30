@@ -23,7 +23,7 @@ jobs:
           - elements
           - cbm
           - fem
-          - meshfree
+          - qmm
           - sph
           - vem
           - all

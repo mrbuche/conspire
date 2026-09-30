@@ -12,8 +12,8 @@ mod error;
 #[cfg(any(feature = "elements", feature = "fem"))]
 pub mod fem;
 pub mod item;
-#[cfg(feature = "meshfree")]
-pub mod meshfree;
+#[cfg(feature = "qmm")]
+pub mod qmm;
 #[cfg(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem"))]
 mod model;
 #[cfg(any(feature = "cbm", feature = "sph"))]

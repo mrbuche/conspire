@@ -50,7 +50,7 @@ pub mod constitutive;
     feature = "cbm",
     feature = "elements",
     feature = "fem",
-    feature = "meshfree",
+    feature = "qmm",
     feature = "sph",
     feature = "vem"
 ))]
@@ -77,12 +77,12 @@ pub mod math;
 #[cfg(feature = "mechanics")]
 pub mod mechanics;
 
-#[cfg(feature = "meshfree")]
-#[doc(hidden)]
-pub use domain::meshfree;
-
 #[cfg(feature = "physics")]
 pub mod physics;
+
+#[cfg(feature = "qmm")]
+#[doc(hidden)]
+pub use domain::qmm;
 
 #[cfg(feature = "math")]
 pub mod units;
