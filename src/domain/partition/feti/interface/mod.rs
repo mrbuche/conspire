@@ -65,11 +65,16 @@ impl Interface {
     pub(crate) fn dofs(&self) -> &[usize] {
         &self.dofs
     }
-    /// Adds a row acting on one local DOF, that of a constraint on it.
-    pub(crate) fn push(&mut self, multiplier: usize, dof: usize, sign: Scalar) {
+    /// Adds an entry of a constraint row on one local DOF, with its weight in
+    /// the scaled operator, which for a row of its own is its coefficient over
+    /// the squared norm of the row.
+    pub(crate) fn push(&mut self, multiplier: usize, dof: usize, sign: Scalar, weight: Scalar) {
         self.multipliers.push(multiplier);
         self.dofs.push(dof);
         self.signs.push(sign);
+        self.scaled.multipliers.push(multiplier);
+        self.scaled.dofs.push(dof);
+        self.scaled.weights.push(weight);
     }
     pub(crate) fn apply(&self, local: &Vector, num_multipliers: usize) -> Vector {
         let mut global = Vector::zero(num_multipliers);

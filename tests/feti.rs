@@ -28,11 +28,15 @@ const TOLERANCES: Tolerances = Tolerances {
 type HexBlock = Block<NeoHookean, Hexahedron, 8, 3, 8, 8>;
 
 fn perturbed(reference: [f64; 3], extent: f64) -> [f64; 3] {
+    perturbed_by(reference, extent, 1.0)
+}
+
+fn perturbed_by(reference: [f64; 3], extent: f64, scale: f64) -> [f64; 3] {
     let [x, y, z] = reference;
     [
-        x + 0.02 * y + 0.005 * y * z / extent,
-        y + 0.01 * z,
-        z + 0.015 * x * x / extent,
+        x + scale * (0.02 * y + 0.005 * y * z / extent),
+        y + scale * 0.01 * z,
+        z + scale * 0.015 * x * x / extent,
     ]
 }
 
@@ -567,7 +571,7 @@ fn classical_differs_from_dual_primal_by_the_prestress() {
     });
 }
 
-fn multiplier_problem(nel: [usize; 3]) -> (Model<HexBlock, 3>, EqualityConstraint) {
+fn multiplier_problem(nel: [usize; 3], stretch: f64) -> (Model<HexBlock, 3>, EqualityConstraint) {
     let (model, _) = problem(nel);
     let (_, coordinates): (Connectivities, Coordinates<3>) = mesh(nel).into();
     let reference: Vec<[f64; 3]> = coordinates
@@ -582,7 +586,7 @@ fn multiplier_problem(nel: [usize; 3]) -> (Model<HexBlock, 3>, EqualityConstrain
                 rows.push((vec![(3 * node + component, 1.0)], point[component]))
             })
         } else if (point[0] - length).abs() < 1e-9 {
-            rows.push((vec![(3 * node, 1.0)], 1.1 * length))
+            rows.push((vec![(3 * node, 1.0)], stretch * length))
         }
     });
     let far: Vec<usize> = (0..reference.len())
@@ -604,10 +608,9 @@ fn multiplier_problem(nel: [usize; 3]) -> (Model<HexBlock, 3>, EqualityConstrain
     (model, EqualityConstraint::Linear(matrix, vector))
 }
 
-#[test]
-fn newton_with_feti_enforces_linear_constraints_by_multipliers() {
+fn newton_enforces_linear_constraints_by_multipliers(formulation: Formulation, stretch: f64) {
     let nel = [6; 3];
-    let (model, constraint) = multiplier_problem(nel);
+    let (model, constraint) = multiplier_problem(nel, stretch);
     let sparse = model
         .minimize(
             constraint,
@@ -619,7 +622,7 @@ fn newton_with_feti_enforces_linear_constraints_by_multipliers() {
         )
         .unwrap_or_else(|error| panic!("sparse solve failed: {error}"));
     drop(model);
-    let (model, constraint) = multiplier_problem(nel);
+    let (model, constraint) = multiplier_problem(nel, stretch);
     let decomposed = model
         .minimize(
             constraint,
@@ -627,6 +630,7 @@ fn newton_with_feti_enforces_linear_constraints_by_multipliers() {
                 abs_tol: TOLERANCES,
                 linear_solver: Feti {
                     partition: mesh(nel).partition_box([2; 3]),
+                    formulation,
                     ..Default::default()
                 },
                 ..Default::default()
@@ -637,8 +641,7 @@ fn newton_with_feti_enforces_linear_constraints_by_multipliers() {
     assert!(difference < 1e-6, "coordinates differ by {difference:e}");
 }
 
-#[test]
-fn prescribed_displacements_by_multipliers_are_met_and_zero_ones_match_elimination() {
+fn prescribed_displacements_by_multipliers_are_met(formulation: Formulation, prestress: f64) {
     use conspire::feti::BoundaryConditions;
     let nel = [6; 3];
     let (connectivities, coordinates): (Connectivities, Coordinates<3>) = mesh(nel).into();
@@ -646,7 +649,7 @@ fn prescribed_displacements_by_multipliers_are_met_and_zero_ones_match_eliminati
     let current = NodalCoordinates::from(
         coordinates
             .iter()
-            .map(|c| perturbed([c[0].value(), c[1].value(), c[2].value()], 6.0))
+            .map(|c| perturbed_by([c[0].value(), c[1].value(), c[2].value()], 6.0, prestress))
             .collect::<Vec<_>>(),
     );
     let on_plane = |plane: f64| -> Vec<usize> {
@@ -656,6 +659,7 @@ fn prescribed_displacements_by_multipliers_are_met_and_zero_ones_match_eliminati
     };
     let feti = Feti {
         partition: mesh(nel).partition_box([2; 3]),
+        formulation,
         ..Default::default()
     };
     let eliminated = feti
@@ -699,6 +703,26 @@ fn prescribed_displacements_by_multipliers_are_met_and_zero_ones_match_eliminati
         .into_iter()
         .for_each(|node| assert!((stretch[3 * node] - 0.25).abs() < 1e-8));
     assert!(multipliers.iter().any(|&force| force.abs() > 1e-6));
+}
+
+#[test]
+fn newton_with_feti_enforces_linear_constraints_by_multipliers() {
+    newton_enforces_linear_constraints_by_multipliers(Formulation::DualPrimal, 1.1)
+}
+
+#[test]
+fn newton_with_total_feti_enforces_linear_constraints_by_multipliers() {
+    newton_enforces_linear_constraints_by_multipliers(Formulation::Classical, 1.03)
+}
+
+#[test]
+fn prescribed_displacements_by_multipliers_are_met_and_zero_ones_match_elimination() {
+    prescribed_displacements_by_multipliers_are_met(Formulation::DualPrimal, 1.0)
+}
+
+#[test]
+fn total_feti_meets_prescribed_displacements_and_zero_ones_match_elimination() {
+    prescribed_displacements_by_multipliers_are_met(Formulation::Classical, 0.0)
 }
 
 #[test]

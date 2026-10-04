@@ -159,27 +159,41 @@ pub(crate) fn solve_local_systems<const D: usize>(
             })
         });
     let (dual_rows, primal_rows): (Vec<&Row>, Vec<&Row>) = rows.iter().partition(|row| {
-        row.single()
-            .is_some_and(|(node, _, _)| !corners.contains(node))
+        formulation == Formulation::Classical
+            || row
+                .single()
+                .is_some_and(|(node, _, _)| !corners.contains(node))
     });
-    if formulation == Formulation::Classical && !primal_rows.is_empty() {
-        return Err(SolveError::Partition(
-            "classical FETI takes constraints of a single DOF only".to_string(),
-        ));
-    }
     let method = match method {
-        KrylovMethod::ConjugateGradients if !dual_rows.is_empty() => GMRES,
+        KrylovMethod::ConjugateGradients
+            if formulation == Formulation::DualPrimal && !dual_rows.is_empty() =>
+        {
+            GMRES
+        }
         method => method,
     };
     let mut num_multipliers = num_interface_multipliers;
     let mut prescribed = Vector::zero(dual_rows.len());
     dual_rows.iter().enumerate().for_each(|(k, row)| {
-        let (node, component, coefficient) = row.single().expect("a row of one entry");
-        let (part, local) = home
-            .get(&node)
-            .copied()
-            .expect("a constrained node is in no subdomain");
-        interfaces[part].push(num_multipliers, D * local + component, coefficient);
+        let norm: Scalar = row
+            .entries
+            .iter()
+            .map(|&(_, _, coefficient)| coefficient * coefficient)
+            .sum();
+        row.entries
+            .iter()
+            .for_each(|&(node, component, coefficient)| {
+                let (part, local) = home
+                    .get(&node)
+                    .copied()
+                    .expect("a constrained node is in no subdomain");
+                interfaces[part].push(
+                    num_multipliers,
+                    D * local + component,
+                    coefficient,
+                    coefficient / norm,
+                );
+            });
         prescribed[k] = row.value;
         num_multipliers += 1;
     });

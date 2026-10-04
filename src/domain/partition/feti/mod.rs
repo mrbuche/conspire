@@ -62,6 +62,12 @@ pub const GMRES: KrylovMethod = KrylovMethod::Gmres(100);
 /// solution is still the right one, but each step is approximate. The tangent
 /// must also be symmetric.
 ///
+/// Every linear constraint is a row of the interface operator, held by a
+/// multiplier, whatever the number of DOFs it ties, so with no pinned DOFs at
+/// all every subdomain floats, as in Total FETI. Its reactions come out as the
+/// multipliers. The inexactness above is then the larger, with every subdomain
+/// relying on the rigid-body modes as its kernel.
+///
 /// Its Dirichlet preconditioner is scaled by multiplicity, which it needs:
 /// unscaled it takes many times more iterations, growing with the number of
 /// subdomains. FETI-DP takes about the same either way, so it is not scaled.
