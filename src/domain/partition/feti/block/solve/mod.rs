@@ -43,6 +43,8 @@ pub enum SolveError {
     SingularInterior(usize),
     /// The assembled corner problem is singular.
     SingularCoarseProblem,
+    /// A nonlinear iteration did not converge.
+    NotConverged(String),
 }
 
 impl StyledError for SolveError {
@@ -86,6 +88,10 @@ impl StyledError for SolveError {
                     positive definite there, as under severe compression, or the partition \
                     leaves part of the interior loosely attached."
                 )
+            }
+            Self::NotConverged(reason) => {
+                let (h, c) = (style.headline, style.frame);
+                format!("{h}The nonlinear iteration did not converge.{c}\n{reason}")
             }
             Self::SingularCoarseProblem => {
                 let (h, c) = (style.headline, style.frame);

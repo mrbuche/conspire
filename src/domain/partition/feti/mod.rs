@@ -7,6 +7,8 @@ pub(crate) mod block;
 pub(crate) mod dual;
 pub(crate) mod dual_primal;
 pub(crate) mod interface;
+#[cfg(feature = "fem")]
+pub(crate) mod nonlinear;
 pub(crate) mod parallel;
 pub(crate) mod pcg;
 pub(crate) mod solid;
@@ -14,11 +16,13 @@ pub(crate) mod subdomain;
 #[cfg(feature = "fem")]
 pub(crate) mod thermal;
 
-pub use block::element::{DecomposableElements, ElementSystems};
+pub use block::element::{DecomposableElements, ElementSystem, ElementSystems, LocalElements};
 #[cfg(feature = "fem")]
 pub use block::solve::SolveError;
 #[cfg(feature = "fem")]
 pub use dual_primal::BoundaryConditions;
+#[cfg(feature = "fem")]
+pub use nonlinear::{NonlinearFeti, NonlinearReport};
 #[cfg(feature = "fem")]
 pub use pcg::Preconditioner;
 

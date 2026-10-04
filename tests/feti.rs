@@ -566,3 +566,163 @@ fn classical_differs_from_dual_primal_by_the_prestress() {
         });
     });
 }
+
+fn stretched_problem(
+    nel: [usize; 3],
+    stretch: f64,
+) -> (
+    Model<HexBlock, 3>,
+    EqualityConstraint,
+    NodalCoordinates<3>,
+    conspire::feti::BoundaryConditions,
+) {
+    let (connectivities, coordinates): (Connectivities, Coordinates<3>) = mesh(nel).into();
+    let length = nel[0] as f64;
+    let reference: Vec<[f64; 3]> = coordinates
+        .iter()
+        .map(|c| [c[0].value(), c[1].value(), c[2].value()])
+        .collect();
+    let start: Vec<[f64; 3]> = reference
+        .iter()
+        .map(|&point| {
+            let mut moved = perturbed(point, length);
+            moved[0] += (stretch - 1.0) * point[0];
+            if (point[0] - length).abs() < 1e-9 {
+                moved[0] = stretch * length
+            }
+            moved
+        })
+        .collect();
+    let pins: Vec<(usize, usize)> = reference
+        .iter()
+        .enumerate()
+        .flat_map(|(node, point)| {
+            let components: Vec<usize> = if point[0].abs() < 1e-9 {
+                vec![0, 1, 2]
+            } else if (point[0] - length).abs() < 1e-9 {
+                vec![0]
+            } else {
+                vec![]
+            };
+            components
+                .into_iter()
+                .map(move |component| (node, component))
+        })
+        .collect();
+    (
+        Model::from((
+            block(connectivities, &coordinates, 1.0),
+            NodalReferenceCoordinates::from(start.clone()),
+        )),
+        EqualityConstraint::Fixed(
+            pins.iter()
+                .map(|&(node, component)| 3 * node + component)
+                .collect(),
+        ),
+        NodalCoordinates::from(start),
+        conspire::feti::BoundaryConditions::new(pins),
+    )
+}
+
+fn nonlinear(
+    nel: [usize; 3],
+    divisions: [usize; 3],
+    stretch: f64,
+    trust_region: conspire::math::optimize::TrustRegion,
+    inner_max_steps: usize,
+) -> Result<(NodalCoordinates<3>, conspire::feti::NonlinearReport), String> {
+    let (model, _, start, pins) = stretched_problem(nel, stretch);
+    conspire::feti::NonlinearFeti {
+        partition: mesh(nel).partition_box(divisions),
+        trust_region,
+        inner_max_steps,
+        ..Default::default()
+    }
+    .solve_reported(&model, &start, &pins)
+    .map_err(|error| error.to_string().replace('\n', " | "))
+}
+
+fn direct(nel: [usize; 3], stretch: f64) -> Result<NodalCoordinates<3>, String> {
+    let (model, constraint, ..) = stretched_problem(nel, stretch);
+    model
+        .minimize(
+            constraint,
+            NewtonRaphson {
+                abs_tol: TOLERANCES,
+                linear_solver: Direct,
+                ..Default::default()
+            },
+        )
+        .map_err(|error| error.to_string().lines().next().unwrap_or("").to_string())
+}
+
+#[test]
+fn nonlinear_feti_matches_newton_on_a_stretched_block() {
+    let (decomposed, report) =
+        nonlinear([4; 3], [2; 3], 1.05, Default::default(), 25).unwrap_or_else(|e| panic!("{e}"));
+    let difference = largest_difference(&direct([4; 3], 1.05).unwrap(), &decomposed);
+    assert!(difference < 1e-8, "coordinates differ by {difference:e}");
+    assert!(report.outer_steps > 0 && report.jump <= 1e-9);
+}
+
+#[test]
+fn nonlinear_feti_matches_newton_at_a_larger_stretch() {
+    let (decomposed, _) =
+        nonlinear([6; 3], [2; 3], 1.3, Default::default(), 25).unwrap_or_else(|e| panic!("{e}"));
+    let difference = largest_difference(&direct([6; 3], 1.3).unwrap(), &decomposed);
+    assert!(difference < 1e-8, "coordinates differ by {difference:e}");
+}
+
+#[test]
+fn nonlinear_feti_with_a_trust_region_reaches_where_newton_does_not() {
+    use conspire::math::{Norm, optimize::TrustRegion};
+    assert!(direct([6; 3], 3.0).is_err());
+    let (decomposed, report) = nonlinear(
+        [6; 3],
+        [2; 3],
+        3.0,
+        TrustRegion::Fixed {
+            radius: 0.3,
+            norm: Norm::Chebyshev,
+        },
+        300,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    assert!(report.jump <= 1e-9);
+    assert!(
+        decomposed
+            .iter()
+            .all(|c| (0..3).all(|i| c[i].value().is_finite()))
+    );
+}
+
+#[test]
+#[ignore]
+fn nonlinear_feti_stretch_sweep() {
+    [1.05, 1.1, 1.15, 1.2, 1.3, 1.5, 2.0, 3.0]
+        .into_iter()
+        .for_each(|stretch| {
+            let nonlinear = nonlinear([6; 3], [2; 3], stretch, Default::default(), 300);
+            let direct = direct([6; 3], stretch);
+            let summary = match (&nonlinear, &direct) {
+                (Ok((decomposed, report)), Ok(direct)) => format!(
+                    "converged, outer {}, inner {:?}, differs from direct by {:e}",
+                    report.outer_steps,
+                    report.inner_steps,
+                    largest_difference(direct, decomposed)
+                ),
+                (Ok((_, report)), Err(_)) => format!(
+                    "converged, outer {}, inner {:?}",
+                    report.outer_steps, report.inner_steps
+                ),
+                (Err(error), _) => error.clone(),
+            };
+            println!(
+                "SWEEP {stretch}: direct {}; nonlinear {summary}",
+                match &direct {
+                    Ok(_) => "converged",
+                    Err(error) => error,
+                }
+            )
+        });
+}

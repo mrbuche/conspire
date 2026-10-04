@@ -1,6 +1,6 @@
 use crate::geometry::mesh::connectivity::base::FlatConnectivity;
 use crate::{geometry::mesh::connectivity::base::ConnectivityImpl, math::Sets};
-use std::{fmt::Debug, num::TryFromIntError, slice::Iter, vec::IntoIter};
+use std::{fmt::Debug, num::TryFromIntError, ops::Index, slice::Iter, vec::IntoIter};
 
 pub struct PrimitiveConnectivity<const M: usize, const N: usize>(Sets<Vec<[usize; N]>>);
 
@@ -13,6 +13,13 @@ impl<const M: usize, const N: usize> From<Vec<[usize; N]>> for PrimitiveConnecti
 impl<const M: usize, const N: usize> PrimitiveConnectivity<M, N> {
     pub fn iter(&self) -> Iter<'_, [usize; N]> {
         self.0.members().iter()
+    }
+}
+
+impl<const M: usize, const N: usize> Index<usize> for PrimitiveConnectivity<M, N> {
+    type Output = [usize; N];
+    fn index(&self, element: usize) -> &Self::Output {
+        &self.0.members()[element]
     }
 }
 

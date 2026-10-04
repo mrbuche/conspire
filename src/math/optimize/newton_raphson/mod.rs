@@ -673,18 +673,7 @@ pub(crate) fn limit_decrement<L>(
     newton_raphson: &NewtonRaphson<L>,
     decrements: &mut [(&mut Vector, usize)],
 ) {
-    if let TrustRegion::Fixed { radius, norm } = newton_raphson.trust_region {
-        let size = norm.over(
-            decrements
-                .iter()
-                .flat_map(|(decrement, variables)| decrement.iter().take(*variables).copied()),
-        );
-        if size > radius {
-            decrements
-                .iter_mut()
-                .for_each(|(decrement, _)| **decrement *= radius / size)
-        }
-    }
+    newton_raphson.trust_region.limit(decrements)
 }
 
 fn kkt_block<K>(

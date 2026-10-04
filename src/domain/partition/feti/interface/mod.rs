@@ -15,6 +15,7 @@ use std::collections::HashMap;
 /// `signs[k]` (+1 or -1, one sign per side of a shared node, so their
 /// difference enforces continuity there). `apply` and `apply_transpose` are
 /// `B_s` and `B_s^T` applied without ever being assembled as matrices.
+#[derive(Clone)]
 pub(crate) struct Interface {
     multipliers: Vec<usize>,
     dofs: Vec<usize>,
@@ -29,7 +30,7 @@ pub(crate) struct Interface {
 /// `B_D^T B` take each copy to its deviation from the average over the `k`.
 /// Unlike `B`, a multiplier of `B_D` reaches every copy of its node, so
 /// this is a set of triplets of its own.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Scaled {
     multipliers: Vec<usize>,
     dofs: Vec<usize>,

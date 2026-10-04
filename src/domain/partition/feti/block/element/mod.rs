@@ -15,7 +15,7 @@ pub struct ElementSystems {
     pub(crate) elements: Vec<ElementSystem>,
 }
 
-pub(crate) struct ElementSystem {
+pub struct ElementSystem {
     pub(crate) nodes: Vec<usize>,
     pub(crate) stiffness: SquareMatrix,
     pub(crate) force: Vector,
@@ -65,6 +65,74 @@ pub trait DecomposableElements {
         &self,
         nodal_coordinates: &NodalCoordinates<3>,
     ) -> Result<ElementSystems, ElementModelError>;
+}
+
+/// Elements that can be evaluated anywhere, not only at the state of the whole
+/// block.
+///
+/// A nonlinear decomposed solve keeps a state of its own for every subdomain,
+/// the copies of a node on its interface disagreeing until it converges, so an
+/// element is asked for its system at the coordinates its subdomain holds.
+pub trait LocalElements {
+    /// The number of elements, in the order the elements were meshed.
+    fn number_of_elements(&self) -> usize;
+    /// The nodes of an element.
+    fn element_nodes(&self, element: usize) -> Vec<usize>;
+    /// The system of an element at the given coordinates of its nodes.
+    fn element_system_at(
+        &self,
+        element: usize,
+        coordinates: &[[f64; 3]],
+    ) -> Result<ElementSystem, ElementModelError>;
+}
+
+impl<B> LocalElements for Model<B, 3>
+where
+    B: LocalElements,
+{
+    fn number_of_elements(&self) -> usize {
+        self.blocks.number_of_elements()
+    }
+    fn element_nodes(&self, element: usize) -> Vec<usize> {
+        self.blocks.element_nodes(element)
+    }
+    fn element_system_at(
+        &self,
+        element: usize,
+        coordinates: &[[f64; 3]],
+    ) -> Result<ElementSystem, ElementModelError> {
+        self.blocks.element_system_at(element, coordinates)
+    }
+}
+
+impl<B1, B2> LocalElements for Blocks<B1, B2>
+where
+    B1: LocalElements,
+    B2: LocalElements,
+{
+    fn number_of_elements(&self) -> usize {
+        self.0.number_of_elements() + self.1.number_of_elements()
+    }
+    fn element_nodes(&self, element: usize) -> Vec<usize> {
+        let first = self.0.number_of_elements();
+        if element < first {
+            self.0.element_nodes(element)
+        } else {
+            self.1.element_nodes(element - first)
+        }
+    }
+    fn element_system_at(
+        &self,
+        element: usize,
+        coordinates: &[[f64; 3]],
+    ) -> Result<ElementSystem, ElementModelError> {
+        let first = self.0.number_of_elements();
+        if element < first {
+            self.0.element_system_at(element, coordinates)
+        } else {
+            self.1.element_system_at(element - first, coordinates)
+        }
+    }
 }
 
 impl<B> DecomposableElements for Model<B, 3>

@@ -1,7 +1,7 @@
 use crate::{
     constitutive::solid::elastic::Elastic,
     domain::feti::block::element::{
-        DecomposableElements, ElementSystem, ElementSystems, positions,
+        DecomposableElements, ElementSystem, ElementSystems, LocalElements, positions,
     },
     fem::{
         ElementModelError, NodalCoordinates,
@@ -10,6 +10,7 @@ use crate::{
             element::{FiniteElementError, solid::elastic::ElasticFiniteElement},
         },
     },
+    math::TensorRank1,
 };
 
 impl<C, F, const G: usize, const N: usize, const P: usize, R> DecomposableElements
@@ -43,6 +44,42 @@ where
             positions: positions(nodal_coordinates),
             elements,
         })
+    }
+}
+
+impl<C, F, const G: usize, const N: usize, const P: usize, R> LocalElements
+    for Block<C, F, G, 3, N, P, R>
+where
+    C: Elastic,
+    F: ElasticFiniteElement<C, G, 3, N, P>,
+{
+    fn number_of_elements(&self) -> usize {
+        self.elements().len()
+    }
+    fn element_nodes(&self, element: usize) -> Vec<usize> {
+        self.connectivity()[element].to_vec()
+    }
+    fn element_system_at(
+        &self,
+        element: usize,
+        coordinates: &[[f64; 3]],
+    ) -> Result<ElementSystem, ElementModelError> {
+        let nodes = &self.connectivity()[element];
+        let current = coordinates
+            .iter()
+            .map(|&coordinate| TensorRank1::from(coordinate))
+            .collect();
+        let forces = self.elements()[element]
+            .nodal_forces(self.constitutive_model(), &current)
+            .map_err(|error| ElementModelError::upstream(error, self))?;
+        let stiffnesses = self.elements()[element]
+            .nodal_stiffnesses(self.constitutive_model(), &current)
+            .map_err(|error| ElementModelError::upstream(error, self))?;
+        Ok(ElementSystem::pack(
+            nodes.to_vec(),
+            |a, i| forces[a][i].value(),
+            |a, b, i, j| stiffnesses[a][b][i][j].value(),
+        ))
     }
 }
 
