@@ -17,7 +17,10 @@ const TOLERANCE: Scalar = 1e-10;
 /// estimate approaches the largest eigenvalue from below, so it can fall short
 /// of it by about the tolerance, or by more where the largest eigenvalues are
 /// clustered and the iteration stops early.
-#[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
+#[cfg_attr(
+    not(any(feature = "fem", feature = "vem", feature = "qmm")),
+    allow(dead_code)
+)]
 pub(crate) fn largest_eigenvalue<K, M>(
     size: usize,
     stiffness: impl Fn(usize, usize) -> Quantity<K>,
@@ -26,6 +29,33 @@ pub(crate) fn largest_eigenvalue<K, M>(
 where
     K: UnitDiv<M>,
 {
+    largest_eigenvalue_by_product(
+        size,
+        |vector| {
+            (0..size)
+                .map(|row| {
+                    (0..size)
+                        .map(|column| stiffness(row, column).value() * vector[column])
+                        .sum()
+                })
+                .collect()
+        },
+        masses,
+    )
+}
+
+/// The largest eigenvalue of $`M^{-1}K`$ like [`largest_eigenvalue`], for a stiffness
+/// $`K`$ given by its product with a vector, which a sparse stiffness can supply
+/// without visiting every entry.
+#[cfg_attr(
+    not(any(feature = "fem", feature = "vem", feature = "qmm")),
+    allow(dead_code)
+)]
+pub(crate) fn largest_eigenvalue_by_product<M, E>(
+    size: usize,
+    stiffness_product: impl Fn(&[Scalar]) -> Vec<Scalar>,
+    masses: &[Quantity<M>],
+) -> Quantity<E> {
     assert_eq!(
         size,
         masses.len(),
@@ -37,13 +67,7 @@ where
         .collect();
     let mut eigenvalue = 0.0;
     for _ in 0..MAXIMUM_ITERATIONS {
-        let product: Vec<Scalar> = (0..size)
-            .map(|row| {
-                (0..size)
-                    .map(|column| stiffness(row, column).value() * vector[column])
-                    .sum()
-            })
-            .collect();
+        let product = stiffness_product(&vector);
         let energy: Scalar = vector.iter().zip(&product).map(|(v, p)| v * p).sum();
         let mass: Scalar = vector.iter().zip(&masses).map(|(v, m)| v * v * m).sum();
         let previous = eigenvalue;
@@ -67,7 +91,10 @@ where
 }
 
 /// The time scale of an eigenvalue of $`M^{-1}K`$, its reciprocal square root.
-#[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
+#[cfg_attr(
+    not(any(feature = "fem", feature = "vem", feature = "qmm")),
+    allow(dead_code)
+)]
 pub(crate) fn time_scale_from_eigenvalue(eigenvalue: Quantity<RateSquared>) -> Quantity<Time> {
     if eigenvalue > Quantity::default() {
         Quantity::<Dimensionless>::new(1.0) / eigenvalue.sqrt()
