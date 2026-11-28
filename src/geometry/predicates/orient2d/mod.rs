@@ -55,6 +55,8 @@ fn filtered(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> Option<Ordering> {
         Some(Ordering::Greater)
     } else if -determinant > bound {
         Some(Ordering::Less)
+    } else if permanent == 0.0 {
+        Some(Ordering::Equal)
     } else {
         None
     }
