@@ -216,7 +216,7 @@ where
                 sigma += &k[j] * row[j];
             }
             let t_stage = t + Self::Tableau::C[i] * dt;
-            *y_trial = &sigma * dt + y;
+            *y_trial = sigma * dt + y;
             *z_trial = solution(t_stage, y_trial, z_trial)?;
             k[i] = evolution(t_stage, y_trial, z_trial)?;
         }
@@ -224,7 +224,7 @@ where
         for (b, slope) in Self::Tableau::B.iter().zip(k.iter()).skip(1) {
             sum += slope * *b;
         }
-        *y_trial = &sum * dt + y;
+        *y_trial = sum * dt + y;
         *z_trial = solution(t + dt, y_trial, z_trial)?;
         Ok(())
     }
