@@ -2,7 +2,7 @@
 mod test;
 
 use super::{
-    CROSSING_TOLERANCE, Class, Sign, Tables, Vertex,
+    CROSSING_FLOOR, CROSSING_MARGIN, Class, Sign, Tables, Vertex,
     face::face_cut,
     geometry::dedupe,
     topology::{element_edges, element_faces, face_owners, oriented_element_faces},
@@ -62,6 +62,7 @@ impl Tessellation {
         let directions = NORMALIZED_DIRECTIONS;
         let bvh = self.bvh();
         let coordinates = mesh.coordinates();
+        let floor = self.diagonal() * CROSSING_FLOOR;
         let mut edges = FxHashSet::default();
         let mut offset = 0;
         mesh.iter().for_each(|block| {
@@ -98,7 +99,7 @@ impl Tessellation {
         edges.iter().try_for_each(|&[a, b]| {
             let span = &coordinates[b] - &coordinates[a];
             let length = span.norm();
-            let margin = CROSSING_TOLERANCE.max(length * super::GRAZING_TOLERANCE);
+            let margin = floor.max(length * CROSSING_MARGIN);
             match (signs[&a], signs[&b]) {
                 (Sign::On, Sign::On) => Ok(()),
                 (Sign::On, _) | (_, Sign::On) => {
