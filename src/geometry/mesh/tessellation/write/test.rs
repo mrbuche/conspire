@@ -66,7 +66,7 @@ fn a_facet_with_no_area_is_written_with_a_zero_normal() -> Result<(), AssertionE
     line.write(Stl::Ascii("target/write_degenerate_ascii.stl"))?;
     line.write(Stl::Binary("target/write_degenerate_binary.stl"))?;
     let contents = read_to_string("target/write_degenerate_ascii.stl")?;
-    assert!(contents.contains("facet normal 0 0 0\n"), "{contents}");
+    assert!(contents.contains("facet normal 0 0 0\n"));
     let bytes = read("target/write_degenerate_binary.stl")?;
     assert_eq!(bytes[84..96], [0; 12]);
     Ok(())
