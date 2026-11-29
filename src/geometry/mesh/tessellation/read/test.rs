@@ -185,10 +185,50 @@ fn a_normal_that_is_not_finite_is_an_error() {
 }
 
 #[test]
-fn a_degenerate_facet_may_have_any_normal() -> Result<(), AssertionError> {
+fn a_degenerate_facet_may_have_any_finite_normal() -> Result<(), AssertionError> {
     let line = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]];
     ascii(&[([0.0, 0.0, 1.0], line)])?;
-    ascii(&[([f64::NAN; 3], line)])?;
+    ascii(&[([0.0; 3], line)])?;
+    Ok(())
+}
+
+#[test]
+fn a_normal_that_is_not_finite_is_an_error_on_a_facet_too_small_to_judge() {
+    let line = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]];
+    let sliver = [
+        [1000.0, 0.0, 0.0],
+        [1001.0, 0.0, 0.0],
+        [1000.5, 1.0e-4, 0.0],
+    ];
+    [line, sliver].into_iter().for_each(|vertices| {
+        let facets = [([f64::NAN; 3], vertices)];
+        assert!(ascii(&facets).is_err());
+        assert!(binary_from(&facets).is_err())
+    })
+}
+
+#[test]
+fn a_negative_zero_is_the_same_vertex_as_zero() -> Result<(), AssertionError> {
+    let facets = box_facets(|normal| normal)
+        .into_iter()
+        .enumerate()
+        .map(|(index, (normal, vertices))| {
+            let signed = |entry: f64| {
+                if index % 2 == 0 && entry == 0.0 {
+                    -0.0
+                } else {
+                    entry
+                }
+            };
+            (normal, vertices.map(|vertex| vertex.map(signed)))
+        })
+        .collect::<Vec<_>>();
+    [ascii(&facets)?, binary_from(&facets)?]
+        .into_iter()
+        .for_each(|tessellation| {
+            assert_eq!(tessellation.mesh().number_of_nodes(), 8);
+            assert!(Watertight::new(tessellation).is_ok())
+        });
     Ok(())
 }
 

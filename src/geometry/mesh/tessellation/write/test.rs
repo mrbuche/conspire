@@ -4,7 +4,10 @@ use crate::{
         Coordinates,
         mesh::{
             Connectivity,
-            tessellation::from::test::{NORMALS, tessellation},
+            tessellation::{
+                Tessellation,
+                from::test::{NORMALS, tessellation},
+            },
             test::{CONNECTIVITY, COORDINATES},
         },
     },
@@ -13,7 +16,7 @@ use crate::{
 };
 
 use super::Stl;
-use std::fs::{metadata, read_to_string};
+use std::fs::{metadata, read, read_to_string};
 
 #[test]
 fn consistency() -> Result<(), AssertionError> {
@@ -51,5 +54,20 @@ fn binary_is_not_detected_as_ascii() -> Result<(), AssertionError> {
         metadata("target/foo_binary.stl")?.len(),
         84 + 50 * CONNECTIVITY.len() as u64
     );
+    Ok(())
+}
+
+#[test]
+fn a_facet_with_no_area_is_written_with_a_zero_normal() -> Result<(), AssertionError> {
+    let line = Tessellation::from((
+        vec![[0, 1, 2]],
+        vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]],
+    ));
+    line.write(Stl::Ascii("target/write_degenerate_ascii.stl"))?;
+    line.write(Stl::Binary("target/write_degenerate_binary.stl"))?;
+    let contents = read_to_string("target/write_degenerate_ascii.stl")?;
+    assert!(contents.contains("facet normal 0 0 0\n"));
+    let bytes = read("target/write_degenerate_binary.stl")?;
+    assert_eq!(bytes[84..96], [0; 12]);
     Ok(())
 }

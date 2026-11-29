@@ -125,6 +125,9 @@ fn read_f32<R: Read>(reader: &mut R) -> Result<f64, ErrorIO> {
 }
 
 fn contradicts(normal: [f64; D], vertices: [[f64; D]; 3]) -> bool {
+    if normal.iter().any(|entry| !entry.is_finite()) {
+        return true;
+    }
     let normal = Direction::const_from(normal);
     if normal.is_zero() {
         return false;
@@ -140,7 +143,7 @@ fn contradicts(normal: [f64; D], vertices: [[f64; D]; 3]) -> bool {
     if area.norm() <= longest * size * NORMAL_RESOLUTION {
         return false;
     }
-    normal.iter().any(|entry| !entry.value().is_finite()) || area * normal <= Quantity::default()
+    area * normal <= Quantity::default()
 }
 
 struct Builder {
@@ -171,7 +174,7 @@ impl Builder {
         self.connectivity.push(nodes);
     }
     fn dedup(&mut self, vertex: [f64; D]) -> usize {
-        let key = vertex.map(|entry| entry.to_bits());
+        let key = vertex.map(|entry| if entry == 0.0 { 0 } else { entry.to_bits() });
         if let Some(&index) = self.vertex_map.get(&key) {
             index
         } else {
@@ -194,7 +197,7 @@ impl TryFrom<Builder> for Tessellation {
         } = builder;
         if let Some(first) = contradictions.first() {
             return Err(invalid(format!(
-                "{} of {} facet normals contradict the order of their vertices, first at facet {first} (counting from zero)",
+                "{} of {} facet normals are not finite or contradict the order of their vertices, first at facet {first} (counting from zero)",
                 contradictions.len(),
                 connectivity.len()
             )));
