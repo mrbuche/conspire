@@ -57,6 +57,7 @@ impl Tessellation {
     where
         F: FnMut(&Direction<D>, [&Coordinate<D>; D]) -> Result<(), ErrorIO>,
     {
+        let unspecified = Direction::const_from([0.0; D]);
         self.mesh
             .connectivities()
             .iter()
@@ -66,7 +67,11 @@ impl Tessellation {
                     .iter()
                     .zip(normals.iter())
                     .try_for_each(|(nodes, normal)| {
-                        facet(normal, nodes.map(|node| &self.mesh.coordinates()[node]))
+                        let finite = normal.iter().all(|entry| entry.value().is_finite());
+                        facet(
+                            if finite { normal } else { &unspecified },
+                            nodes.map(|node| &self.mesh.coordinates()[node]),
+                        )
                     }),
                 _ => panic!("STL only supports triangular blocks"),
             })

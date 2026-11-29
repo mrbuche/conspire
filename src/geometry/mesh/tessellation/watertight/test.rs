@@ -123,21 +123,24 @@ fn overlapping_cubes_in_one_tessellation_intersect_themselves() {
 }
 
 #[test]
-fn a_face_doubled_back_inside_a_cube_is_a_defect() {
+fn a_face_doubled_back_inside_a_cube_intersects_itself() {
     let mut faces = unit();
     let mut coordinates = COORDINATES.to_vec();
     coordinates
         .extend([[0.25, 0.25, 0.5], [0.75, 0.25, 0.5], [0.25, 0.75, 0.5]].map(Coordinate::from));
     faces.extend([[8, 9, 10], flipped([8, 9, 10])]);
     let defects = tessellation(faces, coordinates).defects();
+    assert_eq!(defects.self_intersections, vec![[12, 13]]);
+    assert!(defects.degenerate_faces.is_empty());
     assert!(defects.boundary_edges.is_empty());
     assert!(defects.non_manifold_edges.is_empty());
+    assert!(defects.non_manifold_vertices.is_empty());
     assert!(defects.inconsistent_edges.is_empty());
-    assert!(!defects.is_empty(), "{defects:?}");
+    assert!(defects.inward_shells.is_empty());
 }
 
 #[test]
-fn a_face_with_no_area_is_a_defect() {
+fn a_face_with_no_area_is_degenerate_and_leaves_its_neighbors_touching() {
     let mut faces = unit();
     let mut coordinates = COORDINATES.to_vec();
     let [a, b, _] = faces[0];
@@ -155,10 +158,15 @@ fn a_face_with_no_area_is_a_defect() {
     faces[neighbor] = [b, middle, apex];
     faces.extend([[middle, a, apex], [b, a, middle]]);
     let defects = tessellation(faces, coordinates).defects();
+    assert_eq!(defects.degenerate_faces, vec![13]);
+    let mut touching = defects.self_intersections.clone();
+    touching.sort_unstable();
+    assert_eq!(touching, vec![[0, neighbor], [0, 12]]);
     assert!(defects.boundary_edges.is_empty());
     assert!(defects.non_manifold_edges.is_empty());
+    assert!(defects.non_manifold_vertices.is_empty());
     assert!(defects.inconsistent_edges.is_empty());
-    assert!(!defects.is_empty(), "{defects:?}");
+    assert!(defects.inward_shells.is_empty());
 }
 
 #[test]
