@@ -156,3 +156,30 @@ fn tables_double_crossing_edge() {
         _ => panic!(),
     }
 }
+
+const SMALL: f64 = 1.0 / (1_u64 << 30) as f64;
+
+#[test]
+fn tables_do_not_depend_on_scale() {
+    let tables = |scale: f64| {
+        let scaled = |point: [f64; 3]| point.map(|entry| scale * entry);
+        let plate = box_surface(scaled([-2.0, -2.0, -0.05]), scaled([2.0, 2.0, 0.05]));
+        let mesh = hexahedron(scaled([-1.0, -1.0, -1.0]), scaled([1.0, 1.0, 1.0]));
+        let classes = plate.classify(&mesh);
+        plate
+            .tables(&mesh, &classes, &FxHashSet::default())
+            .unwrap()
+    };
+    let (one, small) = (tables(1.0), tables(SMALL));
+    assert_eq!(small.signs(), one.signs());
+    assert_eq!(small.segments(), one.segments());
+    assert_eq!(small.crossings().len(), one.crossings().len());
+    one.crossings().iter().for_each(|(edge, points)| {
+        let scaled = &small.crossings()[edge];
+        assert_eq!(scaled.len(), points.len());
+        points
+            .iter()
+            .zip(scaled)
+            .for_each(|(point, scaled)| assert_eq!(scaled, &(point * SMALL)))
+    })
+}

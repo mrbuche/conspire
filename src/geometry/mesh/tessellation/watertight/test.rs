@@ -123,6 +123,45 @@ fn overlapping_cubes_in_one_tessellation_intersect_themselves() {
 }
 
 #[test]
+fn a_face_doubled_back_inside_a_cube_is_a_defect() {
+    let mut faces = unit();
+    let mut coordinates = COORDINATES.to_vec();
+    coordinates
+        .extend([[0.25, 0.25, 0.5], [0.75, 0.25, 0.5], [0.25, 0.75, 0.5]].map(Coordinate::from));
+    faces.extend([[8, 9, 10], flipped([8, 9, 10])]);
+    let defects = tessellation(faces, coordinates).defects();
+    assert!(defects.boundary_edges.is_empty());
+    assert!(defects.non_manifold_edges.is_empty());
+    assert!(defects.inconsistent_edges.is_empty());
+    assert!(!defects.is_empty(), "{defects:?}");
+}
+
+#[test]
+fn a_face_with_no_area_is_a_defect() {
+    let mut faces = unit();
+    let mut coordinates = COORDINATES.to_vec();
+    let [a, b, _] = faces[0];
+    let (neighbor, apex) = faces
+        .iter()
+        .enumerate()
+        .find_map(|(index, face)| {
+            (0..3)
+                .find(|&i| face[i] == b && face[(i + 1) % 3] == a)
+                .map(|i| (index, face[(i + 2) % 3]))
+        })
+        .expect("the cube is closed");
+    let middle = coordinates.len();
+    coordinates.push((&coordinates[a] + &coordinates[b]) * 0.5);
+    faces[neighbor] = [b, middle, apex];
+    faces.extend([[middle, a, apex], [b, a, middle]]);
+    let defects = tessellation(faces, coordinates).defects();
+    assert!(defects.boundary_edges.is_empty());
+    assert!(defects.non_manifold_edges.is_empty());
+    assert!(defects.inconsistent_edges.is_empty());
+    assert!(!defects.is_empty(), "{defects:?}");
+}
+
+#[test]
 fn watertight_accepts_closed_surfaces() {
     assert!(Watertight::new(cuboid([0.0; 3], [1.0; 3])).is_ok());
     assert!(Watertight::new(sphere(8, 16, 1.0)).is_ok());

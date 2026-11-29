@@ -570,7 +570,7 @@ where
                         )?;
                         let mut flat = Vector::zero(global.len());
                         loaded.fill_into(&mut flat);
-                        Ok(&system.residual_global + &flat)
+                        Ok(&system.residual_global + flat)
                     },
                     |global: &Vector, local: &Vector| {
                         let mut system = cell.borrow_mut();

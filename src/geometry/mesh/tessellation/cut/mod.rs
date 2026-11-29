@@ -28,7 +28,8 @@ use crate::{
 use core::num::NonZeroU32;
 
 const COLLAPSE_FRACTION: Scalar = 0.2;
-const CROSSING_TOLERANCE: Quantity<Length> = Length::meters(1.0e-8);
+const CROSSING_FLOOR: Scalar = 1.0e-12;
+const CROSSING_MARGIN: Scalar = 1.0e-4;
 const GRAZING_TOLERANCE: Scalar = 1.0e-4;
 const PADDING: u16 = 2;
 const SLIVER_FRACTION: Scalar = 0.1;

@@ -167,6 +167,20 @@ impl DivAssign<Scalar> for Matrix {
     }
 }
 
+impl Mul<Vector> for Matrix {
+    type Output = Vector;
+    fn mul(self, vector: Vector) -> Self::Output {
+        &self * &vector
+    }
+}
+
+impl Mul<&Vector> for Matrix {
+    type Output = Vector;
+    fn mul(self, vector: &Vector) -> Self::Output {
+        &self * vector
+    }
+}
+
 impl Mul<Vector> for &Matrix {
     type Output = Vector;
     fn mul(self, vector: Vector) -> Self::Output {

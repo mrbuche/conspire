@@ -73,7 +73,7 @@ impl Condensed {
             })
             .collect();
         let y = factor.solve(&f_d);
-        let reduced_force = &f_p - &(&k_pd * &y);
+        let reduced_force = f_p - k_pd * y;
         Some(Self {
             schur,
             reduced_force,

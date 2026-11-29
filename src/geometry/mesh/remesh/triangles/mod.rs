@@ -228,7 +228,7 @@ fn collapse_short_edges<const D: usize>(
                 !degenerate
                     && triangle_normal(&coordinates[a], &coordinates[b], &coordinates[c])
                         * triangle_normal(moved(a), moved(b), moved(c))
-                        <= 0.0
+                        <= Quantity::default()
             });
             if folds {
                 continue;

@@ -218,14 +218,14 @@ where
             for j in 1..i {
                 sigma += &k[j] * row[j];
             }
-            let stage = &sigma * dt + y;
+            let stage = sigma * dt + y;
             k[i] = function(t + Self::Tableau::C[i] * dt, &stage)?;
         }
         let mut sum = &k[0] * Self::Tableau::B[0];
         for (b, slope) in Self::Tableau::B.iter().zip(k.iter()).skip(1) {
             sum += slope * *b;
         }
-        *y_trial = &sum * dt + y;
+        *y_trial = sum * dt + y;
         Ok(())
     }
     /// Embedded local-error estimate reduced through the error norm.
@@ -242,7 +242,7 @@ where
         for (d, slope) in Self::Tableau::D.iter().zip(k.iter()).skip(1) {
             sum += slope * *d;
         }
-        Ok(self.error_norm().apply(&(&sum * dt)))
+        Ok(self.error_norm().apply(&(sum * dt)))
     }
     fn slopes_and_error(
         &self,

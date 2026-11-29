@@ -159,7 +159,7 @@ fn corner_normals(surface: &Mesh<3>, normals: &[&Direction<3>]) -> Vec<[Directio
                 let here = point[corner];
                 let one = (point[(corner + 1) % 3] - here).normalized();
                 let two = (point[(corner + 2) % 3] - here).normalized();
-                (one * two).clamp(-1.0, 1.0).acos()
+                (one * two).value().clamp(-1.0, 1.0).acos()
             })
         })
         .collect();
