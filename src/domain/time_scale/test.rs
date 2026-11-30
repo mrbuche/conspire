@@ -79,3 +79,17 @@ fn compares_a_time_scale() {
         Time::seconds(0.34)
     ));
 }
+
+#[test]
+fn what_is_not_a_number_gives_an_infinite_eigenvalue() {
+    let numbers = diagonal(&[1.0, 4.0, 9.0]);
+    let stiffness = diagonal(&[1.0, Scalar::NAN, 9.0]);
+    assert_eq!(
+        largest_eigenvalue(3, stiffness, &[1.0; 3]),
+        Scalar::INFINITY
+    );
+    assert_eq!(
+        largest_eigenvalue(3, numbers, &[1.0, Scalar::NAN, 1.0]),
+        Scalar::INFINITY
+    );
+}

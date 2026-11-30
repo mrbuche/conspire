@@ -6,7 +6,7 @@ use self::dynamics::Kernels;
 use crate::{
     domain::{
         ElementModelError, Model, NodalCoordinates,
-        block::device::{DeviceBlock, DeviceBlocks, DeviceKind},
+        block::device::{DeviceBlock, DeviceBlocks, DeviceKind, assembled_masses},
         solid::{NodalForcesSolid, elastic::ElasticElements},
     },
     fem::element::{ErrorRecord, time_scale::UnstableRecord},
@@ -156,6 +156,8 @@ pub struct Resident {
     coordinates: Buffer<f64>,
     nodal_forces: Buffer<f64>,
     blocks: Vec<BlockOnDevice>,
+    /// The mass of each node from the block densities, which a check of the time step is of.
+    assembled_masses: Vec<f64>,
     fused: bool,
     /// The kernels of the steps of dynamics, which are loaded when a run is first started.
     kernels: Option<Kernels>,
@@ -179,6 +181,7 @@ impl Resident {
             .map(|block| BlockOnDevice::new(&device, &module, block))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
+            assembled_masses: assembled_masses(&described, reference.len() / 3),
             nodes: reference.len() / 3,
             reference_coordinates: device.buffer_of(reference)?,
             coordinates: device.buffer(reference.len())?,

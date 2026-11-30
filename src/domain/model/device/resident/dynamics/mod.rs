@@ -9,6 +9,7 @@ use super::{Resident, THREADS_PER_BLOCK};
 use crate::{
     domain::{
         NodalAccelerations, NodalCoordinates, NodalVelocities, Stepping,
+        block::device::lighter_node,
         boundary::{ConstrainAt, DeviceForce, DeviceLoads, Solid},
         solid::{NodalForcesSolid, dynamics::motion::Motion, mass::NodalLumpedMasses},
     },
@@ -107,7 +108,7 @@ impl Resident {
     ///
     /// The time step is checked as `stability` ([`Unchecked`](crate::domain::stability::Unchecked)
     /// or [`Checked`](crate::domain::stability::Checked)) says, for which every block must have
-    /// densities.
+    /// densities, and no node may have less mass than those give it.
     #[expect(clippy::too_many_arguments)]
     pub fn explicit_dynamics<'a, C, L>(
         &'a mut self,
@@ -149,6 +150,13 @@ impl Resident {
                 )));
             }
             self.checks()?;
+            let given = masses.iter().map(|mass| mass.value());
+            if let Some(node) = lighter_node(given, &self.assembled_masses) {
+                return Err(GpuError::Invalid(format!(
+                    "node {node} has less than the {} kilograms that the densities of the blocks give it, which the check of the time step is of",
+                    self.assembled_masses[node]
+                )));
+            }
         }
         let mut forces = Vec::new();
         loads.device_forces(&mut |force| forces.push(force));

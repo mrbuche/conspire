@@ -53,7 +53,8 @@ where
     ) -> Result<Quantity<Time>, ElementModelError> {
         Ok(self
             .0
-            .fastest_time_scale(workers, reference_coordinates, nodal_coordinates)?
+            .fastest_time_scale(workers, reference_coordinates, nodal_coordinates)
+            .map_err(|error| error.in_block(0))?
             .min(
                 self.1
                     .fastest_time_scale(workers, reference_coordinates, nodal_coordinates)
@@ -117,7 +118,8 @@ where
     ) -> Result<Quantity<Time>, ElementModelError> {
         Ok(self
             .0
-            .courant_friedrichs_lewy_time_scale(stiffness, workers, nodal_coordinates)?
+            .courant_friedrichs_lewy_time_scale(stiffness, workers, nodal_coordinates)
+            .map_err(|error| error.in_block(0))?
             .min(
                 self.1
                     .courant_friedrichs_lewy_time_scale(stiffness, workers, nodal_coordinates)

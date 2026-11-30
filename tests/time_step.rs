@@ -177,11 +177,11 @@ fn a_step_that_the_elements_allow_may_be_refused_by_the_bound() {
 #[test]
 fn a_bound_that_is_not_finite_is_an_error() {
     let model = model_of(CELLS, Density::kilograms_per_cubic_meter(f64::NAN));
-    assert!(
-        CourantFriedrichsLewy::default()
-            .time_scale(&model, None, &at_rest())
-            .is_err()
-    );
+    let error = CourantFriedrichsLewy::default()
+        .time_scale(&model, None, &at_rest())
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("At element 0 in block 0."), "{error}");
 }
 
 fn many() -> Model<Both, 3> {
@@ -278,4 +278,24 @@ fn a_checked_run_on_threads_is_the_serial_run() {
         assert_eq!(serial.is_err(), step > limit);
         assert!(run(Execution::Threads(3), step) == serial);
     }
+}
+
+#[test]
+fn power_iteration_takes_no_step_to_be_stable_for_masses_that_are_not_numbers() {
+    let model = model_of(CELLS, Density::kilograms_per_cubic_meter(f64::NAN));
+    assert_eq!(
+        ElementPowerIteration
+            .time_scale(&model, None, &at_rest())
+            .unwrap(),
+        Time::seconds(0.0)
+    );
+    let checked = Checked {
+        estimate: ElementPowerIteration,
+        interval: 1,
+        safety: 1.0,
+    };
+    assert!(matches!(
+        run(&model, checked, 1e-9),
+        Err(IntegrationError::UnstableTimeStep(..))
+    ));
 }

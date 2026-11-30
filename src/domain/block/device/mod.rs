@@ -1,6 +1,11 @@
+#[cfg(test)]
+mod test;
+
 mod layout;
 
 pub use layout::DeviceLayout;
+
+const ROUNDING: f64 = 1e-9;
 
 /// What kind of element a block has, which is which kernel makes the forces of its elements.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -44,4 +49,28 @@ pub struct DeviceBlock {
 pub trait DeviceBlocks {
     /// Adds the blocks that it is made of to `blocks`.
     fn device_blocks(&self, blocks: &mut Vec<DeviceBlock>);
+}
+
+/// The mass that each of the nodes has from the lumped masses of the elements of the blocks.
+#[cfg_attr(not(feature = "fem"), allow(dead_code))]
+pub(crate) fn assembled_masses(blocks: &[DeviceBlock], nodes: usize) -> Vec<f64> {
+    let mut masses = vec![0.0; nodes];
+    for block in blocks {
+        for (&node, mass) in block.layout.connectivity.iter().zip(&block.masses) {
+            masses[node as usize] += mass;
+        }
+    }
+    masses
+}
+
+/// The first node with mass less than the `assembled` one, beyond rounding, or is not a number.
+#[cfg_attr(not(feature = "fem"), allow(dead_code))]
+pub(crate) fn lighter_node(
+    masses: impl IntoIterator<Item = f64>,
+    assembled: &[f64],
+) -> Option<usize> {
+    masses
+        .into_iter()
+        .zip(assembled)
+        .position(|(mass, &assembled)| mass.is_nan() || mass < assembled * (1.0 - ROUNDING))
 }

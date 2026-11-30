@@ -155,10 +155,16 @@ impl Display for ElementModelError {
                     write!(f, " integration point {point}")?;
                 }
                 if let Some(item) = item {
-                    write!(f, " of {kind} {item}")?;
+                    let of = if point.is_some() { " of" } else { "" };
+                    write!(f, "{of} {kind} {item}")?;
                 }
                 if let Some(block) = block {
-                    write!(f, " in block {block}")?;
+                    let within = if point.is_some() || item.is_some() {
+                        " in"
+                    } else {
+                        ""
+                    };
+                    write!(f, "{within} block {block}")?;
                 }
                 write!(f, ".")?;
             }

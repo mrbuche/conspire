@@ -710,6 +710,25 @@ fn a_check_that_cannot_be_made_is_an_error() -> Result<(), AssertionError> {
         ))?;
         assert!(matches!(error, GpuError::Invalid(_)), "{error}");
     }
+    for (scale, allowed) in [(0.5, false), (1.0, true), (2.0, true)] {
+        let scaled: QuantityVector<Mass> = masses.iter().map(|&mass| mass * scale).collect();
+        let run = resident.explicit_dynamics(
+            Checked::default(),
+            &scaled,
+            &integrator,
+            Time::seconds(0.0),
+            (&initial, &velocities),
+            &(),
+            &conditions,
+        );
+        match run {
+            Ok(_) => assert!(allowed, "masses scaled by {scale} are taken"),
+            Err(error) => {
+                assert!(!allowed, "masses scaled by {scale} are refused: {error}");
+                assert!(matches!(error, GpuError::Invalid(_)), "{error}");
+            }
+        }
+    }
     let reference = NodalReferenceCoordinates::from(work.coordinates.clone());
     let massless: Model<Block<SaintVenantKirchhoff, Hexahedron, 8, 3, 8, 8>, 3> = (
         (steel(), slab(COLUMNS, 0..LAYERS), &reference).into(),
@@ -730,4 +749,25 @@ fn a_check_that_cannot_be_made_is_an_error() -> Result<(), AssertionError> {
     ))?;
     assert!(matches!(error, GpuError::Invalid(_)), "{error}");
     Ok(())
+}
+
+#[test]
+fn the_masses_of_the_elements_that_a_device_takes_add_up_to_the_lumped_masses_of_the_model() {
+    let work = both_kinds();
+    let mut blocks = Vec::new();
+    work.model.device_blocks(&mut blocks);
+    let mut assembled = vec![0.0; work.coordinates.len()];
+    for block in &blocks {
+        for (&node, mass) in block.layout.connectivity.iter().zip(&block.masses) {
+            assembled[node as usize] += mass;
+        }
+    }
+    for (found, expected) in assembled.iter().zip(Lumped.masses(&work.model).iter()) {
+        let expected = expected.value();
+        assert!(expected > 0.0);
+        assert!(
+            (found / expected - 1.0).abs() < 1e-12,
+            "{found} against {expected}"
+        );
+    }
 }
