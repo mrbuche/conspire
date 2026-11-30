@@ -5,13 +5,18 @@ mod test;
 
 use super::{Lumped, MassChoice};
 
-pub use crate::domain::stability::{Checked, Unchecked};
+pub use crate::domain::{
+    ModelBound,
+    solid::time_scale::TimeScaleEstimate,
+    stability::{Checked, CourantFriedrichsLewy, ElementPowerIteration, Unchecked},
+};
 
 use crate::{
     domain::{
         Model, NodalAccelerations, NodalAccelerationsHistory, NodalCoordinates,
         NodalCoordinatesHistory, NodalVelocities, NodalVelocitiesHistory,
-        solid::{dynamics::Solution, mass::LumpedMassElements, time_scale::TimeScaleElements},
+        parallel::Workers,
+        solid::{dynamics::Solution, mass::LumpedMassElements},
     },
     math::{
         Quantity, Scalar,
@@ -26,11 +31,13 @@ pub trait Stability<M, C>
 where
     C: MassChoice<M>,
 {
-    /// Takes the steps, with the accelerations from `function`, and `held` gives the coordinates
-    /// as the motion that holds some of them has them.
+    /// Takes steps, with the accelerations from `function`, and `held` gives the coordinates as
+    /// the motion that holds some of them has them. A check is made on `workers` if there are any.
+    #[expect(clippy::too_many_arguments)]
     fn integrate(
         self,
         model: &M,
+        workers: Option<&Workers>,
         held: impl Fn(Quantity<Time>, &NodalCoordinates<3>) -> NodalCoordinates<3>,
         integrator: &impl ExplicitDynamics<
             NodalCoordinates<3>,
@@ -55,6 +62,7 @@ where
     fn integrate(
         self,
         _: &M,
+        _: Option<&Workers>,
         _: impl Fn(Quantity<Time>, &NodalCoordinates<3>) -> NodalCoordinates<3>,
         integrator: &impl ExplicitDynamics<
             NodalCoordinates<3>,
@@ -75,13 +83,15 @@ where
     }
 }
 
-impl<B> Stability<Model<B, 3>, Lumped> for Checked
+impl<B, E> Stability<Model<B, 3>, Lumped> for Checked<E>
 where
-    B: LumpedMassElements<3> + TimeScaleElements<3>,
+    B: LumpedMassElements<3>,
+    E: TimeScaleEstimate<Model<B, 3>>,
 {
     fn integrate(
         self,
         model: &Model<B, 3>,
+        workers: Option<&Workers>,
         held: impl Fn(Quantity<Time>, &NodalCoordinates<3>) -> NodalCoordinates<3>,
         integrator: &impl ExplicitDynamics<
             NodalCoordinates<3>,
@@ -97,7 +107,11 @@ where
         time: &[Quantity<Time>],
         initial_state: (NodalCoordinates<3>, NodalVelocities<3>),
     ) -> Result<Solution, IntegrationError> {
-        let Self { safety, interval } = self;
+        let Self {
+            estimate,
+            interval,
+            safety,
+        } = self;
         let (initial_coordinates, initial_velocities) = initial_state;
         if interval == 0 {
             return Err(IntegrationError::Intermediate(
@@ -111,8 +125,8 @@ where
             function,
             |time, coordinates: &NodalCoordinates<3>, _: &NodalVelocities<3>| {
                 if evaluations % interval == 0 {
-                    time_scale = model
-                        .fastest_time_scale(&model.coordinates, &held(time, coordinates))
+                    time_scale = estimate
+                        .time_scale(model, workers, &held(time, coordinates))
                         .map_err(|error| error.to_string())?;
                 }
                 evaluations += 1;

@@ -44,8 +44,9 @@ pub use crate::domain::{
     solid::{
         NodalForcesSolid,
         dynamics::{
-            Checked, Consistent, ElasticExplicitDynamics, ElasticImplicitDynamics, Execution,
-            Lumped, MassChoice, Stability, Unchecked,
+            Checked, Consistent, CourantFriedrichsLewy, ElasticExplicitDynamics,
+            ElasticImplicitDynamics, ElementPowerIteration, Execution, Lumped, MassChoice,
+            ModelBound, Stability, TimeScaleEstimate, Unchecked,
         },
     },
 };

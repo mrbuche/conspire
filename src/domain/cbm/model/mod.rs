@@ -66,8 +66,9 @@ pub use crate::domain::{
     solid::{
         NodalDampingsSolid, NodalForcesSolid, NodalStiffnessesSolid, SolidElements,
         dynamics::{
-            Checked, Consistent, ElasticExplicitDynamics, ElasticImplicitDynamics, Execution,
-            Lumped, MassChoice, Stability, Unchecked,
+            Checked, Consistent, CourantFriedrichsLewy, ElasticExplicitDynamics,
+            ElasticImplicitDynamics, ElementPowerIteration, Execution, Lumped, MassChoice,
+            ModelBound, Stability, TimeScaleEstimate, Unchecked,
         },
         elastic::ElasticElements,
         elastic_hyperviscous::ElasticHyperviscousElements,

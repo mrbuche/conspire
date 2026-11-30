@@ -16,7 +16,8 @@ const TOLERANCE: Scalar = 1e-10;
 /// the Rayleigh quotient changes by less than a relative tolerance. The
 /// estimate approaches the largest eigenvalue from below, so it can fall short
 /// of it by about the tolerance, or by more where the largest eigenvalues are
-/// clustered and the iteration stops early.
+/// clustered and the iteration stops early. It is infinite if a stiffness or a mass is not a
+/// number, so that no time step is taken to be stable.
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub(crate) fn largest_eigenvalue(
     size: usize,
@@ -59,7 +60,11 @@ pub(crate) fn largest_eigenvalue(
             break;
         }
     }
-    eigenvalue
+    if eigenvalue.is_nan() {
+        Scalar::INFINITY
+    } else {
+        eigenvalue
+    }
 }
 
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
