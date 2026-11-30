@@ -38,21 +38,15 @@ impl Tessellation {
         Ok(())
     }
     pub fn smooth_welded(&mut self, smoothing: Smoothing) -> Result<(), &'static str> {
-        let mut min = [f64::INFINITY; D];
-        let mut max = [f64::NEG_INFINITY; D];
-        for point in self.mesh.coordinates() {
-            (0..D).for_each(|axis| {
-                min[axis] = min[axis].min(point[axis].value());
-                max[axis] = max[axis].max(point[axis].value());
-            });
+        self.smooth_welded_with_tolerance(smoothing, self.diagonal() * WELD_TOLERANCE)
+    }
+    pub(super) fn diagonal(&self) -> Quantity<Length> {
+        let coordinates = self.mesh.coordinates();
+        if coordinates.is_empty() {
+            return Quantity::default();
         }
-        let diagonal = Quantity::new(
-            (0..D)
-                .map(|axis| (max[axis] - min[axis]).powi(2))
-                .sum::<Scalar>()
-                .sqrt(),
-        );
-        self.smooth_welded_with_tolerance(smoothing, diagonal * WELD_TOLERANCE)
+        let [minimum, maximum] = coordinates.bounding_box().into();
+        (maximum - minimum).norm()
     }
     pub(crate) fn smooth_welded_with_tolerance(
         &mut self,

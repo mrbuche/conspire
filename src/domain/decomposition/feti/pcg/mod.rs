@@ -105,7 +105,7 @@ where
     B: Sync,
 {
     let particular = projector.particular(e, d.len());
-    let rhs = projector.project(&(d.clone() - dual_action(subdomains, &particular, THREADS)));
+    let rhs = projector.project(&(d - dual_action(subdomains, &particular, THREADS)));
     let correction = Krylov {
         rel_tol,
         method,
@@ -125,7 +125,7 @@ where
         &rhs,
     )?;
     let lambda = particular + projector.project(&correction);
-    let alpha = projector.amplitudes(&(dual_action(subdomains, &lambda, THREADS) - d.clone()));
+    let alpha = projector.amplitudes(&(dual_action(subdomains, &lambda, THREADS) - d));
     Ok((lambda, alpha))
 }
 
@@ -148,7 +148,7 @@ pub(crate) fn primal_recovery<B>(
             let multiplier_rhs = subdomain
                 .interface()
                 .apply_transpose(lambda, subdomain.num_local());
-            let combined_rhs = local_force - &multiplier_rhs;
+            let combined_rhs = local_force - multiplier_rhs;
             let dual_solution = subdomain.local_solve(&combined_rhs);
             let primal_local = subdomain.gather_primal(corner_solution);
             let coupling_correction =

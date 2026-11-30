@@ -24,7 +24,7 @@ use super::{SquareMatrix, Vector};
 use crate::units::{Dimensionless, Time, UnitMul};
 use core::{error::Error, fmt};
 use core::{
-    fmt::{Debug, Display},
+    fmt::{Debug, Display, Formatter},
     iter::Sum,
     ops::{Add, AddAssign, Div, DivAssign, Index, IndexMut, Mul, MulAssign, Sub, SubAssign},
 };
@@ -53,8 +53,8 @@ pub enum TensorError {
     SymmetricMatrixComplexEigenvalues,
 }
 
-impl fmt::Display for TensorError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Display for TensorError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotPositiveDefinite => write!(f, "Result is not positive definite."),
             Self::SquareRootDidNotConverge => {
@@ -67,8 +67,8 @@ impl fmt::Display for TensorError {
     }
 }
 
-impl fmt::Debug for TensorError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Debug for TensorError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(f, "\n{self}\n")
     }
 }
@@ -398,7 +398,7 @@ where
     }
     /// Checks whether the tensor is the zero tensor.
     fn is_zero(&self) -> bool {
-        self.iter().filter(|entry| !entry.is_zero()).count() == 0
+        self.iter().all(|entry| entry.is_zero())
     }
     /// Returns an iterator.
     ///

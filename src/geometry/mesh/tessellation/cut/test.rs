@@ -221,6 +221,41 @@ pub(super) fn hexahedron(minimum: [f64; 3], maximum: [f64; 3]) -> Mesh<3> {
     ))
 }
 
+const SMALL: f64 = 1.0 / (1_u64 << 30) as f64;
+
+fn scaled(surface: &Watertight, scale: f64) -> Watertight {
+    let mesh = surface.mesh();
+    let triangles = mesh
+        .iter()
+        .flat_map(|block| block.iter())
+        .map(|face| [face[0], face[1], face[2]])
+        .collect::<Vec<_>>();
+    let coordinates: Coordinates<3> = mesh
+        .coordinates()
+        .iter()
+        .map(|point| point * scale)
+        .collect();
+    watertight((triangles, coordinates).into())
+}
+
+#[test]
+fn a_cut_does_not_depend_on_scale() {
+    let elements = |mesh: &Mesh<3>| -> Vec<Vec<Vec<usize>>> {
+        mesh.iter()
+            .map(|block| block.iter().map(|element| element.to_vec()).collect())
+            .collect()
+    };
+    let surface = sphere(3);
+    let one = cut_uniform(&surface, 0.3).unwrap();
+    let small = cut_uniform(&scaled(&surface, SMALL), 0.3 * SMALL).unwrap();
+    assert_eq!(elements(&small), elements(&one));
+    assert_eq!(small.number_of_nodes(), one.number_of_nodes());
+    one.coordinates()
+        .iter()
+        .zip(small.coordinates())
+        .for_each(|(point, scaled)| assert_eq!(scaled, &(point * SMALL)))
+}
+
 #[test]
 fn cut_sphere() {
     let tessellation = sphere(3);

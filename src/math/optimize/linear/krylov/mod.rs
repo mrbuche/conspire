@@ -198,7 +198,7 @@ where
         let basis = preconditioned * (one / off_diagonal);
         let mut next = apply(&basis);
         if step > 0 {
-            next -= previous.clone() * (off_diagonal / previous_off)
+            next -= previous * (off_diagonal / previous_off)
         }
         let diagonal_entry = basis.contract_with(&next).ratio(first);
         next -= current.clone() * (diagonal_entry / off_diagonal);

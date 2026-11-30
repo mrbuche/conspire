@@ -1,32 +1,54 @@
 #[cfg(test)]
 mod test;
 
-use crate::math::ABS_TOL;
-use crate::{
-    geometry::{Coordinates, bvh::BoundingVolumeHierarchy, mesh::Mesh},
-    math::{CrossProduct, Quantity, Tensor},
-    units::{Length, Volume},
+use crate::geometry::{
+    Coordinate,
+    bvh::BoundingVolumeHierarchy,
+    mesh::Mesh,
+    predicates::{orient2d, orient3d},
 };
+use core::cmp::Ordering;
 
 const D: usize = 3;
 const N: usize = 3;
 
+type Triangle<'a> = [&'a Coordinate<D>; N];
+
 impl Mesh<D> {
-    pub fn self_intersections(&self) -> Vec<[usize; 2]> {
+    /// The faces whose vertices are collinear, so they have no area.
+    pub fn degenerate_faces(&self) -> Vec<usize> {
         let coordinates = self.coordinates();
-        let faces: Vec<[usize; N]> = self
-            .iter()
-            .flat_map(|block| block.iter())
-            .map(|element| [element[0], element[1], element[2]])
-            .collect();
+        self.faces()
+            .map(|face| face.map(|node| &coordinates[node]))
+            .enumerate()
+            .filter_map(|(index, triangle)| spanning_axis(triangle).is_none().then_some(index))
+            .collect()
+    }
+    /// The pairs of faces that meet anywhere other than at the nodes and along the edges they
+    /// share, whether they cross, overlap or only touch.
+    ///
+    /// Faces with no area are left out; see [`Self::degenerate_faces`].
+    pub fn self_intersections(&self) -> Vec<[usize; 2]> {
+        self.self_intersections_without(&self.degenerate_faces())
+    }
+    /// [`Self::self_intersections`] for a caller that already has the degenerate faces.
+    pub(in crate::geometry::mesh) fn self_intersections_without(
+        &self,
+        degenerate_faces: &[usize],
+    ) -> Vec<[usize; 2]> {
+        let coordinates = self.coordinates();
+        let faces = self.faces().collect::<Vec<_>>();
+        let mut flat = vec![false; faces.len()];
+        degenerate_faces.iter().for_each(|&face| flat[face] = true);
         let boxes = self.bounding_boxes();
         let bvh = BoundingVolumeHierarchy::from(self);
         let mut hits = Vec::new();
         for (i, face) in faces.iter().enumerate() {
             for j in bvh.overlapping(&boxes[i]) {
                 if j > i
-                    && !face.iter().any(|node| faces[j].contains(node))
-                    && triangles_intersect(*face, faces[j], coordinates)
+                    && !flat[i]
+                    && !flat[j]
+                    && meet_beyond_shared_nodes(*face, faces[j], |node| &coordinates[node])
                 {
                     hits.push([i, j]);
                 }
@@ -34,68 +56,89 @@ impl Mesh<D> {
         }
         hits
     }
+    fn faces(&self) -> impl Iterator<Item = [usize; N]> {
+        self.iter()
+            .flat_map(|block| block.iter())
+            .map(|element| [element[0], element[1], element[2]])
+    }
 }
 
-fn triangles_intersect(t1: [usize; N], t2: [usize; N], coordinates: &Coordinates<D>) -> bool {
-    let v = t1.map(|i| &coordinates[i]);
-    let u = t2.map(|i| &coordinates[i]);
-    let n1 = (v[1] - v[0]).cross(v[2] - v[0]);
-    let du = u.map(|p| &n1 * &(p - v[0]));
-    if same_side(du[0], du[1]) && same_side(du[0], du[2]) {
-        return false;
+fn meet_beyond_shared_nodes<'a>(
+    first: [usize; N],
+    second: [usize; N],
+    point: impl Fn(usize) -> &'a Coordinate<D>,
+) -> bool {
+    if first.iter().all(|node| second.contains(node)) {
+        return true;
     }
-    let n2 = (u[1] - u[0]).cross(u[2] - u[0]);
-    let dv = v.map(|p| &n2 * &(p - u[0]));
-    if same_side(dv[0], dv[1]) && same_side(dv[0], dv[2]) {
-        return false;
-    }
-    let direction = n1.cross(&n2);
-    if direction.full_contraction(&direction)
-        < ABS_TOL * n1.full_contraction(&n1) * n2.full_contraction(&n2)
+    let [a, b, c] = first.map(&point);
+    let mut sides = second
+        .iter()
+        .filter(|node| !first.contains(node))
+        .map(|&node| orient3d(a, b, c, point(node)));
+    if let Some(side @ (Ordering::Less | Ordering::Greater)) = sides.next()
+        && sides.all(|other| other == side)
     {
         return false;
     }
-    let axis = {
-        let d = [direction[0].abs(), direction[1].abs(), direction[2].abs()];
-        if d[0] >= d[1] && d[0] >= d[2] {
-            0
-        } else if d[1] >= d[2] {
-            1
-        } else {
-            2
-        }
-    };
-    let interval1 = interval([v[0][axis], v[1][axis], v[2][axis]], dv);
-    let interval2 = interval([u[0][axis], u[1][axis], u[2][axis]], du);
-    interval1[0] <= interval2[1] && interval2[0] <= interval1[1]
+    [(first, second), (second, first)]
+        .into_iter()
+        .any(|(from, onto)| {
+            let triangle = onto.map(&point);
+            (0..N).any(|i| {
+                let (a, b) = (from[i], from[(i + 1) % N]);
+                let corner = |node| onto.iter().position(|&other| other == node);
+                match (corner(a), corner(b)) {
+                    (Some(_), Some(_)) => false,
+                    (Some(at), None) => enters(triangle, at, point(b)),
+                    (None, Some(at)) => enters(triangle, at, point(a)),
+                    (None, None) => segment_meets([point(a), point(b)], triangle),
+                }
+            })
+        })
 }
 
-fn same_side(a: Quantity<Volume>, b: Quantity<Volume>) -> bool {
-    let zero = Quantity::default();
-    (a > zero && b > zero) || (a < zero && b < zero)
+fn spanning_axis([a, b, c]: Triangle) -> Option<usize> {
+    (0..D).find(|&axis| orient2d(a, b, c, axis) != Ordering::Equal)
 }
 
-fn interval(
-    projection: [Quantity<Length>; N],
-    distance: [Quantity<Volume>; N],
-) -> [Quantity<Length>; 2] {
-    let zero = Quantity::default();
-    let (pivot, a, b) = if same_side(distance[0], distance[1]) {
-        (2, 0, 1)
-    } else if same_side(distance[0], distance[2]) {
-        (1, 0, 2)
-    } else if same_side(distance[1], distance[2]) || distance[0] != zero {
-        (0, 1, 2)
-    } else if distance[1] != zero {
-        (1, 0, 2)
+fn flat_axis(triangle: Triangle) -> usize {
+    spanning_axis(triangle).expect("a triangle with area has it in some projection")
+}
+
+fn enters(triangle: Triangle, corner: usize, end: &Coordinate<D>) -> bool {
+    let [apex, a, b] = [0, 1, 2].map(|k| triangle[(corner + k) % N]);
+    if orient3d(apex, a, b, end) != Ordering::Equal {
+        return false;
+    }
+    let axis = flat_axis(triangle);
+    let turn = orient2d(apex, a, b, axis);
+    orient2d(apex, a, end, axis) != turn.reverse() && orient2d(apex, b, end, axis) != turn
+}
+
+fn segment_meets(ends: [&Coordinate<D>; 2], triangle: Triangle) -> bool {
+    let [a, b, c] = triangle;
+    let sides = ends.map(|end| orient3d(a, b, c, end));
+    if sides == [Ordering::Equal; 2] {
+        segment_meets_in_plane(ends, triangle)
+    } else if sides[0] == sides[1] {
+        false
     } else {
-        (2, 0, 1)
-    };
-    let crossing = |q| {
-        projection[pivot]
-            + (projection[q] - projection[pivot]) * distance[pivot]
-                / (distance[pivot] - distance[q])
-    };
-    let (ta, tb) = (crossing(a), crossing(b));
-    if ta <= tb { [ta, tb] } else { [tb, ta] }
+        let [start, finish] = ends;
+        let turns = [0, 1, 2].map(|i| orient3d(start, finish, triangle[i], triangle[(i + 1) % N]));
+        !(turns.contains(&Ordering::Less) && turns.contains(&Ordering::Greater))
+    }
+}
+
+fn segment_meets_in_plane(ends: [&Coordinate<D>; 2], triangle: Triangle) -> bool {
+    let axis = flat_axis(triangle);
+    let beyond_an_edge = (0..N).any(|i| {
+        let [a, b, c] = [0, 1, 2].map(|k| triangle[(i + k) % N]);
+        let outside = orient2d(a, b, c, axis).reverse();
+        ends.iter().all(|end| orient2d(a, b, end, axis) == outside)
+    });
+    let [start, finish] = ends;
+    let sides = triangle.map(|vertex| orient2d(start, finish, vertex, axis));
+    let beside = sides[0] != Ordering::Equal && sides == [sides[0]; N];
+    !(beyond_an_edge || beside)
 }

@@ -25,8 +25,10 @@ pub struct Defects {
     pub non_manifold_vertices: Vec<usize>,
     /// Directed edges traversed twice, where neighbouring faces disagree on orientation.
     pub inconsistent_edges: Vec<[usize; 2]>,
-    /// Pairs of faces that cross without sharing a vertex.
+    /// Pairs of faces that cross, overlap or touch anywhere other than shared nodes and edges.
     pub self_intersections: Vec<[usize; 2]>,
+    /// Faces whose vertices are collinear.
+    pub degenerate_faces: Vec<usize>,
     /// The lowest face of every shell oriented against its nesting, so inward where it should be
     /// outward or the reverse for a cavity.
     pub inward_shells: Vec<usize>,
@@ -39,6 +41,7 @@ impl Defects {
             && self.non_manifold_vertices.is_empty()
             && self.inconsistent_edges.is_empty()
             && self.self_intersections.is_empty()
+            && self.degenerate_faces.is_empty()
             && self.inward_shells.is_empty()
     }
 }
@@ -48,12 +51,14 @@ impl Tessellation {
     /// and outward oriented, which inside/outside queries by ray parity rely on.
     pub fn defects(&self) -> Defects {
         let mesh = self.mesh();
+        let degenerate_faces = mesh.degenerate_faces();
         Defects {
             boundary_edges: mesh.boundary_edges(),
             non_manifold_edges: mesh.non_manifold_edges(),
             non_manifold_vertices: mesh.non_manifold_vertices(),
             inconsistent_edges: mesh.inconsistent_edges(),
-            self_intersections: mesh.self_intersections(),
+            self_intersections: mesh.self_intersections_without(&degenerate_faces),
+            degenerate_faces,
             inward_shells: self.inward_shells(),
         }
     }
