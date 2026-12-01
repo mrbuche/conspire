@@ -1923,6 +1923,22 @@ mod eliminated {
         pattern
     }
     #[test]
+    fn the_pattern_is_in_the_order_of_rows_then_columns() {
+        for dimension in [1, 2, 3] {
+            for constraint in [
+                vec![],
+                vec![EqualityConstraint::Fixed(vec![0, dimension])],
+                vec![EqualityConstraint::Prescribed(vec![(
+                    1,
+                    Prescription::Absolute(1.0),
+                )])],
+            ] {
+                let solver = solver_from_neighbors(&chain(), &constraint, dimension, false);
+                assert!(solver.pattern().is_sorted(), "{dimension}");
+            }
+        }
+    }
+    #[test]
     fn what_is_prescribed_is_left_out_of_the_pattern() {
         assert_eq!(
             pattern(vec![EqualityConstraint::Prescribed(vec![(

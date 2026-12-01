@@ -64,8 +64,8 @@ pub(crate) fn solver_from_neighbors(
         .iter()
         .enumerate()
         .flat_map(|(a, nodes)| {
-            nodes.iter().flat_map(move |&b| {
-                (0..dimension).flat_map(move |i| {
+            (0..dimension).flat_map(move |i| {
+                nodes.iter().flat_map(move |&b| {
                     (0..dimension).map(move |j| (dimension * a + i, dimension * b + j))
                 })
             })
