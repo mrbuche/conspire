@@ -15,7 +15,10 @@ mod time_scale;
 pub mod volume;
 
 use crate::{
-    domain::block::{element::Items, trimmed_type_name},
+    domain::{
+        block::{element::Items, trimmed_type_name},
+        parallel::{collect_items, setup_workers},
+    },
     fem::{
         NodalReferenceCoordinates,
         element::{
@@ -112,7 +115,7 @@ impl<C, F, const G: usize, const N: usize, const P: usize>
         &NodalReferenceCoordinates<3>,
     )> for Block<C, F, G, 3, N, P>
 where
-    F: FiniteElement<G, 3, N, P> + From<ElementNodalReferenceCoordinates<N>>,
+    F: FiniteElement<G, 3, N, P> + From<ElementNodalReferenceCoordinates<N>> + Send,
 {
     fn from(
         (constitutive_model, connectivity, coordinates): (
@@ -121,10 +124,10 @@ where
             &NodalReferenceCoordinates<3>,
         ),
     ) -> Self {
-        let elements = connectivity
-            .iter()
-            .map(|nodes| Self::element_coordinates(coordinates, nodes).into())
-            .collect();
+        let nodes = connectivity.iter().as_slice();
+        let elements = collect_items(&setup_workers(nodes.len()), nodes.len(), |element| {
+            Self::element_coordinates(coordinates, &nodes[element]).into()
+        });
         Self {
             constitutive_model,
             connectivity,
@@ -138,7 +141,7 @@ where
 impl<C, F, const G: usize, const N: usize, const P: usize>
     From<(C, Vec<[usize; N]>, &NodalReferenceCoordinates<3>)> for Block<C, F, G, 3, N, P>
 where
-    F: FiniteElement<G, 3, N, P> + From<ElementNodalReferenceCoordinates<N>>,
+    F: FiniteElement<G, 3, N, P> + From<ElementNodalReferenceCoordinates<N>> + Send,
 {
     fn from(
         (constitutive_model, connectivity, coordinates): (
@@ -163,7 +166,7 @@ impl<C, F, const G: usize, const N: usize, const P: usize>
         &NodalReferenceCoordinates<2>,
     )> for Block<C, F, G, 2, N, P>
 where
-    F: FiniteElement<G, 2, N, P> + From<PlanarElementNodalReferenceCoordinates<N>>,
+    F: FiniteElement<G, 2, N, P> + From<PlanarElementNodalReferenceCoordinates<N>> + Send,
 {
     fn from(
         (constitutive_model, connectivity, coordinates): (
@@ -172,10 +175,10 @@ where
             &NodalReferenceCoordinates<2>,
         ),
     ) -> Self {
-        let elements = connectivity
-            .iter()
-            .map(|nodes| Self::element_coordinates(coordinates, nodes).into())
-            .collect();
+        let nodes = connectivity.iter().as_slice();
+        let elements = collect_items(&setup_workers(nodes.len()), nodes.len(), |element| {
+            Self::element_coordinates(coordinates, &nodes[element]).into()
+        });
         Self {
             constitutive_model,
             connectivity,
@@ -189,7 +192,7 @@ where
 impl<C, F, const G: usize, const N: usize, const P: usize>
     From<(C, Vec<[usize; N]>, &NodalReferenceCoordinates<2>)> for Block<C, F, G, 2, N, P>
 where
-    F: FiniteElement<G, 2, N, P> + From<PlanarElementNodalReferenceCoordinates<N>>,
+    F: FiniteElement<G, 2, N, P> + From<PlanarElementNodalReferenceCoordinates<N>> + Send,
 {
     fn from(
         (constitutive_model, connectivity, coordinates): (

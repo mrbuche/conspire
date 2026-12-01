@@ -1,8 +1,8 @@
 //! Threads that stay alive between the jobs they are given.
 //!
-//! This is the only place in `parallel` that is `unsafe`. A job borrows the data of its caller, so
-//! its lifetime is erased to hand it to threads that outlive the call. That is sound because
-//! [`Pool::run`] does not return, not even by unwinding, until every thread is done with the job.
+//! A job borrows the data of its caller, so its lifetime is erased, which is `unsafe`, to hand it
+//! to threads that outlive the call. That is sound because [`Pool::run`] does not return, not even
+//! by unwinding, until every thread is done with the job.
 
 #[cfg(test)]
 mod test;

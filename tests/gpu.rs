@@ -114,6 +114,52 @@ fn a_block_is_described_by_its_model_its_shape_and_the_layout_of_its_elements() 
 }
 
 #[test]
+fn a_block_large_enough_to_be_set_up_on_threads_is_described_as_its_parts_are() {
+    const MANY: usize = 1200;
+    const PART: usize = 1000;
+    let coordinates = lattice(COLUMNS, MANY)
+        .into_iter()
+        .map(|[x, y, z]| [x, y, z * (1.0 + 0.1 * z / MANY as f64)])
+        .collect::<Vec<_>>();
+    let reference = NodalReferenceCoordinates::from(coordinates.clone());
+    let connectivity = slab(COLUMNS, 0..MANY);
+    let items = connectivity.len();
+    let described = |connectivity: &[[usize; 8]]| {
+        let model: Model<StabilizedGrid, 3> = (
+            (rubber(), density(), connectivity.to_vec(), &reference).into(),
+            reference.clone(),
+        )
+            .into();
+        let mut blocks = Vec::new();
+        model.device_blocks(&mut blocks);
+        blocks.remove(0)
+    };
+    let whole = described(&connectivity);
+    for (part, nodes) in connectivity.chunks(PART).enumerate() {
+        let block = described(nodes);
+        for item in 0..nodes.len() {
+            let of_whole = part * PART + item;
+            for k in 0..block.values_per_item {
+                assert_eq!(
+                    whole.values[k * items + of_whole].to_bits(),
+                    block.values[k * nodes.len() + item].to_bits()
+                );
+            }
+            for a in 0..8 {
+                assert_eq!(
+                    whole.masses[a * items + of_whole].to_bits(),
+                    block.masses[a * nodes.len() + item].to_bits()
+                );
+            }
+            assert_eq!(
+                whole.added_squared_frequencies[of_whole].to_bits(),
+                block.added_squared_frequencies[item].to_bits()
+            );
+        }
+    }
+}
+
+#[test]
 fn a_block_of_stabilized_elements_is_described_by_the_values_of_each_element() {
     let coordinates = lattice(COLUMNS, LAYERS);
     let reference = NodalReferenceCoordinates::from(coordinates.clone());

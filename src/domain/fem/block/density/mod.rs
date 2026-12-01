@@ -77,7 +77,7 @@ impl<C, F, D, const G: usize, const N: usize>
         &NodalReferenceCoordinates<3>,
     )> for Block<C, F, G, 3, N, N, <D as DensityField>::Resolved<ElementDensities<G>>>
 where
-    F: FiniteElement<G, 3, N, N> + From<ElementNodalReferenceCoordinates<N>>,
+    F: FiniteElement<G, 3, N, N> + From<ElementNodalReferenceCoordinates<N>> + Send,
     D: DensityField,
 {
     fn from(
@@ -117,7 +117,7 @@ impl<C, F, D, const G: usize, const N: usize>
     From<(C, D, Vec<[usize; N]>, &NodalReferenceCoordinates<3>)>
     for Block<C, F, G, 3, N, N, <D as DensityField>::Resolved<ElementDensities<G>>>
 where
-    F: FiniteElement<G, 3, N, N> + From<ElementNodalReferenceCoordinates<N>>,
+    F: FiniteElement<G, 3, N, N> + From<ElementNodalReferenceCoordinates<N>> + Send,
     D: DensityField,
 {
     fn from(

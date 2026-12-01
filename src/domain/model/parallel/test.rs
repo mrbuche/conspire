@@ -1,4 +1,6 @@
-use super::{ItemIndex, Workers, reduce_items};
+use super::{
+    ItemIndex, SETUP_CHUNK, SETUP_THREADED, Workers, collect_items, reduce_items, setup_workers,
+};
 use crate::domain::block::element::Items;
 
 #[derive(Debug)]
@@ -182,5 +184,30 @@ mod reduce {
         let workers = Workers::new(4).unwrap();
         assert_eq!(collected(None, 2000), Err(299));
         assert_eq!(collected(Some(&workers), 2000), Err(299));
+    }
+}
+
+mod collect {
+    use super::*;
+    #[test]
+    fn gives_the_values_in_the_order_of_the_items_on_any_number_of_threads() {
+        let items = 3 * SETUP_CHUNK + 7;
+        let serial = (0..items).map(|item| vec![item; 2]).collect::<Vec<_>>();
+        for threads in [1, 2, 5] {
+            let workers = Workers::new(threads).unwrap();
+            assert_eq!(collect_items(&workers, items, |item| vec![item; 2]), serial);
+        }
+    }
+    #[test]
+    fn is_empty_without_items() {
+        assert!(collect_items(&setup_workers(0), 0, |item| item).is_empty());
+    }
+    #[test]
+    fn serves_enough_items_to_be_worth_starting_threads() {
+        let items = SETUP_THREADED + 1;
+        assert_eq!(
+            collect_items(&setup_workers(items), items, |item| item),
+            (0..items).collect::<Vec<_>>()
+        );
     }
 }

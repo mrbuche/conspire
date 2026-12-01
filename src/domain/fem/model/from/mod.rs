@@ -37,7 +37,7 @@ where
 impl<C, F, const G: usize, const N: usize, const P: usize> FromConnectivities<3, C>
     for Block<C, F, G, 3, N, P>
 where
-    F: FiniteElement<G, 3, N, P> + From<ElementNodalReferenceCoordinates<N>>,
+    F: FiniteElement<G, 3, N, P> + From<ElementNodalReferenceCoordinates<N>> + Send,
     PrimitiveConnectivity<3, N>: TryFrom<Connectivity, Error = &'static str>,
 {
     fn from_connectivities(
@@ -58,7 +58,7 @@ where
 impl<C, F, const G: usize, const N: usize, const P: usize> FromConnectivities<2, C>
     for Block<C, F, G, 2, N, P>
 where
-    F: FiniteElement<G, 2, N, P> + From<PlanarElementNodalReferenceCoordinates<N>>,
+    F: FiniteElement<G, 2, N, P> + From<PlanarElementNodalReferenceCoordinates<N>> + Send,
     PrimitiveConnectivity<2, N>: TryFrom<Connectivity, Error = &'static str>,
 {
     fn from_connectivities(
@@ -93,8 +93,8 @@ impl<
         3,
     >
 where
-    F1: FiniteElement<G1, 3, N1, P1> + From<ElementNodalReferenceCoordinates<N1>>,
-    F2: FiniteElement<G2, 3, N2, P2> + From<ElementNodalReferenceCoordinates<N2>>,
+    F1: FiniteElement<G1, 3, N1, P1> + From<ElementNodalReferenceCoordinates<N1>> + Send,
+    F2: FiniteElement<G2, 3, N2, P2> + From<ElementNodalReferenceCoordinates<N2>> + Send,
     PrimitiveConnectivity<3, N1>: TryFrom<Connectivity, Error = &'static str>,
     PrimitiveConnectivity<3, N2>: TryFrom<Connectivity, Error = &'static str>,
 {

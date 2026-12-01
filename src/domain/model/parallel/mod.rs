@@ -7,10 +7,14 @@ mod test;
 use crate::domain::block::element::Items;
 use core::{convert::Infallible, ops::Range};
 use pool::Pool;
-use std::sync::Mutex;
+use std::{sync::Mutex, thread::available_parallelism};
 
 const GATHER_CHUNK: usize = 512;
 const REDUCE_CHUNK: usize = 64;
+/// The items that a thread takes at a time in the setup of a model.
+pub(crate) const SETUP_CHUNK: usize = 1024;
+/// The fewest items whose setup is worth starting threads for.
+const SETUP_THREADED: usize = 8 * SETUP_CHUNK;
 
 /// The threads that the passes of a run of explicit dynamics are computed on.
 ///
@@ -80,6 +84,47 @@ impl Workers {
             None => Ok(()),
         }
     }
+}
+
+/// The workers that the setup of a block of `items` items is done on: as many threads as are
+/// available if there are enough items to be worth starting them, and otherwise, or if they
+/// cannot be started, the calling thread alone.
+#[cfg_attr(not(feature = "fem"), allow(dead_code))]
+pub(crate) fn setup_workers(items: usize) -> Workers {
+    let threads = if items < SETUP_THREADED {
+        1
+    } else {
+        available_parallelism().map_or(1, usize::from)
+    };
+    Workers::new(threads)
+        .or_else(|_| Workers::new(1))
+        .expect("the calling thread")
+}
+
+/// What `value` gives for each of `items` items, in their order, computed on the workers.
+#[cfg_attr(not(feature = "fem"), allow(dead_code))]
+pub(crate) fn collect_items<T>(
+    workers: &Workers,
+    items: usize,
+    value: impl Fn(usize) -> T + Sync,
+) -> Vec<T>
+where
+    T: Send,
+{
+    let mut collected = Vec::with_capacity(items);
+    workers.for_each_chunk(
+        &mut collected.spare_capacity_mut()[..items],
+        SETUP_CHUNK,
+        |first, slots| {
+            slots.iter_mut().enumerate().for_each(|(offset, slot)| {
+                slot.write(value(first + offset));
+            })
+        },
+    );
+    // SAFETY: the chunks cover the first `items` slots and each of them was written, as a
+    // panic of any thread is passed on by `for_each_chunk` before this is reached.
+    unsafe { collected.set_len(items) };
+    collected
 }
 
 /// Combines what `value` gives for each of `items` items, on the workers if there are any, and
