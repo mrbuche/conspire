@@ -340,3 +340,125 @@ where
             .map_err(|error| error.in_block(self.0.number_of_blocks()))
     }
 }
+
+/// The storage that a run reuses for the stiffnesses of the items of one block.
+#[cfg_attr(not(feature = "fem"), allow(dead_code))]
+pub struct StiffnessScratch<S> {
+    stiffnesses: Vec<Option<S>>,
+    index: ItemIndex,
+}
+
+/// Nodal stiffnesses that can be computed in parallel, with the storage of one run kept outside of
+/// the model, so that the serial [`ElasticElements`] are untouched.
+#[cfg_attr(not(feature = "fem"), allow(dead_code))]
+pub trait ParallelElasticStiffnesses<const D: usize>
+where
+    Self: ElasticElements<D>,
+{
+    /// The storage that a run reuses from one call to the next.
+    type StiffnessScratch;
+    /// Creates the storage for a run.
+    fn stiffness_scratch(&self) -> Self::StiffnessScratch;
+    /// Adds the nodal stiffnesses to `nodal_stiffnesses`, in the same floating-point order as
+    /// [`nodal_stiffnesses_into`](ElasticElements::nodal_stiffnesses_into).
+    fn nodal_stiffnesses_parallel_into(
+        &self,
+        scratch: &mut Self::StiffnessScratch,
+        workers: &Workers,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_stiffnesses: &mut NodalStiffnessesSolid<D>,
+    ) -> Result<(), ElementModelError>;
+}
+
+impl<T, const D: usize> ParallelElasticStiffnesses<D> for T
+where
+    T: ElasticItems<D> + Sync,
+    T::Stiffnesses: Send + Sync,
+{
+    type StiffnessScratch = StiffnessScratch<T::Stiffnesses>;
+    fn stiffness_scratch(&self) -> Self::StiffnessScratch {
+        StiffnessScratch {
+            stiffnesses: (0..self.number_of_items()).map(|_| None).collect(),
+            index: ItemIndex::new(self),
+        }
+    }
+    fn nodal_stiffnesses_parallel_into(
+        &self,
+        scratch: &mut Self::StiffnessScratch,
+        workers: &Workers,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_stiffnesses: &mut NodalStiffnessesSolid<D>,
+    ) -> Result<(), ElementModelError> {
+        let StiffnessScratch { stiffnesses, index } = scratch;
+        workers.try_for_each_chunk(stiffnesses, ITEMS_PER_CHUNK, |first, slots| {
+            slots.iter_mut().enumerate().try_for_each(|(offset, slot)| {
+                *slot = Some(self.stiffnesses_of(first + offset, nodal_coordinates)?);
+                Ok::<(), ElementModelError>(())
+            })
+        })?;
+        let stiffnesses = &*stiffnesses;
+        index.gather(
+            workers,
+            nodal_stiffnesses.as_mut_slice(),
+            |row, item, local_a| {
+                let item_stiffnesses = stiffnesses[item].as_ref().expect("the stiffnesses");
+                self.nodes_of(item)
+                    .iter()
+                    .enumerate()
+                    .for_each(|(local_b, &node_b)| {
+                        row[node_b] += &item_stiffnesses[local_a][local_b]
+                    })
+            },
+        );
+        Ok(())
+    }
+}
+
+impl<B, const D: usize> ParallelElasticStiffnesses<D> for Model<B, D>
+where
+    B: ParallelElasticStiffnesses<D>,
+{
+    type StiffnessScratch = B::StiffnessScratch;
+    fn stiffness_scratch(&self) -> Self::StiffnessScratch {
+        self.blocks.stiffness_scratch()
+    }
+    fn nodal_stiffnesses_parallel_into(
+        &self,
+        scratch: &mut Self::StiffnessScratch,
+        workers: &Workers,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_stiffnesses: &mut NodalStiffnessesSolid<D>,
+    ) -> Result<(), ElementModelError> {
+        self.blocks.nodal_stiffnesses_parallel_into(
+            scratch,
+            workers,
+            nodal_coordinates,
+            nodal_stiffnesses,
+        )
+    }
+}
+
+impl<B1, B2, const D: usize> ParallelElasticStiffnesses<D> for Blocks<B1, B2>
+where
+    B1: ParallelElasticStiffnesses<D>,
+    B2: ParallelElasticStiffnesses<D>,
+{
+    type StiffnessScratch = (B1::StiffnessScratch, B2::StiffnessScratch);
+    fn stiffness_scratch(&self) -> Self::StiffnessScratch {
+        (self.0.stiffness_scratch(), self.1.stiffness_scratch())
+    }
+    fn nodal_stiffnesses_parallel_into(
+        &self,
+        (first, second): &mut Self::StiffnessScratch,
+        workers: &Workers,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_stiffnesses: &mut NodalStiffnessesSolid<D>,
+    ) -> Result<(), ElementModelError> {
+        self.0
+            .nodal_stiffnesses_parallel_into(first, workers, nodal_coordinates, nodal_stiffnesses)
+            .map_err(|error| error.in_block(0))?;
+        self.1
+            .nodal_stiffnesses_parallel_into(second, workers, nodal_coordinates, nodal_stiffnesses)
+            .map_err(|error| error.in_block(self.0.number_of_blocks()))
+    }
+}
