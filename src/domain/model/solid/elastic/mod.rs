@@ -8,12 +8,13 @@ use crate::{
         solid::{NodalForcesSolid, NodalStiffnessesSolid},
     },
     math::{
-        Current, Tensor, TensorRank1, TensorRank2,
+        Current, Execution, Tensor, TensorRank1, TensorRank2,
         optimize::{Direct, NewtonRaphson, OptimizationError, RootFinding},
     },
     units::{Force, ForcePerLength},
 };
 use core::ops::Index;
+use std::sync::PoisonError;
 
 const ITEMS_PER_CHUNK: usize = 64;
 
@@ -224,13 +225,34 @@ where
 impl<B, const D: usize> ProvidesTangent<NodalCoordinates<D>, NodalStiffnessesSolid<D>>
     for Model<B, D>
 where
-    B: ElasticElements<D>,
+    B: ElasticElements<D> + ParallelElasticStiffnesses<D>,
+    B::StiffnessScratch: Send + 'static,
 {
     fn provide_tangent(
         &self,
         nodal_coordinates: &NodalCoordinates<D>,
     ) -> Result<NodalStiffnessesSolid<D>, ElementModelError> {
-        self.nodal_stiffnesses(nodal_coordinates)
+        let Execution::Threads(_) = self.execution else {
+            return self.nodal_stiffnesses(nodal_coordinates);
+        };
+        let mut assembly = self.assembly.lock().unwrap_or_else(PoisonError::into_inner);
+        if assembly.is_none() {
+            let workers = Workers::new(self.execution.threads())
+                .map_err(|error| ElementModelError::new("the threads of the assembly", error))?;
+            *assembly = Some(Box::new((workers, self.stiffness_scratch())));
+        }
+        let (workers, scratch) = assembly
+            .as_mut()
+            .and_then(|state| state.downcast_mut::<(Workers, B::StiffnessScratch)>())
+            .expect("the storage of the assembly");
+        let mut nodal_stiffnesses = NodalStiffnessesSolid::zero(nodal_coordinates.len());
+        self.nodal_stiffnesses_parallel_into(
+            scratch,
+            workers,
+            nodal_coordinates,
+            &mut nodal_stiffnesses,
+        )?;
+        Ok(nodal_stiffnesses)
     }
 }
 

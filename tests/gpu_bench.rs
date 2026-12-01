@@ -40,7 +40,9 @@ use conspire::{
         element::linear::{Hexahedron, LinearElement},
         solid::{
             NodalForcesSolid, NodalStiffnessesSolid,
-            elastic::{ElasticElements, ParallelElasticElements, Workers},
+            elastic::{
+                ElasticElements, ParallelElasticElements, ParallelElasticStiffnesses, Workers,
+            },
         },
     },
     gpu::{Device, DeviceBlocks, DeviceSparseSolver, GpuError, Timings},
@@ -517,6 +519,7 @@ impl LoadStiffness<NodalCoordinates<3>, NodalStiffnessesSolid<3>> for Counting {
 struct Parts {
     forces: f64,
     tangent: f64,
+    tangent_threaded: f64,
     host_build: f64,
     host_solve: f64,
     device_build: f64,
@@ -533,6 +536,16 @@ fn parts_of_an_iteration(device: &Device, cells: usize) -> Result<Parts, Asserti
     })?;
     let tangent = time_of(3, || {
         black_box(model.nodal_stiffnesses(&current).map_err(describe)?);
+        Ok::<(), AssertionError>(())
+    })?;
+    let workers = Workers::new(threads()).map_err(describe)?;
+    let mut scratch = model.stiffness_scratch();
+    let tangent_threaded = time_of(3, || {
+        let mut stiffnesses = NodalStiffnessesSolid::zero(current.len());
+        model
+            .nodal_stiffnesses_parallel_into(&mut scratch, &workers, &current, &mut stiffnesses)
+            .map_err(describe)?;
+        black_box(stiffnesses);
         Ok::<(), AssertionError>(())
     })?;
     let stiffnesses = model.nodal_stiffnesses(&current).map_err(describe)?;
@@ -562,6 +575,7 @@ fn parts_of_an_iteration(device: &Device, cells: usize) -> Result<Parts, Asserti
     Ok(Parts {
         forces,
         tangent,
+        tangent_threaded,
         host_build,
         host_solve,
         device_build,
@@ -617,20 +631,23 @@ fn newton_on_both(device: &Device, cells: usize) -> Result<(), AssertionError> {
     );
     let parts = parts_of_an_iteration(device, cells)?;
     println!(
-        "  alone, as the model asks for it (an asymmetric matrix): forces {:.1} ms, tangent {:.1} ms; on the host a solver is built in {:.0} ms and a linear solve is {:.1} ms; on the device a solver is built in {:.0} ms, a linear solve is {:.1} ms and the analysis, once, {:.0} ms",
+        "  alone, as the model asks for it (an asymmetric matrix): forces {:.1} ms, tangent {:.1} ms and on {} threads {:.1} ms; on the host a solver is built in {:.0} ms and a linear solve is {:.1} ms; on the device a solver is built in {:.0} ms, a linear solve is {:.1} ms and the analysis, once, {:.0} ms",
         parts.forces,
         parts.tangent,
+        threads(),
+        parts.tangent_threaded,
         parts.host_build,
         parts.host_solve,
         parts.device_build,
         parts.device_solve,
         parts.device_analysis,
     );
-    for (label, total, (residuals, tangents), build, solve, analysis) in [
+    for (label, total, (residuals, tangents), tangent, build, solve, analysis) in [
         (
             "host",
             host_time,
             host_counts,
+            parts.tangent,
             parts.host_build,
             parts.host_solve,
             0.0,
@@ -639,13 +656,14 @@ fn newton_on_both(device: &Device, cells: usize) -> Result<(), AssertionError> {
             "device",
             device_time,
             device_counts,
+            parts.tangent_threaded,
             parts.host_build + parts.device_build,
             parts.device_solve,
             parts.device_analysis,
         ),
     ] {
         let forces = residuals as f64 * parts.forces * 1e-3;
-        let stiffnesses = tangents as f64 * parts.tangent * 1e-3;
+        let stiffnesses = tangents as f64 * tangent * 1e-3;
         let solves = tangents as f64 * solve * 1e-3;
         let (build, analysis) = (build * 1e-3, analysis * 1e-3);
         let other = total - forces - stiffnesses - solves - build - analysis;

@@ -2,7 +2,7 @@
 mod test;
 
 use crate::{
-    domain::from::FromConnectivities,
+    domain::{Assembly, from::FromConnectivities},
     fem::{
         ElasticViscoplasticAndElastic, Model, NodalReferenceCoordinates,
         block::Block,
@@ -16,6 +16,7 @@ use crate::{
         Coordinates,
         mesh::{Connectivities, Connectivity, Mesh, NodeSets, PrimitiveConnectivity, SideSets},
     },
+    math::Execution,
 };
 
 fn block<C, F, const D: usize, const G: usize, const N: usize, const P: usize>(
@@ -132,6 +133,8 @@ where
             coordinates,
             node_sets,
             side_sets,
+            execution: Execution::Serial,
+            assembly: Assembly::default(),
             #[cfg(feature = "gpu")]
             device: None,
         })

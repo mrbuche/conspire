@@ -9,16 +9,20 @@
 use conspire::{
     constitutive::solid::hyperelastic::{NeoHookean, SaintVenantKirchhoff},
     fem::{
-        Blocks, Model, NodalCoordinates, NodalReferenceCoordinates,
+        Blocks, Model, NodalCoordinates, NodalReferenceCoordinates, Root,
         block::Block,
+        boundary::{BoundaryConditions, ConstrainAt, Displacement, Loads, Solid},
         element::linear::Hexahedron,
         solid::{
             NodalStiffnessesSolid,
             elastic::{ElasticElements, ParallelElasticStiffnesses, Workers},
         },
     },
-    math::{Quantity, Tensor},
-    units::{Density, Stress},
+    math::{
+        Execution, Quantity, Tensor,
+        optimize::{NewtonRaphson, Tolerances},
+    },
+    units::{Density, Length, Stress},
 };
 use std::{env::var, hint::black_box, time::Instant};
 
@@ -191,6 +195,47 @@ fn the_storage_of_a_run_serves_the_calls_after_the_first() {
     }
 }
 
+fn pulled(model: Model<Rubber, 3>, cells: usize) -> NodalCoordinates<3> {
+    let face = (cells + 1) * (cells + 1);
+    let nodes = face * (cells + 1);
+    let bottom = 0..face;
+    let conditions = BoundaryConditions::<Solid<3>>::new()
+        .fix_nodes(Displacement::<0>, bottom.clone())
+        .fix_nodes(Displacement::<1>, bottom.clone())
+        .fix_nodes(Displacement::<2>, bottom)
+        .prescribe_nodes(Displacement::<2>, nodes - face..nodes, Length::meters(0.01));
+    let solver = NewtonRaphson {
+        abs_tol: Tolerances {
+            constraint: 1e-9,
+            residual: 1e-3,
+        },
+        ..NewtonRaphson::default()
+    };
+    model
+        .root(&conditions, &Loads::<Solid<3>, ()>::new(), solver)
+        .unwrap()
+}
+
+fn coordinate_bits(coordinates: &NodalCoordinates<3>) -> Vec<u64> {
+    coordinates
+        .iter()
+        .flat_map(|node| node.iter().map(|component| component.value().to_bits()))
+        .collect()
+}
+
+#[test]
+fn a_newton_solve_with_threads_has_the_coordinates_of_one_thread_to_the_bit() {
+    let cells = 4;
+    let serial = coordinate_bits(&pulled(one_block(cells).0, cells));
+    for execution in [Execution::Threads(1), Execution::Threads(3)] {
+        let model = one_block(cells).0.with_execution(execution);
+        assert!(
+            coordinate_bits(&pulled(model, cells)) == serial,
+            "{execution:?}"
+        );
+    }
+}
+
 fn variable(name: &str, default: &str) -> String {
     var(name).unwrap_or_else(|_| default.to_string())
 }
@@ -245,6 +290,19 @@ fn tangent_assembly() {
             "{:>8} hexahedra: serial {serial:9.2} ms, {threads} threads {parallel:9.2} ms, {:.1}x",
             cells.pow(3),
             serial / parallel
+        );
+        let start = Instant::now();
+        black_box(pulled(one_block(cells).0, cells));
+        let serial = start.elapsed().as_secs_f64();
+        let model = one_block(cells)
+            .0
+            .with_execution(Execution::Threads(threads));
+        let start = Instant::now();
+        black_box(pulled(model, cells));
+        let parallel = start.elapsed().as_secs_f64();
+        println!(
+            "{:>8} hexahedra: a Newton solve on the host {serial:7.2} s, with {threads} threads {parallel:7.2} s",
+            cells.pow(3),
         );
     }
 }

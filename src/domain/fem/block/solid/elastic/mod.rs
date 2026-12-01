@@ -15,7 +15,10 @@ use crate::{
                 elastic::ElasticFiniteElement,
             },
         },
-        solid::{NodalForcesSolid, NodalStiffnessesSolid, elastic::ElasticElements},
+        solid::{
+            NodalForcesSolid, NodalStiffnessesSolid,
+            elastic::{ElasticElements, ParallelElasticStiffnesses, Workers},
+        },
     },
 };
 use core::any::type_name;
@@ -118,5 +121,24 @@ where
                 Ok::<(), FiniteElementError>(())
             })
             .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
+    }
+}
+
+impl<C, F, const G: usize, const N: usize, const P: usize, R> ParallelElasticStiffnesses<2>
+    for Block<C, F, G, 2, N, P, R>
+where
+    C: Elastic,
+    F: PlanarElasticFiniteElement<C, G, N, P>,
+{
+    type StiffnessScratch = ();
+    fn stiffness_scratch(&self) {}
+    fn nodal_stiffnesses_parallel_into(
+        &self,
+        _scratch: &mut (),
+        _workers: &Workers,
+        nodal_coordinates: &NodalCoordinates<2>,
+        nodal_stiffnesses: &mut NodalStiffnessesSolid<2>,
+    ) -> Result<(), ElementModelError> {
+        self.nodal_stiffnesses_into(nodal_coordinates, nodal_stiffnesses)
     }
 }

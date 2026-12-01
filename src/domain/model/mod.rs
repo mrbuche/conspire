@@ -30,6 +30,8 @@ pub(crate) mod volume;
 #[cfg(all(feature = "gpu", feature = "fem"))]
 pub use device::{DeviceError, Resident};
 
+#[cfg(feature = "gpu")]
+use crate::gpu::Device;
 use crate::{
     domain::{
         ElementModelError,
@@ -41,15 +43,14 @@ use crate::{
         mesh::{NodeSets, SideSets},
     },
     math::{
-        Current, Reference, Tensor, TensorRank1Vec, TensorRank1Vec2D,
+        Current, Execution, Reference, Tensor, TensorRank1Vec, TensorRank1Vec2D,
         optimize::{EqualityConstraint, Optimization, OptimizationError, RootFinding},
         sparse::SparseSolver,
     },
     units::{Acceleration, Length, Velocity},
 };
-#[cfg(feature = "gpu")]
-use crate::{gpu::Device, math::Execution};
-use core::fmt::Debug;
+use core::{any::Any, fmt::Debug};
+use std::sync::Mutex;
 
 pub(crate) fn nodal_coordinates<const D: usize>(
     coordinates: Coordinates<D>,
@@ -88,9 +89,13 @@ pub struct Model<B, const D: usize> {
     pub(crate) coordinates: NodalReferenceCoordinates<D>,
     pub(crate) node_sets: NodeSets,
     pub(crate) side_sets: SideSets,
+    pub(crate) execution: Execution,
+    pub(crate) assembly: Assembly,
     #[cfg(feature = "gpu")]
-    pub(crate) device: Option<(Device, Execution)>,
+    pub(crate) device: Option<Device>,
 }
+
+pub(crate) type Assembly = Mutex<Option<Box<dyn Any + Send>>>;
 
 impl<B, const D: usize> Model<B, D> {
     /// The sets of nodes the model took from its mesh.
@@ -164,20 +169,36 @@ impl<B, const D: usize> Model<B, D> {
     }
 }
 
+impl<B, const D: usize> Model<B, D> {
+    /// The same model, with the work of its Newton solves done as the execution says: the nodal
+    /// stiffnesses of an elastic root are assembled on that many threads, with the same values to
+    /// the bit as on one.
+    pub fn with_execution(mut self, execution: Execution) -> Self {
+        self.execution = execution;
+        self.assembly = Assembly::default();
+        self
+    }
+    /// The execution of the work of the Newton solves.
+    pub fn execution(&self) -> Execution {
+        self.execution
+    }
+}
+
 #[cfg(feature = "gpu")]
 impl<B, const D: usize> Model<B, D> {
     /// The same model, solving its linear systems on a device, by cuDSS, where it has a sparse
-    /// direct solver, with the values of each matrix computed on the host as the execution says.
+    /// direct solver, and with the execution of [`with_execution`](Self::with_execution), which
+    /// also computes the values of each matrix on the host.
     ///
     /// The device is first asked at the first solve, so that a device or a library that is not
     /// there is the error of that solve.
     pub fn with_device(mut self, device: &Device, execution: Execution) -> Self {
-        self.device = Some((device.clone(), execution));
-        self
+        self.device = Some(device.clone());
+        self.with_execution(execution)
     }
     /// The device the linear systems are solved on, if there is one.
     pub fn device(&self) -> Option<&Device> {
-        self.device.as_ref().map(|(device, _)| device)
+        self.device.as_ref()
     }
 }
 
@@ -211,8 +232,8 @@ where
             symmetric,
         );
         #[cfg(feature = "gpu")]
-        if let Some((device, execution)) = &self.device {
-            return solver.on_device(device, *execution);
+        if let Some(device) = &self.device {
+            return solver.on_device(device, self.execution);
         }
         solver
     }
@@ -268,6 +289,8 @@ impl<B, const D: usize> From<(B, NodalReferenceCoordinates<D>)> for Model<B, D> 
             coordinates,
             node_sets: NodeSets::new(),
             side_sets: SideSets::new(),
+            execution: Execution::Serial,
+            assembly: Assembly::default(),
             #[cfg(feature = "gpu")]
             device: None,
         }

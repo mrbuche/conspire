@@ -2,11 +2,12 @@
 mod test;
 
 use crate::{
-    domain::{Blocks, Model, NodalReferenceCoordinates, nodal_coordinates},
+    domain::{Assembly, Blocks, Model, NodalReferenceCoordinates, nodal_coordinates},
     geometry::{
         Coordinates,
         mesh::{Connectivities, Connectivity, Mesh, NodeSets, SideSets},
     },
+    math::Execution,
 };
 
 pub(crate) trait FromConnectivities<const D: usize, M>: Sized {
@@ -58,6 +59,8 @@ where
             coordinates,
             node_sets,
             side_sets,
+            execution: Execution::Serial,
+            assembly: Assembly::default(),
             #[cfg(feature = "gpu")]
             device: None,
         })
