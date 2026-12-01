@@ -517,7 +517,9 @@ impl LoadStiffness<NodalCoordinates<3>, NodalStiffnessesSolid<3>> for Counting {
 struct Parts {
     forces: f64,
     tangent: f64,
+    host_build: f64,
     host_solve: f64,
+    device_build: f64,
     device_solve: f64,
     device_analysis: f64,
 }
@@ -538,9 +540,11 @@ fn parts_of_an_iteration(device: &Device, cells: usize) -> Result<Parts, Asserti
     let offset = 3 * (cells + 1) * (cells + 1);
     let source = |i: usize, j: usize| stiffnesses.entry(i + offset, j + offset);
     let b: Vector = (0..unknowns).map(|i| 1.0 + 0.1 * (i % 7) as f64).collect();
-    let mut on_device = DeviceSparseSolver::from_pattern(device, unknowns, pattern.clone(), true)
+    let start = Instant::now();
+    let mut on_device = DeviceSparseSolver::from_pattern(device, unknowns, pattern.clone(), false)
         .map_err(describe)?
         .with_execution(Execution::Threads(threads()));
+    let device_build = start.elapsed().as_secs_f64() * 1e3;
     let start = Instant::now();
     on_device.solve(source, &b).map_err(describe)?;
     let first = start.elapsed().as_secs_f64() * 1e3;
@@ -549,14 +553,18 @@ fn parts_of_an_iteration(device: &Device, cells: usize) -> Result<Parts, Asserti
         Ok::<(), SparseError>(())
     })
     .map_err(describe)?;
-    let host = SparseSolver::from_pattern(unknowns, pattern, true);
+    let start = Instant::now();
+    let host = SparseSolver::from_pattern(unknowns, pattern, false);
+    let host_build = start.elapsed().as_secs_f64() * 1e3;
     let start = Instant::now();
     black_box(host.solve(source, &b).map_err(describe)?);
     let host_solve = start.elapsed().as_secs_f64() * 1e3;
     Ok(Parts {
         forces,
         tangent,
+        host_build,
         host_solve,
+        device_build,
         device_solve,
         device_analysis: (first - device_solve).max(0.0),
     })
@@ -609,15 +617,29 @@ fn newton_on_both(device: &Device, cells: usize) -> Result<(), AssertionError> {
     );
     let parts = parts_of_an_iteration(device, cells)?;
     println!(
-        "  alone: forces {:.1} ms, tangent {:.1} ms, linear solve {:.1} ms on the host and {:.1} ms on the device, and {:.0} ms of analysis once on the device",
-        parts.forces, parts.tangent, parts.host_solve, parts.device_solve, parts.device_analysis,
+        "  alone, as the model asks for it (an asymmetric matrix): forces {:.1} ms, tangent {:.1} ms; on the host a solver is built in {:.0} ms and a linear solve is {:.1} ms; on the device a solver is built in {:.0} ms, a linear solve is {:.1} ms and the analysis, once, {:.0} ms",
+        parts.forces,
+        parts.tangent,
+        parts.host_build,
+        parts.host_solve,
+        parts.device_build,
+        parts.device_solve,
+        parts.device_analysis,
     );
-    for (label, total, (residuals, tangents), solve, analysis) in [
-        ("host", host_time, host_counts, parts.host_solve, 0.0),
+    for (label, total, (residuals, tangents), build, solve, analysis) in [
+        (
+            "host",
+            host_time,
+            host_counts,
+            parts.host_build,
+            parts.host_solve,
+            0.0,
+        ),
         (
             "device",
             device_time,
             device_counts,
+            parts.host_build + parts.device_build,
             parts.device_solve,
             parts.device_analysis,
         ),
@@ -625,10 +647,10 @@ fn newton_on_both(device: &Device, cells: usize) -> Result<(), AssertionError> {
         let forces = residuals as f64 * parts.forces * 1e-3;
         let stiffnesses = tangents as f64 * parts.tangent * 1e-3;
         let solves = tangents as f64 * solve * 1e-3;
-        let analysis = analysis * 1e-3;
-        let other = total - forces - stiffnesses - solves - analysis;
+        let (build, analysis) = (build * 1e-3, analysis * 1e-3);
+        let other = total - forces - stiffnesses - solves - build - analysis;
         println!(
-            "  {label}: {tangents} iterations, {residuals} residuals: {total:.2} s = forces {forces:.2} + tangents {stiffnesses:.2} + solves {solves:.2} + analysis {analysis:.2} + other {other:.2} s"
+            "  {label}: {tangents} iterations, {residuals} residuals: {total:.2} s = forces {forces:.2} + tangents {stiffnesses:.2} + solves {solves:.2} + build {build:.2} + analysis {analysis:.2} + other {other:.2} s"
         );
     }
     Ok(())
