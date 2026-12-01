@@ -10,9 +10,11 @@
 //! stabilized (uniform gradient) hexahedra, 75 across the section by default, which is
 //! 7,807,500 of them.
 //!
-//! The time step is nine tenths of the limit that the Courant-Friedrichs-Lewy estimate gives
-//! the straight beam, and is checked against that estimate as the run goes. Nothing is read or
-//! written during the steps that are timed.
+//! The time step is 0.85 of the limit that the Courant-Friedrichs-Lewy estimate gives the
+//! straight beam, and is checked against that estimate as the run goes. The limit falls as the
+//! beam bends at the corners of the fixed face, by about a tenth by the final time, so a step
+//! of nine tenths of it is refused late in the run. Nothing is read or written during the steps
+//! that are timed.
 //!
 //! On a device:
 //! `cargo test --release -F "gpu fem" --test cantilever on_a_device -- --ignored --nocapture`
@@ -21,7 +23,7 @@
 //! `cargo test --release -F fem --test cantilever on_the_host -- --ignored --nocapture`
 //!
 //! The environment sets what is run: `CELLS` is the elements across the section, 75 by default;
-//! `INTERVAL` is the steps from one check of the time step to the next, 1 by default; `STEPS`
+//! `SCALE` is the fraction of the limit of the straight beam that the time step is; `INTERVAL` is the steps from one check of the time step to the next, 1 by default; `STEPS`
 //! takes only that many of the steps, for timing alone; on the host, `THREADS` is the threads,
 //! 4 by default, and `CHUNK` is the steps of each call of the integrator, which keeps the state
 //! of every step that it takes, 10 by default.
@@ -52,8 +54,9 @@ const POISSONS_RATIO: f64 = 0.3;
 const DENSITY: f64 = 7.324e-4;
 const GRAVITY: f64 = 32.0e5;
 const FINAL_TIME: f64 = 2.0e-3;
-/// The fraction of the stability limit of the straight beam that a time step is.
-const SCALE_FACTOR: f64 = 0.9;
+/// The fraction of the stability limit of the straight beam that a time step is, if the
+/// environment does not say.
+const SCALE_FACTOR: f64 = 0.85;
 
 fn variable<T: FromStr>(name: &str) -> Option<T> {
     var(name).ok().and_then(|value| value.parse().ok())
@@ -134,7 +137,8 @@ fn time_steps(beam: &Cantilever, workers: Option<&Workers>) -> (f64, usize) {
         )
         .unwrap();
     let limit = 2.0 * time_scale.value();
-    let steps = (FINAL_TIME / (SCALE_FACTOR * limit)).ceil() as usize;
+    let scale = variable("SCALE").unwrap_or(SCALE_FACTOR);
+    let steps = (FINAL_TIME / (scale * limit)).ceil() as usize;
     (FINAL_TIME / steps as f64, steps)
 }
 
