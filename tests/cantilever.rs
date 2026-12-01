@@ -23,10 +23,12 @@
 //! `cargo test --release -F fem --test cantilever on_the_host -- --ignored --nocapture`
 //!
 //! The environment sets what is run: `CELLS` is the elements across the section, 75 by default;
-//! `SCALE` is the fraction of the limit of the straight beam that the time step is; `INTERVAL` is the steps from one check of the time step to the next, 1 by default; `STEPS`
-//! takes only that many of the steps, for timing alone; on the host, `THREADS` is the threads,
-//! 4 by default, and `CHUNK` is the steps of each call of the integrator, which keeps the state
-//! of every step that it takes, 10 by default.
+//! `SCALE` is the fraction of the limit of the straight beam that the time step is; `INTERVAL` is
+//! the steps from one check of the time step to the next, 1 by default; and `STEPS` takes only
+//! that many of the steps, for timing alone. `THREADS` is the threads, which on the host are 4 by
+//! default, and on a device, where they are only of the first estimate of the time step, are as
+//! many as are available. On the host, `CHUNK` is the steps of each call of the integrator, which
+//! keeps the state of every step that it takes, 10 by default.
 
 #[cfg(feature = "gpu")]
 mod common;
@@ -62,6 +64,14 @@ fn variable<T: FromStr>(name: &str) -> Option<T> {
     var(name).ok().and_then(|value| value.parse().ok())
 }
 
+/// What `stage` gives, printing how long it took as a stage of the setup.
+fn setup<T>(name: &str, stage: impl FnOnce() -> T) -> T {
+    let start = Instant::now();
+    let value = stage();
+    println!("setup: {:7.3} s to {name}", start.elapsed().as_secs_f64());
+    value
+}
+
 struct Cantilever {
     model: Model<Beam, 3>,
     coordinates: Vec<[f64; 3]>,
@@ -70,7 +80,8 @@ struct Cantilever {
     elements: usize,
 }
 
-fn cantilever(across: usize) -> Cantilever {
+/// The coordinates of the nodes and the nodes of the elements.
+fn mesh(across: usize) -> (Vec<[f64; 3]>, Vec<[usize; 8]>) {
     let along = (LENGTH / WIDTH * across as f64).round() as usize;
     let node = move |i: usize, j: usize, k: usize| (i * (across + 1) + k) * (across + 1) + j;
     let coordinates = (0..=along)
@@ -104,6 +115,11 @@ fn cantilever(across: usize) -> Cantilever {
             })
         })
         .collect::<Vec<_>>();
+    (coordinates, connectivity)
+}
+
+fn cantilever(across: usize) -> Cantilever {
+    let (coordinates, connectivity) = setup("make the mesh", || mesh(across));
     let elements = connectivity.len();
     let section = (across + 1) * (across + 1);
     let fixed = (0..section).collect();
@@ -112,14 +128,17 @@ fn cantilever(across: usize) -> Cantilever {
         shear_modulus: Stress::pascals(YOUNGS_MODULUS / (2.0 * (1.0 + POISSONS_RATIO))),
         bulk_modulus: Stress::pascals(YOUNGS_MODULUS / (3.0 * (1.0 - 2.0 * POISSONS_RATIO))),
     };
-    let block = Beam::from((
-        material,
-        Density::kilograms_per_cubic_meter(DENSITY),
-        connectivity,
-        &reference,
-    ));
+    let model = setup("build the model", || {
+        let block = Beam::from((
+            material,
+            Density::kilograms_per_cubic_meter(DENSITY),
+            connectivity,
+            &reference,
+        ));
+        (block, reference).into()
+    });
     Cantilever {
-        model: (block, reference).into(),
+        model,
         coordinates,
         fixed,
         elements,
@@ -225,37 +244,42 @@ fn deflection(beam: &Cantilever, coordinates: &NodalCoordinates<3>, time: f64) {
 #[ignore]
 fn on_a_device() {
     use conspire::{fem::solid::MassChoice, math::integrate::VelocityVerlet};
+    use std::thread::available_parallelism;
 
     let across = variable("CELLS").unwrap_or(75);
-    let start = Instant::now();
+    let threads =
+        variable("THREADS").unwrap_or_else(|| available_parallelism().map_or(1, usize::from));
     let beam = cantilever(across);
-    let built = start.elapsed().as_secs_f64();
-    let start = Instant::now();
-    let Some(mut resident) = common::on_device(&beam.model, true) else {
+    let Some(mut resident) = setup("put the model on the device", || {
+        common::on_device(&beam.model, true)
+    }) else {
         return;
     };
-    let masses = Lumped.masses(&beam.model);
-    let (loads, conditions) = (weight!(beam), conditions(&beam));
-    let (dt, all) = time_steps(&beam, None);
+    let masses = setup("lump the masses", || Lumped.masses(&beam.model));
+    let (loads, conditions) = setup("make the loads and conditions", || {
+        (weight!(beam), conditions(&beam))
+    });
+    let workers = Workers::new(threads).unwrap();
+    let (dt, all) = setup("estimate the time step", || {
+        time_steps(&beam, Some(&workers))
+    });
     let steps = variable("STEPS").map_or(all, |steps: usize| steps.min(all));
     describe_run(&beam, across, dt, all);
     let (coordinates, velocities) = at_rest(&beam);
-    let mut run = resident
-        .explicit_dynamics(
-            checked(),
-            &masses,
-            &VelocityVerlet::new(Time::seconds(dt)),
-            Time::seconds(0.0),
-            (&coordinates, &velocities),
-            &loads,
-            &conditions,
-        )
-        .map_err(common::describe)
-        .unwrap();
-    println!(
-        "setup: {built:.1} s to build the model, {:.1} s to put it on the device and start",
-        start.elapsed().as_secs_f64()
-    );
+    let mut run = setup("start the run", || {
+        resident
+            .explicit_dynamics(
+                checked(),
+                &masses,
+                &VelocityVerlet::new(Time::seconds(dt)),
+                Time::seconds(0.0),
+                (&coordinates, &velocities),
+                &loads,
+                &conditions,
+            )
+            .map_err(common::describe)
+            .unwrap()
+    });
     let start = Instant::now();
     run.steps(steps).map_err(common::describe).unwrap();
     report(&beam, steps, start.elapsed().as_secs_f64());
@@ -274,15 +298,12 @@ fn on_the_host() {
     let across = variable("CELLS").unwrap_or(75);
     let threads = variable("THREADS").unwrap_or(4);
     let chunk = variable("CHUNK").unwrap_or(10).max(1);
-    let start = Instant::now();
     let beam = cantilever(across);
-    let built = start.elapsed().as_secs_f64();
     let (loads, conditions) = (weight!(beam), conditions(&beam));
     let (dt, all) = time_steps(&beam, Some(&Workers::new(threads).unwrap()));
     let steps = variable("STEPS").map_or(all, |steps: usize| steps.min(all));
     describe_run(&beam, across, dt, all);
     println!("{threads} threads, {chunk} steps to a call of the integrator");
-    println!("setup: {built:.1} s to build the model");
     let integrator = VelocityVerlet::new(Time::seconds(dt));
     let mut state = at_rest(&beam);
     let mut taken = 0;
