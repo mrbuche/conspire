@@ -51,7 +51,7 @@ fn clones_share_factorization() -> Result<(), AssertionError> {
     let solver = SparseSolver::from_pattern(N, pattern(), false);
     let b: Vector = (0..N).map(|i| (i % 13) as f64 - 6.0).collect();
     residual(values(1.0), &solver.clone().solve(values(1.0), &b)?, &b)?;
-    assert!(solver.lu.borrow().is_some());
+    assert!(solver.factors.borrow().lu.is_some());
     residual(values(3.0), &solver.clone().solve(values(3.0), &b)?, &b)
 }
 
@@ -106,7 +106,7 @@ fn symmetric_uses_ldl() -> Result<(), AssertionError> {
         .iter()
         .for_each(|&(i, j)| residual[i] += source(1.0)(i, j) * x[j]);
     Assert::default().eq_within_tols(&residual, &b)?;
-    assert!(solver.ldl.borrow().is_some());
+    assert!(solver.factors.borrow().ldl.is_some());
     let x = solver.solve(source(-2.0), &b)?;
     let mut residual = Vector::zero(n + 4);
     solver
@@ -134,8 +134,8 @@ fn asymmetric_falls_back_to_lu() -> Result<(), AssertionError> {
         }
     };
     let x = solver.solve(source, &b)?;
-    assert!(solver.ldl.borrow().is_none());
-    assert!(solver.lu.borrow().is_some());
+    assert!(solver.factors.borrow().ldl.is_none());
+    assert!(solver.factors.borrow().lu.is_some());
     let mut residual = Vector::zero(n);
     solver
         .pattern()
@@ -165,11 +165,11 @@ fn degraded_pivot_keeps_the_ldl_for_the_next_solve() -> Result<(), AssertionErro
         Assert::default().eq_within_tols(&residual, &b)
     };
     check(&good, &solver.solve(good, &b)?)?;
-    assert!(solver.ldl.borrow().is_some());
+    assert!(solver.factors.borrow().ldl.is_some());
     check(&degraded, &solver.solve(degraded, &b)?)?;
-    assert!(solver.ldl.borrow().is_some());
+    assert!(solver.factors.borrow().ldl.is_some());
     check(&good, &solver.solve(good, &b)?)?;
-    assert!(solver.ldl.borrow().is_some());
+    assert!(solver.factors.borrow().ldl.is_some());
     Ok(())
 }
 
@@ -296,9 +296,40 @@ fn a_backend_does_the_solves_and_the_clones_share_it() -> Result<(), AssertionEr
     Assert::default().eq_within_tols(&solver.solve(source, &b)?, &expected)?;
     Assert::default().eq_within_tols(&solver.clone().solve(source, &b)?, &expected)?;
     assert_eq!(calls.get(), 2);
+    assert!(!solver.factored());
     let (_, inertia) = solver.solve_ldl(source, &b)?;
     assert_eq!(inertia, (3, 0, 0));
     assert_eq!(solver.is_minimum(source, 0), Some(true));
     assert_eq!(calls.get(), 2);
     Ok(())
+}
+
+#[test]
+fn a_solver_is_factored_at_its_first_solve() -> Result<(), AssertionError> {
+    let solver = SparseSolver::from_pattern(N, pattern(), false);
+    assert!(!solver.factored());
+    let b: Vector = (0..N).map(|i| (i % 13) as f64 - 6.0).collect();
+    solver.solve(values(1.0), &b)?;
+    assert!(solver.factored());
+    Ok(())
+}
+
+#[test]
+fn the_clones_of_a_solver_share_whether_it_is_factored() -> Result<(), AssertionError> {
+    let solver = SparseSolver::from_pattern(N, pattern(), false);
+    let clone = solver.clone();
+    let b: Vector = (0..N).map(|i| (i % 13) as f64 - 6.0).collect();
+    clone.solve(values(1.0), &b)?;
+    assert!(solver.factored());
+    Ok(())
+}
+
+#[test]
+fn a_solver_asked_for_a_minimum_is_factored_then() {
+    let pattern = vec![(0, 0), (0, 1), (1, 0), (1, 1), (1, 2), (2, 1), (2, 2)];
+    let solver = SparseSolver::from_pattern(3, pattern, true);
+    assert!(!solver.factored());
+    let source = |i: usize, j: usize| if i == j { 4.0 } else { -1.0 };
+    assert_eq!(solver.is_minimum(source, 0), Some(true));
+    assert!(solver.factored());
 }

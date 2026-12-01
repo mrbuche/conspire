@@ -27,7 +27,8 @@ pub trait SparseBackend {
 /// A sparse direct solver for repeated solves on a fixed sparsity pattern.
 ///
 /// Cloning shares the cached factorization, whose pivot order and fill pattern
-/// are reused across solves. Symmetric values use an LDLᵀ factorization,
+/// are reused across solves, and which is made at the first solve that needs it,
+/// so that a solver whose solves are a backend's does not pay for it. Symmetric values use an LDLᵀ factorization,
 /// falling back to LU for that solve alone when a pivot degrades, and
 /// otherwise. Symmetry is a caller-supplied guarantee about the source values,
 /// not detected at runtime — a source whose symmetry can vary between solves
@@ -42,29 +43,42 @@ pub struct SparseSolver {
     symmetric: bool,
     backend: Option<Rc<RefCell<dyn SparseBackend>>>,
     matrix: RefCell<CscMatrix>,
-    ldl: Rc<RefCell<Option<CscLdl>>>,
-    lu: Rc<RefCell<Option<CscLu>>>,
+    factors: Rc<RefCell<Factors>>,
+}
+
+#[derive(Default)]
+struct Factors {
+    built: bool,
+    ldl: Option<CscLdl>,
+    lu: Option<CscLu>,
+}
+
+impl Factors {
+    fn build(&mut self, matrix: &CscMatrix, symmetric: bool) {
+        if !self.built {
+            self.built = true;
+            self.ldl = if symmetric {
+                matrix.ldl_symbolic().ok()
+            } else {
+                None
+            };
+            self.lu = if self.ldl.is_none() {
+                matrix.lu_symbolic().ok()
+            } else {
+                None
+            };
+        }
+    }
 }
 
 impl SparseSolver {
     pub fn from_pattern(num: usize, pattern: Vec<(usize, usize)>, symmetric: bool) -> Self {
         let matrix = CscMatrix::from_pattern(num, num, pattern);
-        let ldl = if symmetric {
-            matrix.ldl_symbolic().ok()
-        } else {
-            None
-        };
-        let lu = if ldl.is_none() {
-            matrix.lu_symbolic().ok()
-        } else {
-            None
-        };
         Self {
             symmetric,
             backend: None,
             matrix: RefCell::new(matrix),
-            ldl: Rc::new(RefCell::new(ldl)),
-            lu: Rc::new(RefCell::new(lu)),
+            factors: Rc::default(),
         }
     }
     /// The same solver, doing its solves with a backend, which is made for the same pattern.
@@ -79,6 +93,10 @@ impl SparseSolver {
     /// Whether the values were declared symmetric.
     pub fn is_symmetric(&self) -> bool {
         self.symmetric
+    }
+    #[cfg(test)]
+    fn factored(&self) -> bool {
+        self.factors.borrow().built
     }
     /// The nonzero (row, column) positions this structure was built from.
     pub fn pattern(&self) -> Ref<'_, [(usize, usize)]> {
@@ -99,8 +117,9 @@ impl SparseSolver {
     ) -> Result<(Vector, (usize, usize, usize)), SparseError> {
         let mut matrix = self.matrix.borrow_mut();
         matrix.fill(source);
-        let mut ldl = self.ldl.borrow_mut();
-        let cached = ldl.as_mut().ok_or(SparseError::Unsymmetric)?;
+        let mut factors = self.factors.borrow_mut();
+        factors.build(&matrix, self.symmetric);
+        let cached = factors.ldl.as_mut().ok_or(SparseError::Unsymmetric)?;
         cached.refactor(&matrix)?;
         Ok((cached.solve(b), cached.inertia()))
     }
@@ -116,8 +135,9 @@ impl SparseSolver {
     ) -> Option<bool> {
         let mut matrix = self.matrix.borrow_mut();
         matrix.fill(source);
-        let mut ldl = self.ldl.borrow_mut();
-        let cached = ldl.as_mut()?;
+        let mut factors = self.factors.borrow_mut();
+        factors.build(&matrix, self.symmetric);
+        let cached = factors.ldl.as_mut()?;
         cached.refactor(&matrix).ok()?;
         Some(cached.is_minimum(constraints))
     }
@@ -139,15 +159,14 @@ impl SparseSolver {
         }
         let mut matrix = self.matrix.borrow_mut();
         matrix.fill(source);
-        let mut ldl = self.ldl.borrow_mut();
-        if let Some(cached) = ldl.as_mut()
+        let mut factors = self.factors.borrow_mut();
+        factors.build(&matrix, self.symmetric);
+        if let Some(cached) = factors.ldl.as_mut()
             && cached.refactor(&matrix).is_ok()
         {
             return Ok(cached.solve(b));
         }
-        drop(ldl);
-        let mut lu = self.lu.borrow_mut();
-        if let Some(cached) = lu.as_mut()
+        if let Some(cached) = factors.lu.as_mut()
             && cached.refactor(&matrix).is_ok()
         {
             return Ok(cached.solve(b));
@@ -160,7 +179,7 @@ impl SparseSolver {
             Err(_) => matrix.lu_amd()?,
         };
         let solution = fresh.solve(b);
-        *lu = Some(fresh);
+        factors.lu = Some(fresh);
         Ok(solution)
     }
 }
