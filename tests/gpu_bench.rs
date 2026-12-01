@@ -36,10 +36,10 @@ use conspire::{
     fem::{
         Blocks, Model, NodalCoordinates, NodalReferenceCoordinates, Root,
         block::Block,
-        boundary::{BoundaryConditions, ConstrainAt, Displacement, Loads, Solid},
+        boundary::{BoundaryConditions, ConstrainAt, Displacement, Load, LoadStiffness, Solid},
         element::linear::{Hexahedron, LinearElement},
         solid::{
-            NodalForcesSolid,
+            NodalForcesSolid, NodalStiffnessesSolid,
             elastic::{ElasticElements, ParallelElasticElements, Workers},
         },
     },
@@ -52,7 +52,7 @@ use conspire::{
     },
     units::{Density, Length},
 };
-use std::{env::var, hint::black_box, str::FromStr, time::Instant};
+use std::{cell::Cell, env::var, hint::black_box, str::FromStr, time::Instant};
 
 type Grid = Block<NeoHookean, Hexahedron, 8, 3, 8, 8, Quantity<Density>>;
 type Steel = Block<SaintVenantKirchhoff, Hexahedron, 8, 3, 8, 8, Quantity<Density>>;
@@ -478,6 +478,90 @@ fn sparse_solves() -> Result<(), AssertionError> {
     Ok(())
 }
 
+struct Counting {
+    residuals: Cell<usize>,
+    tangents: Cell<usize>,
+}
+
+impl Counting {
+    fn new() -> Self {
+        Self {
+            residuals: Cell::new(0),
+            tangents: Cell::new(0),
+        }
+    }
+}
+
+impl Load<NodalCoordinates<3>, NodalForcesSolid<3>> for Counting {
+    fn subtract_from(
+        &self,
+        _state: &NodalCoordinates<3>,
+        _residual: &mut NodalForcesSolid<3>,
+    ) -> Result<(), String> {
+        self.residuals.set(self.residuals.get() + 1);
+        Ok(())
+    }
+}
+
+impl LoadStiffness<NodalCoordinates<3>, NodalStiffnessesSolid<3>> for Counting {
+    fn add_stiffness_to(
+        &self,
+        _state: &NodalCoordinates<3>,
+        _tangent: &mut NodalStiffnessesSolid<3>,
+    ) -> Result<(), String> {
+        self.tangents.set(self.tangents.get() + 1);
+        Ok(())
+    }
+}
+
+struct Parts {
+    forces: f64,
+    tangent: f64,
+    host_solve: f64,
+    device_solve: f64,
+    device_analysis: f64,
+}
+
+fn parts_of_an_iteration(device: &Device, cells: usize) -> Result<Parts, AssertionError> {
+    let (model, coordinates) = grid(cells);
+    let current = deformed(&coordinates);
+    let forces = time_of(3, || {
+        black_box(model.nodal_forces(&current).map_err(describe)?);
+        Ok::<(), AssertionError>(())
+    })?;
+    let tangent = time_of(3, || {
+        black_box(model.nodal_stiffnesses(&current).map_err(describe)?);
+        Ok::<(), AssertionError>(())
+    })?;
+    let stiffnesses = model.nodal_stiffnesses(&current).map_err(describe)?;
+    let (pattern, unknowns) = free_pattern(cells);
+    let offset = 3 * (cells + 1) * (cells + 1);
+    let source = |i: usize, j: usize| stiffnesses.entry(i + offset, j + offset);
+    let b: Vector = (0..unknowns).map(|i| 1.0 + 0.1 * (i % 7) as f64).collect();
+    let mut on_device = DeviceSparseSolver::from_pattern(device, unknowns, pattern.clone(), true)
+        .map_err(describe)?
+        .with_execution(Execution::Threads(threads()));
+    let start = Instant::now();
+    on_device.solve(source, &b).map_err(describe)?;
+    let first = start.elapsed().as_secs_f64() * 1e3;
+    let device_solve = time_of(5, || {
+        black_box(on_device.solve(source, &b)?);
+        Ok::<(), SparseError>(())
+    })
+    .map_err(describe)?;
+    let host = SparseSolver::from_pattern(unknowns, pattern, true);
+    let start = Instant::now();
+    black_box(host.solve(source, &b).map_err(describe)?);
+    let host_solve = start.elapsed().as_secs_f64() * 1e3;
+    Ok(Parts {
+        forces,
+        tangent,
+        host_solve,
+        device_solve,
+        device_analysis: (first - device_solve).max(0.0),
+    })
+}
+
 fn newton_on_both(device: &Device, cells: usize) -> Result<(), AssertionError> {
     let face = (cells + 1) * (cells + 1);
     let nodes = face * (cells + 1);
@@ -495,14 +579,19 @@ fn newton_on_both(device: &Device, cells: usize) -> Result<(), AssertionError> {
             },
             ..NewtonRaphson::default()
         };
+        let counting = Counting::new();
         let start = Instant::now();
         let solved = model
-            .root(&conditions, &Loads::<Solid<3>, ()>::new(), solver)
+            .root(&conditions, &counting, solver)
             .map_err(|error| error.to_string());
-        (solved, start.elapsed().as_secs_f64())
+        (
+            solved,
+            start.elapsed().as_secs_f64(),
+            (counting.residuals.get(), counting.tangents.get()),
+        )
     };
-    let (host, host_time) = newton(grid(cells).0);
-    let (found, device_time) = newton(
+    let (host, host_time, host_counts) = newton(grid(cells).0);
+    let (found, device_time, device_counts) = newton(
         grid(cells)
             .0
             .with_device(device, Execution::Threads(threads())),
@@ -516,8 +605,31 @@ fn newton_on_both(device: &Device, cells: usize) -> Result<(), AssertionError> {
             worst.max((host.value() - found.value()).abs())
         });
     println!(
-        "\nA Newton solve of {cells}^3 hexahedra: host {:.2} s, device {:.2} s, the coordinates differ by {worst:.1e}",
-        host_time, device_time
+        "\nA Newton solve of {cells}^3 hexahedra: host {host_time:.2} s, device {device_time:.2} s, the coordinates differ by {worst:.1e}"
     );
+    let parts = parts_of_an_iteration(device, cells)?;
+    println!(
+        "  alone: forces {:.1} ms, tangent {:.1} ms, linear solve {:.1} ms on the host and {:.1} ms on the device, and {:.0} ms of analysis once on the device",
+        parts.forces, parts.tangent, parts.host_solve, parts.device_solve, parts.device_analysis,
+    );
+    for (label, total, (residuals, tangents), solve, analysis) in [
+        ("host", host_time, host_counts, parts.host_solve, 0.0),
+        (
+            "device",
+            device_time,
+            device_counts,
+            parts.device_solve,
+            parts.device_analysis,
+        ),
+    ] {
+        let forces = residuals as f64 * parts.forces * 1e-3;
+        let stiffnesses = tangents as f64 * parts.tangent * 1e-3;
+        let solves = tangents as f64 * solve * 1e-3;
+        let analysis = analysis * 1e-3;
+        let other = total - forces - stiffnesses - solves - analysis;
+        println!(
+            "  {label}: {tangents} iterations, {residuals} residuals: {total:.2} s = forces {forces:.2} + tangents {stiffnesses:.2} + solves {solves:.2} + analysis {analysis:.2} + other {other:.2} s"
+        );
+    }
     Ok(())
 }
