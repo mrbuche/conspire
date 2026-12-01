@@ -20,7 +20,7 @@ fn solver(num: usize, pattern: &[(usize, usize)], symmetric: bool) -> Option<Dev
         Ok(device) => device,
         Err(error) => return skip(&format!("there is no device: {error}")),
     };
-    match DeviceSparseSolver::from_pattern(&device, num, pattern.to_vec(), symmetric) {
+    match DeviceSparseSolver::from_pattern(&device, num, pattern, symmetric) {
         Ok(solver) => Some(solver),
         Err(SparseError::Device(message)) if message.contains("is available") => skip(&message),
         Err(error) => panic!("{error}"),
@@ -98,7 +98,7 @@ mod asymmetric {
             return;
         };
         assert_eq!(
-            DeviceSparseSolver::from_pattern(&device, N, pattern, true).err(),
+            DeviceSparseSolver::from_pattern(&device, N, &pattern, true).err(),
             Some(SparseError::Unsymmetric)
         );
     }

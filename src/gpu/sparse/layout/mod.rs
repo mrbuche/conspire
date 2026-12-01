@@ -38,7 +38,7 @@ impl Layout {
     /// entries than 32-bit indices count.
     pub(super) fn new(
         num: usize,
-        mut pattern: Vec<(usize, usize)>,
+        pattern: &[(usize, usize)],
         symmetric: bool,
     ) -> Result<Self, SparseError> {
         assert!(
@@ -51,9 +51,19 @@ impl Layout {
         );
         let too_large = || SparseError::Device("the matrix is too large for 32-bit indices".into());
         i32::try_from(num).map_err(|_| too_large())?;
-        pattern.sort_unstable();
+        let sorted;
+        let pattern = if pattern.is_sorted() {
+            pattern
+        } else {
+            sorted = {
+                let mut copy = pattern.to_vec();
+                copy.sort_unstable();
+                copy
+            };
+            &sorted
+        };
         let mut unique: Vec<((usize, usize), u32)> = Vec::with_capacity(pattern.len());
-        for position in pattern {
+        for &position in pattern {
             match unique.last_mut() {
                 Some((last, count)) if *last == position => *count += 1,
                 _ => unique.push((position, 1)),

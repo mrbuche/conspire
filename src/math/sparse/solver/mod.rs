@@ -8,7 +8,7 @@ use super::{
 };
 use crate::math::{Scalar, Vector};
 use alloc::rc::Rc;
-use core::cell::{Ref, RefCell};
+use core::cell::{RefCell, RefMut};
 
 /// Where the solves of a [`SparseSolver`] are done, in place of its own factorizations, such as on
 /// a device.
@@ -42,7 +42,9 @@ pub trait SparseBackend {
 pub struct SparseSolver {
     symmetric: bool,
     backend: Option<Rc<RefCell<dyn SparseBackend>>>,
-    matrix: RefCell<CscMatrix>,
+    size: usize,
+    pattern: Rc<Vec<(usize, usize)>>,
+    matrix: RefCell<Option<CscMatrix>>,
     factors: Rc<RefCell<Factors>>,
 }
 
@@ -73,13 +75,29 @@ impl Factors {
 
 impl SparseSolver {
     pub fn from_pattern(num: usize, pattern: Vec<(usize, usize)>, symmetric: bool) -> Self {
-        let matrix = CscMatrix::from_pattern(num, num, pattern);
+        assert!(
+            !pattern.is_empty() || num == 0,
+            "Matrix must have at least one entry."
+        );
+        assert!(
+            pattern.iter().all(|&(i, j)| i < num && j < num),
+            "Position out of bounds."
+        );
         Self {
             symmetric,
             backend: None,
-            matrix: RefCell::new(matrix),
+            size: num,
+            pattern: Rc::new(pattern),
+            matrix: RefCell::new(None),
             factors: Rc::default(),
         }
+    }
+    fn matrix(&self) -> RefMut<'_, CscMatrix> {
+        RefMut::map(self.matrix.borrow_mut(), |matrix| {
+            matrix.get_or_insert_with(|| {
+                CscMatrix::from_pattern(self.size, self.size, self.pattern.to_vec())
+            })
+        })
     }
     /// The same solver, doing its solves with a backend, which is made for the same pattern.
     pub fn with_backend(mut self, backend: impl SparseBackend + 'static) -> Self {
@@ -88,7 +106,7 @@ impl SparseSolver {
     }
     /// The number of unknowns.
     pub fn size(&self) -> usize {
-        self.matrix.borrow().height()
+        self.size
     }
     /// Whether the values were declared symmetric.
     pub fn is_symmetric(&self) -> bool {
@@ -98,9 +116,17 @@ impl SparseSolver {
     fn factored(&self) -> bool {
         self.factors.borrow().built
     }
+    #[cfg(test)]
+    fn matrix_built(&self) -> bool {
+        self.matrix.borrow().is_some()
+    }
     /// The nonzero (row, column) positions this structure was built from.
-    pub fn pattern(&self) -> Ref<'_, [(usize, usize)]> {
-        Ref::map(self.matrix.borrow(), |matrix| matrix.pattern())
+    pub fn pattern(&self) -> &[(usize, usize)] {
+        &self.pattern
+    }
+    #[cfg(feature = "gpu")]
+    pub(crate) fn shared_pattern(&self) -> Rc<Vec<(usize, usize)>> {
+        self.pattern.clone()
     }
     /// Solve using the LDLᵀ factorization alone, reporting its inertia and
     /// never substituting LU.
@@ -115,7 +141,7 @@ impl SparseSolver {
         source: impl FnMut(usize, usize) -> Scalar,
         b: &Vector,
     ) -> Result<(Vector, (usize, usize, usize)), SparseError> {
-        let mut matrix = self.matrix.borrow_mut();
+        let mut matrix = self.matrix();
         matrix.fill(source);
         let mut factors = self.factors.borrow_mut();
         factors.build(&matrix, self.symmetric);
@@ -133,7 +159,7 @@ impl SparseSolver {
         source: impl FnMut(usize, usize) -> Scalar,
         constraints: usize,
     ) -> Option<bool> {
-        let mut matrix = self.matrix.borrow_mut();
+        let mut matrix = self.matrix();
         matrix.fill(source);
         let mut factors = self.factors.borrow_mut();
         factors.build(&matrix, self.symmetric);
@@ -157,7 +183,7 @@ impl SparseSolver {
         if let Some(backend) = &self.backend {
             return backend.borrow_mut().solve(&source, b);
         }
-        let mut matrix = self.matrix.borrow_mut();
+        let mut matrix = self.matrix();
         matrix.fill(source);
         let mut factors = self.factors.borrow_mut();
         factors.build(&matrix, self.symmetric);

@@ -9,6 +9,7 @@ use crate::math::{
     Execution, Scalar, Tensor, Vector,
     sparse::{SparseBackend, SparseError, SparseSolver},
 };
+use alloc::rc::Rc;
 use fill::{MINIMUM_PER_THREAD, fill};
 use layout::Layout;
 use std::time::Instant;
@@ -49,7 +50,7 @@ impl DeviceSparseSolver {
     pub fn from_pattern(
         device: &Device,
         num: usize,
-        pattern: Vec<(usize, usize)>,
+        pattern: &[(usize, usize)],
         symmetric: bool,
     ) -> Result<Self, SparseError> {
         let Layout {
@@ -121,7 +122,7 @@ impl DeviceSparseSolver {
 struct OnDevice {
     device: Device,
     size: usize,
-    pattern: Vec<(usize, usize)>,
+    pattern: Rc<Vec<(usize, usize)>>,
     symmetric: bool,
     execution: Execution,
     solver: Option<DeviceSparseSolver>,
@@ -139,10 +140,10 @@ impl SparseBackend for OnDevice {
                 let made = DeviceSparseSolver::from_pattern(
                     &self.device,
                     self.size,
-                    self.pattern.clone(),
+                    &self.pattern,
                     self.symmetric,
                 )?;
-                self.pattern = Vec::new();
+                self.pattern = Rc::default();
                 none.insert(made.with_execution(self.execution))
             }
         };
@@ -161,7 +162,7 @@ impl SparseSolver {
         let backend = OnDevice {
             device: device.clone(),
             size: self.size(),
-            pattern: self.pattern().to_vec(),
+            pattern: self.shared_pattern(),
             symmetric: self.is_symmetric(),
             execution,
             solver: None,

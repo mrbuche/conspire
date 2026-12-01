@@ -425,7 +425,7 @@ fn sparse_solves() -> Result<(), AssertionError> {
             "\n{cells}^3 hexahedra: {unknowns} unknowns, {} entries",
             pattern.len()
         );
-        let mut solver = DeviceSparseSolver::from_pattern(&device, unknowns, pattern.clone(), true)
+        let mut solver = DeviceSparseSolver::from_pattern(&device, unknowns, &pattern, true)
             .map_err(describe)?
             .with_execution(Execution::Threads(threads()));
         let start = Instant::now();
@@ -554,7 +554,7 @@ fn parts_of_an_iteration(device: &Device, cells: usize) -> Result<Parts, Asserti
     let source = |i: usize, j: usize| stiffnesses.entry(i + offset, j + offset);
     let b: Vector = (0..unknowns).map(|i| 1.0 + 0.1 * (i % 7) as f64).collect();
     let start = Instant::now();
-    let mut on_device = DeviceSparseSolver::from_pattern(device, unknowns, pattern.clone(), false)
+    let mut on_device = DeviceSparseSolver::from_pattern(device, unknowns, &pattern, false)
         .map_err(describe)?
         .with_execution(Execution::Threads(threads()));
     let device_build = start.elapsed().as_secs_f64() * 1e3;

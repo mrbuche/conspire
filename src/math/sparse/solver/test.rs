@@ -297,6 +297,7 @@ fn a_backend_does_the_solves_and_the_clones_share_it() -> Result<(), AssertionEr
     Assert::default().eq_within_tols(&solver.clone().solve(source, &b)?, &expected)?;
     assert_eq!(calls.get(), 2);
     assert!(!solver.factored());
+    assert!(!solver.matrix_built());
     let (_, inertia) = solver.solve_ldl(source, &b)?;
     assert_eq!(inertia, (3, 0, 0));
     assert_eq!(solver.is_minimum(source, 0), Some(true));
@@ -332,4 +333,31 @@ fn a_solver_asked_for_a_minimum_is_factored_then() {
     let source = |i: usize, j: usize| if i == j { 4.0 } else { -1.0 };
     assert_eq!(solver.is_minimum(source, 0), Some(true));
     assert!(solver.factored());
+}
+
+#[test]
+fn the_matrix_of_a_solver_is_made_at_its_first_host_solve() -> Result<(), AssertionError> {
+    let solver = SparseSolver::from_pattern(N, pattern(), false);
+    assert!(!solver.matrix_built());
+    assert_eq!(solver.pattern().len(), pattern().len());
+    assert_eq!(solver.size(), N);
+    assert!(!solver.matrix_built());
+    let clone = solver.clone();
+    let b: Vector = (0..N).map(|i| (i % 13) as f64 - 6.0).collect();
+    solver.solve(values(1.0), &b)?;
+    assert!(solver.matrix_built());
+    assert!(!clone.matrix_built());
+    Ok(())
+}
+
+#[test]
+#[should_panic(expected = "Position out of bounds.")]
+fn a_position_out_of_bounds_is_refused() {
+    SparseSolver::from_pattern(2, vec![(0, 0), (2, 0)], false);
+}
+
+#[test]
+#[should_panic(expected = "Matrix must have at least one entry.")]
+fn a_pattern_without_entries_is_refused() {
+    SparseSolver::from_pattern(2, Vec::new(), false);
 }
