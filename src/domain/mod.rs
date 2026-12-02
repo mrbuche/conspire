@@ -1,6 +1,6 @@
 //! Domain discretization methods.
 
-#[cfg(all(test, feature = "vem"))]
+#[cfg(all(test, feature = "vem", feature = "fem"))]
 mod test;
 
 pub(crate) mod block;

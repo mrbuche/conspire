@@ -12,7 +12,7 @@ repository = "https://github.com/mrbuche/conspire"
 version = "0.9.2"
 
 [features]
-all = ['cbm', 'vem']
+all = ['cbm', 'fem', 'vem']
 cbm = ['constitutive', 'geometry']
 constitutive = ['mechanics']
 default = ['std']
@@ -27,7 +27,7 @@ mechanics = ['math']
 nightly = []
 physics = ['mechanics', 'std']
 std = []
-vem = ['fem']
+vem = ['constitutive', 'geometry']
 
 [lints.clippy]
 undocumented_unsafe_blocks = "warn"
