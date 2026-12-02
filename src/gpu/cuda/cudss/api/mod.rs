@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod test;
+
 use super::super::{GpuError, Result, library::Library};
 use core::ffi::{c_int, c_void};
 
@@ -77,8 +80,23 @@ impl Api {
             Ok(())
         } else {
             Err(GpuError::Cuda(format!(
-                "{call} failed with cuDSS status {status}"
+                "{call} failed with cuDSS status {status}, {}",
+                describe(status)
             )))
         }
+    }
+}
+
+pub(super) fn describe(status: c_int) -> &'static str {
+    match status {
+        0 => "success",
+        1 => "not initialized",
+        2 => "allocation failed, which is to say out of memory",
+        3 => "invalid value",
+        4 => "not supported",
+        5 => "execution failed",
+        6 => "internal error",
+        7 => "iterative refinement failed",
+        _ => "not a status that is known",
     }
 }
