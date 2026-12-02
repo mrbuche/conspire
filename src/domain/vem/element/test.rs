@@ -1,6 +1,7 @@
 use crate::{
     domain::block::element::solid::SolidElement,
     fem::element::FiniteElement,
+    math::Quantity,
     math::{
         Rank2, Tensor, TensorArray,
         assert::{Assert, AssertionError},
@@ -15,6 +16,7 @@ use crate::{
             get_translation_rate_current_configuration, get_translation_reference_configuration,
         },
     },
+    units::ForcePerLength,
     vem::{
         NodalCoordinates, NodalReferenceCoordinates, NodalVelocities,
         element::{
@@ -280,4 +282,119 @@ fn volume_is_exact_when_the_vertex_average_is_outside() -> Result<(), AssertionE
 fn gradients_reproduce_linear_fields_when_the_vertex_average_is_outside()
 -> Result<(), AssertionError> {
     gradients_reproduce_linear_fields(&l_prism(), &l_prism_coordinates())
+}
+
+fn scale() -> Quantity<ForcePerLength> {
+    Quantity::new(2.5)
+}
+
+fn coordinates_hourglassed() -> NodalCoordinates {
+    let mut coordinates = coordinates();
+    coordinates[3][0] += &Quantity::new(0.1);
+    coordinates[7][1] -= &Quantity::new(0.2);
+    coordinates[12][2] += &Quantity::new(0.15);
+    coordinates
+}
+
+#[test]
+fn stabilization_energy_is_zero_for_affine_coordinates() -> Result<(), AssertionError> {
+    Assert::default().eq_within_tols(
+        element()
+            .stabilization_energy(scale(), &coordinates())
+            .value(),
+        0.0,
+    )
+}
+
+#[test]
+fn stabilization_forces_are_zero_for_affine_coordinates() -> Result<(), AssertionError> {
+    element()
+        .stabilization_forces(scale(), &coordinates())
+        .iter()
+        .try_for_each(|force| Assert::default().zero_within_tols(force))
+}
+
+#[test]
+fn stabilization_energy_is_positive_for_hourglass_modes() {
+    assert!(
+        element()
+            .stabilization_energy(scale(), &coordinates_hourglassed())
+            .value()
+            > 0.0
+    )
+}
+
+#[test]
+fn stabilization_energy_is_objective() -> Result<(), AssertionError> {
+    let rotated = coordinates_hourglassed()
+        .iter()
+        .map(|coordinate| {
+            get_rotation_current_configuration() * coordinate
+                + get_translation_current_configuration()
+        })
+        .collect();
+    Assert::default().eq_within_tols(
+        element().stabilization_energy(scale(), &rotated),
+        &element().stabilization_energy(scale(), &coordinates_hourglassed()),
+    )
+}
+
+#[test]
+fn stabilization_forces_sum_to_zero() -> Result<(), AssertionError> {
+    let forces = element().stabilization_forces(scale(), &coordinates_hourglassed());
+    (0..3).try_for_each(|i| {
+        Assert::default().eq_within_tols(
+            forces.iter().map(|force| force[i].value()).sum::<f64>(),
+            0.0,
+        )
+    })
+}
+
+#[test]
+fn stabilization_forces_are_the_stiffness_times_the_coordinates() -> Result<(), AssertionError> {
+    let element = element();
+    let coordinates = coordinates_hourglassed();
+    let stiffnesses = element.stabilization_stiffnesses(scale());
+    element
+        .stabilization_forces(scale(), &coordinates)
+        .iter()
+        .zip(stiffnesses.iter())
+        .try_for_each(|(force, stiffnesses_row)| {
+            (0..3).try_for_each(|i| {
+                Assert::default().eq_within_tols(
+                    force[i],
+                    &stiffnesses_row
+                        .iter()
+                        .zip(coordinates.iter())
+                        .map(|(stiffness, coordinate)| {
+                            (0..3)
+                                .map(|j| stiffness[i][j] * coordinate[j])
+                                .sum::<Quantity<_>>()
+                        })
+                        .sum(),
+                )
+            })
+        })
+}
+
+#[test]
+fn stabilization_forces_are_the_energy_gradient() -> Result<(), AssertionError> {
+    let element = element();
+    let coordinates = coordinates_hourglassed();
+    let forces = element.stabilization_forces(scale(), &coordinates);
+    let step = Quantity::new(1e-6);
+    [(3, 0), (7, 1), (12, 2), (0, 0)]
+        .iter()
+        .try_for_each(|&(node, i)| {
+            let mut plus = coordinates.clone();
+            let mut minus = coordinates.clone();
+            plus[node][i] += &step;
+            minus[node][i] -= &step;
+            Assert::default().eq_within_fd_tol(
+                forces[node][i],
+                &((element.stabilization_energy(scale(), &plus)
+                    - element.stabilization_energy(scale(), &minus))
+                    / (2.0 * step)),
+            )
+        })
 }

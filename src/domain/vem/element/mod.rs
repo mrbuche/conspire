@@ -1,9 +1,10 @@
-use crate::math::Reference;
+#[cfg(test)]
+mod test;
+
 pub mod diffusion;
 pub mod mass;
 pub mod solid;
-#[cfg(test)]
-mod test;
+mod stabilization;
 pub mod thermal;
 pub mod time_scale;
 
@@ -14,14 +15,13 @@ use crate::{
         linear::Tetrahedron,
     },
     math::{
-        CrossProduct, Current, Quantity, Scalar, Tensor, TensorArray, TensorRank1, TensorRank1List,
-        TensorRank1Vec, TensorRank1Vec2D, TensorVector,
+        CrossProduct, Current, Quantity, QuantityVector, Reference, Scalar, Tensor, TensorArray,
+        TensorRank1, TensorRank1List, TensorRank1Vec, TensorRank1Vec2D, TensorVector,
     },
     mechanics::ReferenceCoordinate,
     units::{Area, Length, ReciprocalLength, Velocity, Volume},
     vem::{NodalCoordinates, NodalReferenceCoordinates, NodalVelocities},
 };
-
 use core::fmt::{self, Debug, Formatter};
 
 pub type ElementNodalCoordinates = NodalCoordinates;
@@ -40,6 +40,9 @@ pub struct Element {
     faces_nodes: Vec<Vec<usize>>,
     gradient_vectors: GradientVectors,
     integration_weights: IntegrationWeights,
+    length: Quantity<Length>,
+    projection: QuantityVector,
+    projection_gram: QuantityVector,
     stabilization: Scalar,
     tetrahedra: Vec<Tetrahedron<1>>,
     tetrahedra_nodes: Vec<[usize; 3]>,
@@ -191,8 +194,8 @@ impl
                     .zip(face_coordinates.iter())
                     .for_each(|(&node, coordinates)| nodal_coordinates[node] = coordinates.clone())
             });
-        let element_center = nodal_coordinates.into_iter().sum::<ReferenceCoordinate>()
-            / (element_nodes.len() as Scalar);
+        let element_center =
+            nodal_coordinates.iter().sum::<ReferenceCoordinate>() / (element_nodes.len() as Scalar);
         let mut area_vectors = vec![TensorRank1::<3, Reference, Area>::zero(); element_nodes.len()];
         let mut six_volumes = Vec::new();
         let tetrahedra_nodes = faces_nodes
@@ -252,10 +255,18 @@ impl
                 .collect(),
         ]);
         let integration_weights = [element_volume].into();
+        let (length, projection, projection_gram) = stabilization::reference_projection(
+            &nodal_coordinates,
+            &element_center,
+            &gradient_vectors[0],
+        );
         Self {
             faces_nodes,
             gradient_vectors,
             integration_weights,
+            length,
+            projection,
+            projection_gram,
             stabilization,
             tetrahedra,
             tetrahedra_nodes,
