@@ -6,7 +6,11 @@ mod api;
 use super::{Buffer, Device, GpuError, Result, context::Context};
 use alloc::sync::Arc;
 use api::{Api, Handle};
-use core::{ffi::c_void, ptr::null_mut};
+use core::{
+    ffi::{c_int, c_void},
+    mem::size_of,
+    ptr::{from_ref, null_mut},
+};
 use std::time::Instant;
 
 /// Where the time of the last solve went, in seconds.
@@ -67,6 +71,8 @@ pub struct CudssSolver {
     size: usize,
     /// Where the time of the last solve went.
     timings: Timings,
+    /// The threads of the host that the analysis is given.
+    host_threads: usize,
     /// Whether the analysis has been made, which the first solve does.
     analyzed: bool,
     /// Whether the first factorization has been made, so that later solves refactor.
@@ -111,6 +117,7 @@ impl CudssSolver {
             columns: device.buffer_of(columns)?,
             size,
             timings: Timings::default(),
+            host_threads: 1,
             analyzed: false,
             factored: false,
         };
@@ -199,6 +206,7 @@ impl CudssSolver {
         self.right_hand_sides.upload(right_hand_side)?;
         timings.upload = start.elapsed().as_secs_f64();
         if !self.analyzed {
+            self.apply_host_threads()?;
             let start = Instant::now();
             self.execute(api::PHASE_ANALYSIS, "analysis")?;
             timings.analysis = start.elapsed().as_secs_f64();
@@ -221,6 +229,44 @@ impl CudssSolver {
         timings.download = start.elapsed().as_secs_f64();
         self.timings = timings;
         Ok(solution)
+    }
+    /// The same solver, with the analysis of its pattern given this many threads of the host, by
+    /// the OpenMP threading layer of cuDSS, which one thread does not load.
+    pub fn with_host_threads(mut self, threads: usize) -> Self {
+        self.host_threads = threads.max(1);
+        self
+    }
+    fn apply_host_threads(&self) -> Result<()> {
+        if self.host_threads <= 1 {
+            return Ok(());
+        }
+        let api = &self.api;
+        let (Some(set_layer), Some(set_config)) = (api.set_threading_layer, api.config_set) else {
+            return Err(GpuError::Cuda(
+                "this cuDSS has no threading layer, so the analysis has one thread".to_string(),
+            ));
+        };
+        self.context.bind()?;
+        // SAFETY: the handle is alive and the name is a C string.
+        let status = unsafe { set_layer(self.handle, api::THREADING_LAYER.as_ptr()) };
+        api.check(status, "cudssSetThreadingLayer")
+            .map_err(|error| {
+                GpuError::Cuda(format!(
+                    "{error}: is the threading layer {:?} on LD_LIBRARY_PATH?",
+                    api::THREADING_LAYER
+                ))
+            })?;
+        let threads = self.host_threads as c_int;
+        // SAFETY: the config is alive, and the value is the integer that the parameter is.
+        let status = unsafe {
+            set_config(
+                self.config,
+                api::CONFIG_HOST_NTHREADS,
+                from_ref(&threads).cast(),
+                size_of::<c_int>(),
+            )
+        };
+        api.check(status, "cudssConfigSet of the threads of the host")
     }
     fn execute(&self, phase: i32, name: &str) -> Result<()> {
         self.context.bind()?;

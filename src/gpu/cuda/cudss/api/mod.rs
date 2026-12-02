@@ -1,5 +1,5 @@
 use super::super::{GpuError, Result, library::Library};
-use core::ffi::{c_int, c_void};
+use core::ffi::{CStr, c_char, c_int, c_void};
 
 pub(super) const PHASE_ANALYSIS: c_int = 1 | 2;
 pub(super) const PHASE_FACTORIZATION: c_int = 4;
@@ -13,6 +13,8 @@ pub(super) const BASE_ZERO: c_int = 0;
 pub(super) const LAYOUT_COLUMN_MAJOR: c_int = 0;
 pub(super) const TYPE_F64: c_int = 1;
 pub(super) const TYPE_I32: c_int = 10;
+pub(super) const CONFIG_HOST_NTHREADS: c_int = 14;
+pub(super) const THREADING_LAYER: &CStr = c"libcudss_mtlayer_gomp.so.1";
 
 pub(super) type Handle = *mut c_void;
 
@@ -46,6 +48,9 @@ pub(super) struct Api {
     pub(super) matrix_destroy: unsafe extern "C" fn(Handle) -> c_int,
     pub(super) execute:
         unsafe extern "C" fn(Handle, c_int, Handle, Handle, Handle, Handle, Handle) -> c_int,
+    pub(super) set_threading_layer: Option<unsafe extern "C" fn(Handle, *const c_char) -> c_int>,
+    pub(super) config_set:
+        Option<unsafe extern "C" fn(Handle, c_int, *const c_void, usize) -> c_int>,
 }
 
 // SAFETY: the library is never closed and the functions are plain function pointers.
@@ -68,6 +73,8 @@ impl Api {
             matrix_csr: library.function("cudssMatrixCreateCsr")?,
             matrix_destroy: library.function("cudssMatrixDestroy")?,
             execute: library.function("cudssExecute")?,
+            set_threading_layer: library.function("cudssSetThreadingLayer").ok(),
+            config_set: library.function("cudssConfigSet").ok(),
             _library: library,
         })
     }
