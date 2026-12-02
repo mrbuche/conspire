@@ -1,6 +1,10 @@
 use crate::{
     domain::block::element::solid::SolidElement,
-    math::{Rank2, Tensor, TensorArray, assert::AssertionError},
+    fem::element::FiniteElement,
+    math::{
+        Rank2, Tensor, TensorArray,
+        assert::{Assert, AssertionError},
+    },
     mechanics::{
         DeformationGradient, DeformationGradientRate, DeformationGradientRates,
         DeformationGradients,
@@ -174,3 +178,106 @@ fn zero_velocities() -> NodalVelocities {
 }
 
 crate::domain::block::element::test::test_solid_deformation_gradient!();
+
+const DODECAHEDRON_EDGE: f64 = 0.7639320225002103;
+
+fn l_prism_coordinates() -> NodalReferenceCoordinates {
+    let polygon = [
+        [0.0, 0.0],
+        [3.0, 0.0],
+        [3.0, 1.0],
+        [1.0, 1.0],
+        [1.0, 3.0],
+        [0.0, 3.0],
+    ];
+    [0.0, 1.0]
+        .iter()
+        .flat_map(|&z| polygon.iter().map(move |&[x, y]| [x, y, z]))
+        .collect::<Vec<_>>()
+        .into()
+}
+
+fn l_prism_faces_nodes() -> Vec<Vec<usize>> {
+    let mut faces = vec![vec![0, 5, 4, 3, 2, 1], vec![6, 7, 8, 9, 10, 11]];
+    (0..6).for_each(|i| faces.push(vec![i, (i + 1) % 6, (i + 1) % 6 + 6, i + 6]));
+    faces
+}
+
+fn l_prism() -> Element {
+    let faces_nodes = l_prism_faces_nodes();
+    let coordinates = l_prism_coordinates();
+    let faces = (0..faces_nodes.len()).collect::<Vec<_>>();
+    let nodes = (0..coordinates.len()).collect::<Vec<_>>();
+    (
+        faces_nodes
+            .iter()
+            .map(|face_nodes| {
+                face_nodes
+                    .iter()
+                    .map(|&node| coordinates[node].clone())
+                    .collect()
+            })
+            .collect::<ElementNodalReferenceCoordinates>(),
+        faces.as_slice(),
+        nodes.as_slice(),
+        faces_nodes.as_slice(),
+        DEFAULT_STABILIZATION,
+    )
+        .into()
+}
+
+fn gradients_reproduce_linear_fields(
+    element: &Element,
+    coordinates: &NodalReferenceCoordinates,
+) -> Result<(), AssertionError> {
+    (0..3).try_for_each(|i| {
+        (0..3).try_for_each(|j| {
+            Assert::default().eq_within_tols(
+                coordinates
+                    .iter()
+                    .zip(element.gradient_vectors()[0].iter())
+                    .map(|(coordinate, gradient)| (coordinate[i] * gradient[j]).value())
+                    .sum::<f64>(),
+                if i == j { 1.0 } else { 0.0 },
+            )
+        })
+    })
+}
+
+#[test]
+fn volume_is_that_of_a_dodecahedron() -> Result<(), AssertionError> {
+    let edge = DODECAHEDRON_EDGE;
+    Assert::default().eq_within_tols(
+        element().volume().value(),
+        (15.0 + 7.0 * 5.0_f64.sqrt()) / 4.0 * edge.powi(3),
+    )
+}
+
+#[test]
+fn volume_is_that_of_the_subtetrahedra_when_they_are_valid() -> Result<(), AssertionError> {
+    let element = element();
+    Assert::default().eq_within_tols(
+        element.volume(),
+        &element
+            .tetrahedra()
+            .iter()
+            .map(|tetrahedron| tetrahedron.volume())
+            .sum(),
+    )
+}
+
+#[test]
+fn gradients_reproduce_linear_fields_on_a_dodecahedron() -> Result<(), AssertionError> {
+    gradients_reproduce_linear_fields(&element(), &reference_coordinates())
+}
+
+#[test]
+fn volume_is_exact_when_the_vertex_average_is_outside() -> Result<(), AssertionError> {
+    Assert::default().eq_within_tols(l_prism().volume().value(), 5.0)
+}
+
+#[test]
+fn gradients_reproduce_linear_fields_when_the_vertex_average_is_outside()
+-> Result<(), AssertionError> {
+    gradients_reproduce_linear_fields(&l_prism(), &l_prism_coordinates())
+}
