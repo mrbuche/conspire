@@ -1,7 +1,7 @@
 use crate::{
     constitutive::diffusion::{Diffusion, Diffusive},
     domain::diffusion::NodalFields,
-    math::{ContractWith, Quantity, Scalar, Tensor, TensorArray, TensorRank1, TensorVector},
+    math::{ContractWith, Quantity, Tensor, TensorArray, TensorRank1, TensorVector},
     units::{ReciprocalLength, UnitMul},
     vem::element::{
         Element, VirtualElement, VirtualElementError, diffusion::DiffusiveVirtualElement,
@@ -48,12 +48,17 @@ where
         let projected = constitutive_model.potential(
             &DiffusiveVirtualElement::<C::Balance>::gradient(self, nodal_fields),
         )? * self.volume();
-        let scale = self.field_scale(self.field_tangent(constitutive_model)?);
-        let offsets = self.field_offsets(&field_values::<C::Balance>(nodal_fields));
+        let scale = self
+            .stabilization
+            .scalar_scale(self.field_tangent(constitutive_model)?);
         Ok(projected
-            + Quantity::new(
-                0.5 * scale * offsets.iter().map(|offset| offset * offset).sum::<Scalar>(),
-            ))
+            + self
+                .stabilization
+                .offsets(nodal_fields.iter())
+                .into_iter()
+                .map(|offset| offset * (scale * offset))
+                .sum::<Quantity<<C::Balance as Diffusive>::Energy>>()
+                * 0.5)
     }
     fn nodal_forces(
         &self,
@@ -65,14 +70,17 @@ where
             nodal_fields,
         ))?;
         let volume = self.volume();
-        let scale = self.field_scale(self.field_tangent(constitutive_model)?);
-        let offsets = self.field_offsets(&field_values::<C::Balance>(nodal_fields));
+        let scale = self
+            .stabilization
+            .scalar_scale(self.field_tangent(constitutive_model)?);
+        let adjoint = self
+            .stabilization
+            .adjoint(&self.stabilization.offsets(nodal_fields.iter()));
         Ok(self.gradient_vectors()[0]
             .iter()
-            .enumerate()
-            .map(|(node, gradient_vector)| {
-                -flux.contract_with(gradient_vector) * volume
-                    - Quantity::new(scale * self.field_projected_offset(&offsets, node))
+            .zip(adjoint)
+            .map(|(gradient_vector, adjoint)| {
+                -flux.contract_with(gradient_vector) * volume - scale * adjoint
             })
             .collect())
     }
@@ -85,7 +93,9 @@ where
             &DiffusiveVirtualElement::<C::Balance>::gradient(self, nodal_fields),
         )?;
         let volume = self.volume();
-        let scale = self.field_scale(self.field_tangent(constitutive_model)?);
+        let scale = self
+            .stabilization
+            .scalar_scale(self.field_tangent(constitutive_model)?);
         let gradient_vectors = &self.gradient_vectors()[0];
         Ok(gradient_vectors
             .iter()
@@ -96,7 +106,7 @@ where
                     .enumerate()
                     .map(|(node_b, gradient_vector_b)| {
                         -(&tangent * gradient_vector_b).contract_with(gradient_vector_a) * volume
-                            - Quantity::new(scale * self.field_gram(node_a, node_b))
+                            - scale * self.stabilization.gram(node_a, node_b)
                     })
                     .collect()
             })
@@ -104,22 +114,15 @@ where
     }
 }
 
-fn field_values<L>(nodal_fields: &NodalFields<L>) -> Vec<Scalar>
-where
-    L: Diffusive,
-{
-    nodal_fields.iter().map(|field| field.value()).collect()
-}
-
 impl Element {
     /// The largest entry of the tangent of the flux at no gradient.
-    fn field_tangent<C>(&self, constitutive_model: &C) -> Result<Scalar, VirtualElementError>
+    fn field_tangent<C>(
+        &self,
+        constitutive_model: &C,
+    ) -> Result<Quantity<<C::Balance as Diffusive>::Tangent>, VirtualElementError>
     where
         C: Diffusion,
     {
-        Ok(constitutive_model
-            .tangent(&TensorRank1::zero())?
-            .norm_inf()
-            .value())
+        Ok(constitutive_model.tangent(&TensorRank1::zero())?.norm_inf())
     }
 }

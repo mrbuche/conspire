@@ -18,7 +18,7 @@ pub use scale::{Scale, length_scale};
 /// Tensors may only be added when their units agree, and multiplying them
 /// combines their units through [`UnitMul`], all of which is checked when the
 /// operations are compiled rather than when they run.
-pub trait Unit {}
+pub trait Unit: UnitMul<Dimensionless, Output = Self> {}
 
 /// The unit obtained by multiplying by `Rhs`.
 pub trait UnitMul<Rhs> {
@@ -537,6 +537,8 @@ unit_products!(
     Temperature * Power = PowerTemperature,
     PowerPerTemperature * Temperature = Power,
     Temperature * PowerPerTemperature = Power,
+    PowerPerLengthTemperature * Length = PowerPerTemperature,
+    Length * PowerPerLengthTemperature = PowerPerTemperature,
     Dimensionless * TemperatureRate = TemperatureRate,
     Temperature * Rate = TemperatureRate,
     Rate * Temperature = TemperatureRate,
@@ -649,6 +651,8 @@ unit_products!(
     Diffusivity * ConcentrationPerLength = MolarFlux,
     ConcentrationPerLength * Diffusivity = MolarFlux,
     Diffusivity * ReciprocalLength = Velocity,
+    Diffusivity * Length = VolumetricFlowRate,
+    Length * Diffusivity = VolumetricFlowRate,
     ReciprocalLength * Diffusivity = Velocity,
     Diffusivity * ConcentrationPerLengthSquared = MolarFlowRateConcentrationDensity,
     ConcentrationPerLengthSquared * Diffusivity = MolarFlowRateConcentrationDensity,

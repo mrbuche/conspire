@@ -385,33 +385,89 @@ fn stabilization_forces_are_the_energy_gradient() -> Result<(), AssertionError> 
         })
 }
 
-fn linear_field() -> Vec<f64> {
+fn linear_field() -> Vec<Quantity> {
     reference_coordinates()
         .iter()
         .map(|coordinate| {
-            1.5 + 2.0 * coordinate[0].value() - 0.5 * coordinate[1].value() + coordinate[2].value()
+            Quantity::new(
+                1.5 + 2.0 * coordinate[0].value() - 0.5 * coordinate[1].value()
+                    + coordinate[2].value(),
+            )
         })
         .collect()
 }
 
-#[test]
-fn field_offsets_are_zero_for_linear_fields() -> Result<(), AssertionError> {
-    element()
-        .field_offsets(&linear_field())
-        .iter()
-        .try_for_each(|&offset| Assert::default().eq_within_tols(offset, 0.0))
+fn hourglassed_field() -> Vec<Quantity> {
+    linear_field()
+        .into_iter()
+        .enumerate()
+        .map(|(node, field)| field + Quantity::new(if node % 3 == 0 { 0.3 } else { -0.1 }))
+        .collect()
 }
 
 #[test]
-fn field_stabilization_ignores_constant_fields() -> Result<(), AssertionError> {
+fn offsets_are_zero_for_linear_fields() -> Result<(), AssertionError> {
+    element()
+        .stabilization
+        .offsets(linear_field().iter())
+        .iter()
+        .try_for_each(|offset| Assert::default().eq_within_tols(offset.value(), 0.0))
+}
+
+#[test]
+fn gram_rows_sum_to_zero() -> Result<(), AssertionError> {
     let element = element();
     let num_nodes = reference_coordinates().len();
     (0..num_nodes).try_for_each(|node_b| {
         Assert::default().eq_within_tols(
             (0..num_nodes)
-                .map(|node_c| element.field_gram(node_b, node_c))
-                .sum::<f64>(),
+                .map(|node_c| element.stabilization.gram(node_b, node_c))
+                .sum::<Quantity>()
+                .value(),
             0.0,
         )
+    })
+}
+
+#[test]
+fn adjoint_is_the_transpose_of_the_offsets() -> Result<(), AssertionError> {
+    let element = element();
+    let values = hourglassed_field();
+    let weights = linear_field().into_iter().rev().collect::<Vec<Quantity>>();
+    Assert::default().eq_within_tols(
+        element
+            .stabilization
+            .offsets(values.iter())
+            .iter()
+            .zip(weights.iter())
+            .map(|(offset, weight)| offset * weight)
+            .sum::<Quantity>(),
+        &values
+            .iter()
+            .zip(element.stabilization.adjoint(&weights))
+            .map(|(value, adjoint)| value * adjoint)
+            .sum(),
+    )
+}
+
+#[test]
+fn gram_is_the_adjoint_of_the_offsets() -> Result<(), AssertionError> {
+    let element = element();
+    let num_nodes = reference_coordinates().len();
+    (0..num_nodes).try_for_each(|node_c| {
+        let unit = (0..num_nodes)
+            .map(|node| Quantity::new(if node == node_c { 1.0 } else { 0.0 }))
+            .collect::<Vec<Quantity>>();
+        element
+            .stabilization
+            .adjoint(&element.stabilization.offsets(unit.iter()))
+            .iter()
+            .enumerate()
+            .try_for_each(|(node_b, adjoint)| {
+                Assert::default().eq_within_tols(
+                    adjoint.value(),
+                    element.stabilization.gram(node_b, node_c).value(),
+                )
+            })
     })
 }
