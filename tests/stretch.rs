@@ -19,10 +19,11 @@ use conspire::{
         hyperelastic::{Minimize as _, NeoHookean},
     },
     fem::{
-        Model, Root,
+        Model, NodalCoordinates, Root,
         block::{Block, solid::SolidElements},
-        boundary::{ConstrainAt, Displacement, Enforcement, Rows, Solid},
+        boundary::{ConstrainAt, Displacement, Enforcement, Load, LoadStiffness, Rows, Solid},
         element::linear::Hexahedron,
+        solid::{NodalForcesSolid, NodalStiffnessesSolid},
     },
     geometry::{
         Coordinates,
@@ -31,11 +32,39 @@ use conspire::{
     math::{Execution, Tensor, assert::AssertionError, optimize::NewtonRaphson},
     units::{Length, Stress},
 };
-use std::{env::var, io::Write, time::Instant};
+use std::{cell::Cell, env::var, io::Write, time::Instant};
 
 type Hex = Block<NeoHookean, Hexahedron, 8, 3, 8, 8>;
 
 const STRAIN: f64 = 13.0;
+
+#[derive(Default)]
+struct Counting {
+    residuals: Cell<usize>,
+    tangents: Cell<usize>,
+}
+
+impl Load<NodalCoordinates<3>, NodalForcesSolid<3>> for Counting {
+    fn subtract_from(
+        &self,
+        _state: &NodalCoordinates<3>,
+        _residual: &mut NodalForcesSolid<3>,
+    ) -> Result<(), String> {
+        self.residuals.set(self.residuals.get() + 1);
+        Ok(())
+    }
+}
+
+impl LoadStiffness<NodalCoordinates<3>, NodalStiffnessesSolid<3>> for Counting {
+    fn add_stiffness_to(
+        &self,
+        _state: &NodalCoordinates<3>,
+        _tangent: &mut NodalStiffnessesSolid<3>,
+    ) -> Result<(), String> {
+        self.tangents.set(self.tangents.get() + 1);
+        Ok(())
+    }
+}
 
 fn variable(name: &str, default: &str) -> String {
     var(name).unwrap_or_else(|_| default.to_string())
@@ -162,10 +191,17 @@ fn stretch() -> Result<(), AssertionError> {
         if device { "a device" } else { "the host" }
     ));
     let start = Instant::now();
+    let counting = Counting::default();
     let solution = model
-        .root(&conditions, &(), NewtonRaphson::default())
+        .root(&conditions, &counting, NewtonRaphson::default())
         .map_err(describe)?;
-    say(format!("solved in {:.2?}", start.elapsed()));
+    let elapsed = start.elapsed();
+    let iterations = counting.tangents.get();
+    say(format!(
+        "solved in {elapsed:.2?}: {iterations} iterations, {} residuals, {:.2?} for each iteration",
+        counting.residuals.get(),
+        elapsed / iterations.max(1) as u32,
+    ));
     if check {
         let start = Instant::now();
         let expected = constitutive
