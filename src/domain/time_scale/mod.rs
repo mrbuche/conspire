@@ -3,7 +3,7 @@ mod test;
 
 use crate::{
     math::{Quantity, Scalar, SquareMatrix},
-    units::Time,
+    units::{Dimensionless, Rate, RateSquared, Time, UnitDiv},
 };
 
 const MAXIMUM_ITERATIONS: usize = 500;
@@ -18,16 +18,20 @@ const TOLERANCE: Scalar = 1e-10;
 /// of it by about the tolerance, or by more where the largest eigenvalues are
 /// clustered and the iteration stops early.
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
-pub(crate) fn largest_eigenvalue(
+pub(crate) fn largest_eigenvalue<K, M>(
     size: usize,
-    stiffness: impl Fn(usize, usize) -> Scalar,
-    masses: &[Scalar],
-) -> Scalar {
+    stiffness: impl Fn(usize, usize) -> Quantity<K>,
+    masses: &[Quantity<M>],
+) -> Quantity<<K as UnitDiv<M>>::Output>
+where
+    K: UnitDiv<M>,
+{
     assert_eq!(
         size,
         masses.len(),
         "There must be a mass for each degree of freedom."
     );
+    let masses = masses.iter().map(Quantity::value).collect::<Vec<_>>();
     let mut vector: Vec<Scalar> = (0..size)
         .map(|index| ((index as u64 * 2654435761) % 4294967296) as Scalar / 4294967296.0 - 0.5)
         .collect();
@@ -36,36 +40,37 @@ pub(crate) fn largest_eigenvalue(
         let product: Vec<Scalar> = (0..size)
             .map(|row| {
                 (0..size)
-                    .map(|column| stiffness(row, column) * vector[column])
+                    .map(|column| stiffness(row, column).value() * vector[column])
                     .sum()
             })
             .collect();
         let energy: Scalar = vector.iter().zip(&product).map(|(v, p)| v * p).sum();
-        let mass: Scalar = vector.iter().zip(masses).map(|(v, m)| v * v * m).sum();
+        let mass: Scalar = vector.iter().zip(&masses).map(|(v, m)| v * v * m).sum();
         let previous = eigenvalue;
         eigenvalue = energy / mass;
-        let next: Vec<Scalar> = product.iter().zip(masses).map(|(p, m)| p / m).collect();
+        let next: Vec<Scalar> = product.iter().zip(&masses).map(|(p, m)| p / m).collect();
         let norm = next
             .iter()
-            .zip(masses)
+            .zip(&masses)
             .map(|(w, m)| w * w * m)
             .sum::<Scalar>()
             .sqrt();
         if norm == 0.0 {
-            return 0.0;
+            return Quantity::new(0.0);
         }
         vector = next.into_iter().map(|w| w / norm).collect();
         if (eigenvalue - previous).abs() <= TOLERANCE * eigenvalue.abs() {
             break;
         }
     }
-    eigenvalue
+    Quantity::new(eigenvalue)
 }
 
+/// The time scale of an eigenvalue of $`M^{-1}K`$, its reciprocal square root.
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
-pub(crate) fn time_scale_from_eigenvalue(eigenvalue: Scalar) -> Quantity<Time> {
-    if eigenvalue > 0.0 {
-        Time::seconds(1.0 / eigenvalue.sqrt())
+pub(crate) fn time_scale_from_eigenvalue(eigenvalue: Quantity<RateSquared>) -> Quantity<Time> {
+    if eigenvalue > Quantity::default() {
+        Quantity::<Dimensionless>::new(1.0) / eigenvalue.sqrt()
     } else {
         Time::seconds(Scalar::INFINITY)
     }
@@ -74,9 +79,9 @@ pub(crate) fn time_scale_from_eigenvalue(eigenvalue: Scalar) -> Quantity<Time> {
 /// The time scale of a diffusive eigenvalue, the reciprocal of the largest eigenvalue of
 /// $`C^{-1}K`$, which bounds a stable explicit time step.
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
-pub(crate) fn diffusive_time_scale_from_eigenvalue(eigenvalue: Scalar) -> Quantity<Time> {
-    if eigenvalue > 0.0 {
-        Time::seconds(1.0 / eigenvalue)
+pub(crate) fn diffusive_time_scale_from_eigenvalue(eigenvalue: Quantity<Rate>) -> Quantity<Time> {
+    if eigenvalue > Quantity::default() {
+        Quantity::<Dimensionless>::new(1.0) / eigenvalue
     } else {
         Time::seconds(Scalar::INFINITY)
     }
@@ -89,12 +94,15 @@ pub(crate) fn diffusive_time_scale_from_eigenvalue(eigenvalue: Scalar) -> Quanti
 /// Unlike [`largest_eigenvalue`] it cannot fall short of the largest eigenvalue, but a bound that
 /// is equal to it, up to rounding, is not certified.
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
-pub(crate) fn eigenvalues_below(
+pub(crate) fn eigenvalues_below<K, M>(
     size: usize,
-    stiffness: impl Fn(usize, usize) -> Scalar,
-    masses: &[Scalar],
-    bound: Scalar,
-) -> bool {
+    stiffness: impl Fn(usize, usize) -> Quantity<K>,
+    masses: &[Quantity<M>],
+    bound: Quantity<<K as UnitDiv<M>>::Output>,
+) -> bool
+where
+    K: UnitDiv<M>,
+{
     assert_eq!(
         size,
         masses.len(),
@@ -103,29 +111,27 @@ pub(crate) fn eigenvalues_below(
     let mut matrix = SquareMatrix::zero(size);
     (0..size).for_each(|row| {
         (0..=row).for_each(|column| {
-            let entry = -0.5 * (stiffness(row, column) + stiffness(column, row));
+            let entry = -0.5 * (stiffness(row, column).value() + stiffness(column, row).value());
             matrix[row][column] = entry;
             matrix[column][row] = entry
         });
-        matrix[row][row] += bound * masses[row]
+        matrix[row][row] += bound.value() * masses[row].value()
     });
     matrix
         .factorize_ldl()
         .is_ok_and(|decomposition| decomposition.inertia() == (size, 0, 0))
 }
 
-/// Whether the fastest time scale is certified to exceed `minimum`, see [`eigenvalues_below`].
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
-pub(crate) fn time_scale_exceeds(
+pub(crate) fn time_scale_exceeds<K, M>(
     size: usize,
-    stiffness: impl Fn(usize, usize) -> Scalar,
-    masses: &[Scalar],
+    stiffness: impl Fn(usize, usize) -> Quantity<K>,
+    masses: &[Quantity<M>],
     minimum: Quantity<Time>,
-) -> bool {
-    eigenvalues_below(
-        size,
-        stiffness,
-        masses,
-        1.0 / (minimum.value() * minimum.value()),
-    )
+) -> bool
+where
+    K: UnitDiv<M, Output = RateSquared>,
+{
+    let rate = Quantity::<Dimensionless>::new(1.0) / minimum;
+    eigenvalues_below(size, stiffness, masses, rate * rate)
 }

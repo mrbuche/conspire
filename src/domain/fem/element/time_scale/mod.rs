@@ -7,8 +7,8 @@ use crate::{
         time_scale_from_eigenvalue,
     },
     fem::element::{mass::ElementNodalLumpedMasses, solid::ElementNodalStiffnessesSolid},
-    math::{Quantity, Scalar},
-    units::Time,
+    math::Quantity,
+    units::{Mass, RateSquared, Time},
 };
 
 /// The largest eigenvalue of $`M^{-1}K`$ for an element with the nodal stiffnesses
@@ -16,14 +16,14 @@ use crate::{
 pub fn largest_eigenvalue<const N: usize, const P: usize>(
     nodal_stiffnesses: &ElementNodalStiffnessesSolid<N>,
     nodal_lumped_masses: &ElementNodalLumpedMasses<P>,
-) -> Scalar {
+) -> Quantity<RateSquared> {
     assert_eq!(N, P, "The stiffnesses and masses must have the same nodes.");
-    let masses: Vec<Scalar> = (0..3 * N)
-        .map(|index| nodal_lumped_masses[index / 3].value())
+    let masses: Vec<Quantity<Mass>> = (0..3 * N)
+        .map(|index| nodal_lumped_masses[index / 3])
         .collect();
     largest_eigenvalue_of(
         3 * N,
-        |row, column| nodal_stiffnesses[row / 3][column / 3][row % 3][column % 3].value(),
+        |row, column| nodal_stiffnesses[row / 3][column / 3][row % 3][column % 3],
         &masses,
     )
 }
@@ -49,12 +49,12 @@ pub fn time_scale_exceeds<const N: usize, const P: usize>(
     minimum: Quantity<Time>,
 ) -> bool {
     assert_eq!(N, P, "The stiffnesses and masses must have the same nodes.");
-    let masses: Vec<Scalar> = (0..3 * N)
-        .map(|index| nodal_lumped_masses[index / 3].value())
+    let masses: Vec<Quantity<Mass>> = (0..3 * N)
+        .map(|index| nodal_lumped_masses[index / 3])
         .collect();
     time_scale_exceeds_of(
         3 * N,
-        |row, column| nodal_stiffnesses[row / 3][column / 3][row % 3][column % 3].value(),
+        |row, column| nodal_stiffnesses[row / 3][column / 3][row % 3][column % 3],
         &masses,
         minimum,
     )

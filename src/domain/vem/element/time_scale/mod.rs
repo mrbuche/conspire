@@ -6,8 +6,8 @@ use crate::{
         largest_eigenvalue as largest_eigenvalue_of, time_scale_exceeds as time_scale_exceeds_of,
         time_scale_from_eigenvalue,
     },
-    math::{Quantity, Scalar, Tensor},
-    units::Time,
+    math::{Quantity, Tensor},
+    units::{ForcePerLength, Mass, RateSquared, Time},
     vem::element::{mass::ElementNodalLumpedMasses, solid::ElementNodalStiffnessesSolid},
 };
 
@@ -15,22 +15,22 @@ use crate::{
 fn masses(
     nodal_stiffnesses: &ElementNodalStiffnessesSolid,
     nodal_lumped_masses: &ElementNodalLumpedMasses,
-) -> Vec<Scalar> {
+) -> Vec<Quantity<Mass>> {
     assert_eq!(
         nodal_stiffnesses.len(),
         nodal_lumped_masses.len(),
         "The stiffnesses and masses must have the same nodes."
     );
     (0..3 * nodal_lumped_masses.len())
-        .map(|index| nodal_lumped_masses[index / 3].value())
+        .map(|index| nodal_lumped_masses[index / 3])
         .collect()
 }
 
 /// The stiffness between two degrees of freedom.
 fn stiffness(
     nodal_stiffnesses: &ElementNodalStiffnessesSolid,
-) -> impl Fn(usize, usize) -> Scalar + '_ {
-    |row, column| nodal_stiffnesses[row / 3][column / 3][row % 3][column % 3].value()
+) -> impl Fn(usize, usize) -> Quantity<ForcePerLength> + '_ {
+    |row, column| nodal_stiffnesses[row / 3][column / 3][row % 3][column % 3]
 }
 
 /// The largest eigenvalue of $`M^{-1}K`$ for an element with the nodal stiffnesses
@@ -38,7 +38,7 @@ fn stiffness(
 pub fn largest_eigenvalue(
     nodal_stiffnesses: &ElementNodalStiffnessesSolid,
     nodal_lumped_masses: &ElementNodalLumpedMasses,
-) -> Scalar {
+) -> Quantity<RateSquared> {
     let masses = masses(nodal_stiffnesses, nodal_lumped_masses);
     largest_eigenvalue_of(masses.len(), stiffness(nodal_stiffnesses), &masses)
 }
