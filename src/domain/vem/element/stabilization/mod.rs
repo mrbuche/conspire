@@ -9,14 +9,13 @@
 //! tangent stiffness at the identity, and $`h`$ is the diameter of the element.
 
 use crate::{
-    constitutive::solid::elastic::Elastic,
     math::{
         Current, Quantity, QuantityVector, Reference, Scalar, Tensor, TensorArray, TensorRank1,
         TensorRank1Vec, TensorRank2,
     },
-    mechanics::{CurrentCoordinate, DeformationGradient, Forces, Stiffnesses},
+    mechanics::{CurrentCoordinate, FirstPiolaKirchhoffTangentStiffness, Forces, Stiffnesses},
     units::{Area, Energy, ForcePerLength, Length, ReciprocalLength},
-    vem::element::{Element, ElementNodalCoordinates, VirtualElement, VirtualElementError},
+    vem::element::{Element, ElementNodalCoordinates, VirtualElement},
 };
 
 /// Returns the diameter, the matrix $`M`$ and the matrix $`M^\mathsf{T}M`$, both row-major.
@@ -60,17 +59,13 @@ pub(super) fn reference_projection(
 }
 
 impl Element {
-    /// The factor $`s\,\alpha\,h`$ that the stabilization is scaled by.
-    pub(super) fn stabilization_scale<C>(
+    /// The factor $`s\,\alpha\,h`$ that the stabilization is scaled by,
+    /// with $`\alpha`$ from the tangent stiffness of an undeformed, unyielded state.
+    pub(super) fn stabilization_scale(
         &self,
-        constitutive_model: &C,
-    ) -> Result<Quantity<ForcePerLength>, VirtualElementError>
-    where
-        C: Elastic,
-    {
-        let tangent = constitutive_model
-            .first_piola_kirchhoff_tangent_stiffness(&DeformationGradient::identity())?;
-        Ok(self.stabilization() * self.length * tangent.norm_inf())
+        tangent: FirstPiolaKirchhoffTangentStiffness,
+    ) -> Quantity<ForcePerLength> {
+        self.stabilization() * self.length * tangent.norm_inf()
     }
     /// The offsets $`d = Mx`$ of the nodes from their projection.
     fn nodal_offsets(
@@ -132,5 +127,37 @@ impl Element {
                     .collect()
             })
             .collect()
+    }
+    /// The factor $`s\,\alpha\,h`$ for a scalar field, as a number, with $`\alpha`$ the given
+    /// entry of the tangent of the flux at no gradient.
+    pub(super) fn field_scale(&self, tangent: Scalar) -> Scalar {
+        self.stabilization() * self.length.value() * tangent
+    }
+    /// The offsets $`d = M\phi`$ of a scalar field at the nodes from its projection.
+    pub(super) fn field_offsets(&self, fields: &[Scalar]) -> Vec<Scalar> {
+        let num_nodes = fields.len();
+        (0..num_nodes)
+            .map(|a| {
+                fields
+                    .iter()
+                    .zip(self.projection.iter().skip(a * num_nodes).take(num_nodes))
+                    .map(|(field, entry)| field * entry.value())
+                    .sum()
+            })
+            .collect()
+    }
+    /// The entry $`\sum_a M_{ab} d_a`$ for the scalar field offsets $`d`$.
+    pub(super) fn field_projected_offset(&self, offsets: &[Scalar], node: usize) -> Scalar {
+        let num_nodes = offsets.len();
+        offsets
+            .iter()
+            .enumerate()
+            .map(|(a, offset)| offset * self.projection[a * num_nodes + node].value())
+            .sum()
+    }
+    /// The entry $`(M^\mathsf{T}M)_{bc}`$.
+    pub(super) fn field_gram(&self, node_b: usize, node_c: usize) -> Scalar {
+        let num_nodes = self.projection_gram.len().isqrt();
+        self.projection_gram[node_b * num_nodes + node_c].value()
     }
 }

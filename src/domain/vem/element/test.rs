@@ -1,6 +1,5 @@
 use crate::{
     domain::block::element::solid::SolidElement,
-    fem::element::FiniteElement,
     math::Quantity,
     math::{
         Rank2, Tensor, TensorArray,
@@ -256,19 +255,6 @@ fn volume_is_that_of_a_dodecahedron() -> Result<(), AssertionError> {
 }
 
 #[test]
-fn volume_is_that_of_the_subtetrahedra_when_they_are_valid() -> Result<(), AssertionError> {
-    let element = element();
-    Assert::default().eq_within_tols(
-        element.volume(),
-        &element
-            .tetrahedra()
-            .iter()
-            .map(|tetrahedron| tetrahedron.volume())
-            .sum(),
-    )
-}
-
-#[test]
 fn gradients_reproduce_linear_fields_on_a_dodecahedron() -> Result<(), AssertionError> {
     gradients_reproduce_linear_fields(&element(), &reference_coordinates())
 }
@@ -397,4 +383,35 @@ fn stabilization_forces_are_the_energy_gradient() -> Result<(), AssertionError> 
                     / (2.0 * step)),
             )
         })
+}
+
+fn linear_field() -> Vec<f64> {
+    reference_coordinates()
+        .iter()
+        .map(|coordinate| {
+            1.5 + 2.0 * coordinate[0].value() - 0.5 * coordinate[1].value() + coordinate[2].value()
+        })
+        .collect()
+}
+
+#[test]
+fn field_offsets_are_zero_for_linear_fields() -> Result<(), AssertionError> {
+    element()
+        .field_offsets(&linear_field())
+        .iter()
+        .try_for_each(|&offset| Assert::default().eq_within_tols(offset, 0.0))
+}
+
+#[test]
+fn field_stabilization_ignores_constant_fields() -> Result<(), AssertionError> {
+    let element = element();
+    let num_nodes = reference_coordinates().len();
+    (0..num_nodes).try_for_each(|node_b| {
+        Assert::default().eq_within_tols(
+            (0..num_nodes)
+                .map(|node_c| element.field_gram(node_b, node_c))
+                .sum::<f64>(),
+            0.0,
+        )
+    })
 }

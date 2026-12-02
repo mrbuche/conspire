@@ -2,7 +2,8 @@ use crate::math::Quantity;
 use crate::{
     constitutive::{ConstitutiveError, solid::hyperelastic::Hyperelastic},
     domain::block::element::solid::hyperelastic::HyperelasticElement,
-    math::Tensor,
+    math::{Tensor, TensorArray},
+    mechanics::DeformationGradient,
     units::Energy,
     vem::element::{
         Element, ElementNodalCoordinates, VirtualElement, VirtualElementError,
@@ -44,7 +45,10 @@ where
                 )
             })
             .sum::<Result<Quantity<Energy>, _>>()?;
-        let scale = self.stabilization_scale(constitutive_model)?;
+        let scale = self.stabilization_scale(
+            constitutive_model
+                .first_piola_kirchhoff_tangent_stiffness(&DeformationGradient::identity())?,
+        );
         Ok(polyhedron_energy + self.stabilization_energy(scale, nodal_coordinates))
     }
 }

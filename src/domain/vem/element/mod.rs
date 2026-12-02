@@ -10,16 +10,12 @@ pub mod time_scale;
 
 use crate::{
     domain::block::element::{ElementError, ElementKind},
-    fem::element::{
-        ElementNodalReferenceCoordinates as FemElementNodalReferenceCoordinates,
-        linear::Tetrahedron,
-    },
     math::{
         CrossProduct, Current, Quantity, QuantityVector, Reference, Scalar, Tensor, TensorArray,
-        TensorRank1, TensorRank1List, TensorRank1Vec, TensorRank1Vec2D, TensorVector,
+        TensorRank1, TensorRank1Vec, TensorRank1Vec2D, TensorVector,
     },
     mechanics::ReferenceCoordinate,
-    units::{Area, Length, ReciprocalLength, Velocity, Volume},
+    units::{Area, Length, ReciprocalLength, Volume},
     vem::{NodalCoordinates, NodalReferenceCoordinates, NodalVelocities},
 };
 use core::fmt::{self, Debug, Formatter};
@@ -29,10 +25,6 @@ pub type ElementNodalVelocities = NodalVelocities;
 pub type ElementNodalReferenceCoordinates = TensorRank1Vec2D<3, Reference, Length>;
 pub type GradientVectors = TensorRank1Vec2D<3, Reference, ReciprocalLength>;
 pub type IntegrationWeights = TensorVector<Quantity<Volume>>;
-
-pub type TetrahedraQuantities<U> = Vec<TensorRank1List<3, Current, 4, U>>;
-pub type TetrahedraCoordinates = TetrahedraQuantities<Length>;
-pub type TetrahedraVelocities = TetrahedraQuantities<Velocity>;
 
 pub const DEFAULT_STABILIZATION: Scalar = 0.1;
 
@@ -44,8 +36,6 @@ pub struct Element {
     projection: QuantityVector,
     projection_gram: QuantityVector,
     stabilization: Scalar,
-    tetrahedra: Vec<Tetrahedron<1>>,
-    tetrahedra_nodes: Vec<[usize; 3]>,
 }
 
 pub trait VirtualElement
@@ -70,12 +60,6 @@ where
     fn integration_weights(&self) -> &IntegrationWeights;
     fn volume(&self) -> Quantity<Volume>;
     fn stabilization(&self) -> Scalar;
-    fn tetrahedra(&self) -> &[Tetrahedron<1>];
-    fn tetrahedra_coordinates<U>(
-        &self,
-        nodal_quantities: &TensorRank1Vec<3, Current, U>,
-    ) -> TetrahedraQuantities<U>;
-    fn tetrahedra_nodes(&self) -> &[[usize; 3]];
 }
 
 impl VirtualElement for Element {
@@ -114,31 +98,6 @@ impl VirtualElement for Element {
     }
     fn volume(&self) -> Quantity<Volume> {
         self.integration_weights[0]
-    }
-    fn tetrahedra(&self) -> &[Tetrahedron<1>] {
-        &self.tetrahedra
-    }
-    fn tetrahedra_coordinates<U>(
-        &self,
-        nodal_quantities: &TensorRank1Vec<3, Current, U>,
-    ) -> TetrahedraQuantities<U> {
-        let element_center = Self::element_center(nodal_quantities);
-        let faces_centers = self.faces_centers(nodal_quantities);
-        self.tetrahedra_nodes()
-            .iter()
-            .map(|&[face, node_b, node_a]| {
-                [
-                    faces_centers[face].clone(),
-                    nodal_quantities[node_b].clone(),
-                    nodal_quantities[node_a].clone(),
-                    element_center.clone(),
-                ]
-                .into()
-            })
-            .collect()
-    }
-    fn tetrahedra_nodes(&self) -> &[[usize; 3]] {
-        &self.tetrahedra_nodes
     }
 }
 
@@ -198,55 +157,29 @@ impl
             nodal_coordinates.iter().sum::<ReferenceCoordinate>() / (element_nodes.len() as Scalar);
         let mut area_vectors = vec![TensorRank1::<3, Reference, Area>::zero(); element_nodes.len()];
         let mut six_volumes = Vec::new();
-        let tetrahedra_nodes = faces_nodes
-            .iter()
-            .enumerate()
-            .flat_map(|(face, face_nodes)| {
-                (0..face_nodes.len())
-                    .map(|spot| {
-                        [
-                            face,
-                            face_nodes[(spot + 1) % face_nodes.len()],
-                            face_nodes[spot],
-                        ]
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .collect::<Vec<_>>();
-        let tetrahedra = faces_nodes
+        faces_nodes
             .iter()
             .zip(reference_nodal_coordinates.iter())
-            .flat_map(|(face_nodes, face_coordinates)| {
+            .for_each(|(face_nodes, face_coordinates)| {
                 let num_nodes_face = face_coordinates.len();
                 let face_center = face_coordinates.iter().sum::<ReferenceCoordinate>()
                     / (num_nodes_face as Scalar);
                 let mut face_area_vector = TensorRank1::zero();
-                let face_tetrahedra = (0..num_nodes_face)
-                    .map(|spot| {
-                        let next = (spot + 1) % num_nodes_face;
-                        let e_1 = &face_coordinates[next] - &face_coordinates[spot];
-                        let e_2 = &face_center - &face_coordinates[next];
-                        let cross = e_1.cross(&e_2);
-                        six_volumes.push((&face_center - &element_center) * &cross);
-                        face_area_vector += &cross;
-                        area_vectors[face_nodes[spot]] += &cross;
-                        area_vectors[face_nodes[next]] += &cross;
-                        FemElementNodalReferenceCoordinates::from([
-                            face_center.clone(),
-                            face_coordinates[next].clone(),
-                            face_coordinates[spot].clone(),
-                            element_center.clone(),
-                        ])
-                        .into()
-                    })
-                    .collect::<Vec<_>>();
+                (0..num_nodes_face).for_each(|spot| {
+                    let next = (spot + 1) % num_nodes_face;
+                    let e_1 = &face_coordinates[next] - &face_coordinates[spot];
+                    let e_2 = &face_center - &face_coordinates[next];
+                    let cross = e_1.cross(&e_2);
+                    six_volumes.push((&face_center - &element_center) * &cross);
+                    face_area_vector += &cross;
+                    area_vectors[face_nodes[spot]] += &cross;
+                    area_vectors[face_nodes[next]] += &cross;
+                });
                 let shared = &face_area_vector / (num_nodes_face as Scalar);
                 face_nodes
                     .iter()
                     .for_each(|&node| area_vectors[node] += &shared);
-                face_tetrahedra
-            })
-            .collect();
+            });
         let element_volume = six_volumes.into_iter().sum::<Quantity<_>>() / 6.0;
         let gradient_vectors = GradientVectors::from(vec![
             area_vectors
@@ -268,8 +201,6 @@ impl
             projection,
             projection_gram,
             stabilization,
-            tetrahedra,
-            tetrahedra_nodes,
         }
     }
 }
@@ -287,9 +218,3 @@ impl ElementKind for VirtualElementKind {
 }
 
 pub type VirtualElementError = ElementError<VirtualElementKind>;
-
-impl From<crate::fem::element::FiniteElementError> for VirtualElementError {
-    fn from(error: crate::fem::element::FiniteElementError) -> Self {
-        Self::new(error.point, error.source)
-    }
-}

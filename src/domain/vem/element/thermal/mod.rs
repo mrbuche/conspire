@@ -2,7 +2,6 @@ pub mod capacity;
 pub mod conduction;
 
 use crate::{
-    fem::element::thermal::ElementNodalTemperatures as TetrahedronNodalTemperatures,
     mechanics::TemperatureGradient, units::Power, vem::element::diffusion::DiffusiveVirtualElement,
 };
 
@@ -17,12 +16,6 @@ where
         nodal_temperatures: &ElementNodalTemperatures,
     ) -> TemperatureGradient {
         self.gradient(nodal_temperatures)
-    }
-    fn tetrahedra_temperatures(
-        &self,
-        nodal_temperatures: &ElementNodalTemperatures,
-    ) -> Vec<TetrahedronNodalTemperatures<4>> {
-        self.tetrahedra_fields(nodal_temperatures)
     }
 }
 

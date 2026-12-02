@@ -9,10 +9,11 @@ pub mod hyperviscoelastic;
 pub mod viscoelastic;
 
 use crate::{
-    math::Tensor,
+    math::{ContractSecondFourthWithFirst, Tensor},
     mechanics::{
         Dampings, DeformationGradient, DeformationGradientRate, DeformationGradientRates,
-        DeformationGradients, Forces, Stiffnesses,
+        DeformationGradients, FirstPiolaKirchhoffRateTangentStiffnesses,
+        FirstPiolaKirchhoffStresses, FirstPiolaKirchhoffTangentStiffnesses, Forces, Stiffnesses,
     },
     vem::element::{Element, ElementNodalCoordinates, ElementNodalVelocities, VirtualElement},
 };
@@ -88,5 +89,86 @@ where
                     .sum()
             })
             .collect()
+    }
+}
+
+impl Element {
+    pub(super) fn projected_forces(&self, stresses: FirstPiolaKirchhoffStresses) -> Forces {
+        stresses
+            .iter()
+            .zip(
+                self.gradient_vectors()
+                    .iter()
+                    .zip(self.integration_weights()),
+            )
+            .map(
+                |(first_piola_kirchhoff_stress, (gradient_vectors, integration_weight))| {
+                    gradient_vectors
+                        .iter()
+                        .map(|gradient_vector| {
+                            (first_piola_kirchhoff_stress * gradient_vector) * integration_weight
+                        })
+                        .collect()
+                },
+            )
+            .sum()
+    }
+    pub(super) fn projected_stiffnesses(
+        &self,
+        tangents: FirstPiolaKirchhoffTangentStiffnesses,
+    ) -> Stiffnesses {
+        tangents
+            .iter()
+            .zip(
+                self.gradient_vectors()
+                    .iter()
+                    .zip(self.integration_weights()),
+            )
+            .map(|(tangent, (gradient_vectors, integration_weight))| {
+                gradient_vectors
+                    .iter()
+                    .map(|gradient_vector_a| {
+                        gradient_vectors
+                            .iter()
+                            .map(|gradient_vector_b| {
+                                tangent.contract_second_fourth_with_first(
+                                    gradient_vector_a,
+                                    gradient_vector_b,
+                                ) * integration_weight
+                            })
+                            .collect()
+                    })
+                    .collect()
+            })
+            .sum()
+    }
+    pub(super) fn projected_dampings(
+        &self,
+        tangents: FirstPiolaKirchhoffRateTangentStiffnesses,
+    ) -> Dampings {
+        tangents
+            .iter()
+            .zip(
+                self.gradient_vectors()
+                    .iter()
+                    .zip(self.integration_weights()),
+            )
+            .map(|(tangent, (gradient_vectors, integration_weight))| {
+                gradient_vectors
+                    .iter()
+                    .map(|gradient_vector_a| {
+                        gradient_vectors
+                            .iter()
+                            .map(|gradient_vector_b| {
+                                tangent.contract_second_fourth_with_first(
+                                    gradient_vector_a,
+                                    gradient_vector_b,
+                                ) * integration_weight
+                            })
+                            .collect()
+                    })
+                    .collect()
+            })
+            .sum()
     }
 }
