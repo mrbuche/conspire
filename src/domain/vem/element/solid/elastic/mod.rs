@@ -2,12 +2,15 @@ use crate::{
     constitutive::solid::elastic::Elastic,
     domain::block::element::solid::elastic::ElasticElement,
     math::{Tensor, TensorArray},
-    mechanics::DeformationGradient,
+    mechanics::{
+        DeformationGradient, FirstPiolaKirchhoffStresses, FirstPiolaKirchhoffTangentStiffnesses,
+        Forces, Stiffnesses,
+    },
     vem::element::{
-        Element, ElementNodalCoordinates, VirtualElementError,
+        Element, ElementNodalCoordinates, VirtualElement, VirtualElementError,
         solid::{
             ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidElement,
-            SolidVirtualElement,
+            SolidVirtualElement, forces, stiffnesses,
         },
     },
 };
@@ -56,12 +59,16 @@ where
             .map(|deformation_gradient| {
                 constitutive_model.first_piola_kirchhoff_stress(deformation_gradient)
             })
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<FirstPiolaKirchhoffStresses, _>>()?;
         let scale = self.stabilization_scale(
             constitutive_model
                 .first_piola_kirchhoff_tangent_stiffness(&DeformationGradient::identity())?,
         );
-        Ok(self.projected_forces(stresses) + self.stabilization_forces(scale, nodal_coordinates))
+        Ok(forces::<Forces, _>(
+            &stresses,
+            self.gradient_vectors(),
+            self.integration_weights(),
+        ) + self.stabilization_forces(scale, nodal_coordinates))
     }
     fn nodal_stiffnesses(
         &self,
@@ -74,11 +81,15 @@ where
             .map(|deformation_gradient| {
                 constitutive_model.first_piola_kirchhoff_tangent_stiffness(deformation_gradient)
             })
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<FirstPiolaKirchhoffTangentStiffnesses, _>>()?;
         let scale = self.stabilization_scale(
             constitutive_model
                 .first_piola_kirchhoff_tangent_stiffness(&DeformationGradient::identity())?,
         );
-        Ok(self.projected_stiffnesses(tangents) + self.stabilization_stiffnesses(scale))
+        Ok(stiffnesses::<Stiffnesses, _, _>(
+            &tangents,
+            self.gradient_vectors(),
+            self.integration_weights(),
+        ) + self.stabilization_stiffnesses(scale))
     }
 }

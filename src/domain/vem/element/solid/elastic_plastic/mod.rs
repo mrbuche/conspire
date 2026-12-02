@@ -8,13 +8,15 @@ use crate::{
         optimize::{Direct, NewtonRaphson, ResidualMerit},
     },
     mechanics::{
-        DeformationGradient, DeformationGradientPlastic, FirstPiolaKirchhoffTangentStiffness,
+        DeformationGradient, DeformationGradientPlastic, FirstPiolaKirchhoffStresses,
+        FirstPiolaKirchhoffTangentStiffness, FirstPiolaKirchhoffTangentStiffnesses, Forces,
+        Stiffnesses,
     },
     vem::element::{
-        Element, ElementNodalCoordinates, VirtualElementError,
+        Element, ElementNodalCoordinates, VirtualElement, VirtualElementError,
         solid::{
             ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidElement,
-            SolidVirtualElement,
+            SolidVirtualElement, forces, stiffnesses,
         },
     },
 };
@@ -89,15 +91,23 @@ where
         let stresses = evaluations
             .iter()
             .map(|(stress, _)| stress.clone())
-            .collect();
+            .collect::<FirstPiolaKirchhoffStresses>();
         let tangents = evaluations
             .into_iter()
             .map(|(_, tangent)| tangent)
-            .collect();
+            .collect::<FirstPiolaKirchhoffTangentStiffnesses>();
         let scale = self.stabilization_scale(self.elastic_tangent(constitutive_model)?);
         Ok((
-            self.projected_forces(stresses) + self.stabilization_forces(scale, nodal_coordinates),
-            self.projected_stiffnesses(tangents) + self.stabilization_stiffnesses(scale),
+            forces::<Forces, _>(
+                &stresses,
+                self.gradient_vectors(),
+                self.integration_weights(),
+            ) + self.stabilization_forces(scale, nodal_coordinates),
+            stiffnesses::<Stiffnesses, _, _>(
+                &tangents,
+                self.gradient_vectors(),
+                self.integration_weights(),
+            ) + self.stabilization_stiffnesses(scale),
         ))
     }
     fn nodal_elastic_stiffnesses(
@@ -116,9 +126,13 @@ where
                     &state_variable.0,
                 )
             })
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<FirstPiolaKirchhoffTangentStiffnesses, _>>()?;
         let scale = self.stabilization_scale(self.elastic_tangent(constitutive_model)?);
-        Ok(self.projected_stiffnesses(tangents) + self.stabilization_stiffnesses(scale))
+        Ok(stiffnesses::<Stiffnesses, _, _>(
+            &tangents,
+            self.gradient_vectors(),
+            self.integration_weights(),
+        ) + self.stabilization_stiffnesses(scale))
     }
     fn updated_state(
         &self,
