@@ -251,8 +251,9 @@ fn modes_of<const D: usize>(
     near: Quantity<Rate>,
     count: usize,
 ) -> Result<Modes<D>, ModalError> {
-    let shift = near.value().powi(2);
-    masses.add_to_stiffnesses(-shift, &mut tangent);
+    let shifted = near * near;
+    masses.add_to_stiffnesses(-shifted, &mut tangent);
+    let shift = shifted.value();
     let factors = FreeFactored::<D>::factor_blocks(&tangent, fixed)
         .map_err(|error| ModalError::upstream(error, "the shifted stiffnesses"))?;
     let free = factors.free();

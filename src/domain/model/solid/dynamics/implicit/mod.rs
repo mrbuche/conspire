@@ -118,7 +118,8 @@ where
                 let mut tangent = self
                     .nodal_stiffnesses(coordinates)
                     .map_err(|error| error.to_string())?;
-                masses.add_to_stiffnesses(1.0 / (beta * dt.value().powi(2)), &mut tangent);
+                let rate = 1.0 / dt;
+                masses.add_to_stiffnesses(rate * rate / beta, &mut tangent);
                 applied_loads.add_stiffness_at(time, coordinates, &mut tangent)?;
                 Ok(tangent)
             },

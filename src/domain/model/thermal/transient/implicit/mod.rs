@@ -115,7 +115,7 @@ where
                 let mut tangent = self
                     .nodal_stiffnesses(temperatures)
                     .map_err(|error| error.to_string())?;
-                capacities.add_to_stiffnesses(1.0 / dt.value(), &mut tangent);
+                capacities.add_to_stiffnesses(1.0 / dt, &mut tangent);
                 applied_loads.add_stiffness_at(time, temperatures, &mut tangent)?;
                 Ok(tangent)
             },
