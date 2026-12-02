@@ -180,7 +180,7 @@ fn zero_velocities() -> NodalVelocities {
 
 crate::domain::block::element::test::test_solid_deformation_gradient!();
 
-const DODECAHEDRON_EDGE: f64 = 0.7639320225002103;
+const DODECAHEDRON_EDGE: f64 = 1.2360679774997898;
 
 fn l_prism_coordinates() -> NodalReferenceCoordinates {
     let polygon = [

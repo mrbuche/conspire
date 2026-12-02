@@ -80,7 +80,7 @@ where
             .iter()
             .zip(adjoint)
             .map(|(gradient_vector, adjoint)| {
-                -flux.contract_with(gradient_vector) * volume - scale * adjoint
+                -flux.contract_with(gradient_vector) * volume + scale * adjoint
             })
             .collect())
     }
@@ -106,7 +106,7 @@ where
                     .enumerate()
                     .map(|(node_b, gradient_vector_b)| {
                         -(&tangent * gradient_vector_b).contract_with(gradient_vector_a) * volume
-                            - scale * self.stabilization.gram(node_a, node_b)
+                            + scale * self.stabilization.gram(node_a, node_b)
                     })
                     .collect()
             })
