@@ -79,10 +79,6 @@ impl DeviceSparseSolver {
     /// The same solver, computing the values of its matrix as the execution says.
     pub fn with_execution(mut self, execution: Execution) -> Self {
         self.execution = execution;
-        self.solver = self
-            .solver
-            .take()
-            .map(|solver| solver.with_host_threads(execution.threads()));
         self
     }
     /// Where the time of the last solve went.
