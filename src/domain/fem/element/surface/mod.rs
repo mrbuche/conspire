@@ -181,9 +181,8 @@ where
                             .zip(weights.iter())
                             .for_each(|(((shape_functions, gradients), basis), &weight)| {
                                 let (skew_1, skew_2) = (skew(&basis[0]), skew(&basis[1]));
-                                let scale = -weight * shape_functions[a].value();
-                                let (gradient_1, gradient_2) =
-                                    (gradients[b][0].value(), gradients[b][1].value());
+                                let scale = shape_functions[a] * -weight;
+                                let (gradient_1, gradient_2) = (gradients[b][0], gradients[b][1]);
                                 (0..3).for_each(|i| {
                                     (0..3).for_each(|j| {
                                         block[i][j] += pressure
