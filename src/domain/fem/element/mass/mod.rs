@@ -7,7 +7,7 @@ use crate::{
         linear::{LinearElement, LinearFiniteElement},
         stabilized::StabilizedElement,
     },
-    math::{Quantity, Scalar, Tensor, TensorList},
+    math::{Quantity, Tensor, TensorList},
     units::{Density, Mass},
 };
 
@@ -155,11 +155,7 @@ where
             .zip(self.integration_weights())
             .map(|(density, integration_weight)| density * integration_weight)
             .sum::<Quantity<Mass>>();
-        let scale = total.value()
-            / diagonals
-                .iter()
-                .map(|diagonal| diagonal.value())
-                .sum::<Scalar>();
+        let scale = total / diagonals.iter().sum::<Quantity<Mass>>();
         diagonals.iter().map(|diagonal| *diagonal * scale).collect()
     }
 }

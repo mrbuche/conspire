@@ -132,9 +132,7 @@ impl<const D: usize> DampedModes<D> {
             .frequencies
             .iter()
             .zip(&self.damping_ratios)
-            .map(|(frequency, ratio)| {
-                Quantity::new(frequency.value() * (1.0 - ratio * ratio).max(0.0).sqrt())
-            })
+            .map(|(frequency, ratio)| *frequency * (1.0 - ratio * ratio).max(0.0).sqrt())
             .collect()
     }
 }
