@@ -43,6 +43,7 @@ pub trait FloatMath: Sized {
     fn tanh(self) -> Self;
     fn log2(self) -> Self;
     fn hypot(self, other: Self) -> Self;
+    fn atan2(self, other: Self) -> Self;
 }
 
 impl FloatMath for f64 {
@@ -134,6 +135,9 @@ impl FloatMath for f64 {
         stop()
     }
     fn hypot(self, _other: f64) -> f64 {
+        stop()
+    }
+    fn atan2(self, _other: f64) -> f64 {
         stop()
     }
 }
