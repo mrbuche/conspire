@@ -1,7 +1,10 @@
 use crate::{
     constitutive::diffusion::{Diffusion, Diffusive},
-    domain::diffusion::NodalFields,
-    math::{ContractWith, Quantity, Tensor, TensorArray, TensorRank1, TensorVector},
+    domain::{
+        block::element::diffusion::projection::{forces, stiffnesses},
+        diffusion::NodalFields,
+    },
+    math::{Quantity, Tensor, TensorArray, TensorRank1, TensorVector},
     units::{ReciprocalLength, UnitMul},
     vem::element::{
         Element, VirtualElement, VirtualElementError, diffusion::DiffusiveVirtualElement,
@@ -69,19 +72,18 @@ where
             self,
             nodal_fields,
         ))?;
-        let volume = self.volume();
         let scale = self
             .stabilization
             .scalar_scale(self.field_tangent(constitutive_model)?);
         let adjoint = self
             .stabilization
             .adjoint(&self.stabilization.offsets(nodal_fields.iter()));
-        Ok(self.gradient_vectors()[0]
-            .iter()
+        let projected: ElementNodalForces<C::Balance> =
+            forces::<_, C::Balance, _>([&flux], [&self.gradient_vectors()[0]], &[self.volume()]);
+        Ok(projected
+            .into_iter()
             .zip(adjoint)
-            .map(|(gradient_vector, adjoint)| {
-                -flux.contract_with(gradient_vector) * volume + scale * adjoint
-            })
+            .map(|(projected, adjoint)| projected + scale * adjoint)
             .collect())
     }
     fn nodal_stiffnesses(
@@ -92,21 +94,22 @@ where
         let tangent = constitutive_model.tangent(
             &DiffusiveVirtualElement::<C::Balance>::gradient(self, nodal_fields),
         )?;
-        let volume = self.volume();
         let scale = self
             .stabilization
             .scalar_scale(self.field_tangent(constitutive_model)?);
-        let gradient_vectors = &self.gradient_vectors()[0];
-        Ok(gradient_vectors
-            .iter()
+        let projected: ElementNodalStiffnesses<C::Balance> = stiffnesses::<_, _, C::Balance, _>(
+            [&tangent],
+            [&self.gradient_vectors()[0]],
+            &[self.volume()],
+        );
+        Ok(projected
+            .into_iter()
             .enumerate()
-            .map(|(node_a, gradient_vector_a)| {
-                gradient_vectors
-                    .iter()
+            .map(|(node_a, row)| {
+                row.into_iter()
                     .enumerate()
-                    .map(|(node_b, gradient_vector_b)| {
-                        -(&tangent * gradient_vector_b).contract_with(gradient_vector_a) * volume
-                            + scale * self.stabilization.gram(node_a, node_b)
+                    .map(|(node_b, projected)| {
+                        projected + scale * self.stabilization.gram(node_a, node_b)
                     })
                     .collect()
             })

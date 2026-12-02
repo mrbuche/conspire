@@ -548,6 +548,8 @@ unit_products!(
     Entropy * TemperatureRate = Power,
     Dimensionless * Entropy = Entropy,
     Entropy * Temperature = Energy,
+    Entropy * Rate = PowerPerTemperature,
+    Rate * Entropy = PowerPerTemperature,
     Temperature * Entropy = Energy,
     Dimensionless * Action = Action,
     Dimensionless * Amount = Amount,

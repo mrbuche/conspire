@@ -35,17 +35,15 @@ impl Weighting {
 }
 
 fn solid_angle_weights(coordinates: &ElementNodalReferenceCoordinates) -> [Scalar; 4] {
-    let solid_angle = |apex: usize, others: [usize; 3]| -> Scalar {
+    let solid_angle = |apex: usize, others: [usize; 3]| -> Quantity {
         let a = &coordinates[others[0]] - &coordinates[apex];
         let b = &coordinates[others[1]] - &coordinates[apex];
         let c = &coordinates[others[2]] - &coordinates[apex];
-        let numerator = (&a * &b.cross(&c)).value().abs();
-        let (norm_a, norm_b, norm_c) = (a.norm().value(), b.norm().value(), c.norm().value());
-        let denominator = norm_a * norm_b * norm_c
-            + (&a * &b).value() * norm_c
-            + (&a * &c).value() * norm_b
-            + (&b * &c).value() * norm_a;
-        2.0 * numerator.atan2(denominator)
+        let numerator = (&a * &b.cross(&c)).abs();
+        let (norm_a, norm_b, norm_c) = (a.norm(), b.norm(), c.norm());
+        let denominator =
+            norm_a * norm_b * norm_c + (&a * &b) * norm_c + (&a * &c) * norm_b + (&b * &c) * norm_a;
+        numerator.atan2(denominator) * 2.0
     };
     let angles = [
         solid_angle(0, [1, 2, 3]),
@@ -53,8 +51,8 @@ fn solid_angle_weights(coordinates: &ElementNodalReferenceCoordinates) -> [Scala
         solid_angle(2, [0, 1, 3]),
         solid_angle(3, [0, 1, 2]),
     ];
-    let sum: Scalar = angles.iter().sum();
-    angles.map(|angle| angle / sum)
+    let sum = angles.iter().sum::<Quantity>();
+    angles.map(|angle| (angle / sum).value())
 }
 
 pub(crate) type BondGradientVector = TensorRank1<3, Reference, ReciprocalLength>;

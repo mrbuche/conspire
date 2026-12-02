@@ -25,7 +25,7 @@ use crate::{
         integrate::{ImplicitRates, IntegrationError, Times},
         optimize::RootFinding,
     },
-    units::{Rate, Time},
+    units::Time,
 };
 
 type Solution = (
@@ -167,12 +167,9 @@ where
                 let (mut tangent, heatings) = self
                     .nodal_stiffnesses(&coordinates, &velocities, &temperatures)
                     .map_err(|error| error.to_string())?;
-                add_heatings(
-                    &mut tangent,
-                    &heatings,
-                    Quantity::<Rate>::new(1.0 / dt.value()),
-                );
-                add_capacities(&mut tangent, &capacities, 1.0 / dt.value());
+                let rate = 1.0 / dt;
+                add_heatings(&mut tangent, &heatings, rate);
+                add_capacities(&mut tangent, &capacities, rate);
                 applied_loads.add_stiffness_at(time, states, &mut tangent)?;
                 Ok(tangent)
             },

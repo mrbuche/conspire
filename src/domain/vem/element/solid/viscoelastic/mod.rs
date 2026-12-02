@@ -2,12 +2,17 @@ use crate::{
     constitutive::solid::viscoelastic::Viscoelastic,
     domain::block::element::solid::viscoelastic::ViscoelasticElement,
     math::{Tensor, TensorArray},
-    mechanics::{DeformationGradient, DeformationGradientRate},
+    mechanics::{
+        Dampings, DeformationGradient, DeformationGradientRate,
+        FirstPiolaKirchhoffRateTangentStiffnesses, FirstPiolaKirchhoffStresses,
+        FirstPiolaKirchhoffTangentStiffnesses, Forces, Stiffnesses,
+    },
     vem::element::{
-        Element, ElementNodalCoordinates, ElementNodalVelocities, VirtualElementError,
+        Element, ElementNodalCoordinates, ElementNodalVelocities, VirtualElement,
+        VirtualElementError,
         solid::{
             ElementNodalDampingsSolid, ElementNodalForcesSolid, ElementNodalStiffnessesSolid,
-            SolidElement, SolidVirtualElement,
+            SolidElement, SolidVirtualElement, dampings, forces, stiffnesses,
         },
     },
 };
@@ -65,13 +70,17 @@ where
                 constitutive_model
                     .first_piola_kirchhoff_stress(deformation_gradient, deformation_gradient_rate)
             })
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<FirstPiolaKirchhoffStresses, _>>()?;
         let scale =
             self.stabilization_scale(constitutive_model.first_piola_kirchhoff_tangent_stiffness(
                 &DeformationGradient::identity(),
                 &DeformationGradientRate::zero(),
             )?);
-        Ok(self.projected_forces(stresses) + self.stabilization_forces(scale, nodal_coordinates))
+        Ok(forces::<Forces, _>(
+            &stresses,
+            self.gradient_vectors(),
+            self.integration_weights(),
+        ) + self.stabilization_forces(scale, nodal_coordinates))
     }
     fn nodal_stiffnesses(
         &self,
@@ -92,13 +101,17 @@ where
                     deformation_gradient_rate,
                 )
             })
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<FirstPiolaKirchhoffTangentStiffnesses, _>>()?;
         let scale =
             self.stabilization_scale(constitutive_model.first_piola_kirchhoff_tangent_stiffness(
                 &DeformationGradient::identity(),
                 &DeformationGradientRate::zero(),
             )?);
-        Ok(self.projected_stiffnesses(tangents) + self.stabilization_stiffnesses(scale))
+        Ok(stiffnesses::<Stiffnesses, _, _>(
+            &tangents,
+            self.gradient_vectors(),
+            self.integration_weights(),
+        ) + self.stabilization_stiffnesses(scale))
     }
     fn nodal_dampings(
         &self,
@@ -119,7 +132,11 @@ where
                     deformation_gradient_rate,
                 )
             })
-            .collect::<Result<_, _>>()?;
-        Ok(self.projected_dampings(tangents))
+            .collect::<Result<FirstPiolaKirchhoffRateTangentStiffnesses, _>>()?;
+        Ok(dampings::<Dampings, _, _>(
+            &tangents,
+            self.gradient_vectors(),
+            self.integration_weights(),
+        ))
     }
 }

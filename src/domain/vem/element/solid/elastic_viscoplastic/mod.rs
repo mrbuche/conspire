@@ -5,12 +5,15 @@ use crate::{
         viscoplastic::{ViscoplasticEvolution, ViscoplasticStateVariables},
     },
     math::{Differentiable, Tensor, TensorArray},
-    mechanics::{DeformationGradient, DeformationGradientPlastic},
+    mechanics::{
+        DeformationGradient, DeformationGradientPlastic, FirstPiolaKirchhoffStresses,
+        FirstPiolaKirchhoffTangentStiffnesses, Forces, Stiffnesses,
+    },
     vem::element::{
-        Element, ElementNodalCoordinates, VirtualElementError,
+        Element, ElementNodalCoordinates, VirtualElement, VirtualElementError,
         solid::{
             ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidElement,
-            SolidVirtualElement,
+            SolidVirtualElement, forces, stiffnesses,
         },
     },
 };
@@ -70,13 +73,17 @@ where
                 constitutive_model
                     .first_piola_kirchhoff_stress(deformation_gradient, deformation_gradient_p)
             })
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<FirstPiolaKirchhoffStresses, _>>()?;
         let scale =
             self.stabilization_scale(constitutive_model.first_piola_kirchhoff_tangent_stiffness(
                 &DeformationGradient::identity(),
                 &DeformationGradientPlastic::identity(),
             )?);
-        Ok(self.projected_forces(stresses) + self.stabilization_forces(scale, nodal_coordinates))
+        Ok(forces::<Forces, _>(
+            &stresses,
+            self.gradient_vectors(),
+            self.integration_weights(),
+        ) + self.stabilization_forces(scale, nodal_coordinates))
     }
     fn nodal_stiffnesses(
         &self,
@@ -95,13 +102,17 @@ where
                     deformation_gradient_p,
                 )
             })
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<FirstPiolaKirchhoffTangentStiffnesses, _>>()?;
         let scale =
             self.stabilization_scale(constitutive_model.first_piola_kirchhoff_tangent_stiffness(
                 &DeformationGradient::identity(),
                 &DeformationGradientPlastic::identity(),
             )?);
-        Ok(self.projected_stiffnesses(tangents) + self.stabilization_stiffnesses(scale))
+        Ok(stiffnesses::<Stiffnesses, _, _>(
+            &tangents,
+            self.gradient_vectors(),
+            self.integration_weights(),
+        ) + self.stabilization_stiffnesses(scale))
     }
     fn state_variables_evolution(
         &self,

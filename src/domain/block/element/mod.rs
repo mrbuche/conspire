@@ -1,3 +1,4 @@
+pub(crate) mod diffusion;
 pub(crate) mod solid;
 #[cfg(test)]
 pub(crate) mod test;

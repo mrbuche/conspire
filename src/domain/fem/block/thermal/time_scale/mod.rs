@@ -18,7 +18,7 @@ use crate::{
             },
         },
     },
-    math::{Quantity, Tensor},
+    math::Quantity,
     units::Time,
 };
 use core::any::type_name;
@@ -46,15 +46,12 @@ where
                         self.constitutive_model(),
                         &self.nodal_temperatures_element(element_connectivity, nodal_temperatures),
                     )?;
-                    let capacities: Vec<f64> = element
-                        .nodal_lumped_heat_capacities(&self.heat_capacity().at(element_index))
-                        .iter()
-                        .map(|capacity| capacity.value())
-                        .collect();
+                    let capacities = element
+                        .nodal_lumped_heat_capacities(&self.heat_capacity().at(element_index));
                     let eigenvalue = largest_eigenvalue(
                         N,
-                        |row, column| stiffnesses[row][column].value(),
-                        &capacities,
+                        |row, column| stiffnesses[row][column],
+                        capacities.as_slice(),
                     );
                     Ok::<_, FiniteElementError>(
                         fastest.min(diffusive_time_scale_from_eigenvalue(eigenvalue)),

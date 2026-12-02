@@ -12,7 +12,7 @@ use crate::{
         time_scale::{largest_eigenvalue, time_scale_from_eigenvalue},
     },
     math::{Quantity, Scalar},
-    units::Time,
+    units::{Mass, RateSquared, Time},
 };
 use core::any::type_name;
 
@@ -28,23 +28,21 @@ where
     ) -> Result<Quantity<Time>, ElementModelError> {
         self.nodes
             .iter()
-            .try_fold(0.0_f64, |largest, node| {
+            .try_fold(Quantity::<RateSquared>::default(), |largest, node| {
                 let stiffnesses =
                     node.nodal_stiffnesses(&self.constitutive_model, nodal_coordinates)?;
-                let masses: Vec<Scalar> = node
+                let masses: Vec<Quantity<Mass>> = node
                     .neighbors()
                     .iter()
                     .flat_map(|&neighbor| {
-                        let share = self.nodes[neighbor]
-                            .nodal_mass(self.density.at(neighbor))
-                            .value()
+                        let share = self.nodes[neighbor].nodal_mass(self.density.at(neighbor))
                             / self.nodes[neighbor].neighbors().len() as Scalar;
                         [share; 3]
                     })
                     .collect();
                 Ok::<_, ConstitutiveError>(largest.max(largest_eigenvalue(
                     masses.len(),
-                    |row, column| stiffnesses[row / 3][column / 3][row % 3][column % 3].value(),
+                    |row, column| stiffnesses[row / 3][column / 3][row % 3][column % 3],
                     &masses,
                 )))
             })

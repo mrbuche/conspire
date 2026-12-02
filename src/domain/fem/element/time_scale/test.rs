@@ -163,7 +163,7 @@ fn power_iteration_matches_a_dense_eigensolver_on_a_deformed_hexahedron() {
         hexahedron_problem(reference, deform(reference), DENSITY, &material());
     let (k, m) = dense(&stiffnesses, &masses);
     let exact = jacobi(&k, &m);
-    let estimate = largest_eigenvalue(&stiffnesses, &masses);
+    let estimate = largest_eigenvalue(&stiffnesses, &masses).value();
     assert!(exact > 0.0);
     assert!(estimate <= exact * (1.0 + 1e-9), "{estimate} above {exact}");
     assert!(
@@ -178,7 +178,7 @@ fn power_iteration_matches_a_dense_eigensolver_on_a_deformed_tetrahedron() {
     let (stiffnesses, masses) = tetrahedron_problem(reference, deform(reference));
     let (k, m) = dense(&stiffnesses, &masses);
     let exact = jacobi(&k, &m);
-    let estimate = largest_eigenvalue(&stiffnesses, &masses);
+    let estimate = largest_eigenvalue(&stiffnesses, &masses).value();
     assert!(estimate <= exact * (1.0 + 1e-9), "{estimate} above {exact}");
     assert!(
         (estimate / exact - 1.0).abs() < 1e-4,
@@ -191,7 +191,7 @@ fn the_time_scale_is_the_reciprocal_of_the_highest_frequency() {
     let reference = hexahedron_reference();
     let (stiffnesses, masses) =
         hexahedron_problem(reference, deform(reference), DENSITY, &material());
-    let eigenvalue = largest_eigenvalue(&stiffnesses, &masses);
+    let eigenvalue = largest_eigenvalue(&stiffnesses, &masses).value();
     let scale = fastest_time_scale(&stiffnesses, &masses);
     assert!((scale.value() * eigenvalue.sqrt() - 1.0).abs() < 1e-12);
 }

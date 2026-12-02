@@ -27,7 +27,8 @@ use crate::{
         optimize::{NewtonRaphson, Tolerances},
     },
     units::{
-        Density, PowerPerLengthTemperature, SpecificHeat, Temperature, Time, VolumetricHeatCapacity,
+        Density, PowerPerLengthTemperature, PowerPerTemperature, SpecificHeat, Temperature, Time,
+        VolumetricHeatCapacity,
     },
 };
 
@@ -94,17 +95,14 @@ mod time_scale {
         let model = model();
         let initial = temperatures([300.0; NODES]);
         let stiffnesses = model.nodal_stiffnesses(&initial).unwrap();
-        let capacities: Vec<f64> = model
-            .nodal_lumped_heat_capacities()
-            .iter()
-            .map(|capacity| capacity.value())
-            .collect();
+        let capacities = model.nodal_lumped_heat_capacities();
         let global = 1.0
             / largest_eigenvalue(
                 NODES,
-                |row, column| stiffnesses.entry(row, column),
-                &capacities,
-            );
+                |row, column| Quantity::<PowerPerTemperature>::new(stiffnesses.entry(row, column)),
+                capacities.as_slice(),
+            )
+            .value();
         let elements = model
             .fastest_diffusive_time_scale(model.coordinates(), &initial)
             .unwrap()

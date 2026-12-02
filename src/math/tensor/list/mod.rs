@@ -40,6 +40,10 @@ where
     pub const fn const_from(array: [T; N]) -> Self {
         Self(array)
     }
+    /// The tensors of the list, as a slice.
+    pub const fn as_slice(&self) -> &[T] {
+        &self.0
+    }
 }
 
 impl<T, const N: usize> Default for TensorList<T, N>

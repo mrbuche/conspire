@@ -26,7 +26,7 @@ use crate::{
         integrate::{ImplicitDynamicsCoupled, IntegrationError},
         optimize::RootFinding,
     },
-    units::{Rate, Time},
+    units::Time,
 };
 
 /// The motion and temperatures of a thermoelastic model that conducts heat, with implicit time
@@ -185,13 +185,10 @@ where
                 let (mut tangent, heatings) = self
                     .nodal_stiffnesses(coordinates, velocities, temperatures)
                     .map_err(|error| error.to_string())?;
-                add_heatings(
-                    &mut tangent,
-                    &heatings,
-                    Quantity::<Rate>::new(gamma / (beta * dt.value())),
-                );
+                let rate = 1.0 / dt;
+                add_heatings(&mut tangent, &heatings, rate * (gamma / beta));
                 let mut inertial = NodalStiffnessesSolid::<3>::zero(coordinates.len());
-                masses.add_to_stiffnesses(1.0 / (beta * dt.value().powi(2)), &mut inertial);
+                masses.add_to_stiffnesses(rate * rate / beta, &mut inertial);
                 inertial.iter().enumerate().for_each(|(a, row)| {
                     row.entries().for_each(|(b, stiffness)| {
                         tangent[a][b] += TensorTuple(
@@ -200,7 +197,7 @@ where
                         )
                     })
                 });
-                add_capacities(&mut tangent, &capacities, 1.0 / dt.value());
+                add_capacities(&mut tangent, &capacities, rate);
                 applied_loads.add_stiffness_at(
                     time,
                     &join_states(coordinates, temperatures),
