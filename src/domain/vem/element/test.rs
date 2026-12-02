@@ -464,10 +464,8 @@ fn gram_is_the_adjoint_of_the_offsets() -> Result<(), AssertionError> {
             .iter()
             .enumerate()
             .try_for_each(|(node_b, adjoint)| {
-                Assert::default().eq_within_tols(
-                    adjoint.value(),
-                    element.stabilization.gram(node_b, node_c).value(),
-                )
+                Assert::default()
+                    .eq_within_tols(adjoint, &element.stabilization.gram(node_b, node_c))
             })
     })
 }

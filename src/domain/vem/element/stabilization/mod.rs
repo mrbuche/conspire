@@ -103,7 +103,8 @@ impl NodalStabilization {
     /// The offsets $`d = Mv`$ of the nodal values from their projection.
     pub(super) fn offsets<'a, T>(&self, values: impl IntoIterator<Item = &'a T>) -> Vec<T>
     where
-        T: 'a + Clone + Mul<Quantity, Output = T> + Sum,
+        T: 'a + Sum,
+        &'a T: Mul<Quantity, Output = T>,
     {
         let values = values.into_iter().collect::<Vec<_>>();
         (0..self.num_nodes)
@@ -111,7 +112,7 @@ impl NodalStabilization {
                 values
                     .iter()
                     .zip(self.projection.iter().skip(a * self.num_nodes))
-                    .map(|(&value, &entry)| value.clone() * entry)
+                    .map(|(&value, &entry)| value * entry)
                     .sum()
             })
             .collect()
@@ -119,14 +120,15 @@ impl NodalStabilization {
     /// The values $`M^\mathsf{T}d`$ that the offsets $`d`$ contribute to the nodes.
     pub(super) fn adjoint<T>(&self, offsets: &[T]) -> Vec<T>
     where
-        T: Clone + Mul<Quantity, Output = T> + Sum,
+        T: Sum,
+        for<'b> &'b T: Mul<Quantity, Output = T>,
     {
         (0..self.num_nodes)
             .map(|b| {
                 offsets
                     .iter()
                     .enumerate()
-                    .map(|(a, offset)| offset.clone() * self.projection[a * self.num_nodes + b])
+                    .map(|(a, offset)| offset * self.projection[a * self.num_nodes + b])
                     .sum()
             })
             .collect()

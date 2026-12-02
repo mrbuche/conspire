@@ -11,25 +11,36 @@ use crate::{
     vem::element::{mass::ElementNodalLumpedMasses, solid::ElementNodalStiffnessesSolid},
 };
 
+/// The mass of each degree of freedom, for the stiffnesses and masses of the same nodes.
+fn masses(
+    nodal_stiffnesses: &ElementNodalStiffnessesSolid,
+    nodal_lumped_masses: &ElementNodalLumpedMasses,
+) -> Vec<Scalar> {
+    assert_eq!(
+        nodal_stiffnesses.len(),
+        nodal_lumped_masses.len(),
+        "The stiffnesses and masses must have the same nodes."
+    );
+    (0..3 * nodal_lumped_masses.len())
+        .map(|index| nodal_lumped_masses[index / 3].value())
+        .collect()
+}
+
+/// The stiffness between two degrees of freedom.
+fn stiffness(
+    nodal_stiffnesses: &ElementNodalStiffnessesSolid,
+) -> impl Fn(usize, usize) -> Scalar + '_ {
+    |row, column| nodal_stiffnesses[row / 3][column / 3][row % 3][column % 3].value()
+}
+
 /// The largest eigenvalue of $`M^{-1}K`$ for an element with the nodal stiffnesses
 /// $`K`$ and the lumped masses $`M`$, by power iteration.
 pub fn largest_eigenvalue(
     nodal_stiffnesses: &ElementNodalStiffnessesSolid,
     nodal_lumped_masses: &ElementNodalLumpedMasses,
 ) -> Scalar {
-    assert_eq!(
-        nodal_stiffnesses.len(),
-        nodal_lumped_masses.len(),
-        "The stiffnesses and masses must have the same nodes."
-    );
-    let masses: Vec<Scalar> = (0..3 * nodal_lumped_masses.len())
-        .map(|index| nodal_lumped_masses[index / 3].value())
-        .collect();
-    largest_eigenvalue_of(
-        masses.len(),
-        |row, column| nodal_stiffnesses[row / 3][column / 3][row % 3][column % 3].value(),
-        &masses,
-    )
+    let masses = masses(nodal_stiffnesses, nodal_lumped_masses);
+    largest_eigenvalue_of(masses.len(), stiffness(nodal_stiffnesses), &masses)
 }
 
 /// The fastest time scale of an element, the reciprocal of its highest angular frequency.
@@ -52,18 +63,6 @@ pub fn time_scale_exceeds(
     nodal_lumped_masses: &ElementNodalLumpedMasses,
     minimum: Quantity<Time>,
 ) -> bool {
-    assert_eq!(
-        nodal_stiffnesses.len(),
-        nodal_lumped_masses.len(),
-        "The stiffnesses and masses must have the same nodes."
-    );
-    let masses: Vec<Scalar> = (0..3 * nodal_lumped_masses.len())
-        .map(|index| nodal_lumped_masses[index / 3].value())
-        .collect();
-    time_scale_exceeds_of(
-        masses.len(),
-        |row, column| nodal_stiffnesses[row / 3][column / 3][row % 3][column % 3].value(),
-        &masses,
-        minimum,
-    )
+    let masses = masses(nodal_stiffnesses, nodal_lumped_masses);
+    time_scale_exceeds_of(masses.len(), stiffness(nodal_stiffnesses), &masses, minimum)
 }
