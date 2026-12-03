@@ -1,8 +1,14 @@
 use crate::{
+    constitutive::solid::hyperelastic_viscoplastic::HyperelasticViscoplastic,
     domain::{
-        Blocks, ElasticViscoplasticAndElastic, ElementModel, ElementModelError, Model,
-        NodalCoordinates, NodalCoordinatesHistory,
+        AtItems, Blocks, ElasticViscoplasticAndElastic, ElementModel, ElementModelError, Locate,
+        Model, NodalCoordinates, NodalCoordinatesHistory,
+        block::solid::{SolidItems, viscoplastic::ViscoplasticStateVariables},
         boundary::{ConservativeAt, ConstrainAt, LoadAt, NodalState},
+        element::solid::{
+            elastic_viscoplastic::ElasticViscoplasticElement,
+            hyperelastic_viscoplastic::HyperelasticViscoplasticElement,
+        },
         solid::{
             NodalForcesSolid, NodalStiffnessesSolid,
             elastic_viscoplastic::{ElasticViscoplasticDaeElements, ElasticViscoplasticElements},
@@ -20,7 +26,7 @@ use crate::{
     mechanics::Times,
     units::{Energy, Time},
 };
-use core::ops::Mul;
+use core::{any::type_name, ops::Mul};
 
 pub trait HyperelasticViscoplasticElements<S, const D: usize>
 where
@@ -32,6 +38,35 @@ where
         nodal_coordinates: &NodalCoordinates<D>,
         state_variables: &S,
     ) -> Result<Quantity<Energy>, ElementModelError>;
+}
+
+impl<B, const G: usize, Y> HyperelasticViscoplasticElements<ViscoplasticStateVariables<G, Y>, 3>
+    for B
+where
+    B: SolidItems + ElasticViscoplasticElements<ViscoplasticStateVariables<G, Y>, 3>,
+    B::Model: HyperelasticViscoplastic<Y>,
+    B::Item: HyperelasticViscoplasticElement<B::Model, G, Y>,
+    Y: Differentiable + Tensor,
+    <B::Item as ElasticViscoplasticElement<B::Model, G, Y>>::Error: Locate,
+{
+    fn helmholtz_free_energy(
+        &self,
+        nodal_coordinates: &NodalCoordinates<3>,
+        state_variables: &ViscoplasticStateVariables<G, Y>,
+    ) -> Result<Quantity<Energy>, ElementModelError> {
+        (0..self.number_of_items())
+            .map(|item| {
+                self.with_coordinates(item, nodal_coordinates, |coordinates| {
+                    self.item(item).helmholtz_free_energy(
+                        self.model(),
+                        coordinates,
+                        &state_variables[item],
+                    )
+                })
+            })
+            .sum_at_items()
+            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
+    }
 }
 
 impl<B, S, const D: usize> HyperelasticViscoplasticElements<S, D> for Model<B, D>

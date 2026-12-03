@@ -1,14 +1,24 @@
 use crate::{
+    constitutive::{
+        fluid::viscoplastic::Viscoplastic, solid::elastic_viscoplastic::ElasticViscoplastic,
+    },
     domain::{
-        Blocks, ElasticViscoplasticAndElastic, ElementModel, ElementModelError, Model,
-        NodalCoordinates, NodalCoordinatesHistory,
-        block::Elements,
+        AtItems, Blocks, ElasticViscoplasticAndElastic, ElementModel, ElementModelError, ItemError,
+        Locate, Model, NodalCoordinates, NodalCoordinatesHistory,
+        block::{
+            Elements,
+            solid::{
+                SolidItems,
+                viscoplastic::{ViscoplasticEvolution, ViscoplasticStateVariables},
+            },
+        },
         boundary::{ConstrainAt, LoadAt, LoadStiffnessAt, NodalState},
+        element::solid::elastic_viscoplastic::ElasticViscoplasticElement,
         solid::{NodalForcesSolid, NodalStiffnessesSolid, elastic::ElasticElements},
     },
     math::{
-        Derivative, Differentiable, Quantity, Scalar, Tensor, TensorTuple, TensorTupleVec,
-        TensorVec, TensorVector,
+        Current, Derivative, Differentiable, Quantity, Scalar, Tensor, TensorRank1, TensorRank2,
+        TensorTuple, TensorTupleVec, TensorVec, TensorVector,
         integrate::{
             ButcherTableau, EmbeddedTableau, Integrable, IntegrationError, Product,
             integrate_rkmk_dae_adaptive_root, rkmk_dae_step_root,
@@ -16,9 +26,16 @@ use crate::{
         optimize::{EqualityConstraint, RootFinding},
     },
     mechanics::Times,
-    units::Time,
+    units::{Force, ForcePerLength, Time},
 };
-use core::ops::Mul;
+use core::{
+    any::type_name,
+    array::from_fn,
+    ops::{Index, Mul},
+};
+
+type NodalForce<const D: usize> = TensorRank1<D, Current, Force>;
+type NodalStiffness<const D: usize> = TensorRank2<D, Current, Current, ForcePerLength>;
 
 pub trait ElasticViscoplasticElements<S, const D: usize>
 where
@@ -61,6 +78,92 @@ where
         nodal_coordinates: &NodalCoordinates<D>,
         state_variables: &S,
     ) -> Result<Derivative<S>, ElementModelError>;
+}
+
+impl<B, const G: usize, Y> ElasticViscoplasticElements<ViscoplasticStateVariables<G, Y>, 3> for B
+where
+    B: SolidItems,
+    B::Model: ElasticViscoplastic<Y>,
+    B::Item: ElasticViscoplasticElement<B::Model, G, Y>,
+    Y: Differentiable + Tensor,
+    <B::Item as ElasticViscoplasticElement<B::Model, G, Y>>::Forces:
+        Index<usize, Output = NodalForce<3>>,
+    <B::Item as ElasticViscoplasticElement<B::Model, G, Y>>::Stiffnesses:
+        Index<usize, Output: Index<usize, Output = NodalStiffness<3>>>,
+    <B::Item as ElasticViscoplasticElement<B::Model, G, Y>>::Error: Locate,
+{
+    fn initial_state(&self) -> ViscoplasticStateVariables<G, Y> {
+        (0..self.number_of_items())
+            .map(|_| from_fn(|_| <B::Model as Viscoplastic<Y>>::initial_state(self.model())).into())
+            .collect()
+    }
+    fn nodal_forces_into(
+        &self,
+        nodal_coordinates: &NodalCoordinates<3>,
+        state_variables: &ViscoplasticStateVariables<G, Y>,
+        nodal_forces: &mut NodalForcesSolid<3>,
+    ) -> Result<(), ElementModelError> {
+        (0..self.number_of_items()).try_for_each(|item| {
+            let forces = self
+                .with_coordinates(item, nodal_coordinates, |coordinates| {
+                    self.item(item)
+                        .nodal_forces(self.model(), coordinates, &state_variables[item])
+                })
+                .map_err(|error| {
+                    ElementModelError::new(type_name::<Self>(), ItemError::new(item, error))
+                })?;
+            self.nodes_of(item)
+                .iter()
+                .enumerate()
+                .for_each(|(local, &node)| nodal_forces[node] += &forces[local]);
+            Ok(())
+        })
+    }
+    fn nodal_stiffnesses_into(
+        &self,
+        nodal_coordinates: &NodalCoordinates<3>,
+        state_variables: &ViscoplasticStateVariables<G, Y>,
+        nodal_stiffnesses: &mut NodalStiffnessesSolid<3>,
+    ) -> Result<(), ElementModelError> {
+        (0..self.number_of_items()).try_for_each(|item| {
+            let nodes = self.nodes_of(item);
+            let stiffnesses = self
+                .with_coordinates(item, nodal_coordinates, |coordinates| {
+                    self.item(item).nodal_stiffnesses(
+                        self.model(),
+                        coordinates,
+                        &state_variables[item],
+                    )
+                })
+                .map_err(|error| {
+                    ElementModelError::new(type_name::<Self>(), ItemError::new(item, error))
+                })?;
+            nodes.iter().enumerate().for_each(|(local_a, &node_a)| {
+                nodes.iter().enumerate().for_each(|(local_b, &node_b)| {
+                    nodal_stiffnesses[node_a][node_b] += &stiffnesses[local_a][local_b]
+                })
+            });
+            Ok(())
+        })
+    }
+    fn state_variables_evolution(
+        &self,
+        nodal_coordinates: &NodalCoordinates<3>,
+        state_variables: &ViscoplasticStateVariables<G, Y>,
+    ) -> Result<ViscoplasticEvolution<G, Y>, ElementModelError> {
+        (0..self.number_of_items())
+            .map(|item| {
+                self.with_coordinates(item, nodal_coordinates, |coordinates| {
+                    self.item(item).state_variables_evolution(
+                        self.model(),
+                        coordinates,
+                        &state_variables[item],
+                    )
+                })
+            })
+            .collect_at_items()
+            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
+    }
 }
 
 impl<B, S, const D: usize> ElasticViscoplasticElements<S, D> for Model<B, D>

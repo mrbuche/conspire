@@ -1554,6 +1554,80 @@ macro_rules! test_finite_element_block_with_elastic_viscoplastic_constitutive_mo
                     .eq_within_tols(&evolution_transformed, &evolution_expected)
             }
         }
+        mod item_states {
+            use super::*;
+            use $crate::{
+                domain::block::Items,
+                math::{Tensor, TensorTuple, assert::Assert},
+            };
+            #[test]
+            fn the_state_of_an_item_changes_the_forces_at_its_own_nodes_only()
+            -> Result<(), AssertionError> {
+                let block = get_block();
+                let item = block.number_of_items() - 1;
+                let state_variables = block.initial_state();
+                let stretch = $crate::mechanics::RotationReferenceConfiguration::from([
+                    [1.1, 0.0, 0.0],
+                    [0.0, 1.0 / 1.1, 0.0],
+                    [0.0, 0.0, 1.0],
+                ]);
+                let mut state_variables_changed = block.initial_state();
+                state_variables_changed[item] = state_variables_changed[item]
+                    .iter()
+                    .map(|state_variable| {
+                        TensorTuple(&state_variable.0 * &stretch, state_variable.1.clone())
+                    })
+                    .collect();
+                let forces = block.nodal_forces(&get_coordinates_block(), &state_variables)?;
+                let forces_changed =
+                    block.nodal_forces(&get_coordinates_block(), &state_variables_changed)?;
+                let nodes = block.nodes_of(item);
+                (0..forces.len())
+                    .filter(|node| !nodes.contains(node))
+                    .try_for_each(|node| {
+                        Assert::default().eq_within_tols(&forces[node], &forces_changed[node])
+                    })?;
+                assert!(nodes.iter().any(|&node| {
+                    Assert::default()
+                        .eq_within_tols(&forces[node], &forces_changed[node])
+                        .is_err()
+                }));
+                Ok(())
+            }
+            #[test]
+            fn the_state_of_an_item_changes_its_own_evolution_only() -> Result<(), AssertionError> {
+                let block = get_block();
+                let item = block.number_of_items() - 1;
+                let state_variables = block.initial_state();
+                let stretch = $crate::mechanics::RotationReferenceConfiguration::from([
+                    [1.1, 0.0, 0.0],
+                    [0.0, 1.0 / 1.1, 0.0],
+                    [0.0, 0.0, 1.0],
+                ]);
+                let mut state_variables_changed = block.initial_state();
+                state_variables_changed[item] = state_variables_changed[item]
+                    .iter()
+                    .map(|state_variable| {
+                        TensorTuple(&state_variable.0 * &stretch, state_variable.1.clone())
+                    })
+                    .collect();
+                let evolution =
+                    block.state_variables_evolution(&get_coordinates_block(), &state_variables)?;
+                let evolution_changed = block.state_variables_evolution(
+                    &get_coordinates_block(),
+                    &state_variables_changed,
+                )?;
+                (0..item).try_for_each(|other| {
+                    Assert::default().eq_within_tols(&evolution[other], &evolution_changed[other])
+                })?;
+                assert!(
+                    Assert::default()
+                        .eq_within_tols(&evolution[item], &evolution_changed[item])
+                        .is_err()
+                );
+                Ok(())
+            }
+        }
         mod plastic_gauge_invariance {
             use super::*;
             use $crate::math::{Tensor, TensorTuple};
@@ -1766,6 +1840,52 @@ macro_rules! test_finite_element_block_with_elastic_plastic_constitutive_model {
 }
 pub(crate) use test_finite_element_block_with_elastic_plastic_constitutive_model;
 
+macro_rules! test_hyperelastic_plastic_item_states {
+    () => {
+        mod helmholtz_free_energy_item_states {
+            use super::*;
+            use $crate::{
+                domain::{block::Items, solid::hyperelastic_plastic::HyperelasticPlasticElements},
+                math::{Tensor, TensorTuple, assert::Assert},
+            };
+            #[test]
+            fn the_state_of_an_item_changes_the_energy() {
+                let block = get_block();
+                let item = block.number_of_items() - 1;
+                let stretch = $crate::mechanics::RotationReferenceConfiguration::from([
+                    [1.1, 0.0, 0.0],
+                    [0.0, 1.0 / 1.1, 0.0],
+                    [0.0, 0.0, 1.0],
+                ]);
+                let state_variables = block.initial_state();
+                let mut state_variables_changed = block.initial_state();
+                state_variables_changed[item] = state_variables_changed[item]
+                    .iter()
+                    .map(|state_variable| {
+                        TensorTuple(&state_variable.0 * &stretch, state_variable.1.clone())
+                    })
+                    .collect();
+                assert!(
+                    Assert::default()
+                        .eq_within_tols(
+                            &block
+                                .helmholtz_free_energy(&get_coordinates_block(), &state_variables)
+                                .unwrap(),
+                            &block
+                                .helmholtz_free_energy(
+                                    &get_coordinates_block(),
+                                    &state_variables_changed
+                                )
+                                .unwrap(),
+                        )
+                        .is_err()
+                );
+            }
+        }
+    };
+}
+pub(crate) use test_hyperelastic_plastic_item_states;
+
 macro_rules! test_finite_element_block_with_hyperelastic_viscoplastic_constitutive_model {
     ($block: ident, $element: ident, $constitutive_model: expr, $constitutive_model_type: ident) => {
         crate::domain::block::test::test_finite_element_block_with_elastic_viscoplastic_constitutive_model!(
@@ -1893,6 +2013,49 @@ macro_rules! test_finite_element_block_with_hyperelastic_viscoplastic_constituti
                         )?,
                     )
                 }
+            }
+        }
+        mod helmholtz_free_energy_item_states {
+            use super::*;
+            use $crate::{
+                domain::block::Items,
+                math::{Tensor, TensorTuple, assert::Assert},
+            };
+            #[test]
+            fn the_state_of_an_item_changes_the_energy() {
+                let block = get_block();
+                let item = block.number_of_items() - 1;
+                let stretch = $crate::mechanics::RotationReferenceConfiguration::from([
+                    [1.1, 0.0, 0.0],
+                    [0.0, 1.0 / 1.1, 0.0],
+                    [0.0, 0.0, 1.0],
+                ]);
+                let state_variables = block.initial_state();
+                let mut state_variables_changed = block.initial_state();
+                state_variables_changed[item] = state_variables_changed[item]
+                    .iter()
+                    .map(|state_variable| {
+                        TensorTuple(
+                            &state_variable.0 * &stretch,
+                            state_variable.1.clone(),
+                        )
+                    })
+                    .collect();
+                assert!(
+                    Assert::default()
+                        .eq_within_tols(
+                            &block
+                                .helmholtz_free_energy(&get_coordinates_block(), &state_variables)
+                                .unwrap(),
+                            &block
+                                .helmholtz_free_energy(
+                                    &get_coordinates_block(),
+                                    &state_variables_changed
+                                )
+                                .unwrap(),
+                        )
+                        .is_err()
+                );
             }
         }
         mod plastic_gauge_invariance_helmholtz {

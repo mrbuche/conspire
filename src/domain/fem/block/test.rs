@@ -60,6 +60,7 @@ mod neo_hookean {
                         )),
                         NeoHookeanPlastic
                     );
+                    crate::domain::block::test::test_hyperelastic_plastic_item_states!();
                 }
 mod saint_venant_kirchhoff_voce {
                     use super::*;
