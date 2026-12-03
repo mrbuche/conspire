@@ -1,4 +1,6 @@
-use super::{ElasticPlasticRoot, PlasticStateVariablesField};
+use crate::domain::{
+    block::solid::plastic::PlasticStateVariablesField, solid::elastic_plastic::ElasticPlasticRoot,
+};
 use crate::{
     cbm::{Model, NodalCoordinatesHistory, NodalReferenceCoordinates, block::Block},
     constitutive::{

@@ -439,6 +439,7 @@ mod uniform {
                     NeoHookeanPlastic
                 );
                 crate::domain::block::test::test_hyperelastic_plastic_item_states!();
+                crate::domain::block::test::test_monolithic_support!(false);
             }
             mod saint_venant_kirchhoff_voce {
                 use super::*;

@@ -8331,11 +8331,11 @@ fn temporary_elastic_plastic() -> Result<(), AssertionError> {
 fn assert_same_plastic_solution(
     reference: &(
         conspire::fem::NodalCoordinatesHistory<3>,
-        Vec<conspire::fem::block::solid::elastic_plastic::PlasticStateVariablesField<G>>,
+        Vec<conspire::fem::solid::elastic_plastic::PlasticStateVariablesField<G>>,
     ),
     other: &(
         conspire::fem::NodalCoordinatesHistory<3>,
-        Vec<conspire::fem::block::solid::elastic_plastic::PlasticStateVariablesField<G>>,
+        Vec<conspire::fem::solid::elastic_plastic::PlasticStateVariablesField<G>>,
     ),
     tol: f64,
 ) -> Result<(), AssertionError> {

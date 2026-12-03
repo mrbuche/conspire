@@ -1726,6 +1726,214 @@ macro_rules! test_finite_element_block_with_elastic_plastic_constitutive_model {
             $constitutive_model_type,
             &$crate::math::optimize::NewtonRaphson::default()
         );
+        mod item_states {
+            use super::*;
+            use $crate::{
+                constitutive::solid::elastic_plastic::StepError,
+                domain::block::Items,
+                math::{
+                    Intermediate, Tensor, TensorTuple, assert::Assert, optimize::NewtonRaphson,
+                },
+            };
+            #[test]
+            fn the_state_of_an_item_changes_the_forces_at_its_own_nodes_only()
+            -> Result<(), AssertionError> {
+                let block = get_block();
+                let item = block.number_of_items() - 1;
+                let stretch: TensorRank2<3, Intermediate, Intermediate> =
+                    $crate::mechanics::RotationReferenceConfiguration::from([
+                        [1.1, 0.0, 0.0],
+                        [0.0, 1.0 / 1.1, 0.0],
+                        [0.0, 0.0, 1.0],
+                    ])
+                    .into();
+                let state_variables = block.initial_state();
+                let mut state_variables_changed = block.initial_state();
+                state_variables_changed[item] = state_variables_changed[item]
+                    .iter()
+                    .map(|state_variable| {
+                        TensorTuple(&stretch * &state_variable.0, state_variable.1.clone())
+                    })
+                    .collect();
+                let (forces, _) = block.nodal_forces_and_stiffnesses(
+                    &get_coordinates_block(),
+                    &state_variables,
+                    &NewtonRaphson::default(),
+                )?;
+                let (forces_changed, _) = block.nodal_forces_and_stiffnesses(
+                    &get_coordinates_block(),
+                    &state_variables_changed,
+                    &NewtonRaphson::default(),
+                )?;
+                let nodes = block.nodes_of(item);
+                (0..forces.len())
+                    .filter(|node| !nodes.contains(node))
+                    .try_for_each(|node| {
+                        Assert::default().eq_within_tols(&forces[node], &forces_changed[node])
+                    })?;
+                assert!(nodes.iter().any(|&node| {
+                    Assert::default()
+                        .eq_within_tols(&forces[node], &forces_changed[node])
+                        .is_err()
+                }));
+                Ok(())
+            }
+            #[test]
+            fn the_state_of_an_item_changes_the_elastic_stiffnesses_between_its_own_nodes_only()
+            -> Result<(), AssertionError> {
+                let block = get_block();
+                let item = block.number_of_items() - 1;
+                let stretch: TensorRank2<3, Intermediate, Intermediate> =
+                    $crate::mechanics::RotationReferenceConfiguration::from([
+                        [1.1, 0.0, 0.0],
+                        [0.0, 1.0 / 1.1, 0.0],
+                        [0.0, 0.0, 1.0],
+                    ])
+                    .into();
+                let state_variables = block.initial_state();
+                let mut state_variables_changed = block.initial_state();
+                state_variables_changed[item] = state_variables_changed[item]
+                    .iter()
+                    .map(|state_variable| {
+                        TensorTuple(&stretch * &state_variable.0, state_variable.1.clone())
+                    })
+                    .collect();
+                let stiffnesses =
+                    block.nodal_elastic_stiffnesses(&get_coordinates_block(), &state_variables)?;
+                let stiffnesses_changed = block.nodal_elastic_stiffnesses(
+                    &get_coordinates_block(),
+                    &state_variables_changed,
+                )?;
+                let nodes = block.nodes_of(item);
+                (0..item).try_for_each(|other| {
+                    let others = block.nodes_of(other);
+                    others.iter().try_for_each(|&a| {
+                        others
+                            .iter()
+                            .filter(|b| !(nodes.contains(&a) && nodes.contains(b)))
+                            .try_for_each(|&b| {
+                                Assert::default()
+                                    .eq_within_tols(&stiffnesses[a][b], &stiffnesses_changed[a][b])
+                            })
+                    })
+                })?;
+                assert!(nodes.iter().any(|&a| {
+                    nodes.iter().any(|&b| {
+                        Assert::default()
+                            .eq_within_tols(&stiffnesses[a][b], &stiffnesses_changed[a][b])
+                            .is_err()
+                    })
+                }));
+                Ok(())
+            }
+            #[test]
+            fn the_state_of_an_item_changes_its_own_updated_state_only()
+            -> Result<(), AssertionError> {
+                let block = get_block();
+                let item = block.number_of_items() - 1;
+                let stretch: TensorRank2<3, Intermediate, Intermediate> =
+                    $crate::mechanics::RotationReferenceConfiguration::from([
+                        [1.1, 0.0, 0.0],
+                        [0.0, 1.0 / 1.1, 0.0],
+                        [0.0, 0.0, 1.0],
+                    ])
+                    .into();
+                let state_variables = block.initial_state();
+                let mut state_variables_changed = block.initial_state();
+                state_variables_changed[item] = state_variables_changed[item]
+                    .iter()
+                    .map(|state_variable| {
+                        TensorTuple(&stretch * &state_variable.0, state_variable.1.clone())
+                    })
+                    .collect();
+                let updated = block.updated_state(
+                    &get_coordinates_block(),
+                    &state_variables,
+                    &NewtonRaphson::default(),
+                )?;
+                let updated_changed = block.updated_state(
+                    &get_coordinates_block(),
+                    &state_variables_changed,
+                    &NewtonRaphson::default(),
+                )?;
+                (0..item).try_for_each(|other| {
+                    Assert::default().eq_within_tols(&updated[other], &updated_changed[other])
+                })?;
+                assert!(
+                    Assert::default()
+                        .eq_within_tols(&updated[item], &updated_changed[item])
+                        .is_err()
+                );
+                Ok(())
+            }
+            #[test]
+            fn the_step_error_compares_the_states_of_the_same_item() {
+                let block = get_block();
+                let item = block.number_of_items() - 1;
+                let mut state_variables = block
+                    .updated_state(
+                        &get_coordinates_block(),
+                        &block.initial_state(),
+                        &NewtonRaphson::default(),
+                    )
+                    .unwrap();
+                state_variables[item] = state_variables[item]
+                    .iter()
+                    .map(|state_variable| {
+                        TensorTuple(
+                            state_variable.0.clone(),
+                            state_variable.1 + state_variable.1,
+                        )
+                    })
+                    .collect();
+                let error = block
+                    .step_error(
+                        &get_reference_coordinates_block().into(),
+                        &get_coordinates_block(),
+                        &state_variables,
+                        &state_variables,
+                    )
+                    .unwrap();
+                assert_eq!(error, StepError::default());
+            }
+            #[test]
+            fn the_step_error_reaches_the_updated_state_of_every_item() {
+                let block = get_block();
+                let item = block.number_of_items() - 1;
+                let mut updated = block
+                    .updated_state(
+                        &get_coordinates_block(),
+                        &block.initial_state(),
+                        &NewtonRaphson::default(),
+                    )
+                    .unwrap();
+                updated[item] = updated[item]
+                    .iter()
+                    .map(|state_variable| {
+                        TensorTuple(
+                            state_variable.0.clone(),
+                            state_variable.1 + state_variable.1,
+                        )
+                    })
+                    .collect();
+                let error = block
+                    .step_error(
+                        &get_reference_coordinates_block().into(),
+                        &get_coordinates_block(),
+                        &block.initial_state(),
+                        &updated,
+                    )
+                    .unwrap();
+                let largest = updated[item]
+                    .iter()
+                    .map(|state_variable| state_variable.1)
+                    .fold($crate::math::Quantity::default(), |largest, increment| {
+                        largest.max(increment)
+                    });
+                assert!(largest > $crate::math::Quantity::default());
+                assert_eq!(error.overshoot, largest);
+            }
+        }
         mod updated_state {
             use super::*;
             use $crate::math::{Tensor, optimize::NewtonRaphson};
@@ -1885,6 +2093,59 @@ macro_rules! test_hyperelastic_plastic_item_states {
     };
 }
 pub(crate) use test_hyperelastic_plastic_item_states;
+
+macro_rules! test_monolithic_support {
+    ($supported: expr) => {
+        mod monolithic_support {
+            use super::*;
+            use $crate::{
+                domain::solid::elastic_plastic::ElasticPlasticElements,
+                math::{Tensor, Vector},
+            };
+            #[test]
+            fn the_system_is_built_exactly_where_it_is_supported() {
+                let block = get_block();
+                let num_nodes = get_coordinates_block().len();
+                let system = block.monolithic_system(num_nodes);
+                assert_eq!(system.is_some(), $supported);
+                if let Some(system) = system {
+                    assert_eq!(system.num_global(), 3 * num_nodes);
+                }
+            }
+            #[test]
+            fn the_local_unknowns_are_evaluated_exactly_where_it_is_supported() {
+                let block = get_block();
+                let num_nodes = get_coordinates_block().len();
+                let state_variables = block.initial_state();
+                match block.monolithic_system(num_nodes) {
+                    Some(mut system) => {
+                        let local = Vector::zero(system.num_local());
+                        assert!(
+                            block
+                                .monolithic_into(
+                                    &get_coordinates_block(),
+                                    &state_variables,
+                                    &local,
+                                    &mut system,
+                                )
+                                .is_ok()
+                        );
+                        assert!(block.monolithic_state(&state_variables, &local).is_ok());
+                    }
+                    None => {
+                        assert!(!$supported);
+                        assert!(
+                            block
+                                .monolithic_state(&state_variables, &Vector::zero(0))
+                                .is_err()
+                        );
+                    }
+                }
+            }
+        }
+    };
+}
+pub(crate) use test_monolithic_support;
 
 macro_rules! test_finite_element_block_with_hyperelastic_viscoplastic_constitutive_model {
     ($block: ident, $element: ident, $constitutive_model: expr, $constitutive_model_type: ident) => {

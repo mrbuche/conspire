@@ -1,5 +1,4 @@
 pub mod elastic;
-pub mod elastic_plastic;
 pub mod elastic_viscoplastic;
 pub mod hyperelastic;
 
