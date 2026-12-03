@@ -6,7 +6,7 @@ use crate::{
     units::Energy,
 };
 
-pub use crate::domain::block::element::solid::hyperelastic::HyperelasticElement;
+pub use crate::domain::element::solid::hyperelastic::HyperelasticElement;
 
 impl<C> HyperelasticElement<C> for Node
 where

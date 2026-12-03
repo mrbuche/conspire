@@ -1,4 +1,4 @@
-use crate::domain::block::element::{
+use crate::domain::element::{
     AtPoints,
     diffusion::projection::{forces, stiffnesses},
 };

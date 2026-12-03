@@ -7,7 +7,7 @@ use crate::{
     constitutive::{ConstitutiveError, solid::elastic::Elastic},
     domain::{
         ElementModelError, NodalCoordinates, NodalReferenceCoordinates,
-        block::element::solid::elastic::ElasticElement,
+        element::solid::elastic::ElasticElement,
         solid::time_scale::TimeScaleElements,
         time_scale::{largest_eigenvalue, time_scale_from_eigenvalue},
     },

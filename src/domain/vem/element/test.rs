@@ -1,5 +1,5 @@
 use crate::{
-    domain::block::element::solid::SolidElement,
+    domain::element::solid::SolidElement,
     math::Quantity,
     math::{
         Rank2, Tensor, TensorArray,
@@ -178,7 +178,7 @@ fn zero_velocities() -> NodalVelocities {
     NodalVelocities::zero(reference_coordinates().len())
 }
 
-crate::domain::block::element::test::test_solid_deformation_gradient!();
+crate::domain::element::test::test_solid_deformation_gradient!();
 
 const DODECAHEDRON_EDGE: f64 = 1.2360679774997898;
 

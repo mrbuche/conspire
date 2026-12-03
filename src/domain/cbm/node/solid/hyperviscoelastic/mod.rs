@@ -6,7 +6,7 @@ use crate::{
     units::Energy,
 };
 
-pub use crate::domain::block::element::solid::hyperviscoelastic::HyperviscoelasticElement;
+pub use crate::domain::element::solid::hyperviscoelastic::HyperviscoelasticElement;
 
 impl<C> HyperviscoelasticElement<C> for Node
 where

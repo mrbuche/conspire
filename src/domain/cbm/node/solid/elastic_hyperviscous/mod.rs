@@ -6,7 +6,7 @@ use crate::{
     units::Power,
 };
 
-pub use crate::domain::block::element::solid::elastic_hyperviscous::ElasticHyperviscousElement;
+pub use crate::domain::element::solid::elastic_hyperviscous::ElasticHyperviscousElement;
 
 impl<C> ElasticHyperviscousElement<C> for Node
 where

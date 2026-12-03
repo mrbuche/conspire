@@ -1,5 +1,5 @@
 use crate::{
-    domain::{Blocks, ElementModel, Model, NodalReferenceCoordinates, block::element::Elements},
+    domain::{Blocks, ElementModel, Model, NodalReferenceCoordinates, block::Elements},
     math::{Quantity, QuantityVector, Tensor},
     mechanics::ReferenceCoordinate,
     units::Volume,

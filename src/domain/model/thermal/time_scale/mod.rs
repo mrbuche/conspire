@@ -1,6 +1,6 @@
 use crate::{
     domain::{
-        Blocks, ElementModelError, Model, NodalReferenceCoordinates, block::element::Elements,
+        Blocks, ElementModelError, Model, NodalReferenceCoordinates, block::Elements,
         thermal::NodalTemperatures,
     },
     math::Quantity,

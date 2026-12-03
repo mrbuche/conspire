@@ -23,7 +23,7 @@ use crate::{
     },
 };
 
-pub use crate::domain::block::element::solid::SolidElement;
+pub use crate::domain::element::solid::SolidElement;
 
 pub type ElementNodalForcesSolid<const N: usize> = ForceList<N>;
 pub type ElementNodalStiffnessesSolid<const N: usize> = StiffnessList2D<N>;

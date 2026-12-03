@@ -1,5 +1,5 @@
 use super::DeviceLayout;
-use crate::domain::block::element::Items;
+use crate::domain::block::Items;
 
 #[derive(Debug)]
 struct Quads(Vec<[usize; 4]>);

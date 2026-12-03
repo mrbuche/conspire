@@ -1,6 +1,6 @@
 use crate::{
     constitutive::solid::hyperelastic::Hyperelastic,
-    domain::block::element::solid::elastic::ElasticElement, math::Quantity, units::Energy,
+    domain::element::solid::elastic::ElasticElement, math::Quantity, units::Energy,
 };
 
 pub trait HyperelasticElement<C>

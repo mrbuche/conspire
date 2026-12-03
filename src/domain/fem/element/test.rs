@@ -6,7 +6,7 @@ pub const THICKNESS: Quantity<Length> = Length::meters(1.23);
 
 macro_rules! test_finite_element {
     ($element: ident) => {
-        use crate::domain::block::element::solid::SolidElement;
+        use crate::domain::element::solid::SolidElement;
         use crate::mechanics::test::{get_deformation_gradient, get_deformation_gradient_rate};
         crate::fem::element::test::setup!();
         fn coordinates() -> ElementNodalCoordinates<N> {
@@ -54,7 +54,7 @@ macro_rules! test_finite_element {
                             test::{BULK_MODULUS, EXPONENT, SHEAR_MODULUS},
                         },
                     },
-                    domain::block::element::solid::elastic_viscoplastic::ElasticViscoplasticElement,
+                    domain::element::solid::elastic_viscoplastic::ElasticViscoplasticElement,
                     fem::element::solid::{
                         ElementNodalForcesSolid, ElementNodalStiffnessesSolid,
                         viscoplastic::ViscoplasticStateVariables,
@@ -188,7 +188,7 @@ macro_rules! test_finite_element {
                             test::{BULK_MODULUS, SHEAR_MODULUS},
                         },
                     },
-                    domain::block::element::solid::{
+                    domain::element::solid::{
                         elastic_viscoplastic::ElasticViscoplasticElement,
                         hyperelastic_viscoplastic::HyperelasticViscoplasticElement,
                     },
@@ -230,7 +230,7 @@ pub(crate) use test_finite_element;
 macro_rules! test_surface_finite_element {
     ($element: ident) => {
         use crate::{
-            domain::block::element::solid::SolidElement,
+            domain::element::solid::SolidElement,
             fem::element::test::setup,
             math::{Rank2, TensorArray},
             mechanics::RotationCurrentConfiguration,
@@ -867,7 +867,7 @@ macro_rules! test_finite_element_inner {
             fn zero_velocities() -> ElementNodalVelocities<N> {
                 ElementNodalVelocities::zero()
             }
-            crate::domain::block::element::test::test_solid_deformation_gradient!();
+            crate::domain::element::test::test_solid_deformation_gradient!();
             mod elastic {
                 use super::*;
                 use crate::{
@@ -876,7 +876,7 @@ macro_rules! test_finite_element_inner {
                         BazantItskovLagrangian, Hencky, SaintVenantKirchhoff, SethHillLagrangian,
                         test::{BULK_MODULUS, EXPONENT, SHEAR_MODULUS},
                     },
-                    domain::block::element::solid::elastic::ElasticElement,
+                    domain::element::solid::elastic::ElasticElement,
                     fem::element::solid::{
                         ElementNodalForcesSolid, ElementNodalStiffnessesSolid,
                     },
@@ -976,7 +976,7 @@ macro_rules! test_finite_element_inner {
                             YEOH_MODULI,
                         },
                     },
-                    domain::block::element::solid::{
+                    domain::element::solid::{
                         elastic::ElasticElement, hyperelastic::HyperelasticElement,
                     },
                     fem::element::solid::{
@@ -1138,7 +1138,7 @@ macro_rules! test_finite_element_inner {
                             elastic_hyperviscous::test::{BULK_VISCOSITY, SHEAR_VISCOSITY},
                         },
                     },
-                    domain::block::element::solid::{
+                    domain::element::solid::{
                         elastic_hyperviscous::ElasticHyperviscousElement,
                         viscoelastic::ViscoelasticElement,
                     },
@@ -1176,7 +1176,7 @@ macro_rules! test_finite_element_inner {
                             hyperviscoelastic::test::{BULK_VISCOSITY, SHEAR_VISCOSITY},
                         },
                     },
-                    domain::block::element::solid::{
+                    domain::element::solid::{
                         elastic_hyperviscous::ElasticHyperviscousElement,
                         hyperviscoelastic::HyperviscoelasticElement,
                         viscoelastic::ViscoelasticElement,

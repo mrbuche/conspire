@@ -3,8 +3,20 @@ pub(crate) mod test;
 
 #[cfg(all(feature = "gpu", feature = "elements"))]
 pub(crate) mod device;
-pub(crate) mod element;
+mod elements;
+mod items;
 pub(crate) mod solid;
+
+#[cfg_attr(
+    not(any(feature = "cbm", feature = "fem", feature = "vem")),
+    allow(unused_imports)
+)]
+pub use elements::Elements;
+#[cfg_attr(
+    not(any(feature = "cbm", feature = "fem", feature = "vem")),
+    allow(unused_imports)
+)]
+pub use items::Items;
 
 use crate::math::{optimize::EqualityConstraint, sparse::SparseSolver};
 use core::any::type_name;

@@ -12,7 +12,7 @@ mod volume;
 
 use crate::cbm::node::{Node, Weighting};
 use crate::{
-    domain::{NodalReferenceCoordinates, block::element::Items},
+    domain::{NodalReferenceCoordinates, block::Items},
     geometry::mesh::PrimitiveConnectivity,
 };
 use core::fmt::{self, Debug, Formatter};

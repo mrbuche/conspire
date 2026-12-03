@@ -1,7 +1,7 @@
-use crate::domain::block::element::AtPoints;
+use crate::domain::element::AtPoints;
 use crate::{
     constitutive::{ConstitutiveError, solid::hyperelastic_viscoplastic::HyperelasticViscoplastic},
-    domain::block::element::solid::hyperelastic_viscoplastic::HyperelasticViscoplasticElement,
+    domain::element::solid::hyperelastic_viscoplastic::HyperelasticViscoplasticElement,
     fem::element::{
         Element, ElementNodalCoordinates, FiniteElement, FiniteElementError,
         solid::{

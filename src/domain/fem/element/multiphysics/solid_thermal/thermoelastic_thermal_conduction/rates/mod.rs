@@ -2,7 +2,7 @@
 pub mod test;
 
 use super::steady::temperature;
-use crate::domain::block::element::AtPoints;
+use crate::domain::element::AtPoints;
 use crate::{
     constitutive::{
         multiphysics::ThermoelasticThermalConduction, solid::thermoelastic::Thermoelastic,

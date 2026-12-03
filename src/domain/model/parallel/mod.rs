@@ -4,7 +4,7 @@ mod pool;
 #[cfg(test)]
 mod test;
 
-use crate::domain::block::element::Items;
+use crate::domain::block::Items;
 use core::convert::Infallible;
 use pool::Pool;
 use std::sync::Mutex;

@@ -1,7 +1,7 @@
 use super::{fastest_time_scale, time_scale_exceeds};
 use crate::{
     constitutive::solid::hyperelastic::NeoHookean,
-    domain::block::element::solid::elastic::ElasticElement,
+    domain::element::solid::elastic::ElasticElement,
     math::Quantity,
     mechanics::ReferenceCoordinate,
     units::{Density, Stress},

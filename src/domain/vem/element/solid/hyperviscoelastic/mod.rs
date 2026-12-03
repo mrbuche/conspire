@@ -1,6 +1,6 @@
 use crate::{
     constitutive::{ConstitutiveError, solid::hyperviscoelastic::Hyperviscoelastic},
-    domain::block::element::solid::hyperviscoelastic::HyperviscoelasticElement,
+    domain::element::solid::hyperviscoelastic::HyperviscoelasticElement,
     math::{Quantity, Tensor, TensorArray},
     mechanics::{DeformationGradient, DeformationGradientRate},
     units::Energy,

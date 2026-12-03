@@ -1,12 +1,12 @@
 use super::{super::Node, SolidElement};
 use crate::{
     constitutive::{ConstitutiveError, solid::hyperelastic_viscoplastic::HyperelasticViscoplastic},
-    domain::{NodalCoordinates, block::element::solid::viscoplastic::ViscoplasticStateVariables},
+    domain::{NodalCoordinates, element::solid::viscoplastic::ViscoplasticStateVariables},
     math::{Differentiable, Quantity, Tensor},
     units::Energy,
 };
 
-pub use crate::domain::block::element::solid::hyperelastic_viscoplastic::HyperelasticViscoplasticElement;
+pub use crate::domain::element::solid::hyperelastic_viscoplastic::HyperelasticViscoplasticElement;
 
 impl<C, Y> HyperelasticViscoplasticElement<C, 1, Y> for Node
 where

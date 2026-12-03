@@ -1,7 +1,7 @@
 use crate::{
     domain::{
         Blocks, ElementModel, Model, NodalReferenceCoordinates,
-        block::element::Elements,
+        block::Elements,
         factor::FreeFactored,
         thermal::{NodalForcesThermal, NodalStiffnessesThermal},
     },

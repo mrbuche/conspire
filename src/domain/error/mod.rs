@@ -3,7 +3,7 @@ mod test;
 
 use crate::{
     constitutive::ConstitutiveError,
-    domain::block::element::{ElementError, ElementKind},
+    domain::element::{ElementError, ElementKind},
     math::assert::AssertionError,
 };
 use core::{

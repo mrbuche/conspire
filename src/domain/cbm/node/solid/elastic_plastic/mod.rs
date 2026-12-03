@@ -4,7 +4,7 @@ use crate::{
         ConstitutiveError,
         solid::elastic_plastic::{ElasticPlastic, StepError},
     },
-    domain::{NodalCoordinates, block::element::solid::plastic::PlasticStateVariables},
+    domain::{NodalCoordinates, element::solid::plastic::PlasticStateVariables},
     math::{
         ContractSecondFourthWithFirst, Current, TensorRank1, TensorRank2,
         optimize::{Direct, NewtonRaphson, ResidualMerit},
@@ -12,7 +12,7 @@ use crate::{
     units::{Force, ForcePerLength},
 };
 
-pub use crate::domain::block::element::solid::elastic_plastic::ElasticPlasticElement;
+pub use crate::domain::element::solid::elastic_plastic::ElasticPlasticElement;
 
 type NodalForce = TensorRank1<3, Current, Force>;
 type NodalStiffness = TensorRank2<3, Current, Current, ForcePerLength>;

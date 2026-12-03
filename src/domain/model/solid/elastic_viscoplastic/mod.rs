@@ -2,7 +2,7 @@ use crate::{
     domain::{
         Blocks, ElasticViscoplasticAndElastic, ElementModel, ElementModelError, Model,
         NodalCoordinates, NodalCoordinatesHistory,
-        block::element::Elements,
+        block::Elements,
         boundary::{ConstrainAt, LoadAt, LoadStiffnessAt, NodalState},
         solid::{NodalForcesSolid, NodalStiffnessesSolid, elastic::ElasticElements},
     },

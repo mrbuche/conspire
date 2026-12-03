@@ -1,5 +1,5 @@
 use crate::{
-    domain::block::element::Elements,
+    domain::block::Elements,
     domain::decomposition::Decomposition,
     domain::{Blocks, ElementModelError, Model, NodalCoordinates},
     math::{FxHashMap, Scalar, SquareMatrix, Tensor, Vector},

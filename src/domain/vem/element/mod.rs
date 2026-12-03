@@ -9,7 +9,7 @@ pub mod thermal;
 pub mod time_scale;
 
 use crate::{
-    domain::block::element::{ElementError, ElementKind},
+    domain::element::{ElementError, ElementKind},
     math::{
         CrossProduct, Current, Quantity, Reference, Scalar, Tensor, TensorArray, TensorRank1,
         TensorRank1Vec, TensorRank1Vec2D, TensorVector,

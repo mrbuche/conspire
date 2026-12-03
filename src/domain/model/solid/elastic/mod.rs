@@ -2,7 +2,7 @@ use crate::{
     domain::{
         Blocks, ElementModel, ElementModelError, Model, NodalCoordinates, ProvidesTangent, Root,
         SolverFor,
-        block::element::{Elements, Items},
+        block::{Elements, Items},
         boundary::{Constrain, Load, LoadStiffness, NodalState},
         parallel::ItemIndex,
         solid::{NodalForcesSolid, NodalStiffnessesSolid},

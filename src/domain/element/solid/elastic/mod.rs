@@ -1,4 +1,4 @@
-use crate::{constitutive::solid::elastic::Elastic, domain::block::element::solid::SolidElement};
+use crate::{constitutive::solid::elastic::Elastic, domain::element::solid::SolidElement};
 
 pub trait ElasticElement<C>
 where

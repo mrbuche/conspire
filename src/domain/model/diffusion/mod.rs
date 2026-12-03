@@ -4,7 +4,7 @@ use crate::{
     constitutive::diffusion::Diffusive,
     domain::{
         Blocks, ElementModel, ElementModelError, Minimize, Model, ProvidesTangent, Root, SolverFor,
-        block::element::Elements,
+        block::Elements,
         boundary::{Conservative, Constrain, Load, LoadStiffness, NodalState},
     },
     math::{

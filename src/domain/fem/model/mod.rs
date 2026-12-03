@@ -31,5 +31,5 @@ pub use crate::domain::{
     Blocks, ElasticViscoplasticAndElastic, ElementModel, ElementModelError, Minimize, Model,
     NodalAccelerations, NodalAccelerationsHistory, NodalCoordinates, NodalCoordinatesHistory,
     NodalReferenceCoordinates, NodalVelocities, NodalVelocitiesHistory, ProvidesTangent, Root,
-    SolverFor, block::element::Elements,
+    SolverFor, block::Elements,
 };

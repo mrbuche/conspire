@@ -9,7 +9,7 @@ use crate::{
     domain::{
         Blocks, ElementModel, Model, NodalAccelerations, NodalReferenceCoordinates,
         NodalVelocities,
-        block::element::Elements,
+        block::Elements,
         factor::FreeFactored,
         solid::{NodalForcesSolid, NodalStiffnessesSolid},
     },

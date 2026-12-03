@@ -15,7 +15,7 @@ mod time_scale;
 pub mod volume;
 
 use crate::{
-    domain::block::{element::Items, trimmed_type_name},
+    domain::block::{Items, trimmed_type_name},
     fem::{
         NodalReferenceCoordinates,
         element::{

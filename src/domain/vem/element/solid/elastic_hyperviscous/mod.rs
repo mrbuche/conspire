@@ -1,6 +1,6 @@
 use crate::{
     constitutive::{ConstitutiveError, solid::elastic_hyperviscous::ElasticHyperviscous},
-    domain::block::element::solid::elastic_hyperviscous::ElasticHyperviscousElement,
+    domain::element::solid::elastic_hyperviscous::ElasticHyperviscousElement,
     math::{Quantity, Tensor},
     units::Power,
     vem::element::{

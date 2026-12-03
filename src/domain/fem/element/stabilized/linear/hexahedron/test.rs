@@ -134,7 +134,7 @@ mod elastic {
             elastic::test::{BULK_MODULUS, SHEAR_MODULUS},
             hyperelastic::NeoHookean,
         },
-        domain::block::element::solid::elastic::ElasticElement,
+        domain::element::solid::elastic::ElasticElement,
         fem::element::{
             ElementNodalCoordinates,
             solid::{ElementNodalForcesSolid, ElementNodalStiffnessesSolid},
@@ -345,7 +345,7 @@ mod elastic {
     }
     mod hyperelastic {
         use super::*;
-        use crate::domain::block::element::solid::hyperelastic::HyperelasticElement;
+        use crate::domain::element::solid::hyperelastic::HyperelasticElement;
         #[test]
         fn energy_matches_full_integration_for_a_homogeneous_deformation()
         -> Result<(), AssertionError> {

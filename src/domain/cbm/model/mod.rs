@@ -62,7 +62,7 @@ pub use crate::domain::{
     ElementModelError, Model, NodalAccelerations, NodalAccelerationsHistory, NodalCoordinates,
     NodalCoordinatesHistory, NodalReferenceCoordinates, NodalVelocities, NodalVelocitiesHistory,
     Root,
-    block::element::Elements,
+    block::Elements,
     solid::{
         NodalDampingsSolid, NodalForcesSolid, NodalStiffnessesSolid, SolidElements,
         dynamics::{

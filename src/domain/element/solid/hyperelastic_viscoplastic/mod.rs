@@ -1,6 +1,6 @@
 use crate::{
     constitutive::solid::hyperelastic_viscoplastic::HyperelasticViscoplastic,
-    domain::block::element::solid::{
+    domain::element::solid::{
         elastic_viscoplastic::ElasticViscoplasticElement, viscoplastic::ViscoplasticStateVariables,
     },
     math::{Differentiable, Quantity, Tensor},

@@ -1,6 +1,6 @@
-pub use crate::domain::block::element::solid::viscoelastic::ViscoelasticElement;
+pub use crate::domain::element::solid::viscoelastic::ViscoelasticElement;
 
-use crate::domain::block::element::{
+use crate::domain::element::{
     AtPoints,
     solid::projection::{dampings, forces, stiffnesses},
 };

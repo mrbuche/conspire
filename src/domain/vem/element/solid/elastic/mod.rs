@@ -1,6 +1,6 @@
 use crate::{
     constitutive::solid::elastic::Elastic,
-    domain::block::element::solid::elastic::ElasticElement,
+    domain::element::solid::elastic::ElasticElement,
     math::{Tensor, TensorArray},
     mechanics::{
         DeformationGradient, FirstPiolaKirchhoffStresses, FirstPiolaKirchhoffTangentStiffnesses,

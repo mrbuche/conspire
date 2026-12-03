@@ -6,7 +6,7 @@ use crate::{
     units::{Force, ForcePerLength, ForcePerVelocity},
 };
 
-pub use crate::domain::block::element::solid::viscoelastic::ViscoelasticElement;
+pub use crate::domain::element::solid::viscoelastic::ViscoelasticElement;
 
 type NodalForce = TensorRank1<3, Current, Force>;
 type NodalStiffness = TensorRank2<3, Current, Current, ForcePerLength>;

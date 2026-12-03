@@ -1,7 +1,7 @@
 use crate::math::Quantity;
 use crate::{
     constitutive::{ConstitutiveError, solid::hyperelastic::Hyperelastic},
-    domain::block::element::solid::hyperelastic::HyperelasticElement,
+    domain::element::solid::hyperelastic::HyperelasticElement,
     math::{Tensor, TensorArray},
     mechanics::DeformationGradient,
     units::Energy,

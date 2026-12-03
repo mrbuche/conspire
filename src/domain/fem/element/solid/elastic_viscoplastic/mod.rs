@@ -1,10 +1,10 @@
-use crate::domain::block::element::{
+use crate::domain::element::{
     AtPoints,
     solid::projection::{forces, stiffnesses},
 };
 use crate::{
     constitutive::solid::elastic_viscoplastic::ElasticViscoplastic,
-    domain::block::element::solid::elastic_viscoplastic::ElasticViscoplasticElement,
+    domain::element::solid::elastic_viscoplastic::ElasticViscoplasticElement,
     fem::element::{
         Element, ElementNodalCoordinates, FiniteElement, FiniteElementError,
         solid::{

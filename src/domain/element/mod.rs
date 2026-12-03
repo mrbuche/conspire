@@ -3,61 +3,13 @@ pub(crate) mod solid;
 #[cfg(test)]
 pub(crate) mod test;
 
-use crate::{
-    constitutive::ConstitutiveError, domain::block::add_node_neighbors,
-    math::assert::AssertionError,
-};
+use crate::{constitutive::ConstitutiveError, math::assert::AssertionError};
 use core::{
     error::Error,
     fmt::{self, Debug, Display, Formatter},
     iter::Sum,
     marker::PhantomData,
 };
-
-#[cfg_attr(
-    not(any(feature = "cbm", feature = "fem", feature = "vem")),
-    allow(dead_code)
-)]
-pub trait Elements
-where
-    Self: Debug,
-{
-    fn node_neighbors(&self, neighbors: &mut [Vec<usize>]);
-    /// The number of blocks, being one for a single block.
-    fn number_of_blocks(&self) -> usize {
-        1
-    }
-}
-
-/// The structure of a block: the items it is made of, and the nodes of each.
-///
-/// An item is an element, or whatever else contributes to a set of nodes. Every [`Items`] is
-/// [`Elements`], and the traits that assemble over the items extend this one with their kernels.
-#[cfg_attr(
-    not(any(feature = "cbm", feature = "fem", feature = "vem")),
-    allow(dead_code)
-)]
-pub trait Items
-where
-    Self: Debug,
-{
-    /// The number of items.
-    fn number_of_items(&self) -> usize;
-    /// The nodes of an item.
-    fn nodes_of(&self, item: usize) -> &[usize];
-}
-
-impl<T> Elements for T
-where
-    T: Items,
-{
-    fn node_neighbors(&self, neighbors: &mut [Vec<usize>]) {
-        add_node_neighbors(
-            (0..self.number_of_items()).map(|item| self.nodes_of(item)),
-            neighbors,
-        )
-    }
-}
 
 pub trait ElementKind {
     const NAME: &'static str;

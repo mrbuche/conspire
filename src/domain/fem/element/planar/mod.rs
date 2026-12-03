@@ -3,7 +3,7 @@ mod triangle;
 
 pub use self::{quadrilateral::Quadrilateral, triangle::Triangle};
 
-use crate::domain::block::element::AtPoints;
+use crate::domain::element::AtPoints;
 use crate::{
     constitutive::{
         ConstitutiveError,

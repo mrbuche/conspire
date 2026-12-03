@@ -1,7 +1,7 @@
 use crate::{
     domain::{
         Blocks, ElementModelError, Model, NodalCoordinates, NodalReferenceCoordinates,
-        block::element::Elements,
+        block::Elements,
     },
     math::Quantity,
     units::Time,

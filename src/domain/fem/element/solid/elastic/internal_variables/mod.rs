@@ -1,4 +1,4 @@
-use crate::domain::block::element::AtPoints;
+use crate::domain::element::AtPoints;
 use crate::math::{Erase, Quantity};
 use crate::units::{Dimensionless, Stress, UnitDiv};
 use core::ops::{Div, Mul};

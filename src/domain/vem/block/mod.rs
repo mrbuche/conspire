@@ -11,7 +11,7 @@ mod time_scale;
 mod volume;
 
 use crate::{
-    domain::block::{element::Items, trimmed_type_name},
+    domain::block::{Items, trimmed_type_name},
     geometry::mesh::PolytopalConnectivity,
     math::{Scalar, TensorRank1Vec},
     vem::{NodalReferenceCoordinates, element::VirtualElement},

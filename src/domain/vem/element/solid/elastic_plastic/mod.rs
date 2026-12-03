@@ -1,6 +1,6 @@
 use crate::{
     constitutive::solid::elastic_plastic::{ElasticPlastic, StepError},
-    domain::block::element::solid::{
+    domain::element::solid::{
         elastic_plastic::ElasticPlasticElement, plastic::PlasticStateVariables,
     },
     math::{

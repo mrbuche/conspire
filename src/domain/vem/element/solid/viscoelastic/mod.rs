@@ -1,6 +1,6 @@
 use crate::{
     constitutive::solid::viscoelastic::Viscoelastic,
-    domain::block::element::solid::viscoelastic::ViscoelasticElement,
+    domain::element::solid::viscoelastic::ViscoelasticElement,
     math::{Tensor, TensorArray},
     mechanics::{
         Dampings, DeformationGradient, DeformationGradientRate,

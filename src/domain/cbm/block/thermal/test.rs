@@ -162,7 +162,7 @@ mod conduction {
     }
     #[test]
     fn the_solver_pattern_covers_every_stored_stiffness() {
-        use crate::domain::block::{element::Elements, finalize_node_neighbors};
+        use crate::domain::block::{Elements, finalize_node_neighbors};
         let model = model();
         let mut neighbors = vec![Vec::new(); NODES];
         model.node_neighbors(&mut neighbors);

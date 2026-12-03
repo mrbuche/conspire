@@ -1,6 +1,6 @@
 use crate::{
     constitutive::solid::elastic_hyperviscous::ElasticHyperviscous,
-    domain::block::element::solid::viscoelastic::ViscoelasticElement, math::Quantity, units::Power,
+    domain::element::solid::viscoelastic::ViscoelasticElement, math::Quantity, units::Power,
 };
 
 pub trait ElasticHyperviscousElement<C>

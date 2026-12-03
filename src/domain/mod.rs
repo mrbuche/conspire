@@ -8,6 +8,7 @@ pub(crate) mod block;
 pub mod cbm;
 #[cfg(feature = "fem")]
 pub mod decomposition;
+pub(crate) mod element;
 mod error;
 #[cfg(any(feature = "elements", feature = "fem"))]
 pub mod fem;

@@ -1,9 +1,9 @@
 pub mod internal_variables;
 
-use crate::domain::block::element::AtPoints;
+use crate::domain::element::AtPoints;
 use crate::{
     constitutive::{ConstitutiveError, solid::hyperelastic::Hyperelastic},
-    domain::block::element::solid::hyperelastic::HyperelasticElement,
+    domain::element::solid::hyperelastic::HyperelasticElement,
     fem::element::{
         Element, ElementNodalCoordinates, FiniteElementError, solid::elastic::ElasticFiniteElement,
         stabilized::StabilizedElement, surface::SurfaceElement,

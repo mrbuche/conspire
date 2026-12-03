@@ -3,7 +3,7 @@ use crate::{
     constitutive::{ConstitutiveError, solid::elastic_viscoplastic::ElasticViscoplastic},
     domain::{
         NodalCoordinates,
-        block::element::solid::viscoplastic::{ViscoplasticEvolution, ViscoplasticStateVariables},
+        element::solid::viscoplastic::{ViscoplasticEvolution, ViscoplasticStateVariables},
     },
     math::{
         ContractSecondFourthWithFirst, Current, Differentiable, Tensor, TensorRank1, TensorRank2,
@@ -11,7 +11,7 @@ use crate::{
     units::{Force, ForcePerLength},
 };
 
-pub use crate::domain::block::element::solid::elastic_viscoplastic::ElasticViscoplasticElement;
+pub use crate::domain::element::solid::elastic_viscoplastic::ElasticViscoplasticElement;
 
 type NodalForce = TensorRank1<3, Current, Force>;
 type NodalStiffness = TensorRank2<3, Current, Current, ForcePerLength>;

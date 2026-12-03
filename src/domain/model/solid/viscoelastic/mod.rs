@@ -2,7 +2,7 @@ use crate::{
     domain::{
         Blocks, ElementModel, ElementModelError, Model, NodalCoordinates, NodalCoordinatesHistory,
         NodalVelocities, NodalVelocitiesHistory,
-        block::element::Elements,
+        block::Elements,
         boundary::{ConstrainAt, LoadAt, LoadStiffnessAt, NodalState},
         solid::{NodalDampingsSolid, NodalForcesSolid, NodalStiffnessesSolid},
     },

@@ -1,6 +1,6 @@
 use crate::{
     constitutive::solid::elastic_viscoplastic::ElasticViscoplastic,
-    domain::block::element::solid::{
+    domain::element::solid::{
         elastic_viscoplastic::ElasticViscoplasticElement,
         viscoplastic::{ViscoplasticEvolution, ViscoplasticStateVariables},
     },

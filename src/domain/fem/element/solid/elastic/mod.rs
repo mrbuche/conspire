@@ -3,9 +3,9 @@ mod test;
 
 pub mod internal_variables;
 
-pub use crate::domain::block::element::solid::elastic::ElasticElement;
+pub use crate::domain::element::solid::elastic::ElasticElement;
 
-use crate::domain::block::element::{
+use crate::domain::element::{
     AtPoints,
     solid::projection::{forces, stiffnesses},
 };

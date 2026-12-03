@@ -33,7 +33,7 @@ pub use device::{DeviceError, ExplicitRun, Resident};
 use crate::{
     domain::{
         ElementModelError,
-        block::{element::Elements, finalize_node_neighbors, solver_from_neighbors},
+        block::{Elements, finalize_node_neighbors, solver_from_neighbors},
         boundary::{Conservative, Constrain, Load, LoadStiffness, NodalState},
     },
     geometry::{

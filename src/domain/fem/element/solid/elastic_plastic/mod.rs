@@ -1,4 +1,4 @@
-use crate::domain::block::element::{
+use crate::domain::element::{
     AtPoints,
     solid::projection::{forces, stiffnesses},
 };
@@ -7,7 +7,7 @@ use crate::{
         ConstitutiveError,
         solid::elastic_plastic::{ElasticPlastic, StepError, coupled},
     },
-    domain::block::element::solid::elastic_plastic::ElasticPlasticElement,
+    domain::element::solid::elastic_plastic::ElasticPlasticElement,
     fem::element::{
         Element, ElementNodalCoordinates, FiniteElement, FiniteElementError,
         solid::{

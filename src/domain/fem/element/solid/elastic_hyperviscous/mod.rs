@@ -1,6 +1,6 @@
-pub use crate::domain::block::element::solid::elastic_hyperviscous::ElasticHyperviscousElement;
+pub use crate::domain::element::solid::elastic_hyperviscous::ElasticHyperviscousElement;
 
-use crate::domain::block::element::AtPoints;
+use crate::domain::element::AtPoints;
 use crate::{
     constitutive::{ConstitutiveError, solid::elastic_hyperviscous::ElasticHyperviscous},
     fem::element::{

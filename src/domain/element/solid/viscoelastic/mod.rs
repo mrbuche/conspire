@@ -1,5 +1,5 @@
 use crate::{
-    constitutive::solid::viscoelastic::Viscoelastic, domain::block::element::solid::SolidElement,
+    constitutive::solid::viscoelastic::Viscoelastic, domain::element::solid::SolidElement,
 };
 
 pub trait ViscoelasticElement<C>

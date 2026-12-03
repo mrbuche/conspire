@@ -1,7 +1,7 @@
 #[cfg(all(test, feature = "fem"))]
 pub mod test;
 
-use crate::domain::block::element::AtPoints;
+use crate::domain::element::AtPoints;
 use crate::{
     constitutive::{
         multiphysics::ThermoelasticThermalConduction, solid::thermoelastic::Thermoelastic,

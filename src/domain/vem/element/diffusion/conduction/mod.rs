@@ -1,8 +1,8 @@
 use crate::{
     constitutive::diffusion::{Diffusion, Diffusive},
     domain::{
-        block::element::diffusion::projection::{forces, stiffnesses},
         diffusion::NodalFields,
+        element::diffusion::projection::{forces, stiffnesses},
     },
     math::{Quantity, Tensor, TensorArray, TensorRank1, TensorVector},
     units::{ReciprocalLength, UnitMul},

@@ -1,7 +1,7 @@
 use crate::{
     domain::{
         Blocks, ElementModelError, Model, NodalCoordinates, NodalReferenceCoordinates,
-        block::element::Elements, thermal::NodalTemperatures,
+        block::Elements, thermal::NodalTemperatures,
     },
     math::Quantity,
     units::Time,

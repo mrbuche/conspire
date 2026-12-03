@@ -1,6 +1,6 @@
 use crate::{
     constitutive::{ConstitutiveError, solid::hyperelastic_plastic::HyperelasticPlastic},
-    domain::block::element::solid::{
+    domain::element::solid::{
         hyperelastic_plastic::HyperelasticPlasticElement, plastic::PlasticStateVariables,
     },
     math::{Quantity, Tensor, TensorArray},
