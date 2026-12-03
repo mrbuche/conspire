@@ -96,8 +96,8 @@ fn merge_add_and_subtract() {
 #[test]
 fn accumulate_mirrors_off_diagonal_blocks() {
     let mut stiffnesses = TensorRank2SparseVec2D::<2, Current, Current>::zero(3);
-    stiffnesses.accumulate(0, 2, block(1.0));
-    stiffnesses.accumulate(1, 1, block(5.0));
+    stiffnesses.accumulate(0, 2, &block(1.0));
+    stiffnesses.accumulate(1, 1, &block(5.0));
     assert_eq!(stiffnesses[0][2][0][0], 1.0);
     assert_eq!(stiffnesses[0][2][1][0], 3.0);
     assert_eq!(stiffnesses[2][0][0][0], 1.0);

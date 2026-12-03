@@ -62,7 +62,7 @@ where
                             .zip(nodes)
                             .for_each(|(nodal_stiffness, &node_b)| {
                                 if node_a <= node_b {
-                                    nodal_stiffnesses.accumulate(node_a, node_b, nodal_stiffness)
+                                    nodal_stiffnesses.accumulate(node_a, node_b, &nodal_stiffness)
                                 }
                             })
                     });

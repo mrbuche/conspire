@@ -74,11 +74,7 @@ where
             nodes.iter().enumerate().for_each(|(local_a, &node_a)| {
                 nodes.iter().enumerate().for_each(|(local_b, &node_b)| {
                     if node_a <= node_b {
-                        nodal_stiffnesses.accumulate(
-                            node_a,
-                            node_b,
-                            stiffnesses[local_a][local_b].clone(),
-                        )
+                        nodal_stiffnesses.accumulate(node_a, node_b, &stiffnesses[local_a][local_b])
                     }
                 })
             });
