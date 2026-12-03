@@ -1,7 +1,8 @@
 use crate::{
     constitutive::{ConstitutiveError, solid::hyperviscoelastic::Hyperviscoelastic},
     domain::block::element::solid::hyperviscoelastic::HyperviscoelasticElement,
-    math::{Quantity, Tensor},
+    math::{Quantity, Tensor, TensorArray},
+    mechanics::{DeformationGradient, DeformationGradientRate},
     units::Energy,
     vem::element::{
         Element, ElementNodalCoordinates, VirtualElement, VirtualElementError,
@@ -32,14 +33,6 @@ where
         constitutive_model: &C,
         nodal_coordinates: &ElementNodalCoordinates,
     ) -> Result<Quantity<Energy>, VirtualElementError> {
-        let tetrahedra_energy = self
-            .tetrahedra()
-            .iter()
-            .zip(self.tetrahedra_coordinates(nodal_coordinates).iter())
-            .map(|(tetrahedron, tetrahedron_coordinates)| {
-                tetrahedron.helmholtz_free_energy(constitutive_model, tetrahedron_coordinates)
-            })
-            .sum::<Result<Quantity<Energy>, _>>()?;
         let polyhedron_energy = self
             .deformation_gradients(nodal_coordinates)
             .iter()
@@ -51,7 +44,11 @@ where
                 )
             })
             .sum::<Result<Quantity<Energy>, _>>()?;
-        Ok(polyhedron_energy * (1.0 - self.stabilization())
-            + tetrahedra_energy * self.stabilization())
+        let scale =
+            self.stabilization_scale(constitutive_model.first_piola_kirchhoff_tangent_stiffness(
+                &DeformationGradient::identity(),
+                &DeformationGradientRate::zero(),
+            )?);
+        Ok(polyhedron_energy + self.stabilization_energy(scale, nodal_coordinates))
     }
 }

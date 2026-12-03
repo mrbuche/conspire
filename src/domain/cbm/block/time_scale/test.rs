@@ -7,7 +7,7 @@ use crate::{
     },
     geometry::mesh::PrimitiveConnectivity,
     math::{Quantity, Tensor},
-    units::{Density, Stress},
+    units::{Density, ForcePerLength, Mass, Stress},
 };
 
 const DENSITY: Quantity<Density> = Density::kilograms_per_cubic_meter(7.8e3);
@@ -41,17 +41,15 @@ fn model(coordinates: [[f64; 3]; 5]) -> Model<B, 3> {
 
 fn global_time_scale(model: &Model<B, 3>, coordinates: &NodalCoordinates<3>) -> f64 {
     let stiffnesses = model.nodal_stiffnesses(coordinates).unwrap();
-    let masses: Vec<f64> = model
+    let masses: Vec<Quantity<Mass>> = model
         .nodal_lumped_masses()
         .iter()
-        .flat_map(|mass| [mass.value(); 3])
+        .flat_map(|&mass| [mass; 3])
         .collect();
-    let mut dense = vec![vec![0.0; masses.len()]; masses.len()];
+    let mut dense = vec![vec![Quantity::<ForcePerLength>::default(); masses.len()]; masses.len()];
     stiffnesses.iter().enumerate().for_each(|(a, row)| {
         row.entries().for_each(|(b, block)| {
-            (0..3).for_each(|i| {
-                (0..3).for_each(|j| dense[3 * a + i][3 * b + j] = block[i][j].value())
-            })
+            (0..3).for_each(|i| (0..3).for_each(|j| dense[3 * a + i][3 * b + j] = block[i][j]))
         })
     });
     time_scale_from_eigenvalue(largest_eigenvalue(

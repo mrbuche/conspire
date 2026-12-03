@@ -132,9 +132,7 @@ impl<const D: usize> DampedModes<D> {
             .frequencies
             .iter()
             .zip(&self.damping_ratios)
-            .map(|(frequency, ratio)| {
-                Quantity::new(frequency.value() * (1.0 - ratio * ratio).max(0.0).sqrt())
-            })
+            .map(|(frequency, ratio)| *frequency * (1.0 - ratio * ratio).max(0.0).sqrt())
             .collect()
     }
 }
@@ -251,8 +249,9 @@ fn modes_of<const D: usize>(
     near: Quantity<Rate>,
     count: usize,
 ) -> Result<Modes<D>, ModalError> {
-    let shift = near.value().powi(2);
-    masses.add_to_stiffnesses(-shift, &mut tangent);
+    let shifted = near * near;
+    masses.add_to_stiffnesses(-shifted, &mut tangent);
+    let shift = shifted.value();
     let factors = FreeFactored::<D>::factor_blocks(&tangent, fixed)
         .map_err(|error| ModalError::upstream(error, "the shifted stiffnesses"))?;
     let free = factors.free();

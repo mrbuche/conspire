@@ -3,7 +3,8 @@ use crate::{
     domain::block::element::solid::{
         hyperelastic_plastic::HyperelasticPlasticElement, plastic::PlasticStateVariables,
     },
-    math::{Quantity, Tensor},
+    math::{Quantity, Tensor, TensorArray},
+    mechanics::{DeformationGradient, DeformationGradientPlastic},
     units::Energy,
     vem::element::{
         Element, ElementNodalCoordinates, VirtualElement, VirtualElementError,
@@ -35,18 +36,6 @@ where
         nodal_coordinates: &ElementNodalCoordinates,
         state_variables: &PlasticStateVariables<1>,
     ) -> Result<Quantity<Energy>, VirtualElementError> {
-        let tetrahedra_energy = self
-            .tetrahedra()
-            .iter()
-            .zip(self.tetrahedra_coordinates(nodal_coordinates).iter())
-            .map(|(tetrahedron, tetrahedron_coordinates)| {
-                tetrahedron.helmholtz_free_energy(
-                    constitutive_model,
-                    tetrahedron_coordinates,
-                    state_variables,
-                )
-            })
-            .sum::<Result<Quantity<Energy>, _>>()?;
         let polyhedron_energy = self
             .deformation_gradients(nodal_coordinates)
             .iter()
@@ -60,7 +49,11 @@ where
                 },
             )
             .sum::<Result<Quantity<Energy>, ConstitutiveError>>()?;
-        Ok(polyhedron_energy * (1.0 - self.stabilization())
-            + tetrahedra_energy * self.stabilization())
+        let scale =
+            self.stabilization_scale(constitutive_model.first_piola_kirchhoff_tangent_stiffness(
+                &DeformationGradient::identity(),
+                &DeformationGradientPlastic::identity(),
+            )?);
+        Ok(polyhedron_energy + self.stabilization_energy(scale, nodal_coordinates))
     }
 }

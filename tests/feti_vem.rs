@@ -1,4 +1,4 @@
-#![cfg(feature = "vem")]
+#![cfg(all(feature = "fem", feature = "vem"))]
 
 use conspire::{
     constitutive::solid::hyperelastic::NeoHookean,

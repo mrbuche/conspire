@@ -294,7 +294,7 @@ where
     B: HyperelasticElements<3>,
 {
     let all = frequencies(model, &at_rest(), masses, lowest(), 12)?;
-    let target = 0.5 * (all[4] + all[5]);
+    let target = all[4] + 0.25 * (all[5] - all[4]);
     let mut expected = all.clone();
     expected.sort_by(|a, b| (a - target).abs().total_cmp(&(b - target).abs()));
     let mut expected = expected[..3].to_vec();

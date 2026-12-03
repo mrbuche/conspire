@@ -11,7 +11,7 @@ use crate::{
         time_scale::{diffusive_time_scale_from_eigenvalue, largest_eigenvalue},
     },
     math::{Quantity, Scalar},
-    units::Time,
+    units::{Rate, Time},
 };
 use core::any::type_name;
 
@@ -27,22 +27,20 @@ where
     ) -> Result<Quantity<Time>, ElementModelError> {
         self.nodes
             .iter()
-            .try_fold(0.0_f64, |largest, node| {
+            .try_fold(Quantity::<Rate>::default(), |largest, node| {
                 let stiffnesses =
                     node.nodal_stiffnesses(&self.constitutive_model, nodal_temperatures)?;
-                let capacities: Vec<Scalar> = node
+                let capacities: Vec<_> = node
                     .neighbors()
                     .iter()
                     .map(|&neighbor| {
-                        self.nodes[neighbor]
-                            .nodal_heat_capacity(self.density.at(neighbor))
-                            .value()
+                        self.nodes[neighbor].nodal_heat_capacity(self.density.at(neighbor))
                             / self.nodes[neighbor].neighbors().len() as Scalar
                     })
                     .collect();
                 Ok::<_, ConstitutiveError>(largest.max(largest_eigenvalue(
                     capacities.len(),
-                    |row, column| stiffnesses[row][column].value(),
+                    |row, column| stiffnesses[row][column],
                     &capacities,
                 )))
             })

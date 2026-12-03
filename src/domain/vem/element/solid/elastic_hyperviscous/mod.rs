@@ -34,24 +34,6 @@ where
         nodal_coordinates: &ElementNodalCoordinates,
         nodal_velocities: &ElementNodalVelocities,
     ) -> Result<Quantity<Power>, VirtualElementError> {
-        let tetrahedra_dissipation = self
-            .tetrahedra()
-            .iter()
-            .zip(
-                self.tetrahedra_coordinates(nodal_coordinates)
-                    .iter()
-                    .zip(self.tetrahedra_coordinates(nodal_velocities).iter()),
-            )
-            .map(
-                |(tetrahedron, (tetrahedron_coordinates, tetrahedron_velocities))| {
-                    tetrahedron.viscous_dissipation(
-                        constitutive_model,
-                        tetrahedron_coordinates,
-                        tetrahedron_velocities,
-                    )
-                },
-            )
-            .sum::<Result<Quantity<Power>, _>>()?;
         let polyhedron_dissipation = self
             .deformation_gradients(nodal_coordinates)
             .iter()
@@ -70,8 +52,7 @@ where
                 },
             )
             .sum::<Result<Quantity<Power>, _>>()?;
-        Ok(polyhedron_dissipation * (1.0 - self.stabilization())
-            + tetrahedra_dissipation * self.stabilization())
+        Ok(polyhedron_dissipation)
     }
     fn dissipation_potential(
         &self,
@@ -79,24 +60,6 @@ where
         nodal_coordinates: &ElementNodalCoordinates,
         nodal_velocities: &ElementNodalVelocities,
     ) -> Result<Quantity<Power>, VirtualElementError> {
-        let tetrahedra_potential = self
-            .tetrahedra()
-            .iter()
-            .zip(
-                self.tetrahedra_coordinates(nodal_coordinates)
-                    .iter()
-                    .zip(self.tetrahedra_coordinates(nodal_velocities).iter()),
-            )
-            .map(
-                |(tetrahedron, (tetrahedron_coordinates, tetrahedron_velocities))| {
-                    tetrahedron.dissipation_potential(
-                        constitutive_model,
-                        tetrahedron_coordinates,
-                        tetrahedron_velocities,
-                    )
-                },
-            )
-            .sum::<Result<Quantity<Power>, _>>()?;
         let polyhedron_potential = self
             .deformation_gradients(nodal_coordinates)
             .iter()
@@ -116,7 +79,6 @@ where
                 },
             )
             .sum::<Result<Quantity<Power>, _>>()?;
-        Ok(polyhedron_potential * (1.0 - self.stabilization())
-            + tetrahedra_potential * self.stabilization())
+        Ok(polyhedron_potential)
     }
 }

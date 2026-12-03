@@ -12,7 +12,7 @@ use crate::{
         Concentration, ConcentrationPerLength, Conductance, ConductancePerArea,
         ConductancePerVolume, Current, CurrentDensity, CurrentPerVolume, Diffusivity,
         ElectricDisplacement, ElectricField, ElectricPotential, ElectricalConductivity, Energy,
-        EnergyDensity, MolarFlowRate, MolarFlowRateConcentration,
+        EnergyDensity, Length, MolarFlowRate, MolarFlowRateConcentration,
         MolarFlowRateConcentrationDensity, MolarFlux, MolarFluxPerLength, Permittivity, Power,
         PowerDensity, PowerPerArea, PowerPerAreaTemperature, PowerPerLengthTemperature,
         PowerPerTemperature, PowerPerVolumeTemperature, PowerTemperature, PowerTemperatureDensity,
@@ -24,10 +24,10 @@ use crate::{
 /// A balance law, named by the unit of its residual, and the units that follow.
 pub trait Diffusive
 where
-    Self: Unit,
+    Self: Unit + Sized,
 {
     /// The unit of the field whose gradient drives the flux.
-    type Field: Unit;
+    type Field: Unit + UnitMul<Self, Output = Self::Energy>;
     /// The unit of the gradient of the field.
     type Gradient: Unit;
     /// The unit of the flux.
@@ -35,7 +35,9 @@ where
     /// The unit of the flux per length.
     type FluxPerLength: Unit + UnitMul<Volume, Output = Self>;
     /// The unit of the tangent of the flux.
-    type Tangent: Unit + UnitMul<ReciprocalLength, Output = Self::TangentPerLength>;
+    type Tangent: Unit
+        + UnitMul<ReciprocalLength, Output = Self::TangentPerLength>
+        + UnitMul<Length, Output = Self::Stiffness>;
     /// The unit of the tangent per length.
     type TangentPerLength: Unit + UnitMul<ReciprocalLength, Output = Self::TangentPerArea>;
     /// The unit of the tangent per area.
@@ -45,7 +47,7 @@ where
     /// The unit of the energy.
     type Energy: Unit;
     /// The unit of the nodal stiffness.
-    type Stiffness: Unit;
+    type Stiffness: Unit + UnitMul<Self::Field, Output = Self>;
 }
 
 impl Diffusive for Power {

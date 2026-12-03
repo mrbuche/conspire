@@ -1,6 +1,9 @@
 pub use crate::domain::block::element::solid::viscoelastic::ViscoelasticElement;
 
-use crate::domain::block::element::AtPoints;
+use crate::domain::block::element::{
+    AtPoints,
+    solid::projection::{dampings, forces, stiffnesses},
+};
 use crate::{
     constitutive::{ConstitutiveError, Unavailable, solid::viscoelastic::Viscoelastic},
     fem::element::{
@@ -12,7 +15,7 @@ use crate::{
         },
         surface::{SurfaceElement, SurfaceFiniteElement},
     },
-    math::{ContractSecondFourthWithFirst, Current, IDENTITY, Quantity, Tensor, TensorRank2},
+    math::{Current, IDENTITY, Quantity, Tensor, TensorRank2},
     mechanics::{
         FirstPiolaKirchhoffRateTangentStiffnessList, FirstPiolaKirchhoffStressList,
         FirstPiolaKirchhoffTangentStiffnessList,
@@ -84,7 +87,7 @@ where
         nodal_coordinates: &ElementNodalCoordinates<N>,
         nodal_velocities: &ElementNodalVelocities<N>,
     ) -> Result<ElementNodalStiffnessesSolid<N>, FiniteElementError> {
-        Ok(self
+        let first_piola_kirchhoff_tangent_stiffnesses = self
             .deformation_gradients(nodal_coordinates)
             .iter()
             .zip(
@@ -97,37 +100,12 @@ where
                     deformation_gradient_rate,
                 )
             })
-            .collect_at_points::<FirstPiolaKirchhoffTangentStiffnessList<G>>()?
-            .iter()
-            .zip(
-                self.gradient_vectors()
-                    .iter()
-                    .zip(self.integration_weights()),
-            )
-            .map(
-                |(
-                    first_piola_kirchhoff_tangent_stiffness,
-                    (gradient_vectors, integration_weight),
-                )| {
-                    gradient_vectors
-                        .iter()
-                        .map(|gradient_vector_a| {
-                            gradient_vectors
-                                .iter()
-                                .map(|gradient_vector_b| {
-                                    first_piola_kirchhoff_tangent_stiffness
-                                        .contract_second_fourth_with_first(
-                                            gradient_vector_a,
-                                            gradient_vector_b,
-                                        )
-                                        * integration_weight
-                                })
-                                .collect()
-                        })
-                        .collect()
-                },
-            )
-            .sum())
+            .collect_at_points::<FirstPiolaKirchhoffTangentStiffnessList<G>>()?;
+        Ok(stiffnesses(
+            &first_piola_kirchhoff_tangent_stiffnesses,
+            self.gradient_vectors(),
+            self.integration_weights(),
+        ))
     }
     fn nodal_dampings(
         &self,
@@ -149,39 +127,11 @@ where
                 )
             })
             .collect_at_points::<FirstPiolaKirchhoffRateTangentStiffnessList<G>>()?;
-        Ok(first_piola_kirchhoff_rate_tangent_stiffnesses
-            .iter()
-            .zip(
-                self.gradient_vectors().iter().zip(
-                    self.gradient_vectors()
-                        .iter()
-                        .zip(self.integration_weights()),
-                ),
-            )
-            .map(
-                |(
-                    first_piola_kirchhoff_rate_tangent_stiffness,
-                    (gradient_vectors_a, (gradient_vectors_b, integration_weight)),
-                )| {
-                    gradient_vectors_a
-                        .iter()
-                        .map(|gradient_vector_a| {
-                            gradient_vectors_b
-                                .iter()
-                                .map(|gradient_vector_b| {
-                                    first_piola_kirchhoff_rate_tangent_stiffness
-                                        .contract_second_fourth_with_first(
-                                            gradient_vector_a,
-                                            gradient_vector_b,
-                                        )
-                                        * integration_weight
-                                })
-                                .collect()
-                        })
-                        .collect()
-                },
-            )
-            .sum())
+        Ok(dampings(
+            &first_piola_kirchhoff_rate_tangent_stiffnesses,
+            self.gradient_vectors(),
+            self.integration_weights(),
+        ))
     }
 }
 
@@ -390,18 +340,9 @@ where
                 .first_piola_kirchhoff_stress(deformation_gradient, deformation_gradient_rate)
         })
         .collect_at_points::<FirstPiolaKirchhoffStressList<G>>()?;
-    Ok(first_piola_kirchhoff_stresses
-        .iter()
-        .zip(gradient_vectors.iter().zip(element.integration_weights()))
-        .map(
-            |(first_piola_kirchhoff_stress, (gradient_vectors, integration_weight))| {
-                gradient_vectors
-                    .iter()
-                    .map(|gradient_vector| {
-                        (first_piola_kirchhoff_stress * gradient_vector) * integration_weight
-                    })
-                    .collect()
-            },
-        )
-        .sum())
+    Ok(forces(
+        &first_piola_kirchhoff_stresses,
+        gradient_vectors,
+        element.integration_weights(),
+    ))
 }

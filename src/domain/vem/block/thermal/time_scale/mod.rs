@@ -5,7 +5,7 @@ use crate::{
         thermal::time_scale::ThermalTimeScaleElements,
         time_scale::{diffusive_time_scale_from_eigenvalue, largest_eigenvalue},
     },
-    math::{Quantity, Tensor},
+    math::Quantity,
     units::Time,
     vem::{
         NodalReferenceCoordinates,
@@ -46,18 +46,14 @@ where
                         self.constitutive_model(),
                         &Self::element_temperatures(nodes, nodal_temperatures),
                     )?;
-                    let capacities: Vec<f64> = element
-                        .nodal_lumped_heat_capacities(
-                            self.density().at(element_index),
-                            &Self::element_coordinates(reference_coordinates, nodes),
-                        )
-                        .iter()
-                        .map(|capacity| capacity.value())
-                        .collect();
+                    let capacities = element.nodal_lumped_heat_capacities(
+                        self.density().at(element_index),
+                        &Self::element_coordinates(reference_coordinates, nodes),
+                    );
                     let eigenvalue = largest_eigenvalue(
                         nodes.len(),
-                        |row, column| stiffnesses[row][column].value(),
-                        &capacities,
+                        |row, column| stiffnesses[row][column],
+                        capacities.as_slice(),
                     );
                     Ok::<_, VirtualElementError>(
                         fastest.min(diffusive_time_scale_from_eigenvalue(eigenvalue)),

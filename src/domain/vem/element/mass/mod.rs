@@ -2,7 +2,8 @@
 mod test;
 
 use crate::{
-    math::{Quantity, Scalar, Tensor, TensorRank1, TensorVector},
+    math::{CrossProduct, Quantity, Scalar, Tensor, TensorVector},
+    mechanics::ReferenceCoordinate,
     units::{Density, Mass, Volume},
     vem::{
         NodalReferenceCoordinates,
@@ -51,119 +52,65 @@ impl LumpedMassVirtualElement for Element {
     }
 }
 
+/// The share of the element that each node has, by diagonal scaling of the mass matrix.
+///
+/// The diagonal of the mass matrix is the integral of the squared projected basis function,
+/// computed exactly over the signed tetrahedra of the faces, plus the stabilization of the node.
+/// The signed tetrahedra sum to the polyhedron by the divergence theorem, so none of them
+/// has to be valid.
 pub(crate) fn lumping_fractions(
     element: &Element,
     nodal_reference_coordinates: &NodalReferenceCoordinates,
-) -> Vec<Scalar> {
-    let nodes = nodal_reference_coordinates
+) -> Vec<Quantity> {
+    let number_of_nodes = nodal_reference_coordinates.len() as Scalar;
+    let center = nodal_reference_coordinates
         .iter()
-        .map(array)
-        .collect::<Vec<_>>();
-    let center = mean(&nodes);
-    let tetrahedra = element
-        .faces_nodes()
-        .iter()
-        .flat_map(|face_nodes| {
-            let face_center = mean(
-                &face_nodes
-                    .iter()
-                    .map(|&node| nodes[node])
-                    .collect::<Vec<_>>(),
-            );
-            (0..face_nodes.len())
-                .map(|spot| {
-                    [
-                        face_center,
-                        nodes[face_nodes[(spot + 1) % face_nodes.len()]],
-                        nodes[face_nodes[spot]],
-                        center,
-                    ]
-                })
-                .collect::<Vec<_>>()
-        })
-        .collect::<Vec<_>>();
-    let volume = element.volume();
-    let gradients = element.gradient_vectors()[0]
-        .iter()
-        .map(array)
-        .collect::<Vec<_>>();
-    diagonal_scaling(&nodes, center, &tetrahedra, &gradients, volume.value())
-}
-
-fn array<I, U>(vector: &TensorRank1<3, I, U>) -> [Scalar; 3] {
-    [vector[0].value(), vector[1].value(), vector[2].value()]
-}
-
-fn mean(points: &[[Scalar; 3]]) -> [Scalar; 3] {
-    let number = points.len() as Scalar;
-    [0, 1, 2].map(|axis| points.iter().map(|point| point[axis]).sum::<Scalar>() / number)
-}
-
-fn diagonal_scaling(
-    nodes: &[[Scalar; 3]],
-    center: [Scalar; 3],
-    tetrahedra: &[[[Scalar; 3]; 4]],
-    gradients: &[[Scalar; 3]],
-    volume: Scalar,
-) -> Vec<Scalar> {
-    let dot = |a: &[Scalar; 3], b: &[Scalar; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    let minus = |a: &[Scalar; 3], b: &[Scalar; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-    let mut first = [0.0; 3];
-    let mut second = [[0.0; 3]; 3];
-    let mut signed_volume = 0.0;
-    tetrahedra.iter().for_each(|tetrahedron| {
-        let [d_0, d_1, d_2] = [0, 1, 2].map(|index| minus(&tetrahedron[index], &center));
-        let cross = [
-            d_1[1] * d_2[2] - d_1[2] * d_2[1],
-            d_1[2] * d_2[0] - d_1[0] * d_2[2],
-            d_1[0] * d_2[1] - d_1[1] * d_2[0],
-        ];
-        let tetrahedron_volume = dot(&d_0, &cross) / 6.0;
-        signed_volume += tetrahedron_volume;
-        let sum = [
-            d_0[0] + d_1[0] + d_2[0],
-            d_0[1] + d_1[1] + d_2[1],
-            d_0[2] + d_1[2] + d_2[2],
-        ];
-        (0..3).for_each(|i| {
-            first[i] += tetrahedron_volume / 4.0 * sum[i];
-            (0..3).for_each(|j| {
-                second[i][j] += tetrahedron_volume / 20.0
-                    * (d_0[i] * d_0[j] + d_1[i] * d_1[j] + d_2[i] * d_2[j] + sum[i] * sum[j])
-            })
+        .sum::<ReferenceCoordinate>()
+        / number_of_nodes;
+    let mut tetrahedra = Vec::new();
+    element.faces_nodes().iter().for_each(|face_nodes| {
+        let face_center = face_nodes
+            .iter()
+            .map(|&node| &nodal_reference_coordinates[node])
+            .sum::<ReferenceCoordinate>()
+            / (face_nodes.len() as Scalar);
+        (0..face_nodes.len()).for_each(|spot| {
+            let offsets = [
+                &face_center - &center,
+                &nodal_reference_coordinates[face_nodes[(spot + 1) % face_nodes.len()]] - &center,
+                &nodal_reference_coordinates[face_nodes[spot]] - &center,
+            ];
+            let volume = (&offsets[0] * &offsets[1].cross(&offsets[2])) / 6.0;
+            tetrahedra.push((volume, offsets));
         })
     });
-    if signed_volume * volume < 0.0 {
-        first.iter_mut().for_each(|entry| *entry = -*entry);
-        second
-            .iter_mut()
-            .flatten()
-            .for_each(|entry| *entry = -*entry);
-    }
-    let number_of_nodes = nodes.len() as Scalar;
-    let offsets = nodes
+    let volume = element.volume();
+    let flip = (tetrahedra
         .iter()
-        .map(|node| minus(node, &center))
-        .collect::<Vec<_>>();
-    let diagonal = gradients
+        .map(|(volume, _)| volume)
+        .sum::<Quantity<_>>()
+        < Quantity::default())
+        != (volume < Quantity::default());
+    let diagonal = element.gradient_vectors()[0]
         .iter()
-        .zip(&offsets)
-        .map(|(gradient, offset)| {
-            let second_moment = (0..3)
-                .map(|i| gradient[i] * (0..3).map(|j| second[i][j] * gradient[j]).sum::<Scalar>())
-                .sum::<Scalar>();
-            let projection = |other: &[Scalar; 3]| 1.0 / number_of_nodes + dot(gradient, other);
-            let stabilization = 1.0 - 2.0 * projection(offset)
-                + offsets
-                    .iter()
-                    .map(|other| projection(other).powi(2))
-                    .sum::<Scalar>();
-            volume / (number_of_nodes * number_of_nodes)
-                + 2.0 / number_of_nodes * dot(gradient, &first)
-                + second_moment
-                + volume * stabilization
+        .enumerate()
+        .map(|(node, gradient_vector)| {
+            let projected = tetrahedra
+                .iter()
+                .map(|(tetrahedron_volume, offsets)| {
+                    let values = offsets.each_ref().map(|offset| gradient_vector * offset);
+                    let sum: Quantity = values.iter().sum();
+                    let squares: Quantity = values.iter().map(|value| value * value).sum();
+                    tetrahedron_volume
+                        * (Quantity::new(1.0 / (number_of_nodes * number_of_nodes))
+                            + sum * (0.5 / number_of_nodes)
+                            + (squares + sum * sum) * 0.05)
+                })
+                .sum::<Quantity<_>>();
+            (if flip { -projected } else { projected })
+                + volume * element.stabilization.gram(node, node)
         })
         .collect::<Vec<_>>();
-    let trace = diagonal.iter().sum::<Scalar>();
+    let trace = diagonal.iter().sum::<Quantity<_>>();
     diagonal.into_iter().map(|entry| entry / trace).collect()
 }

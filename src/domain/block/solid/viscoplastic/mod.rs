@@ -6,6 +6,7 @@ use crate::{
 pub type ViscoplasticStateVariables<const G: usize, Y> =
     TensorTupleListVec<DeformationGradientPlastic, Y, G>;
 
+#[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub type ViscoplasticStateVariablesHistory<const G: usize, Y> =
     TensorTupleListVec2D<DeformationGradientPlastic, Y, G>;
 

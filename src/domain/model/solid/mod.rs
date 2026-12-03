@@ -1,17 +1,17 @@
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub(crate) mod dynamics;
 pub(crate) mod elastic;
-#[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
+#[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub(crate) mod elastic_hyperviscous;
-#[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
+#[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub(crate) mod elastic_plastic;
-#[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
+#[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub(crate) mod elastic_viscoplastic;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub(crate) mod hyperelastic;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub(crate) mod hyperelastic_plastic;
-#[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
+#[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub(crate) mod hyperelastic_viscoplastic;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub(crate) mod hyperviscoelastic;
@@ -21,7 +21,7 @@ pub(crate) mod mass;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub(crate) mod modal;
 pub(crate) mod time_scale;
-#[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
+#[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub(crate) mod viscoelastic;
 
 use crate::{
@@ -36,13 +36,14 @@ pub type NodalStiffnessesSolid<const D: usize> =
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub type NodalDampingsSolid<const D: usize> =
     TensorRank2SparseVec2D<D, Current, Current, ForcePerVelocity>;
-#[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
+#[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub type NodalDampingsSolidSymmetric<const D: usize> =
     TensorRank2SparseVec2DSymmetric<D, Current, Current, ForcePerVelocity>;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub type NodalStiffnessesSolidSymmetric<const D: usize> =
     TensorRank2SparseVec2DSymmetric<D, Current, Current, ForcePerLength>;
 
+#[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub trait SolidElements {
     type DeformationGradients;
     type DeformationGradientRates;

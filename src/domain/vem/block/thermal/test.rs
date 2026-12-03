@@ -118,7 +118,10 @@ mod heat {
             time_scale::{diffusive_time_scale_from_eigenvalue, largest_eigenvalue},
         },
         math::{Hessian, Tensor, integrate::Euler},
-        units::{Density, SpecificHeat, Temperature, Time, Volume, VolumetricHeatCapacity},
+        units::{
+            Density, PowerPerTemperature, SpecificHeat, Temperature, Time, Volume,
+            VolumetricHeatCapacity,
+        },
         vem::element::VirtualElement,
     };
     type H = Block<Fourier, Element, Quantity<VolumetricHeatCapacity>>;
@@ -166,15 +169,11 @@ mod heat {
         let model = model();
         let state = temperatures(&linear([0.3, -0.7, 1.1]));
         let stiffnesses = model.nodal_stiffnesses(&state).unwrap();
-        let capacities = model
-            .nodal_lumped_heat_capacities()
-            .iter()
-            .map(|capacity| capacity.value())
-            .collect::<Vec<_>>();
+        let capacities = model.nodal_lumped_heat_capacities();
         let global = diffusive_time_scale_from_eigenvalue(largest_eigenvalue(
             NODES,
-            |row, column| stiffnesses.entry(row, column),
-            &capacities,
+            |row, column| Quantity::<PowerPerTemperature>::new(stiffnesses.entry(row, column)),
+            capacities.as_slice(),
         ))
         .value();
         let elements = model

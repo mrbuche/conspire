@@ -5,8 +5,8 @@ use crate::{
         factor::FreeFactored,
         thermal::{NodalForcesThermal, NodalStiffnessesThermal},
     },
-    math::{Quantity, QuantitySparseVec2D, QuantityVector, Scalar, Tensor, sparse::SparseError},
-    units::{HeatCapacity, PowerPerTemperature, TemperatureRate},
+    math::{Quantity, QuantitySparseVec2D, QuantityVector, Tensor, sparse::SparseError},
+    units::{HeatCapacity, Rate, TemperatureRate},
 };
 
 mod choice;
@@ -194,7 +194,11 @@ where
         nodal_temperature_rates: &NodalTemperatureRates,
     ) -> NodalForcesThermal;
     /// Adds the heat capacity times `weight`, a rate, to the stiffnesses.
-    fn add_to_stiffnesses(&self, weight: Scalar, nodal_stiffnesses: &mut NodalStiffnessesThermal);
+    fn add_to_stiffnesses(
+        &self,
+        weight: Quantity<Rate>,
+        nodal_stiffnesses: &mut NodalStiffnessesThermal,
+    );
 }
 
 impl InertialHeatCapacity for NodalLumpedHeatCapacities {
@@ -207,10 +211,13 @@ impl InertialHeatCapacity for NodalLumpedHeatCapacities {
             .map(|(&capacity, &rate)| capacity * rate)
             .collect()
     }
-    fn add_to_stiffnesses(&self, weight: Scalar, nodal_stiffnesses: &mut NodalStiffnessesThermal) {
+    fn add_to_stiffnesses(
+        &self,
+        weight: Quantity<Rate>,
+        nodal_stiffnesses: &mut NodalStiffnessesThermal,
+    ) {
         self.iter().enumerate().for_each(|(node, &capacity)| {
-            nodal_stiffnesses[node][node] +=
-                Quantity::<PowerPerTemperature>::new(capacity.value() * weight);
+            nodal_stiffnesses[node][node] += capacity * weight;
         });
     }
 }
@@ -228,11 +235,14 @@ impl InertialHeatCapacity for NodalHeatCapacities {
             })
             .collect()
     }
-    fn add_to_stiffnesses(&self, weight: Scalar, nodal_stiffnesses: &mut NodalStiffnessesThermal) {
+    fn add_to_stiffnesses(
+        &self,
+        weight: Quantity<Rate>,
+        nodal_stiffnesses: &mut NodalStiffnessesThermal,
+    ) {
         self.iter().enumerate().for_each(|(a, row)| {
             row.entries().for_each(|(b, &capacity)| {
-                nodal_stiffnesses[a][b] +=
-                    Quantity::<PowerPerTemperature>::new(capacity.value() * weight);
+                nodal_stiffnesses[a][b] += capacity * weight;
             });
         });
     }

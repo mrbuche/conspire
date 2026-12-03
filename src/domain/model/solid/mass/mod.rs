@@ -14,10 +14,10 @@ use crate::{
         solid::{NodalForcesSolid, NodalStiffnessesSolid},
     },
     math::{
-        Current, Quantity, QuantitySparseVec2D, QuantityVector, Scalar, Tensor, TensorArray,
-        TensorRank2, sparse::SparseError,
+        Current, Quantity, QuantitySparseVec2D, QuantityVector, Tensor, TensorArray, TensorRank2,
+        sparse::SparseError,
     },
-    units::{Energy, ForcePerLength, Mass},
+    units::{Energy, Mass, RateSquared},
 };
 
 pub type NodalMasses = QuantitySparseVec2D<Mass>;
@@ -262,17 +262,25 @@ where
 {
     fn inertial_forces(&self, nodal_accelerations: &NodalAccelerations<D>) -> NodalForcesSolid<D>;
     /// Adds the mass times `weight`, a rate squared, to the stiffnesses.
-    fn add_to_stiffnesses(&self, weight: Scalar, nodal_stiffnesses: &mut NodalStiffnessesSolid<D>);
+    fn add_to_stiffnesses(
+        &self,
+        weight: Quantity<RateSquared>,
+        nodal_stiffnesses: &mut NodalStiffnessesSolid<D>,
+    );
 }
 
 impl<const D: usize> InertialMass<D> for NodalLumpedMasses {
     fn inertial_forces(&self, nodal_accelerations: &NodalAccelerations<D>) -> NodalForcesSolid<D> {
         NodalLumpedMasses::inertial_forces(self, nodal_accelerations)
     }
-    fn add_to_stiffnesses(&self, weight: Scalar, nodal_stiffnesses: &mut NodalStiffnessesSolid<D>) {
+    fn add_to_stiffnesses(
+        &self,
+        weight: Quantity<RateSquared>,
+        nodal_stiffnesses: &mut NodalStiffnessesSolid<D>,
+    ) {
         self.iter().enumerate().for_each(|(node, &mass)| {
-            nodal_stiffnesses[node][node] += TensorRank2::<D, Current, Current>::identity()
-                * Quantity::<ForcePerLength>::new(mass.value() * weight);
+            nodal_stiffnesses[node][node] +=
+                TensorRank2::<D, Current, Current>::identity() * (mass * weight);
         });
     }
 }
@@ -281,11 +289,15 @@ impl<const D: usize> InertialMass<D> for NodalMasses {
     fn inertial_forces(&self, nodal_accelerations: &NodalAccelerations<D>) -> NodalForcesSolid<D> {
         NodalMasses::inertial_forces(self, nodal_accelerations)
     }
-    fn add_to_stiffnesses(&self, weight: Scalar, nodal_stiffnesses: &mut NodalStiffnessesSolid<D>) {
+    fn add_to_stiffnesses(
+        &self,
+        weight: Quantity<RateSquared>,
+        nodal_stiffnesses: &mut NodalStiffnessesSolid<D>,
+    ) {
         self.iter().enumerate().for_each(|(a, row)| {
             row.entries().for_each(|(b, &mass)| {
-                nodal_stiffnesses[a][b] += TensorRank2::<D, Current, Current>::identity()
-                    * Quantity::<ForcePerLength>::new(mass.value() * weight);
+                nodal_stiffnesses[a][b] +=
+                    TensorRank2::<D, Current, Current>::identity() * (mass * weight);
             });
         });
     }

@@ -58,6 +58,11 @@ impl<U> Quantity<U> {
     pub fn ratio(self, quantity: Self) -> Quantity {
         Quantity::new(self.0 / quantity.0)
     }
+    /// Returns the angle, in radians, of the point that has this quantity along the second axis
+    /// and `quantity` along the first, both of the same unit, which the angle does not carry.
+    pub fn atan2(self, quantity: Self) -> Quantity {
+        Quantity::new(self.0.atan2(quantity.0))
+    }
     /// Returns whether the value is not a number.
     pub fn is_nan(&self) -> bool {
         self.0.is_nan()

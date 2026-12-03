@@ -1,3 +1,4 @@
+pub(crate) mod diffusion;
 pub(crate) mod solid;
 #[cfg(test)]
 pub(crate) mod test;
@@ -137,7 +138,7 @@ pub struct PointError {
 }
 
 /// Collect or sum results over the integration points, recording the point of a failure.
-#[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
+#[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub(crate) trait AtPoints<T>
 where
     Self: Iterator<Item = Result<T, ConstitutiveError>> + Sized,

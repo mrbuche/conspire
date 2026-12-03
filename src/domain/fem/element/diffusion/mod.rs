@@ -1,4 +1,7 @@
-use crate::domain::block::element::AtPoints;
+use crate::domain::block::element::{
+    AtPoints,
+    diffusion::projection::{forces, stiffnesses},
+};
 use crate::{
     constitutive::{
         ConstitutiveError,
@@ -99,20 +102,11 @@ where
             .iter()
             .map(|gradient| constitutive_model.flux(gradient))
             .collect_at_points::<DiffusionFluxes<C, G>>()?;
-        Ok(fluxes
-            .iter()
-            .zip(
-                self.gradient_vectors()
-                    .iter()
-                    .zip(self.integration_weights()),
-            )
-            .map(|(flux, (gradient_vectors, integration_weight))| {
-                gradient_vectors
-                    .iter()
-                    .map(|gradient_vector| -(flux * gradient_vector) * integration_weight)
-                    .collect()
-            })
-            .sum())
+        Ok(forces::<_, C::Balance, _>(
+            &fluxes,
+            self.gradient_vectors(),
+            self.integration_weights(),
+        ))
     }
     fn nodal_stiffnesses(
         &self,
@@ -124,27 +118,10 @@ where
             .iter()
             .map(|gradient| constitutive_model.tangent(gradient))
             .collect_at_points::<DiffusionTangents<C, G>>()?;
-        Ok(tangents
-            .iter()
-            .zip(
-                self.gradient_vectors()
-                    .iter()
-                    .zip(self.integration_weights()),
-            )
-            .map(|(tangent, (gradient_vectors, integration_weight))| {
-                gradient_vectors
-                    .iter()
-                    .map(|gradient_vector_a| {
-                        gradient_vectors
-                            .iter()
-                            .map(|gradient_vector_b| {
-                                -(&(tangent * gradient_vector_b) * gradient_vector_a)
-                                    * integration_weight
-                            })
-                            .collect()
-                    })
-                    .collect()
-            })
-            .sum())
+        Ok(stiffnesses::<_, _, C::Balance, _>(
+            &tangents,
+            self.gradient_vectors(),
+            self.integration_weights(),
+        ))
     }
 }

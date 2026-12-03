@@ -17,7 +17,7 @@ use crate::{
         },
         multiphysics::solid_thermal::thermoelastic_thermal_conduction::dynamics::time_scale::ThermoelasticThermalConductionTimeScaleElements,
     },
-    math::{Quantity, Tensor},
+    math::Quantity,
     units::Time,
 };
 use core::any::type_name;
@@ -51,15 +51,12 @@ where
                         &self.nodal_temperatures_element(nodes, nodal_temperatures),
                     )?;
                     let masses = element.nodal_lumped_masses(&self.density().at(element_index));
-                    let capacities: Vec<f64> = element
-                        .nodal_lumped_heat_capacities(&self.heat_capacity().at(element_index))
-                        .iter()
-                        .map(|capacity| capacity.value())
-                        .collect();
+                    let capacities = element
+                        .nodal_lumped_heat_capacities(&self.heat_capacity().at(element_index));
                     let eigenvalue = largest_eigenvalue(
                         N,
-                        |row, column| thermal[row][column].value(),
-                        &capacities,
+                        |row, column| thermal[row][column],
+                        capacities.as_slice(),
                     );
                     Ok::<_, FiniteElementError>((
                         wave.min(fastest_time_scale(&solid, &masses)),

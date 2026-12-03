@@ -8,7 +8,7 @@ use crate::{
         },
         thermal::{NodalStiffnessesThermal, NodalTemperatures, capacity::InertialHeatCapacity},
     },
-    math::{Quantity, Scalar, Tensor, TensorTuple},
+    math::{Quantity, Tensor, TensorTuple},
     units::Rate,
 };
 
@@ -30,7 +30,7 @@ pub(crate) fn add_heatings(
 pub(crate) fn add_capacities(
     tangent: &mut NodalStiffnessesSolidThermal,
     capacities: &impl InertialHeatCapacity,
-    weight: Scalar,
+    weight: Quantity<Rate>,
 ) {
     let mut capacitive = NodalStiffnessesThermal::zero(tangent.len());
     capacities.add_to_stiffnesses(weight, &mut capacitive);
