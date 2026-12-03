@@ -5,7 +5,6 @@ pub mod elastic_viscoplastic;
 pub mod hyperelastic;
 pub mod hyperelastic_plastic;
 pub mod hyperelastic_viscoplastic;
-pub mod hyperviscoelastic;
 pub mod viscoelastic;
 
 use crate::{

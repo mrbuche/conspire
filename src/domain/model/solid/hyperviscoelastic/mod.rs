@@ -1,11 +1,17 @@
 use crate::{
+    constitutive::solid::hyperviscoelastic::Hyperviscoelastic,
     domain::{
-        Blocks, ElementModelError, Model, NodalCoordinates,
+        AtItems, Blocks, ElementModelError, Locate, Model, NodalCoordinates,
+        block::solid::SolidItems,
+        element::solid::{
+            hyperviscoelastic::HyperviscoelasticElement, viscoelastic::ViscoelasticElement,
+        },
         solid::elastic_hyperviscous::ElasticHyperviscousElements,
     },
     math::Quantity,
     units::Energy,
 };
+use core::any::type_name;
 
 pub trait HyperviscoelasticElements<const D: usize>
 where
@@ -15,6 +21,29 @@ where
         &self,
         nodal_coordinates: &NodalCoordinates<D>,
     ) -> Result<Quantity<Energy>, ElementModelError>;
+}
+
+impl<B> HyperviscoelasticElements<3> for B
+where
+    B: SolidItems + ElasticHyperviscousElements<3>,
+    B::Model: Hyperviscoelastic,
+    B::Item: HyperviscoelasticElement<B::Model>,
+    <B::Item as ViscoelasticElement<B::Model>>::Error: Locate,
+{
+    fn helmholtz_free_energy(
+        &self,
+        nodal_coordinates: &NodalCoordinates<3>,
+    ) -> Result<Quantity<Energy>, ElementModelError> {
+        (0..self.number_of_items())
+            .map(|item| {
+                self.with_coordinates(item, nodal_coordinates, |coordinates| {
+                    self.item(item)
+                        .helmholtz_free_energy(self.model(), coordinates)
+                })
+            })
+            .sum_at_items()
+            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
+    }
 }
 
 impl<B, const D: usize> HyperviscoelasticElements<D> for Model<B, D>

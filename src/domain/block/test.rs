@@ -339,6 +339,30 @@ macro_rules! test_helmholtz_free_energy {
                     )
                 }
                 #[test]
+                fn nodal_stiffnesses_symmetric() -> Result<(), AssertionError> {
+                    use $crate::math::Hessian;
+                    let nodal_stiffnesses = get_nodal_stiffnesses(true, false)?;
+                    let symmetric =
+                        get_block().nodal_stiffnesses_symmetric(&get_coordinates_block())?;
+                    nodal_stiffnesses
+                        .iter()
+                        .enumerate()
+                        .try_for_each(|(a, nodal_stiffnesses_a)| {
+                            nodal_stiffnesses_a.entries().try_for_each(
+                                |(b, nodal_stiffnesses_ab)| {
+                                    (0..3).try_for_each(|i| {
+                                        (0..3).try_for_each(|j| {
+                                            $crate::math::assert::Assert::default().eq_within_tols(
+                                                &nodal_stiffnesses_ab[i][j].value(),
+                                                &symmetric.entry(3 * a + i, 3 * b + j),
+                                            )
+                                        })
+                                    })
+                                },
+                            )
+                        })
+                }
+                #[test]
                 #[should_panic(expected = "Invalid Jacobian")]
                 fn invalid_jacobian() {
                     let mut deformation_gradient = DeformationGradient::identity();

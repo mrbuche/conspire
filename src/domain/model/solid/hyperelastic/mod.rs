@@ -1,16 +1,23 @@
 use crate::{
+    constitutive::solid::hyperelastic::Hyperelastic,
     domain::{
-        Blocks, ElementModel, ElementModelError, Minimize, Model, NodalCoordinates,
-        ProvidesTangent, SolverFor,
+        AtItems, Blocks, ElementModel, ElementModelError, Locate, Minimize, Model,
+        NodalCoordinates, ProvidesTangent, SolverFor,
+        block::solid::SolidItems,
         boundary::{Conservative, Constrain, Load, NodalState},
-        solid::{NodalForcesSolid, NodalStiffnessesSolidSymmetric, elastic::ElasticElements},
+        element::solid::{elastic::ElasticElement, hyperelastic::HyperelasticElement},
+        solid::{
+            NodalForcesSolid, NodalStiffnessesSolidSymmetric,
+            elastic::{ElasticElements, ElasticItems},
+        },
     },
     math::{
-        Quantity, Tensor,
+        HessianAccumulate, Quantity, Tensor,
         optimize::{Direct, NewtonRaphson, Optimization, OptimizationError},
     },
     units::Energy,
 };
+use core::any::type_name;
 
 pub trait HyperelasticElements<const D: usize>
 where
@@ -32,6 +39,51 @@ where
         let mut nodal_stiffnesses = NodalStiffnessesSolidSymmetric::zero(nodal_coordinates.len());
         self.nodal_stiffnesses_symmetric_into(nodal_coordinates, &mut nodal_stiffnesses)?;
         Ok(nodal_stiffnesses)
+    }
+}
+
+impl<B> HyperelasticElements<3> for B
+where
+    B: SolidItems + ElasticItems<3>,
+    B::Model: Hyperelastic,
+    B::Item: HyperelasticElement<B::Model>,
+    <B::Item as ElasticElement<B::Model>>::Error: Locate,
+{
+    fn helmholtz_free_energy(
+        &self,
+        nodal_coordinates: &NodalCoordinates<3>,
+    ) -> Result<Quantity<Energy>, ElementModelError> {
+        (0..self.number_of_items())
+            .map(|item| {
+                self.with_coordinates(item, nodal_coordinates, |coordinates| {
+                    self.item(item)
+                        .helmholtz_free_energy(self.model(), coordinates)
+                })
+            })
+            .sum_at_items()
+            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
+    }
+    fn nodal_stiffnesses_symmetric_into(
+        &self,
+        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_stiffnesses: &mut NodalStiffnessesSolidSymmetric<3>,
+    ) -> Result<(), ElementModelError> {
+        (0..self.number_of_items()).try_for_each(|item| {
+            let nodes = self.nodes_of(item);
+            let stiffnesses = self.stiffnesses_of(item, nodal_coordinates)?;
+            nodes.iter().enumerate().for_each(|(local_a, &node_a)| {
+                nodes.iter().enumerate().for_each(|(local_b, &node_b)| {
+                    if node_a <= node_b {
+                        nodal_stiffnesses.accumulate(
+                            node_a,
+                            node_b,
+                            stiffnesses[local_a][local_b].clone(),
+                        )
+                    }
+                })
+            });
+            Ok(())
+        })
     }
 }
 
