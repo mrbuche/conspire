@@ -9,13 +9,32 @@ pub mod hyperviscoelastic;
 pub mod viscoelastic;
 
 use super::Block;
-use crate::cbm::node::solid::SolidElement;
+use crate::cbm::node::{Node, solid::SolidElement};
 use crate::{
-    domain::{NodalCoordinates, NodalVelocities},
+    domain::{NodalCoordinates, NodalVelocities, block::solid::SolidItems},
     mechanics::{DeformationGradient, DeformationGradientRate},
 };
 
 pub use crate::domain::solid::SolidElements;
+
+impl<C, R> SolidItems for Block<C, R> {
+    type Model = C;
+    type Item = Node;
+    fn model(&self) -> &C {
+        &self.constitutive_model
+    }
+    fn item(&self, item: usize) -> &Node {
+        &self.nodes[item]
+    }
+    fn with_coordinates<T>(
+        &self,
+        _item: usize,
+        nodal_coordinates: &NodalCoordinates<3>,
+        function: impl FnOnce(&NodalCoordinates<3>) -> T,
+    ) -> T {
+        function(nodal_coordinates)
+    }
+}
 
 impl<C, R> SolidElements for Block<C, R> {
     type DeformationGradients = DeformationGradient;

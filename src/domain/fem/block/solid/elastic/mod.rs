@@ -1,68 +1,15 @@
 pub mod internal_variables;
 
-use crate::domain::ItemError;
 use crate::{
     constitutive::solid::elastic::Elastic,
-    domain::solid::elastic::ElasticItems,
     fem::{
         ElementModelError, NodalCoordinates,
         block::Block,
-        element::{
-            FiniteElementError,
-            planar::PlanarElasticFiniteElement,
-            solid::{
-                ElementNodalForcesSolid, ElementNodalStiffnessesSolid,
-                elastic::ElasticFiniteElement,
-            },
-        },
+        element::{FiniteElementError, planar::PlanarElasticFiniteElement},
         solid::{NodalForcesSolid, NodalStiffnessesSolid, elastic::ElasticElements},
     },
 };
 use core::any::type_name;
-
-impl<C, F, const G: usize, const M: usize, const N: usize, const P: usize, R, H> ElasticItems<3>
-    for Block<C, F, G, M, N, P, R, H>
-where
-    C: Elastic,
-    F: ElasticFiniteElement<C, G, M, N, P>,
-{
-    type Forces = ElementNodalForcesSolid<N>;
-    type Stiffnesses = ElementNodalStiffnessesSolid<N>;
-    fn forces_of(
-        &self,
-        item: usize,
-        nodal_coordinates: &NodalCoordinates<3>,
-    ) -> Result<ElementNodalForcesSolid<N>, ElementModelError> {
-        self.elements()[item]
-            .nodal_forces(
-                self.constitutive_model(),
-                &Self::element_coordinates(
-                    nodal_coordinates,
-                    &self.connectivity().iter().as_slice()[item],
-                ),
-            )
-            .map_err(|error| {
-                ElementModelError::new(type_name::<Self>(), ItemError::new(item, error))
-            })
-    }
-    fn stiffnesses_of(
-        &self,
-        item: usize,
-        nodal_coordinates: &NodalCoordinates<3>,
-    ) -> Result<ElementNodalStiffnessesSolid<N>, ElementModelError> {
-        self.elements()[item]
-            .nodal_stiffnesses(
-                self.constitutive_model(),
-                &Self::element_coordinates(
-                    nodal_coordinates,
-                    &self.connectivity().iter().as_slice()[item],
-                ),
-            )
-            .map_err(|error| {
-                ElementModelError::new(type_name::<Self>(), ItemError::new(item, error))
-            })
-    }
-}
 
 impl<C, F, const G: usize, const N: usize, const P: usize, R> ElasticElements<2>
     for Block<C, F, G, 2, N, P, R>

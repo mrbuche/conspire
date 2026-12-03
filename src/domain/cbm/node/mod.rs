@@ -59,7 +59,8 @@ pub(crate) type BondGradientVector = TensorRank1<3, Reference, ReciprocalLength>
 type UnnormalizedBondGradientVector =
     TensorRank1<3, Reference, <ReciprocalLength as UnitMul<Volume>>::Output>;
 
-pub(crate) struct Node {
+#[doc(hidden)]
+pub struct Node {
     volume: Quantity<Volume>,
     neighbors: Vec<usize>,
     gradient_vectors: Vec<BondGradientVector>,
