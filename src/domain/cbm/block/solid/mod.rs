@@ -1,9 +1,7 @@
-pub mod elastic_hyperviscous;
 pub mod elastic_plastic;
 pub mod elastic_viscoplastic;
 pub mod hyperelastic_plastic;
 pub mod hyperelastic_viscoplastic;
-pub mod viscoelastic;
 
 use super::Block;
 use crate::cbm::node::{Node, solid::SolidElement};
@@ -30,6 +28,15 @@ impl<C, R> SolidItems for Block<C, R> {
         function: impl FnOnce(&NodalCoordinates<3>) -> T,
     ) -> T {
         function(nodal_coordinates)
+    }
+    fn with_coordinates_and_velocities<T>(
+        &self,
+        _item: usize,
+        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_velocities: &NodalVelocities<3>,
+        function: impl FnOnce(&NodalCoordinates<3>, &NodalVelocities<3>) -> T,
+    ) -> T {
+        function(nodal_coordinates, nodal_velocities)
     }
 }
 

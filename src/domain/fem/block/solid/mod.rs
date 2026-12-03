@@ -1,11 +1,9 @@
 pub mod elastic;
-pub mod elastic_hyperviscous;
 pub mod elastic_plastic;
 pub mod elastic_viscoplastic;
 pub mod hyperelastic;
 pub mod hyperelastic_plastic;
 pub mod hyperelastic_viscoplastic;
-pub mod viscoelastic;
 
 use crate::{
     constitutive::solid::Solid,
@@ -39,6 +37,19 @@ where
             nodal_coordinates,
             &self.connectivity().iter().as_slice()[item],
         ))
+    }
+    fn with_coordinates_and_velocities<T>(
+        &self,
+        item: usize,
+        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_velocities: &NodalVelocities<3>,
+        function: impl FnOnce(&<F as SolidElement>::Coordinates, &<F as SolidElement>::Velocities) -> T,
+    ) -> T {
+        let nodes = &self.connectivity().iter().as_slice()[item];
+        function(
+            &Self::element_coordinates(nodal_coordinates, nodes),
+            &Self::element_coordinates(nodal_velocities, nodes),
+        )
     }
 }
 

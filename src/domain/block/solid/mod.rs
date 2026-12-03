@@ -4,7 +4,9 @@ pub(crate) mod plastic;
 pub(crate) mod viscoplastic;
 
 #[cfg(any(feature = "cbm", feature = "fem", feature = "vem"))]
-use crate::domain::{NodalCoordinates, block::Items, element::solid::SolidElement};
+use crate::domain::{
+    NodalCoordinates, NodalVelocities, block::Items, element::solid::SolidElement,
+};
 
 /// What a block says about the solid elements it holds, from which its solid assembly is derived.
 ///
@@ -25,11 +27,22 @@ where
     fn model(&self) -> &Self::Model;
     /// An item of the block.
     fn item(&self, item: usize) -> &Self::Item;
-    /// Calls the function with the coordinates of an item, gathered from those of the nodes.
+    /// Calls the function with the coordinates of an item.
     fn with_coordinates<T>(
         &self,
         item: usize,
         nodal_coordinates: &NodalCoordinates<3>,
         function: impl FnOnce(&<Self::Item as SolidElement>::Coordinates) -> T,
+    ) -> T;
+    /// Calls the function with the coordinates and velocities of an item.
+    fn with_coordinates_and_velocities<T>(
+        &self,
+        item: usize,
+        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_velocities: &NodalVelocities<3>,
+        function: impl FnOnce(
+            &<Self::Item as SolidElement>::Coordinates,
+            &<Self::Item as SolidElement>::Velocities,
+        ) -> T,
     ) -> T;
 }
