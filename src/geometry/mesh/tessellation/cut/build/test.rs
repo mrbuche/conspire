@@ -187,11 +187,6 @@ fn volume_of(result: Mesh<3>) -> f64 {
     }
 }
 
-/// Snapping can move the four corners of one face onto two surfaces that meet
-/// at an edge of the box, which leaves the face flush and the cell it bounds
-/// outside, and can leave a node on an edge whose crossing both faces holding
-/// the edge cut to. These scales each had such a cell, and failed with an open
-/// cut chain.
 #[test]
 fn a_box_is_cut_where_snapping_leaves_a_flush_face_or_a_spike() {
     let tessellation = box_surface([-0.7, -0.55, -0.42], [0.63, 0.48, 0.71]);

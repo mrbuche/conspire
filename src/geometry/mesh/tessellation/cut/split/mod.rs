@@ -15,12 +15,6 @@ pub(super) enum Split {
     Cut(CutCell),
 }
 
-/// Removes the segments of a cut curve that two faces of a cell both give
-/// between the same two vertices.
-///
-/// Such a segment runs along the edge the two faces share, once in each, so
-/// the curve goes out along it and back and takes no area. A polygon of the
-/// curve never uses a segment twice, so the pair is no part of one.
 pub(super) fn cancel_spikes(adjacency: &mut FxHashMap<Vertex, Vec<Vertex>>) {
     adjacency.values_mut().for_each(|partners| {
         partners.sort_unstable();
@@ -112,12 +106,6 @@ pub(super) fn split_cell(
         });
     }
     if adjacency.values().any(|partners| partners.len() != 2) {
-        // A flush face records no sides along its edges, and the nodes snapped
-        // onto it take the surface they were on with them, so the curve left
-        // by the crossings around it is not one that closes. Where nothing of
-        // the cell is inside, only a sliver of the solid that the snap
-        // dropped is left, and the cell is outside. Where something is inside,
-        // the cell cannot be cut around a flush face and asks to be refined.
         if keyed_faces.iter().any(|(key, _)| face_cuts[key].flush) {
             return if interior {
                 Err("refinement required at a face")
