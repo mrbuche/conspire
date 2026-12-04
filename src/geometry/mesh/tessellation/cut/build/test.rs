@@ -135,6 +135,10 @@ fn tessellation_volume(tessellation: &Tessellation) -> f64 {
 }
 
 fn generic_cut(tessellation: &Watertight, scale: f64) -> f64 {
+    volume_of(generic_cut_attempt(tessellation, scale).unwrap())
+}
+
+fn generic_cut_attempt(tessellation: &Watertight, scale: f64) -> Result<Mesh<3>, &'static str> {
     let mut octree =
         Octree::<u16, usize>::from_features(tessellation, scale, CurvatureSizing::default(), 2)
             .unwrap();
@@ -154,9 +158,10 @@ fn generic_cut(tessellation: &Watertight, scale: f64) -> f64 {
     let tables = tessellation
         .tables_generic(&mesh, &classes, &snapped)
         .unwrap();
-    let result = tessellation
-        .assemble_generic(&mesh, &classes, &tables)
-        .unwrap();
+    tessellation.assemble_generic(&mesh, &classes, &tables)
+}
+
+fn volume_of(result: Mesh<3>) -> f64 {
     match &result.connectivities()[0] {
         Connectivity::Polyhedral(connectivity) => {
             let mut uses = FxHashMap::default();
@@ -180,6 +185,24 @@ fn generic_cut(tessellation: &Watertight, scale: f64) -> f64 {
         }
         _ => panic!("expected a polyhedral mesh"),
     }
+}
+
+/// Snapping can move the four corners of one face onto two surfaces that meet
+/// at an edge of the box, which leaves the face flush and the cell it bounds
+/// outside, and can leave a node on an edge whose crossing both faces holding
+/// the edge cut to. These scales each had such a cell, and failed with an open
+/// cut chain.
+#[test]
+fn a_box_is_cut_where_snapping_leaves_a_flush_face_or_a_spike() {
+    let tessellation = box_surface([-0.7, -0.55, -0.42], [0.63, 0.48, 0.71]);
+    let exact = tessellation_volume(&tessellation);
+    [12.5, 16.0, 23.0, 25.0, 30.0].iter().for_each(|&scale| {
+        let volume = generic_cut(&tessellation, scale);
+        assert!(
+            (volume - exact).abs() / exact < 0.02,
+            "{volume} vs {exact} at scale {scale}"
+        )
+    })
 }
 
 #[test]
