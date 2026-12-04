@@ -1,12 +1,12 @@
 use super::{fastest_time_scale, largest_eigenvalue, time_scale_exceeds};
 use crate::{
     constitutive::solid::hyperelastic::NeoHookean,
-    domain::element::lumped::LumpedElement,
+    domain::item::lumped::LumpedItem,
     fem::element::{
         ElementNodalCoordinates, ElementNodalReferenceCoordinates,
         linear::{Hexahedron, Tetrahedron},
         solid::mass::{ElementNodalLumpedMasses, IntegrationDensities},
-        solid::{ElementNodalStiffnessesSolid, elastic::ElasticElement},
+        solid::{ElementNodalStiffnessesSolid, elastic::ElasticItem},
     },
     math::Quantity,
     units::{Density, Stress},
@@ -126,16 +126,13 @@ fn hexahedron_problem(
     material: &NeoHookean,
 ) -> (ElementNodalStiffnessesSolid<8>, ElementNodalLumpedMasses<8>) {
     let element = Hexahedron::from(ElementNodalReferenceCoordinates::from(reference));
-    let stiffnesses = ElasticElement::nodal_stiffnesses(
-        &element,
-        material,
-        &ElementNodalCoordinates::from(current),
-    )
-    .unwrap();
+    let stiffnesses =
+        ElasticItem::nodal_stiffnesses(&element, material, &ElementNodalCoordinates::from(current))
+            .unwrap();
     let densities: IntegrationDensities<8> = [density; 8].into();
     (
         stiffnesses,
-        LumpedElement::<Density>::nodal_lumped(
+        LumpedItem::<Density>::nodal_lumped(
             &element,
             &densities,
             &ElementNodalReferenceCoordinates::from(reference),
@@ -148,7 +145,7 @@ fn tetrahedron_problem(
     current: [[f64; 3]; 4],
 ) -> (ElementNodalStiffnessesSolid<4>, ElementNodalLumpedMasses<4>) {
     let element = Tetrahedron::<4>::from(ElementNodalReferenceCoordinates::from(reference));
-    let stiffnesses = ElasticElement::nodal_stiffnesses(
+    let stiffnesses = ElasticItem::nodal_stiffnesses(
         &element,
         &material(),
         &ElementNodalCoordinates::from(current),
@@ -157,7 +154,7 @@ fn tetrahedron_problem(
     let densities: IntegrationDensities<4> = [DENSITY; 4].into();
     (
         stiffnesses,
-        LumpedElement::<Density>::nodal_lumped(
+        LumpedItem::<Density>::nodal_lumped(
             &element,
             &densities,
             &ElementNodalReferenceCoordinates::from(reference),

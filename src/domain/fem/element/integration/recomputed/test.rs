@@ -4,7 +4,7 @@ use crate::{
     fem::element::{
         ElementNodalReferenceCoordinates, FiniteElement, IntegrationData,
         linear::{LinearElement, LinearFiniteElement},
-        solid::elastic::{ElasticElement, ElasticFiniteElement},
+        solid::elastic::{ElasticFiniteElement, ElasticItem},
     },
     math::{
         Tensor,
@@ -67,9 +67,8 @@ where
         shear_modulus: Stress::pascals(3.0e9),
         bulk_modulus: Stress::pascals(13.0e9),
     };
-    let expected = <LinearElement<G, N> as ElasticElement<NeoHookean>>::nodal_forces(
-        &element, &model, &current,
-    )?;
+    let expected =
+        <LinearElement<G, N> as ElasticItem<NeoHookean>>::nodal_forces(&element, &model, &current)?;
     let found =
         <LinearElement<G, N> as ElasticFiniteElement<NeoHookean, G, 3, N, N>>::nodal_forces_from(
             &recomputed,

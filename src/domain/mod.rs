@@ -8,10 +8,10 @@ pub(crate) mod block;
 pub mod cbm;
 #[cfg(feature = "fem")]
 pub mod decomposition;
-pub(crate) mod element;
 mod error;
 #[cfg(any(feature = "elements", feature = "fem"))]
 pub mod fem;
+pub(crate) mod item;
 #[cfg(any(feature = "cbm", feature = "fem", feature = "vem"))]
 mod model;
 pub(crate) mod time_scale;

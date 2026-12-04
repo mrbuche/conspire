@@ -3,7 +3,7 @@ use core::ops::Index;
 mod test;
 
 use crate::{
-    domain::{block::lumped::LumpedItems, element::lumped::LumpedElement},
+    domain::{block::lumped::LumpedItems, item::lumped::LumpedItem},
     fem::{
         block::{Block, Densities},
         element::{
@@ -46,7 +46,7 @@ where
 impl<C, F, R, H, const G: usize, const N: usize, const P: usize> LumpedItems<Density>
     for Block<C, F, G, 3, N, P, R, H>
 where
-    F: LumpedElement<
+    F: LumpedItem<
             Density,
             Coordinates = ElementNodalReferenceCoordinates<N>,
             Properties = IntegrationDensities<G>,

@@ -3,7 +3,7 @@ use crate::{
     constitutive::{ConstitutiveError, thermal::conduction::Fourier},
     domain::{
         block::{Items, diffusion::DiffusionItems},
-        element::diffusion::DiffusionElement,
+        item::diffusion::DiffusionItem,
     },
     math::{
         Hessian, Quantity, Scalar,
@@ -25,7 +25,7 @@ impl Scaled {
     }
 }
 
-impl DiffusionElement<Fourier> for Scaled {
+impl DiffusionItem<Fourier> for Scaled {
     type Fields = Vec<Quantity<Temperature>>;
     type Forces = Vec<Quantity<Power>>;
     type Stiffnesses = Vec<Vec<Quantity<PowerPerTemperature>>>;

@@ -1,9 +1,7 @@
-use crate::domain::element::{
-    AtPoints,
-    diffusion::projection::{forces, stiffnesses},
-};
+use crate::domain::error::element::AtPoints;
+use crate::domain::item::diffusion::projection::{forces, stiffnesses};
 
-pub use crate::domain::element::diffusion::DiffusionElement;
+pub use crate::domain::item::diffusion::DiffusionItem;
 use crate::{
     constitutive::{
         ConstitutiveError,
@@ -54,7 +52,7 @@ pub trait DiffusionFiniteElement<C, const G: usize, const M: usize, const N: usi
 where
     C: Diffusion,
     Self: DiffusiveFiniteElement<C::Balance, G, M, N, P>
-        + DiffusionElement<
+        + DiffusionItem<
             C,
             Fields = ElementNodalFields<C::Balance, N>,
             Forces = ElementNodalForces<C::Balance, N>,
@@ -69,7 +67,7 @@ impl<T, C, const G: usize, const M: usize, const N: usize, const P: usize>
 where
     C: Diffusion,
     T: DiffusiveFiniteElement<C::Balance, G, M, N, P>
-        + DiffusionElement<
+        + DiffusionItem<
             C,
             Fields = ElementNodalFields<C::Balance, N>,
             Forces = ElementNodalForces<C::Balance, N>,
@@ -79,7 +77,7 @@ where
 {
 }
 
-impl<C, const G: usize, const N: usize, const O: usize> DiffusionElement<C> for Element<3, G, N, O>
+impl<C, const G: usize, const N: usize, const O: usize> DiffusionItem<C> for Element<3, G, N, O>
 where
     C: Diffusion,
     Self: DiffusiveFiniteElement<C::Balance, G, 3, N, N>,

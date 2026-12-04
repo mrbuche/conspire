@@ -1,30 +1,30 @@
 use crate::{
     constitutive::{ConstitutiveError, solid::elastic_hyperviscous::ElasticHyperviscous},
-    domain::element::solid::elastic_hyperviscous::ElasticHyperviscousElement,
+    domain::item::solid::elastic_hyperviscous::ElasticHyperviscousItem,
     math::{Quantity, Tensor},
     units::Power,
     vem::element::{
         Element, ElementNodalCoordinates, ElementNodalVelocities, VirtualElement,
         VirtualElementError,
-        solid::{SolidElement, viscoelastic::ViscoelasticVirtualElement},
+        solid::{SolidItem, viscoelastic::ViscoelasticVirtualElement},
     },
 };
 
 pub trait ElasticHyperviscousVirtualElement<C>
 where
     C: ElasticHyperviscous,
-    Self: ViscoelasticVirtualElement<C> + ElasticHyperviscousElement<C>,
+    Self: ViscoelasticVirtualElement<C> + ElasticHyperviscousItem<C>,
 {
 }
 
 impl<T, C> ElasticHyperviscousVirtualElement<C> for T
 where
     C: ElasticHyperviscous,
-    T: ViscoelasticVirtualElement<C> + ElasticHyperviscousElement<C>,
+    T: ViscoelasticVirtualElement<C> + ElasticHyperviscousItem<C>,
 {
 }
 
-impl<C> ElasticHyperviscousElement<C> for Element
+impl<C> ElasticHyperviscousItem<C> for Element
 where
     C: ElasticHyperviscous,
 {

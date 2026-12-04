@@ -3,9 +3,7 @@ use crate::{
     domain::{
         AtItems, Blocks, ElementModelError, Locate, Model, NodalCoordinates,
         block::solid::SolidItems,
-        element::solid::{
-            hyperviscoelastic::HyperviscoelasticElement, viscoelastic::ViscoelasticElement,
-        },
+        item::solid::{hyperviscoelastic::HyperviscoelasticItem, viscoelastic::ViscoelasticItem},
         solid::elastic_hyperviscous::ElasticHyperviscousElements,
     },
     math::Quantity,
@@ -27,8 +25,8 @@ impl<B> HyperviscoelasticElements<3> for B
 where
     B: SolidItems + ElasticHyperviscousElements<3>,
     B::Model: Hyperviscoelastic,
-    B::Item: HyperviscoelasticElement<B::Model>,
-    <B::Item as ViscoelasticElement<B::Model>>::Error: Locate,
+    B::Item: HyperviscoelasticItem<B::Model>,
+    <B::Item as ViscoelasticItem<B::Model>>::Error: Locate,
 {
     fn helmholtz_free_energy(
         &self,

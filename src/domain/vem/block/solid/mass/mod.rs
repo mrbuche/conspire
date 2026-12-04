@@ -3,9 +3,7 @@ use core::ops::Index;
 mod test;
 
 use crate::{
-    domain::{
-        NodalReferenceCoordinates, block::lumped::LumpedItems, element::lumped::LumpedElement,
-    },
+    domain::{NodalReferenceCoordinates, block::lumped::LumpedItems, item::lumped::LumpedItem},
     math::Quantity,
     units::{Density, Mass},
     vem::block::{Block, Densities},
@@ -13,7 +11,7 @@ use crate::{
 
 impl<C, F, R> LumpedItems<Density> for Block<C, F, R>
 where
-    F: LumpedElement<
+    F: LumpedItem<
             Density,
             Coordinates = NodalReferenceCoordinates<3>,
             Properties = Quantity<Density>,

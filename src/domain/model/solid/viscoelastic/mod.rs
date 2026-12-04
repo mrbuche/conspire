@@ -5,7 +5,7 @@ use crate::{
         NodalCoordinatesHistory, NodalVelocities, NodalVelocitiesHistory,
         block::{Elements, solid::SolidItems},
         boundary::{ConstrainAt, LoadAt, LoadStiffnessAt, NodalState},
-        element::solid::viscoelastic::ViscoelasticElement,
+        item::solid::viscoelastic::ViscoelasticItem,
         solid::{NodalDampingsSolid, NodalForcesSolid, NodalStiffnessesSolid},
     },
     math::{
@@ -83,13 +83,13 @@ impl<B> ViscoelasticElements<3> for B
 where
     B: SolidItems,
     B::Model: Viscoelastic,
-    B::Item: ViscoelasticElement<B::Model>,
-    <B::Item as ViscoelasticElement<B::Model>>::Forces: Index<usize, Output = NodalForce<3>>,
-    <B::Item as ViscoelasticElement<B::Model>>::Stiffnesses:
+    B::Item: ViscoelasticItem<B::Model>,
+    <B::Item as ViscoelasticItem<B::Model>>::Forces: Index<usize, Output = NodalForce<3>>,
+    <B::Item as ViscoelasticItem<B::Model>>::Stiffnesses:
         Index<usize, Output: Index<usize, Output = NodalStiffness<3>>>,
-    <B::Item as ViscoelasticElement<B::Model>>::Dampings:
+    <B::Item as ViscoelasticItem<B::Model>>::Dampings:
         Index<usize, Output: Index<usize, Output = NodalDamping<3>>>,
-    <B::Item as ViscoelasticElement<B::Model>>::Error: Locate,
+    <B::Item as ViscoelasticItem<B::Model>>::Error: Locate,
 {
     fn nodal_forces_into(
         &self,

@@ -1,6 +1,6 @@
-pub use crate::domain::element::solid::hyperviscoelastic::HyperviscoelasticElement;
+pub use crate::domain::item::solid::hyperviscoelastic::HyperviscoelasticItem;
 
-use crate::domain::element::AtPoints;
+use crate::domain::error::element::AtPoints;
 use crate::{
     constitutive::{ConstitutiveError, solid::hyperviscoelastic::Hyperviscoelastic},
     fem::element::{
@@ -19,7 +19,7 @@ pub trait HyperviscoelasticFiniteElement<
     const P: usize,
 > where
     C: Hyperviscoelastic,
-    Self: ElasticHyperviscousFiniteElement<C, G, M, N, P> + HyperviscoelasticElement<C>,
+    Self: ElasticHyperviscousFiniteElement<C, G, M, N, P> + HyperviscoelasticItem<C>,
 {
 }
 
@@ -27,11 +27,11 @@ impl<T, C, const G: usize, const M: usize, const N: usize, const P: usize>
     HyperviscoelasticFiniteElement<C, G, M, N, P> for T
 where
     C: Hyperviscoelastic,
-    T: ElasticHyperviscousFiniteElement<C, G, M, N, P> + HyperviscoelasticElement<C>,
+    T: ElasticHyperviscousFiniteElement<C, G, M, N, P> + HyperviscoelasticItem<C>,
 {
 }
 
-impl<C, const G: usize, const N: usize, const O: usize> HyperviscoelasticElement<C>
+impl<C, const G: usize, const N: usize, const O: usize> HyperviscoelasticItem<C>
     for Element<3, G, N, O>
 where
     C: Hyperviscoelastic,
@@ -46,7 +46,7 @@ where
     }
 }
 
-impl<C, const G: usize, const N: usize, const O: usize> HyperviscoelasticElement<C>
+impl<C, const G: usize, const N: usize, const O: usize> HyperviscoelasticItem<C>
     for SurfaceElement<G, N, O>
 where
     C: Hyperviscoelastic,

@@ -2,7 +2,7 @@
 mod test;
 
 use crate::{
-    domain::element::lumped::LumpedElement,
+    domain::item::lumped::LumpedItem,
     math::{Quantity, TensorVector},
     units::{HeatCapacity, VolumetricHeatCapacity},
     vem::{
@@ -13,7 +13,7 @@ use crate::{
 
 pub type ElementNodalLumpedHeatCapacities = TensorVector<Quantity<HeatCapacity>>;
 
-impl LumpedElement<VolumetricHeatCapacity> for Element {
+impl LumpedItem<VolumetricHeatCapacity> for Element {
     type Coordinates = NodalReferenceCoordinates;
     type Properties = Quantity<VolumetricHeatCapacity>;
     type Lumped = ElementNodalLumpedHeatCapacities;

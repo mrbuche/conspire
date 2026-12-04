@@ -3,7 +3,7 @@ mod mass;
 pub(super) mod volume;
 use crate::{
     constitutive::solid::Solid,
-    domain::{block::solid::SolidItems, element::solid::SolidElement, solid::SolidElements},
+    domain::{block::solid::SolidItems, item::solid::SolidItem, solid::SolidElements},
     mechanics::{DeformationGradientRates, DeformationGradients},
     vem::{NodalCoordinates, NodalVelocities, block::Block, element::solid::SolidVirtualElement},
 };
@@ -29,7 +29,7 @@ where
         &self,
         item: usize,
         nodal_coordinates: &NodalCoordinates,
-        function: impl FnOnce(&<F as SolidElement>::Coordinates) -> T,
+        function: impl FnOnce(&<F as SolidItem>::Coordinates) -> T,
     ) -> T {
         function(&Self::element_coordinates(
             nodal_coordinates,
@@ -41,7 +41,7 @@ where
         item: usize,
         nodal_coordinates: &NodalCoordinates,
         nodal_velocities: &NodalVelocities,
-        function: impl FnOnce(&<F as SolidElement>::Coordinates, &<F as SolidElement>::Velocities) -> T,
+        function: impl FnOnce(&<F as SolidItem>::Coordinates, &<F as SolidItem>::Velocities) -> T,
     ) -> T {
         let nodes = &self.elements_nodes()[item];
         function(

@@ -1,12 +1,11 @@
-use crate::domain::element::AtPoints;
+use crate::domain::error::element::AtPoints;
 use crate::{
     constitutive::{ConstitutiveError, solid::hyperelastic_viscoplastic::HyperelasticViscoplastic},
-    domain::element::solid::hyperelastic_viscoplastic::HyperelasticViscoplasticElement,
+    domain::item::solid::hyperelastic_viscoplastic::HyperelasticViscoplasticItem,
     fem::element::{
         Element, ElementNodalCoordinates, FiniteElement, FiniteElementError,
         solid::{
-            SolidElement, SolidFiniteElement,
-            elastic_viscoplastic::ElasticViscoplasticFiniteElement,
+            SolidFiniteElement, SolidItem, elastic_viscoplastic::ElasticViscoplasticFiniteElement,
             viscoplastic::ViscoplasticStateVariables,
         },
     },
@@ -23,8 +22,8 @@ pub trait HyperelasticViscoplasticFiniteElement<
     Y,
 > where
     C: HyperelasticViscoplastic<Y>,
-    Self: ElasticViscoplasticFiniteElement<C, G, M, N, P, Y>
-        + HyperelasticViscoplasticElement<C, G, Y>,
+    Self:
+        ElasticViscoplasticFiniteElement<C, G, M, N, P, Y> + HyperelasticViscoplasticItem<C, G, Y>,
     Y: Differentiable + Tensor,
 {
 }
@@ -33,13 +32,12 @@ impl<T, C, const G: usize, const M: usize, const N: usize, const P: usize, Y>
     HyperelasticViscoplasticFiniteElement<C, G, M, N, P, Y> for T
 where
     C: HyperelasticViscoplastic<Y>,
-    T: ElasticViscoplasticFiniteElement<C, G, M, N, P, Y>
-        + HyperelasticViscoplasticElement<C, G, Y>,
+    T: ElasticViscoplasticFiniteElement<C, G, M, N, P, Y> + HyperelasticViscoplasticItem<C, G, Y>,
     Y: Differentiable + Tensor,
 {
 }
 
-impl<C, const G: usize, const N: usize, const O: usize, Y> HyperelasticViscoplasticElement<C, G, Y>
+impl<C, const G: usize, const N: usize, const O: usize, Y> HyperelasticViscoplasticItem<C, G, Y>
     for Element<3, G, N, O>
 where
     C: HyperelasticViscoplastic<Y>,

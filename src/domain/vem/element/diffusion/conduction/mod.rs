@@ -2,7 +2,7 @@ use crate::{
     constitutive::diffusion::{Diffusion, Diffusive},
     domain::{
         diffusion::NodalFields,
-        element::diffusion::projection::{forces, stiffnesses},
+        item::diffusion::projection::{forces, stiffnesses},
     },
     math::{Quantity, Tensor, TensorArray, TensorRank1, TensorVector},
     units::{ReciprocalLength, UnitMul},
@@ -11,7 +11,7 @@ use crate::{
     },
 };
 
-pub use crate::domain::element::diffusion::DiffusionElement;
+pub use crate::domain::item::diffusion::DiffusionItem;
 
 pub type ElementNodalForces<L> = TensorVector<Quantity<L>>;
 pub type ElementNodalStiffnesses<L> =
@@ -21,7 +21,7 @@ pub trait DiffusionVirtualElement<C>
 where
     C: Diffusion,
     Self: DiffusiveVirtualElement<C::Balance>
-        + DiffusionElement<
+        + DiffusionItem<
             C,
             Fields = NodalFields<C::Balance>,
             Forces = ElementNodalForces<C::Balance>,
@@ -35,7 +35,7 @@ impl<T, C> DiffusionVirtualElement<C> for T
 where
     C: Diffusion,
     T: DiffusiveVirtualElement<C::Balance>
-        + DiffusionElement<
+        + DiffusionItem<
             C,
             Fields = NodalFields<C::Balance>,
             Forces = ElementNodalForces<C::Balance>,
@@ -45,7 +45,7 @@ where
 {
 }
 
-impl<C> DiffusionElement<C> for Element
+impl<C> DiffusionItem<C> for Element
 where
     C: Diffusion,
     ReciprocalLength:

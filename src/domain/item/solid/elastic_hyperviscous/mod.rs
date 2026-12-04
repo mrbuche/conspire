@@ -1,12 +1,12 @@
 use crate::{
     constitutive::solid::elastic_hyperviscous::ElasticHyperviscous,
-    domain::element::solid::viscoelastic::ViscoelasticElement, math::Quantity, units::Power,
+    domain::item::solid::viscoelastic::ViscoelasticItem, math::Quantity, units::Power,
 };
 
-pub trait ElasticHyperviscousElement<C>
+pub trait ElasticHyperviscousItem<C>
 where
     C: ElasticHyperviscous,
-    Self: ViscoelasticElement<C>,
+    Self: ViscoelasticItem<C>,
 {
     fn viscous_dissipation(
         &self,

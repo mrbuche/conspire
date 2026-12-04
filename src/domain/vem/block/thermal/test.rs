@@ -166,7 +166,7 @@ mod heat {
     }
     #[test]
     fn the_capacities_are_those_of_each_element_at_its_own_nodes() {
-        use crate::domain::element::lumped::LumpedElement;
+        use crate::domain::item::lumped::LumpedItem;
         use crate::vem::block::thermal::capacity::ElementHeatCapacities;
         let reference = NodalReferenceCoordinates::from(coordinates());
         let block = block();
@@ -186,7 +186,7 @@ mod heat {
             .zip(model.blocks.elements_nodes())
             .zip(&capacities)
             .for_each(|((element, nodes), &capacity)| {
-                LumpedElement::<VolumetricHeatCapacity>::nodal_lumped(
+                LumpedItem::<VolumetricHeatCapacity>::nodal_lumped(
                     element,
                     &capacity,
                     &Block::<Fourier, Element>::element_coordinates(&reference, nodes),

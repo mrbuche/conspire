@@ -5,7 +5,7 @@ use crate::{
         ProvidesTangent, Root, SolverFor,
         block::{Elements, Items, solid::SolidItems},
         boundary::{Constrain, Load, LoadStiffness, NodalState},
-        element::solid::elastic::ElasticElement,
+        item::solid::elastic::ElasticItem,
         parallel::ItemIndex,
         solid::{NodalForcesSolid, NodalStiffnessesSolid},
     },
@@ -53,14 +53,14 @@ impl<B> ElasticItems<3> for B
 where
     B: SolidItems,
     B::Model: Elastic,
-    B::Item: ElasticElement<B::Model>,
-    <B::Item as ElasticElement<B::Model>>::Forces: Index<usize, Output = NodalForce<3>>,
-    <B::Item as ElasticElement<B::Model>>::Stiffnesses:
+    B::Item: ElasticItem<B::Model>,
+    <B::Item as ElasticItem<B::Model>>::Forces: Index<usize, Output = NodalForce<3>>,
+    <B::Item as ElasticItem<B::Model>>::Stiffnesses:
         Index<usize, Output: Index<usize, Output = NodalStiffness<3>>>,
-    <B::Item as ElasticElement<B::Model>>::Error: Locate,
+    <B::Item as ElasticItem<B::Model>>::Error: Locate,
 {
-    type Forces = <B::Item as ElasticElement<B::Model>>::Forces;
-    type Stiffnesses = <B::Item as ElasticElement<B::Model>>::Stiffnesses;
+    type Forces = <B::Item as ElasticItem<B::Model>>::Forces;
+    type Stiffnesses = <B::Item as ElasticItem<B::Model>>::Stiffnesses;
     fn forces_of(
         &self,
         item: usize,

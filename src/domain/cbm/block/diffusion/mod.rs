@@ -3,8 +3,7 @@ use crate::cbm::node::{Node, diffusion::DiffusionNode};
 use crate::{
     constitutive::diffusion::Diffusion,
     domain::{
-        block::diffusion::DiffusionItems, diffusion::NodalFields,
-        element::diffusion::DiffusionElement,
+        block::diffusion::DiffusionItems, diffusion::NodalFields, item::diffusion::DiffusionItem,
     },
 };
 
@@ -25,7 +24,7 @@ where
         &self,
         _item: usize,
         nodal_fields: &NodalFields<C::Balance>,
-        function: impl FnOnce(&<Node as DiffusionElement<C>>::Fields) -> T,
+        function: impl FnOnce(&<Node as DiffusionItem<C>>::Fields) -> T,
     ) -> T {
         function(nodal_fields)
     }

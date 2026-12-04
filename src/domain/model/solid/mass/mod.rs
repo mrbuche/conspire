@@ -10,8 +10,8 @@ use crate::{
         Blocks, ElementModel, Model, NodalAccelerations, NodalReferenceCoordinates,
         NodalVelocities,
         block::{Elements, lumped::LumpedItems},
-        element::lumped::LumpedElement,
         factor::FreeFactored,
+        item::lumped::LumpedItem,
         solid::{NodalForcesSolid, NodalStiffnessesSolid},
     },
     math::{
@@ -46,7 +46,7 @@ where
 impl<B> LumpedMassElements<3> for B
 where
     B: LumpedItems<Density>,
-    <B::Item as LumpedElement<Density>>::Lumped: Index<usize, Output = Quantity<Mass>>,
+    <B::Item as LumpedItem<Density>>::Lumped: Index<usize, Output = Quantity<Mass>>,
 {
     fn nodal_lumped_masses_into(
         &self,

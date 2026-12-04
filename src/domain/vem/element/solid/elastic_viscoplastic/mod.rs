@@ -1,7 +1,7 @@
 use crate::{
     constitutive::solid::elastic_viscoplastic::ElasticViscoplastic,
-    domain::element::solid::{
-        elastic_viscoplastic::ElasticViscoplasticElement,
+    domain::item::solid::{
+        elastic_viscoplastic::ElasticViscoplasticItem,
         viscoplastic::{ViscoplasticEvolution, ViscoplasticStateVariables},
     },
     math::{Differentiable, Tensor, TensorArray},
@@ -12,8 +12,8 @@ use crate::{
     vem::element::{
         Element, ElementNodalCoordinates, VirtualElement, VirtualElementError,
         solid::{
-            ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidElement,
-            SolidVirtualElement, forces, stiffnesses,
+            ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidItem, SolidVirtualElement,
+            forces, stiffnesses,
         },
     },
 };
@@ -23,7 +23,7 @@ where
     C: ElasticViscoplastic<Y>,
     Y: Differentiable + Tensor,
     Self: SolidVirtualElement
-        + ElasticViscoplasticElement<
+        + ElasticViscoplasticItem<
             C,
             1,
             Y,
@@ -39,7 +39,7 @@ where
     C: ElasticViscoplastic<Y>,
     Y: Differentiable + Tensor,
     T: SolidVirtualElement
-        + ElasticViscoplasticElement<
+        + ElasticViscoplasticItem<
             C,
             1,
             Y,
@@ -50,7 +50,7 @@ where
 {
 }
 
-impl<C, Y> ElasticViscoplasticElement<C, 1, Y> for Element
+impl<C, Y> ElasticViscoplasticItem<C, 1, Y> for Element
 where
     C: ElasticViscoplastic<Y>,
     Y: Differentiable + Tensor,

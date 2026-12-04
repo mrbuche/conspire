@@ -13,7 +13,7 @@ use crate::{
             },
         },
         boundary::{ConstrainAt, LoadAt, LoadStiffnessAt, NodalState},
-        element::solid::elastic_viscoplastic::ElasticViscoplasticElement,
+        item::solid::elastic_viscoplastic::ElasticViscoplasticItem,
         solid::{NodalForcesSolid, NodalStiffnessesSolid, elastic::ElasticElements},
     },
     math::{
@@ -84,13 +84,13 @@ impl<B, const G: usize, Y> ElasticViscoplasticElements<ViscoplasticStateVariable
 where
     B: SolidItems,
     B::Model: ElasticViscoplastic<Y>,
-    B::Item: ElasticViscoplasticElement<B::Model, G, Y>,
+    B::Item: ElasticViscoplasticItem<B::Model, G, Y>,
     Y: Differentiable + Tensor,
-    <B::Item as ElasticViscoplasticElement<B::Model, G, Y>>::Forces:
+    <B::Item as ElasticViscoplasticItem<B::Model, G, Y>>::Forces:
         Index<usize, Output = NodalForce<3>>,
-    <B::Item as ElasticViscoplasticElement<B::Model, G, Y>>::Stiffnesses:
+    <B::Item as ElasticViscoplasticItem<B::Model, G, Y>>::Stiffnesses:
         Index<usize, Output: Index<usize, Output = NodalStiffness<3>>>,
-    <B::Item as ElasticViscoplasticElement<B::Model, G, Y>>::Error: Locate,
+    <B::Item as ElasticViscoplasticItem<B::Model, G, Y>>::Error: Locate,
 {
     fn initial_state(&self) -> ViscoplasticStateVariables<G, Y> {
         (0..self.number_of_items())

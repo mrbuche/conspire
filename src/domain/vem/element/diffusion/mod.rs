@@ -1,7 +1,7 @@
 pub mod conduction;
 
 pub use conduction::{
-    DiffusionElement, DiffusionVirtualElement, ElementNodalForces, ElementNodalStiffnesses,
+    DiffusionItem, DiffusionVirtualElement, ElementNodalForces, ElementNodalStiffnesses,
 };
 
 use crate::{

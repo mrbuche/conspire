@@ -6,7 +6,7 @@ use core::ops::Index;
 use crate::domain::{
     NodalReferenceCoordinates,
     block::Items,
-    element::lumped::{LumpedElement, VolumeElement},
+    item::lumped::{LumpedItem, VolumeItem},
 };
 
 /// What a block says about where its items lump their values, and how the reference coordinates
@@ -41,11 +41,11 @@ where
     /// What an item lumps at a node, a mass or a heat capacity.
     type Lump: Copy;
     /// The element that is an item of the block.
-    type Item: LumpedElement<Q, Coordinates = Self::Coordinates, Lumped: Index<usize, Output = Self::Lump>>;
+    type Item: LumpedItem<Q, Coordinates = Self::Coordinates, Lumped: Index<usize, Output = Self::Lump>>;
     /// An item of the block.
     fn item(&self, item: usize) -> &Self::Item;
     /// The property of an item, as its element is given it.
-    fn properties_of(&self, item: usize) -> <Self::Item as LumpedElement<Q>>::Properties;
+    fn properties_of(&self, item: usize) -> <Self::Item as LumpedItem<Q>>::Properties;
     /// What an item lumps at each of its nodes, which bounds a stable time step when it is
     /// stiff across them.
     ///
@@ -73,7 +73,7 @@ where
     Self: ReferenceItems,
 {
     /// The element that is an item of the block.
-    type Item: VolumeElement<Coordinates = Self::Coordinates>;
+    type Item: VolumeItem<Coordinates = Self::Coordinates>;
     /// An item of the block.
     fn item(&self, item: usize) -> &Self::Item;
 }

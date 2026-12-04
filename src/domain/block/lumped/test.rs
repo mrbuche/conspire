@@ -4,9 +4,9 @@ use crate::{
     domain::{
         ElementModelError, NodalCoordinates, NodalReferenceCoordinates,
         block::{Items, diffusion::DiffusionItems},
-        element::{
-            diffusion::DiffusionElement,
-            lumped::{LumpedElement, VolumeElement},
+        item::{
+            diffusion::DiffusionItem,
+            lumped::{LumpedItem, VolumeItem},
         },
         solid::{
             elastic::ElasticItems,
@@ -34,7 +34,7 @@ use crate::{
 #[derive(Debug)]
 struct Scaled(Scalar);
 
-impl LumpedElement<Density> for Scaled {
+impl LumpedItem<Density> for Scaled {
     type Coordinates = Vec<Scalar>;
     type Properties = Quantity<Density>;
     type Lumped = Vec<Quantity<Mass>>;
@@ -45,7 +45,7 @@ impl LumpedElement<Density> for Scaled {
     }
 }
 
-impl LumpedElement<VolumetricHeatCapacity> for Scaled {
+impl LumpedItem<VolumetricHeatCapacity> for Scaled {
     type Coordinates = Vec<Scalar>;
     type Properties = Quantity<VolumetricHeatCapacity>;
     type Lumped = Vec<Quantity<HeatCapacity>>;
@@ -56,7 +56,7 @@ impl LumpedElement<VolumetricHeatCapacity> for Scaled {
     }
 }
 
-impl VolumeElement for Scaled {
+impl VolumeItem for Scaled {
     type Coordinates = Vec<Scalar>;
     fn for_each_sample(
         &self,
@@ -70,7 +70,7 @@ impl VolumeElement for Scaled {
     }
 }
 
-impl DiffusionElement<Fourier> for Scaled {
+impl DiffusionItem<Fourier> for Scaled {
     type Fields = Vec<Quantity<Temperature>>;
     type Forces = Vec<Quantity<Power>>;
     type Stiffnesses = Vec<Vec<Quantity<PowerPerTemperature>>>;

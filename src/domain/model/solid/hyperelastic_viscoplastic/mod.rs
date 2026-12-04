@@ -5,9 +5,9 @@ use crate::{
         Model, NodalCoordinates, NodalCoordinatesHistory,
         block::solid::{SolidItems, viscoplastic::ViscoplasticStateVariables},
         boundary::{ConservativeAt, ConstrainAt, LoadAt, NodalState},
-        element::solid::{
-            elastic_viscoplastic::ElasticViscoplasticElement,
-            hyperelastic_viscoplastic::HyperelasticViscoplasticElement,
+        item::solid::{
+            elastic_viscoplastic::ElasticViscoplasticItem,
+            hyperelastic_viscoplastic::HyperelasticViscoplasticItem,
         },
         solid::{
             NodalForcesSolid, NodalStiffnessesSolid,
@@ -45,9 +45,9 @@ impl<B, const G: usize, Y> HyperelasticViscoplasticElements<ViscoplasticStateVar
 where
     B: SolidItems + ElasticViscoplasticElements<ViscoplasticStateVariables<G, Y>, 3>,
     B::Model: HyperelasticViscoplastic<Y>,
-    B::Item: HyperelasticViscoplasticElement<B::Model, G, Y>,
+    B::Item: HyperelasticViscoplasticItem<B::Model, G, Y>,
     Y: Differentiable + Tensor,
-    <B::Item as ElasticViscoplasticElement<B::Model, G, Y>>::Error: Locate,
+    <B::Item as ElasticViscoplasticItem<B::Model, G, Y>>::Error: Locate,
 {
     fn helmholtz_free_energy(
         &self,

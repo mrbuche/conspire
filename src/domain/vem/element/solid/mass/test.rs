@@ -1,6 +1,6 @@
 use crate::math::assert::{Assert, AssertionError};
 use crate::{
-    domain::element::lumped::LumpedElement,
+    domain::item::lumped::LumpedItem,
     math::{Quantity, Scalar, Tensor},
     mechanics::ReferenceCoordinate,
     units::{Density, Mass},
@@ -45,7 +45,7 @@ fn element(nodes: &[[Scalar; 3]], faces: &[Vec<usize>]) -> Case {
 
 fn fractions((element, coordinates): &Case) -> Vec<Scalar> {
     let total = DENSITY * element.volume();
-    LumpedElement::<Density>::nodal_lumped(element, &DENSITY, coordinates)
+    LumpedItem::<Density>::nodal_lumped(element, &DENSITY, coordinates)
         .iter()
         .map(|mass| (*mass / total).value())
         .collect()
@@ -141,7 +141,7 @@ fn totals_the_mass_of_the_element() -> Result<(), AssertionError> {
     [tetrahedron(), cube(), bipyramid(0.7, 0.4)]
         .iter()
         .try_for_each(|(element, coordinates)| {
-            let total = LumpedElement::<Density>::nodal_lumped(element, &DENSITY, coordinates)
+            let total = LumpedItem::<Density>::nodal_lumped(element, &DENSITY, coordinates)
                 .iter()
                 .copied()
                 .sum::<Quantity<Mass>>();
@@ -258,7 +258,7 @@ fn matches_a_quadrature_of_the_projection_on_a_lopsided_bipyramid() -> Result<()
 
 #[test]
 fn samples_the_volume_in_the_shares_of_the_mass_at_the_center() -> Result<(), AssertionError> {
-    use crate::domain::element::lumped::VolumeElement;
+    use crate::domain::item::lumped::VolumeItem;
     [tetrahedron(), cube(), bipyramid(0.7, 0.4)]
         .iter()
         .try_for_each(|case| {

@@ -5,8 +5,8 @@ use crate::{
         NodalCoordinatesHistory, NodalVelocities, NodalVelocitiesHistory,
         block::solid::SolidItems,
         boundary::{ConstrainAt, LoadAt, LoadStiffnessAt, NodalState, PowerAt},
-        element::solid::{
-            elastic_hyperviscous::ElasticHyperviscousElement, viscoelastic::ViscoelasticElement,
+        item::solid::{
+            elastic_hyperviscous::ElasticHyperviscousItem, viscoelastic::ViscoelasticItem,
         },
         solid::{NodalDampingsSolid, NodalForcesSolid, viscoelastic::ViscoelasticElements},
     },
@@ -40,8 +40,8 @@ impl<B> ElasticHyperviscousElements<3> for B
 where
     B: SolidItems + ViscoelasticElements<3>,
     B::Model: ElasticHyperviscous,
-    B::Item: ElasticHyperviscousElement<B::Model>,
-    <B::Item as ViscoelasticElement<B::Model>>::Error: Locate,
+    B::Item: ElasticHyperviscousItem<B::Model>,
+    <B::Item as ViscoelasticItem<B::Model>>::Error: Locate,
 {
     fn viscous_dissipation(
         &self,

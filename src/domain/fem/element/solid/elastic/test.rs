@@ -1,4 +1,4 @@
-use super::{ElasticElement, ElasticFiniteElement};
+use super::{ElasticFiniteElement, ElasticItem};
 use crate::{
     constitutive::{ConstitutiveError, solid::hyperelastic::NeoHookean},
     fem::element::{
@@ -12,7 +12,7 @@ use crate::{
 const G: usize = 8;
 const N: usize = 8;
 
-type Forces = <Hexahedron as ElasticElement<NeoHookean>>::Forces;
+type Forces = <Hexahedron as ElasticItem<NeoHookean>>::Forces;
 
 fn model() -> NeoHookean {
     NeoHookean {

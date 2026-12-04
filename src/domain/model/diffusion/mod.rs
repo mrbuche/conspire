@@ -9,7 +9,7 @@ use crate::{
         ProvidesTangent, Root, SolverFor,
         block::{Elements, diffusion::DiffusionItems},
         boundary::{Conservative, Constrain, Load, LoadStiffness, NodalState},
-        element::diffusion::DiffusionElement,
+        item::diffusion::DiffusionItem,
     },
     math::{
         Quantity, QuantitySparseVec2D, QuantityVector, Tensor,
@@ -64,10 +64,10 @@ where
     L: Diffusive,
     B: DiffusionItems,
     B::Model: Diffusion<Balance = L>,
-    <B::Item as DiffusionElement<B::Model>>::Forces: Index<usize, Output = Quantity<L>>,
-    <B::Item as DiffusionElement<B::Model>>::Stiffnesses:
+    <B::Item as DiffusionItem<B::Model>>::Forces: Index<usize, Output = Quantity<L>>,
+    <B::Item as DiffusionItem<B::Model>>::Stiffnesses:
         Index<usize, Output: Index<usize, Output = Quantity<L::Stiffness>>>,
-    <B::Item as DiffusionElement<B::Model>>::Error: Locate,
+    <B::Item as DiffusionItem<B::Model>>::Error: Locate,
 {
     fn potential(
         &self,

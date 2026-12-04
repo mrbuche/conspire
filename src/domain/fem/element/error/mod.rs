@@ -3,7 +3,7 @@ mod test;
 
 mod record;
 
-use crate::domain::element::{ElementError, ElementKind};
+use crate::domain::error::element::{ElementError, ElementKind};
 
 pub use record::ErrorRecord;
 

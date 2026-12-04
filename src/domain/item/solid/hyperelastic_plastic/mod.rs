@@ -1,16 +1,14 @@
 use crate::{
     constitutive::solid::hyperelastic_plastic::HyperelasticPlastic,
-    domain::element::solid::{
-        elastic_plastic::ElasticPlasticElement, plastic::PlasticStateVariables,
-    },
+    domain::item::solid::{elastic_plastic::ElasticPlasticItem, plastic::PlasticStateVariables},
     math::Quantity,
     units::Energy,
 };
 
-pub trait HyperelasticPlasticElement<C, const G: usize>
+pub trait HyperelasticPlasticItem<C, const G: usize>
 where
     C: HyperelasticPlastic,
-    Self: ElasticPlasticElement<C, G>,
+    Self: ElasticPlasticItem<C, G>,
 {
     fn helmholtz_free_energy(
         &self,

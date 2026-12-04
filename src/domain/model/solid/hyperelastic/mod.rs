@@ -5,7 +5,7 @@ use crate::{
         NodalCoordinates, ProvidesTangent, SolverFor,
         block::solid::SolidItems,
         boundary::{Conservative, Constrain, Load, NodalState},
-        element::solid::{elastic::ElasticElement, hyperelastic::HyperelasticElement},
+        item::solid::{elastic::ElasticItem, hyperelastic::HyperelasticItem},
         solid::{
             NodalForcesSolid, NodalStiffnessesSolidSymmetric,
             elastic::{ElasticElements, ElasticItems},
@@ -46,8 +46,8 @@ impl<B> HyperelasticElements<3> for B
 where
     B: SolidItems + ElasticItems<3>,
     B::Model: Hyperelastic,
-    B::Item: HyperelasticElement<B::Model>,
-    <B::Item as ElasticElement<B::Model>>::Error: Locate,
+    B::Item: HyperelasticItem<B::Model>,
+    <B::Item as ElasticItem<B::Model>>::Error: Locate,
 {
     fn helmholtz_free_energy(
         &self,

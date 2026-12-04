@@ -2,7 +2,7 @@ use crate::{
     domain::{
         Blocks, ElementModel, Model, NodalReferenceCoordinates,
         block::{Elements, lumped::VolumeItems},
-        element::lumped::VolumeElement,
+        item::lumped::VolumeItem,
     },
     math::{Quantity, QuantityVector, Tensor},
     mechanics::ReferenceCoordinate,

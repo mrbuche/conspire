@@ -1,4 +1,4 @@
-use crate::domain::element::AtPoints;
+use crate::domain::error::element::AtPoints;
 use crate::math::{Erase, Quantity};
 use crate::units::{Dimensionless, Stress, UnitDiv};
 use core::ops::{Div, Mul};
@@ -9,7 +9,7 @@ use crate::{
         Element, ElementNodalCoordinates, FiniteElement, FiniteElementError, GradientVectors,
         IntegrationWeights,
         solid::{
-            ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidElement, SolidFiniteElement,
+            ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidFiniteElement, SolidItem,
         },
     },
     math::{

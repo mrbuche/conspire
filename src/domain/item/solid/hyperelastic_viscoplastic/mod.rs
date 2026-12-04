@@ -1,16 +1,16 @@
 use crate::{
     constitutive::solid::hyperelastic_viscoplastic::HyperelasticViscoplastic,
-    domain::element::solid::{
-        elastic_viscoplastic::ElasticViscoplasticElement, viscoplastic::ViscoplasticStateVariables,
+    domain::item::solid::{
+        elastic_viscoplastic::ElasticViscoplasticItem, viscoplastic::ViscoplasticStateVariables,
     },
     math::{Differentiable, Quantity, Tensor},
     units::Energy,
 };
 
-pub trait HyperelasticViscoplasticElement<C, const G: usize, Y>
+pub trait HyperelasticViscoplasticItem<C, const G: usize, Y>
 where
     C: HyperelasticViscoplastic<Y>,
-    Self: ElasticViscoplasticElement<C, G, Y>,
+    Self: ElasticViscoplasticItem<C, G, Y>,
     Y: Differentiable + Tensor,
 {
     fn helmholtz_free_energy(

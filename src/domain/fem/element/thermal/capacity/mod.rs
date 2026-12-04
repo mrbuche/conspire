@@ -1,5 +1,5 @@
 use crate::{
-    domain::element::lumped::LumpedElement,
+    domain::item::lumped::LumpedItem,
     fem::element::{
         Element, ElementNodalReferenceCoordinates, FiniteElement,
         solid::mass::{ConsistentMass, RowSumLumping},
@@ -55,7 +55,7 @@ where
     }
 }
 
-impl<const G: usize, const N: usize, const O: usize> LumpedElement<VolumetricHeatCapacity>
+impl<const G: usize, const N: usize, const O: usize> LumpedItem<VolumetricHeatCapacity>
     for Element<3, G, N, O>
 where
     Self: FiniteElement<G, 3, N, N> + RowSumLumping,

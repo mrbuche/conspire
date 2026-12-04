@@ -16,9 +16,9 @@ use crate::{
     mechanics::{DeformationGradient, DeformationGradientRate},
 };
 
-pub use crate::domain::element::solid::SolidElement;
+pub use crate::domain::item::solid::SolidItem;
 
-impl SolidElement for Node {
+impl SolidItem for Node {
     type Coordinates = NodalCoordinates<3>;
     type Velocities = NodalVelocities<3>;
     type DeformationGradients = DeformationGradient;

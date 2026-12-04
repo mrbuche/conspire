@@ -1,3 +1,3 @@
-pub use crate::domain::element::solid::viscoplastic::{
+pub use crate::domain::item::solid::viscoplastic::{
     ViscoplasticEvolution, ViscoplasticStateVariables,
 };

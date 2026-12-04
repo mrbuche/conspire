@@ -1,9 +1,9 @@
-use crate::{constitutive::solid::elastic::Elastic, domain::element::solid::SolidElement};
+use crate::{constitutive::solid::elastic::Elastic, domain::item::solid::SolidItem};
 
-pub trait ElasticElement<C>
+pub trait ElasticItem<C>
 where
     C: Elastic,
-    Self: SolidElement,
+    Self: SolidItem,
 {
     type Forces;
     type Stiffnesses;

@@ -1,4 +1,4 @@
-use super::{super::Node, SolidElement};
+use super::{super::Node, SolidItem};
 use crate::{
     constitutive::{ConstitutiveError, solid::viscoelastic::Viscoelastic},
     domain::{NodalCoordinates, NodalVelocities},
@@ -6,13 +6,13 @@ use crate::{
     units::{Force, ForcePerLength, ForcePerVelocity},
 };
 
-pub use crate::domain::element::solid::viscoelastic::ViscoelasticElement;
+pub use crate::domain::item::solid::viscoelastic::ViscoelasticItem;
 
 type NodalForce = TensorRank1<3, Current, Force>;
 type NodalStiffness = TensorRank2<3, Current, Current, ForcePerLength>;
 type NodalDamping = TensorRank2<3, Current, Current, ForcePerVelocity>;
 
-impl<C> ViscoelasticElement<C> for Node
+impl<C> ViscoelasticItem<C> for Node
 where
     C: Viscoelastic,
 {

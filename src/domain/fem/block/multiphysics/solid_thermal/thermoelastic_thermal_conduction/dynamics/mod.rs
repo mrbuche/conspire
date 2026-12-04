@@ -4,7 +4,7 @@ pub mod test;
 use crate::{
     constitutive::multiphysics::ThermoelasticThermalConduction,
     domain::{
-        element::lumped::LumpedElement,
+        item::lumped::LumpedItem,
         time_scale::{diffusive_time_scale_from_eigenvalue, largest_eigenvalue},
     },
     fem::{
@@ -32,12 +32,12 @@ impl<C, F, R, H, const G: usize, const M: usize, const N: usize, const P: usize>
 where
     C: ThermoelasticThermalConduction,
     F: ThermoelasticThermalConductionFiniteElement<C, G, M, N, P>
-        + LumpedElement<
+        + LumpedItem<
             Density,
             Coordinates = ElementNodalReferenceCoordinates<N>,
             Properties = IntegrationDensities<G>,
             Lumped = ElementNodalLumpedMasses<P>,
-        > + LumpedElement<
+        > + LumpedItem<
             VolumetricHeatCapacity,
             Coordinates = ElementNodalReferenceCoordinates<N>,
             Properties = IntegrationHeatCapacities<G>,
@@ -65,12 +65,12 @@ where
                         &self.nodal_temperatures_element(nodes, nodal_temperatures),
                     )?;
                     let reference = Self::element_coordinates(reference_coordinates, nodes);
-                    let masses = LumpedElement::<Density>::nodal_lumped(
+                    let masses = LumpedItem::<Density>::nodal_lumped(
                         element,
                         &self.density().at(element_index),
                         &reference,
                     );
-                    let capacities = LumpedElement::<VolumetricHeatCapacity>::nodal_lumped(
+                    let capacities = LumpedItem::<VolumetricHeatCapacity>::nodal_lumped(
                         element,
                         &self.heat_capacity().at(element_index),
                         &reference,

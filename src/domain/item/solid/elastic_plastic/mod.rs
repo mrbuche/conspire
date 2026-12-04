@@ -1,6 +1,6 @@
 use crate::{
     constitutive::solid::elastic_plastic::{ElasticPlastic, StepError},
-    domain::element::solid::{SolidElement, plastic::PlasticStateVariables},
+    domain::item::solid::{SolidItem, plastic::PlasticStateVariables},
     math::optimize::{Direct, NewtonRaphson, ResidualMerit},
     mechanics::Scalar,
 };
@@ -8,7 +8,7 @@ use crate::{
 /// The residuals and tangent blocks of one item of the monolithic system, in the item's own
 /// numbering: `3 * N` nodal unknowns, then the local unknowns of each integration point in
 /// turn. Matrices are row-major.
-pub struct MonolithicElement {
+pub struct MonolithicItem {
     pub residual_global: Vec<Scalar>,
     pub residual_local: Vec<Scalar>,
     pub tangent_uu: Vec<Scalar>,
@@ -17,10 +17,10 @@ pub struct MonolithicElement {
     pub tangent_vv: Vec<Scalar>,
 }
 
-pub trait ElasticPlasticElement<C, const G: usize>
+pub trait ElasticPlasticItem<C, const G: usize>
 where
     C: ElasticPlastic,
-    Self: SolidElement,
+    Self: SolidItem,
 {
     type Forces;
     type Stiffnesses;
@@ -35,7 +35,7 @@ where
         _nodal_coordinates: &Self::Coordinates,
         _state_variables: &PlasticStateVariables<G>,
         _local: &[Scalar],
-    ) -> Option<Result<MonolithicElement, Self::Error>> {
+    ) -> Option<Result<MonolithicItem, Self::Error>> {
         None
     }
     /// The nodal forces and the nodal stiffnesses, with the plastic step of every

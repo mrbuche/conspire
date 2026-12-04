@@ -1,8 +1,4 @@
-pub(crate) mod diffusion;
-pub(crate) mod lumped;
-pub(crate) mod solid;
-#[cfg(test)]
-pub(crate) mod test;
+//! The errors of an element, with the integration point where they occurred.
 
 use crate::{constitutive::ConstitutiveError, math::assert::AssertionError};
 use core::{

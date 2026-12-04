@@ -134,7 +134,7 @@ mod elastic {
             elastic::test::{BULK_MODULUS, SHEAR_MODULUS},
             hyperelastic::NeoHookean,
         },
-        domain::element::solid::elastic::ElasticElement,
+        domain::item::solid::elastic::ElasticItem,
         fem::element::{
             ElementNodalCoordinates,
             solid::{ElementNodalForcesSolid, ElementNodalStiffnessesSolid},
@@ -345,7 +345,7 @@ mod elastic {
     }
     mod hyperelastic {
         use super::*;
-        use crate::domain::element::solid::hyperelastic::HyperelasticElement;
+        use crate::domain::item::solid::hyperelastic::HyperelasticItem;
         #[test]
         fn energy_matches_full_integration_for_a_homogeneous_deformation()
         -> Result<(), AssertionError> {
@@ -406,7 +406,7 @@ mod elastic {
     mod mass {
         use super::*;
         use crate::{
-            domain::element::lumped::LumpedElement,
+            domain::item::lumped::LumpedItem,
             fem::element::{FiniteElement, time_scale::fastest_time_scale},
             units::Density,
         };
@@ -416,12 +416,12 @@ mod elastic {
             let densities = [DENSITY].into();
             let full_densities = [DENSITY; 8].into();
             Assert::default().eq_within_tols(
-                LumpedElement::<Density>::nodal_lumped(
+                LumpedItem::<Density>::nodal_lumped(
                     &Hexahedron::from(reference_coordinates()),
                     &densities,
                     &reference_coordinates(),
                 ),
-                LumpedElement::<Density>::nodal_lumped(
+                LumpedItem::<Density>::nodal_lumped(
                     &FullHexahedron::from(reference_coordinates()),
                     &full_densities,
                     &reference_coordinates(),
@@ -431,7 +431,7 @@ mod elastic {
         #[test]
         fn lumped_masses_add_up_to_the_mass() -> Result<(), AssertionError> {
             let element = Hexahedron::from(reference_coordinates());
-            let masses = LumpedElement::<Density>::nodal_lumped(
+            let masses = LumpedItem::<Density>::nodal_lumped(
                 &element,
                 &[DENSITY].into(),
                 &reference_coordinates(),
@@ -446,7 +446,7 @@ mod elastic {
             let element = Hexahedron::from(reference_coordinates());
             let time_scale = fastest_time_scale(
                 &element.nodal_stiffnesses(&model(), &homogeneous()).unwrap(),
-                &LumpedElement::<Density>::nodal_lumped(
+                &LumpedItem::<Density>::nodal_lumped(
                     &element,
                     &[DENSITY].into(),
                     &reference_coordinates(),

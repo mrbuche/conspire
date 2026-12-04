@@ -7,7 +7,7 @@ pub mod volume;
 
 use crate::{
     constitutive::solid::Solid,
-    domain::{block::solid::SolidItems, element::solid::SolidElement},
+    domain::{block::solid::SolidItems, item::solid::SolidItem},
     fem::{NodalCoordinates, NodalVelocities, block::Block, element::solid::SolidFiniteElement},
     mechanics::{DeformationGradientList, DeformationGradientRateList},
 };
@@ -31,7 +31,7 @@ where
         &self,
         item: usize,
         nodal_coordinates: &NodalCoordinates<3>,
-        function: impl FnOnce(&<F as SolidElement>::Coordinates) -> T,
+        function: impl FnOnce(&<F as SolidItem>::Coordinates) -> T,
     ) -> T {
         function(&Self::element_coordinates(
             nodal_coordinates,
@@ -43,7 +43,7 @@ where
         item: usize,
         nodal_coordinates: &NodalCoordinates<3>,
         nodal_velocities: &NodalVelocities<3>,
-        function: impl FnOnce(&<F as SolidElement>::Coordinates, &<F as SolidElement>::Velocities) -> T,
+        function: impl FnOnce(&<F as SolidItem>::Coordinates, &<F as SolidItem>::Velocities) -> T,
     ) -> T {
         let nodes = &self.connectivity().iter().as_slice()[item];
         function(

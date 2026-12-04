@@ -1,5 +1,5 @@
 use crate::{
-    domain::element::lumped::VolumeElement,
+    domain::item::lumped::VolumeItem,
     fem::element::{
         Element, ElementNodalReferenceCoordinates, FiniteElement, stabilized::StabilizedElement,
     },
@@ -35,7 +35,7 @@ fn for_each_sample<E, const G: usize, const N: usize>(
         })
 }
 
-impl<const G: usize, const N: usize, const O: usize> VolumeElement for Element<3, G, N, O>
+impl<const G: usize, const N: usize, const O: usize> VolumeItem for Element<3, G, N, O>
 where
     Self: FiniteElement<G, 3, N, N>,
 {
@@ -49,7 +49,7 @@ where
     }
 }
 
-impl<const N: usize> VolumeElement for StabilizedElement<N>
+impl<const N: usize> VolumeItem for StabilizedElement<N>
 where
     Self: FiniteElement<1, 3, N, N>,
 {

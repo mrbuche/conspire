@@ -1,4 +1,4 @@
-use super::{super::Node, SolidElement};
+use super::{super::Node, SolidItem};
 use crate::{
     constitutive::{ConstitutiveError, solid::hyperelastic::Hyperelastic},
     domain::NodalCoordinates,
@@ -6,9 +6,9 @@ use crate::{
     units::Energy,
 };
 
-pub use crate::domain::element::solid::hyperelastic::HyperelasticElement;
+pub use crate::domain::item::solid::hyperelastic::HyperelasticItem;
 
-impl<C> HyperelasticElement<C> for Node
+impl<C> HyperelasticItem<C> for Node
 where
     C: Hyperelastic,
 {

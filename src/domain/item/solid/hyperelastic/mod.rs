@@ -1,12 +1,12 @@
 use crate::{
-    constitutive::solid::hyperelastic::Hyperelastic,
-    domain::element::solid::elastic::ElasticElement, math::Quantity, units::Energy,
+    constitutive::solid::hyperelastic::Hyperelastic, domain::item::solid::elastic::ElasticItem,
+    math::Quantity, units::Energy,
 };
 
-pub trait HyperelasticElement<C>
+pub trait HyperelasticItem<C>
 where
     C: Hyperelastic,
-    Self: ElasticElement<C>,
+    Self: ElasticItem<C>,
 {
     fn helmholtz_free_energy(
         &self,

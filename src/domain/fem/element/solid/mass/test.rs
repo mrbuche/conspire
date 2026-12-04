@@ -1,5 +1,5 @@
 use crate::{
-    domain::element::lumped::LumpedElement,
+    domain::item::lumped::LumpedItem,
     fem::element::{
         ElementNodalReferenceCoordinates, FiniteElement,
         linear::{Hexahedron, Pyramid, Tetrahedron},
@@ -83,11 +83,7 @@ mod lumped {
         let element = Tetrahedron::<1>::from(tetrahedron_coordinates());
         let expected: ElementNodalLumpedMasses<4> = [DENSITY * element.volume() / 4.0; 4].into();
         Assert::default().eq_within_tols(
-            LumpedElement::<Density>::nodal_lumped(
-                &element,
-                &uniform(),
-                &tetrahedron_coordinates(),
-            ),
+            LumpedItem::<Density>::nodal_lumped(&element, &uniform(), &tetrahedron_coordinates()),
             &expected,
         )
     }
@@ -96,11 +92,7 @@ mod lumped {
         let element = Tetrahedron::<4>::from(tetrahedron_coordinates());
         let expected: ElementNodalLumpedMasses<4> = [DENSITY * element.volume() / 4.0; 4].into();
         Assert::default().eq_within_tols(
-            LumpedElement::<Density>::nodal_lumped(
-                &element,
-                &uniform(),
-                &tetrahedron_coordinates(),
-            ),
+            LumpedItem::<Density>::nodal_lumped(&element, &uniform(), &tetrahedron_coordinates()),
             &expected,
         )
     }
@@ -111,7 +103,7 @@ mod lumped {
         Assert::default().eq_within_tols(mass, &(DENSITY * Volume::cubic_meters(6.0)))?;
         let expected: ElementNodalLumpedMasses<8> = [mass / 8.0; 8].into();
         Assert::default().eq_within_tols(
-            LumpedElement::<Density>::nodal_lumped(&element, &uniform(), &hexahedron_coordinates()),
+            LumpedItem::<Density>::nodal_lumped(&element, &uniform(), &hexahedron_coordinates()),
             &expected,
         )
     }
@@ -124,11 +116,7 @@ mod lumped {
             .map(|row| row.iter().copied().sum::<Quantity<Mass>>())
             .collect();
         Assert::default().eq_within_tols(
-            LumpedElement::<Density>::nodal_lumped(
-                &element,
-                &varying(),
-                &tetrahedron_coordinates(),
-            ),
+            LumpedItem::<Density>::nodal_lumped(&element, &varying(), &tetrahedron_coordinates()),
             &row_sums,
         )
     }
@@ -140,14 +128,11 @@ mod lumped {
             .zip(element.integration_weights())
             .map(|(density, integration_weight)| density * integration_weight)
             .sum::<Quantity<Mass>>();
-        let total = LumpedElement::<Density>::nodal_lumped(
-            &element,
-            &varying(),
-            &tetrahedron_coordinates(),
-        )
-        .iter()
-        .copied()
-        .sum::<Quantity<Mass>>();
+        let total =
+            LumpedItem::<Density>::nodal_lumped(&element, &varying(), &tetrahedron_coordinates())
+                .iter()
+                .copied()
+                .sum::<Quantity<Mass>>();
         Assert::default().eq_within_tols(total, &expected)
     }
 }
@@ -186,11 +171,7 @@ mod diagonally_scaled {
         let element = Tetrahedron::<4>::from(tetrahedron_coordinates());
         Assert::default().eq_within_tols(
             element.nodal_diagonally_scaled_masses(&uniform()),
-            &LumpedElement::<Density>::nodal_lumped(
-                &element,
-                &uniform(),
-                &tetrahedron_coordinates(),
-            ),
+            &LumpedItem::<Density>::nodal_lumped(&element, &uniform(), &tetrahedron_coordinates()),
         )
     }
     #[test]
@@ -198,11 +179,7 @@ mod diagonally_scaled {
         let element = Hexahedron::from(hexahedron_coordinates());
         Assert::default().eq_within_tols(
             element.nodal_diagonally_scaled_masses(&uniform()),
-            &LumpedElement::<Density>::nodal_lumped(
-                &element,
-                &uniform(),
-                &hexahedron_coordinates(),
-            ),
+            &LumpedItem::<Density>::nodal_lumped(&element, &uniform(), &hexahedron_coordinates()),
         )
     }
     #[test]
@@ -225,7 +202,7 @@ mod diagonally_scaled {
         let element = Pyramid::from(pyramid_coordinates());
         let scaled = element.nodal_diagonally_scaled_masses(&uniform());
         let row_sum =
-            LumpedElement::<Density>::nodal_lumped(&element, &uniform(), &pyramid_coordinates());
+            LumpedItem::<Density>::nodal_lumped(&element, &uniform(), &pyramid_coordinates());
         assert!(scaled.iter().all(|mass| mass.value() > 0.0));
         assert!(
             scaled

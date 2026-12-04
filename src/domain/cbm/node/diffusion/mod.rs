@@ -9,7 +9,7 @@ use crate::{
     units::{ReciprocalLength, UnitMul},
 };
 
-pub use crate::domain::element::diffusion::DiffusionElement;
+pub use crate::domain::item::diffusion::DiffusionItem;
 
 pub type NodeStiffnesses<L> = Vec<Vec<Quantity<<L as Diffusive>::Stiffness>>>;
 
@@ -38,7 +38,7 @@ pub trait DiffusionNode<C>
 where
     C: Diffusion,
     Self: DiffusiveNode<C::Balance>
-        + DiffusionElement<
+        + DiffusionItem<
             C,
             Fields = NodalFields<C::Balance>,
             Forces = Vec<Quantity<C::Balance>>,
@@ -52,7 +52,7 @@ impl<T, C> DiffusionNode<C> for T
 where
     C: Diffusion,
     T: DiffusiveNode<C::Balance>
-        + DiffusionElement<
+        + DiffusionItem<
             C,
             Fields = NodalFields<C::Balance>,
             Forces = Vec<Quantity<C::Balance>>,
@@ -62,7 +62,7 @@ where
 {
 }
 
-impl<C> DiffusionElement<C> for Node
+impl<C> DiffusionItem<C> for Node
 where
     C: Diffusion,
     Self: DiffusiveNode<C::Balance>,

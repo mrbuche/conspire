@@ -1,31 +1,31 @@
 use crate::math::Quantity;
 use crate::{
     constitutive::{ConstitutiveError, solid::hyperelastic::Hyperelastic},
-    domain::element::solid::hyperelastic::HyperelasticElement,
+    domain::item::solid::hyperelastic::HyperelasticItem,
     math::{Tensor, TensorArray},
     mechanics::DeformationGradient,
     units::Energy,
     vem::element::{
         Element, ElementNodalCoordinates, VirtualElement, VirtualElementError,
-        solid::{SolidElement, elastic::ElasticVirtualElement},
+        solid::{SolidItem, elastic::ElasticVirtualElement},
     },
 };
 
 pub trait HyperelasticVirtualElement<C>
 where
     C: Hyperelastic,
-    Self: ElasticVirtualElement<C> + HyperelasticElement<C>,
+    Self: ElasticVirtualElement<C> + HyperelasticItem<C>,
 {
 }
 
 impl<T, C> HyperelasticVirtualElement<C> for T
 where
     C: Hyperelastic,
-    T: ElasticVirtualElement<C> + HyperelasticElement<C>,
+    T: ElasticVirtualElement<C> + HyperelasticItem<C>,
 {
 }
 
-impl<C> HyperelasticElement<C> for Element
+impl<C> HyperelasticItem<C> for Element
 where
     C: Hyperelastic,
 {

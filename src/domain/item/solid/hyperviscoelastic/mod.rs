@@ -1,13 +1,13 @@
 use crate::{
     constitutive::solid::hyperviscoelastic::Hyperviscoelastic,
-    domain::element::solid::elastic_hyperviscous::ElasticHyperviscousElement, math::Quantity,
+    domain::item::solid::elastic_hyperviscous::ElasticHyperviscousItem, math::Quantity,
     units::Energy,
 };
 
-pub trait HyperviscoelasticElement<C>
+pub trait HyperviscoelasticItem<C>
 where
     C: Hyperviscoelastic,
-    Self: ElasticHyperviscousElement<C>,
+    Self: ElasticHyperviscousItem<C>,
 {
     fn helmholtz_free_energy(
         &self,

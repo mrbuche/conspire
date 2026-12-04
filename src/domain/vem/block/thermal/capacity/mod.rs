@@ -1,7 +1,5 @@
 use crate::{
-    domain::{
-        NodalReferenceCoordinates, block::lumped::LumpedItems, element::lumped::LumpedElement,
-    },
+    domain::{NodalReferenceCoordinates, block::lumped::LumpedItems, item::lumped::LumpedItem},
     math::Quantity,
     units::{HeatCapacity, VolumetricHeatCapacity},
     vem::block::Block,
@@ -37,7 +35,7 @@ impl<C, F, R> Block<C, F, R> {
 
 impl<C, F, R> LumpedItems<VolumetricHeatCapacity> for Block<C, F, R>
 where
-    F: LumpedElement<
+    F: LumpedItem<
             VolumetricHeatCapacity,
             Coordinates = NodalReferenceCoordinates<3>,
             Properties = Quantity<VolumetricHeatCapacity>,

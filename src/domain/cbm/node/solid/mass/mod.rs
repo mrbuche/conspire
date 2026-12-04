@@ -1,12 +1,12 @@
 use super::Node;
 use crate::{
-    domain::element::lumped::LumpedElement,
+    domain::item::lumped::LumpedItem,
     math::Quantity,
     mechanics::ReferenceCoordinate,
     units::{Density, Mass},
 };
 
-impl LumpedElement<Density> for Node {
+impl LumpedItem<Density> for Node {
     type Coordinates = ReferenceCoordinate;
     type Properties = Quantity<Density>;
     type Lumped = [Quantity<Mass>; 1];

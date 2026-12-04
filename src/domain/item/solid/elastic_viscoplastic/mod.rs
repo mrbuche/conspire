@@ -1,16 +1,16 @@
 use crate::{
     constitutive::solid::elastic_viscoplastic::ElasticViscoplastic,
-    domain::element::solid::{
-        SolidElement,
+    domain::item::solid::{
+        SolidItem,
         viscoplastic::{ViscoplasticEvolution, ViscoplasticStateVariables},
     },
     math::{Differentiable, Tensor},
 };
 
-pub trait ElasticViscoplasticElement<C, const G: usize, Y>
+pub trait ElasticViscoplasticItem<C, const G: usize, Y>
 where
     C: ElasticViscoplastic<Y>,
-    Self: SolidElement,
+    Self: SolidItem,
     Y: Differentiable + Tensor,
 {
     type Forces;

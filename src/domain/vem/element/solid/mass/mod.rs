@@ -2,7 +2,7 @@
 mod test;
 
 use crate::{
-    domain::element::lumped::LumpedElement,
+    domain::item::lumped::LumpedItem,
     math::{CrossProduct, Quantity, Scalar, Tensor, TensorVector},
     mechanics::ReferenceCoordinate,
     units::{Density, Mass},
@@ -77,7 +77,7 @@ pub(crate) fn lumping_fractions(
     diagonal.into_iter().map(|entry| entry / trace).collect()
 }
 
-impl LumpedElement<Density> for Element {
+impl LumpedItem<Density> for Element {
     type Coordinates = NodalReferenceCoordinates;
     type Properties = Quantity<Density>;
     type Lumped = ElementNodalLumpedMasses;

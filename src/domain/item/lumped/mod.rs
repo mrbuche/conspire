@@ -10,7 +10,7 @@ use crate::{math::Quantity, mechanics::ReferenceCoordinate, units::Volume};
     not(any(feature = "cbm", feature = "fem", feature = "vem")),
     allow(dead_code)
 )]
-pub trait LumpedElement<Q> {
+pub trait LumpedItem<Q> {
     /// The reference coordinates of the nodes of an element, as the element holds them.
     type Coordinates;
     /// What the element is given of the property.
@@ -31,7 +31,7 @@ pub trait LumpedElement<Q> {
     not(any(feature = "cbm", feature = "fem", feature = "vem")),
     allow(dead_code)
 )]
-pub trait VolumeElement {
+pub trait VolumeItem {
     /// The reference coordinates of the nodes of an element, as the element holds them.
     type Coordinates;
     /// Calls `sample` with a node of the element, by its place in the element, a reference

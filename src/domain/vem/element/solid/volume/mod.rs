@@ -1,5 +1,5 @@
 use crate::{
-    domain::element::lumped::VolumeElement,
+    domain::item::lumped::VolumeItem,
     math::{Quantity, Scalar, Tensor},
     mechanics::ReferenceCoordinate,
     units::Volume,
@@ -9,7 +9,7 @@ use crate::{
     },
 };
 
-impl VolumeElement for Element {
+impl VolumeItem for Element {
     type Coordinates = NodalReferenceCoordinates;
     fn for_each_sample(
         &self,

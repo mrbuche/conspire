@@ -1,8 +1,7 @@
 use crate::{
     constitutive::diffusion::{Diffusion, Diffusive},
     domain::{
-        block::diffusion::DiffusionItems, diffusion::NodalFields,
-        element::diffusion::DiffusionElement,
+        block::diffusion::DiffusionItems, diffusion::NodalFields, item::diffusion::DiffusionItem,
     },
     fem::{
         block::Block,
@@ -70,7 +69,7 @@ where
         &self,
         item: usize,
         nodal_fields: &NodalFields<C::Balance>,
-        function: impl FnOnce(&<F as DiffusionElement<C>>::Fields) -> T,
+        function: impl FnOnce(&<F as DiffusionItem<C>>::Fields) -> T,
     ) -> T {
         function(
             &self.nodal_fields_element(&self.connectivity().iter().as_slice()[item], nodal_fields),

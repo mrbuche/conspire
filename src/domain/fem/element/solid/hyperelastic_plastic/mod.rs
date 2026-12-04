@@ -1,11 +1,11 @@
-use crate::domain::element::AtPoints;
+use crate::domain::error::element::AtPoints;
 use crate::{
     constitutive::solid::hyperelastic_plastic::HyperelasticPlastic,
-    domain::element::solid::hyperelastic_plastic::HyperelasticPlasticElement,
+    domain::item::solid::hyperelastic_plastic::HyperelasticPlasticItem,
     fem::element::{
         Element, ElementNodalCoordinates, FiniteElement, FiniteElementError,
         solid::{
-            SolidElement, SolidFiniteElement, elastic_plastic::ElasticPlasticFiniteElement,
+            SolidFiniteElement, SolidItem, elastic_plastic::ElasticPlasticFiniteElement,
             plastic::PlasticStateVariables,
         },
     },
@@ -21,7 +21,7 @@ pub trait HyperelasticPlasticFiniteElement<
     const P: usize,
 > where
     C: HyperelasticPlastic,
-    Self: ElasticPlasticFiniteElement<C, G, M, N, P> + HyperelasticPlasticElement<C, G>,
+    Self: ElasticPlasticFiniteElement<C, G, M, N, P> + HyperelasticPlasticItem<C, G>,
 {
 }
 
@@ -29,11 +29,11 @@ impl<T, C, const G: usize, const M: usize, const N: usize, const P: usize>
     HyperelasticPlasticFiniteElement<C, G, M, N, P> for T
 where
     C: HyperelasticPlastic,
-    T: ElasticPlasticFiniteElement<C, G, M, N, P> + HyperelasticPlasticElement<C, G>,
+    T: ElasticPlasticFiniteElement<C, G, M, N, P> + HyperelasticPlasticItem<C, G>,
 {
 }
 
-impl<C, const G: usize, const N: usize, const O: usize> HyperelasticPlasticElement<C, G>
+impl<C, const G: usize, const N: usize, const O: usize> HyperelasticPlasticItem<C, G>
     for Element<3, G, N, O>
 where
     C: HyperelasticPlastic,

@@ -1,10 +1,9 @@
 use super::Node;
 use crate::{
-    domain::element::lumped::VolumeElement, math::Quantity, mechanics::ReferenceCoordinate,
-    units::Volume,
+    domain::item::lumped::VolumeItem, math::Quantity, mechanics::ReferenceCoordinate, units::Volume,
 };
 
-impl VolumeElement for Node {
+impl VolumeItem for Node {
     type Coordinates = ReferenceCoordinate;
     fn for_each_sample(
         &self,

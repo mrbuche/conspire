@@ -1,4 +1,4 @@
-use super::{super::Node, SolidElement};
+use super::{super::Node, SolidItem};
 use crate::{
     constitutive::{ConstitutiveError, solid::elastic::Elastic},
     domain::NodalCoordinates,
@@ -6,12 +6,12 @@ use crate::{
     units::{Force, ForcePerLength},
 };
 
-pub use crate::domain::element::solid::elastic::ElasticElement;
+pub use crate::domain::item::solid::elastic::ElasticItem;
 
 type NodalForce = TensorRank1<3, Current, Force>;
 type NodalStiffness = TensorRank2<3, Current, Current, ForcePerLength>;
 
-impl<C> ElasticElement<C> for Node
+impl<C> ElasticItem<C> for Node
 where
     C: Elastic,
 {

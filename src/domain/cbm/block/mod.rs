@@ -15,7 +15,7 @@ use crate::{
             Items,
             lumped::{LumpedItems, ReferenceItems},
         },
-        element::lumped::LumpedElement,
+        item::lumped::LumpedItem,
     },
     geometry::mesh::PrimitiveConnectivity,
     math::Scalar,

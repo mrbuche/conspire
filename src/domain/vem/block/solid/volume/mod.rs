@@ -1,4 +1,4 @@
-use crate::domain::element::lumped::VolumeElement;
+use crate::domain::item::lumped::VolumeItem;
 use crate::{
     domain::block::lumped::VolumeItems,
     vem::{NodalReferenceCoordinates, block::Block},
@@ -6,7 +6,7 @@ use crate::{
 
 impl<C, F, R> VolumeItems for Block<C, F, R>
 where
-    F: VolumeElement<Coordinates = NodalReferenceCoordinates>,
+    F: VolumeItem<Coordinates = NodalReferenceCoordinates>,
 {
     type Item = F;
     fn item(&self, item: usize) -> &F {

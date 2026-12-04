@@ -3,9 +3,8 @@ use crate::{
     domain::{
         AtItems, ElementModelError, Locate, Model, NodalCoordinates,
         block::solid::{SolidItems, plastic::PlasticStateVariablesField},
-        element::solid::{
-            elastic_plastic::ElasticPlasticElement,
-            hyperelastic_plastic::HyperelasticPlasticElement,
+        item::solid::{
+            elastic_plastic::ElasticPlasticItem, hyperelastic_plastic::HyperelasticPlasticItem,
         },
         solid::elastic_plastic::ElasticPlasticElements,
     },
@@ -29,8 +28,8 @@ impl<B, const G: usize> HyperelasticPlasticElements<PlasticStateVariablesField<G
 where
     B: SolidItems + ElasticPlasticElements<PlasticStateVariablesField<G>, 3>,
     B::Model: HyperelasticPlastic,
-    B::Item: HyperelasticPlasticElement<B::Model, G>,
-    <B::Item as ElasticPlasticElement<B::Model, G>>::Error: Locate,
+    B::Item: HyperelasticPlasticItem<B::Model, G>,
+    <B::Item as ElasticPlasticItem<B::Model, G>>::Error: Locate,
 {
     fn helmholtz_free_energy(
         &self,

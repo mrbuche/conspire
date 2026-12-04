@@ -25,7 +25,7 @@ use crate::{
     },
 };
 
-pub use crate::domain::element::solid::SolidElement;
+pub use crate::domain::item::solid::SolidItem;
 
 pub type ElementNodalForcesSolid<const N: usize> = ForceList<N>;
 pub type ElementNodalStiffnessesSolid<const N: usize> = StiffnessList2D<N>;
@@ -34,7 +34,7 @@ pub type ElementNodalDampingsSolid<const N: usize> = DampingList2D<N>;
 pub trait SolidFiniteElement<const G: usize, const M: usize, const N: usize, const P: usize>
 where
     Self: FiniteElement<G, M, N, P>
-        + SolidElement<
+        + SolidItem<
             Coordinates = ElementNodalCoordinates<N>,
             Velocities = ElementNodalVelocities<N>,
             DeformationGradients = DeformationGradientList<G>,
@@ -47,7 +47,7 @@ impl<T, const G: usize, const M: usize, const N: usize, const P: usize>
     SolidFiniteElement<G, M, N, P> for T
 where
     T: FiniteElement<G, M, N, P>
-        + SolidElement<
+        + SolidItem<
             Coordinates = ElementNodalCoordinates<N>,
             Velocities = ElementNodalVelocities<N>,
             DeformationGradients = DeformationGradientList<G>,
@@ -56,7 +56,7 @@ where
 {
 }
 
-impl<const G: usize, const N: usize, const O: usize> SolidElement for Element<3, G, N, O> {
+impl<const G: usize, const N: usize, const O: usize> SolidItem for Element<3, G, N, O> {
     type Coordinates = ElementNodalCoordinates<N>;
     type Velocities = ElementNodalVelocities<N>;
     type DeformationGradients = DeformationGradientList<G>;
@@ -112,7 +112,7 @@ fn deformation_gradient_rates<const G: usize, const N: usize>(
         .collect()
 }
 
-impl<const N: usize> SolidElement for StabilizedElement<N> {
+impl<const N: usize> SolidItem for StabilizedElement<N> {
     type Coordinates = ElementNodalCoordinates<N>;
     type Velocities = ElementNodalVelocities<N>;
     type DeformationGradients = DeformationGradientList<1>;
@@ -132,7 +132,7 @@ impl<const N: usize> SolidElement for StabilizedElement<N> {
     }
 }
 
-impl<const G: usize, const N: usize, const O: usize> SolidElement for SurfaceElement<G, N, O>
+impl<const G: usize, const N: usize, const O: usize> SolidItem for SurfaceElement<G, N, O>
 where
     Self: SurfaceFiniteElement<G, N, N>,
 {

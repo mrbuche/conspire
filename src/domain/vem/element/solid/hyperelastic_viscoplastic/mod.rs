@@ -1,7 +1,7 @@
 use crate::{
     constitutive::{ConstitutiveError, solid::hyperelastic_viscoplastic::HyperelasticViscoplastic},
-    domain::element::solid::{
-        hyperelastic_viscoplastic::HyperelasticViscoplasticElement,
+    domain::item::solid::{
+        hyperelastic_viscoplastic::HyperelasticViscoplasticItem,
         viscoplastic::ViscoplasticStateVariables,
     },
     math::{Differentiable, Quantity, Tensor, TensorArray},
@@ -9,7 +9,7 @@ use crate::{
     units::Energy,
     vem::element::{
         Element, ElementNodalCoordinates, VirtualElement, VirtualElementError,
-        solid::{SolidElement, elastic_viscoplastic::ElasticViscoplasticVirtualElement},
+        solid::{SolidItem, elastic_viscoplastic::ElasticViscoplasticVirtualElement},
     },
 };
 
@@ -17,7 +17,7 @@ pub trait HyperelasticViscoplasticVirtualElement<C, Y>
 where
     C: HyperelasticViscoplastic<Y>,
     Y: Differentiable + Tensor,
-    Self: ElasticViscoplasticVirtualElement<C, Y> + HyperelasticViscoplasticElement<C, 1, Y>,
+    Self: ElasticViscoplasticVirtualElement<C, Y> + HyperelasticViscoplasticItem<C, 1, Y>,
 {
 }
 
@@ -25,11 +25,11 @@ impl<T, C, Y> HyperelasticViscoplasticVirtualElement<C, Y> for T
 where
     C: HyperelasticViscoplastic<Y>,
     Y: Differentiable + Tensor,
-    T: ElasticViscoplasticVirtualElement<C, Y> + HyperelasticViscoplasticElement<C, 1, Y>,
+    T: ElasticViscoplasticVirtualElement<C, Y> + HyperelasticViscoplasticItem<C, 1, Y>,
 {
 }
 
-impl<C, Y> HyperelasticViscoplasticElement<C, 1, Y> for Element
+impl<C, Y> HyperelasticViscoplasticItem<C, 1, Y> for Element
 where
     C: HyperelasticViscoplastic<Y>,
     Y: Differentiable + Tensor,

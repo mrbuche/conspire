@@ -1,10 +1,10 @@
-use super::{super::Node, SolidElement};
+use super::{super::Node, SolidItem};
 use crate::{
     constitutive::{
         ConstitutiveError,
         solid::elastic_plastic::{ElasticPlastic, StepError},
     },
-    domain::{NodalCoordinates, element::solid::plastic::PlasticStateVariables},
+    domain::{NodalCoordinates, item::solid::plastic::PlasticStateVariables},
     math::{
         ContractSecondFourthWithFirst, Current, TensorRank1, TensorRank2,
         optimize::{Direct, NewtonRaphson, ResidualMerit},
@@ -12,12 +12,12 @@ use crate::{
     units::{Force, ForcePerLength},
 };
 
-pub use crate::domain::element::solid::elastic_plastic::ElasticPlasticElement;
+pub use crate::domain::item::solid::elastic_plastic::ElasticPlasticItem;
 
 type NodalForce = TensorRank1<3, Current, Force>;
 type NodalStiffness = TensorRank2<3, Current, Current, ForcePerLength>;
 
-impl<C> ElasticPlasticElement<C, 1> for Node
+impl<C> ElasticPlasticItem<C, 1> for Node
 where
     C: ElasticPlastic,
 {

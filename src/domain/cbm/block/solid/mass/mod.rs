@@ -1,9 +1,7 @@
 use crate::cbm::block::{Block, solid::density::Densities};
 use crate::cbm::node::Node;
 use crate::{
-    domain::{
-        NodalReferenceCoordinates, block::lumped::LumpedItems, element::lumped::LumpedElement,
-    },
+    domain::{NodalReferenceCoordinates, block::lumped::LumpedItems, item::lumped::LumpedItem},
     math::Quantity,
     mechanics::ReferenceCoordinate,
     units::{Density, Mass},
@@ -11,7 +9,7 @@ use crate::{
 
 impl<C, R> LumpedItems<Density> for Block<C, R>
 where
-    Node: LumpedElement<Density, Coordinates = ReferenceCoordinate, Properties = Quantity<Density>>,
+    Node: LumpedItem<Density, Coordinates = ReferenceCoordinate, Properties = Quantity<Density>>,
     R: Densities,
 {
     type Lump = Quantity<Mass>;

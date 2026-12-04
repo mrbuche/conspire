@@ -2,7 +2,7 @@
 pub mod test;
 
 use super::steady::temperature;
-use crate::domain::element::AtPoints;
+use crate::domain::error::element::AtPoints;
 use crate::{
     constitutive::{
         multiphysics::ThermoelasticThermalConduction, solid::thermoelastic::Thermoelastic,
@@ -17,7 +17,7 @@ use crate::{
             SolidThermalFiniteElement,
             thermoelastic_thermal_conduction::steady::ThermoelasticThermalConductionFiniteElement,
         },
-        solid::SolidElement,
+        solid::SolidItem,
         thermal::{ElementNodalTemperatures, ThermalFiniteElement},
     },
     math::{

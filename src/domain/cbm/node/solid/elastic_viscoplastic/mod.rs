@@ -1,9 +1,9 @@
-use super::{super::Node, SolidElement};
+use super::{super::Node, SolidItem};
 use crate::{
     constitutive::{ConstitutiveError, solid::elastic_viscoplastic::ElasticViscoplastic},
     domain::{
         NodalCoordinates,
-        element::solid::viscoplastic::{ViscoplasticEvolution, ViscoplasticStateVariables},
+        item::solid::viscoplastic::{ViscoplasticEvolution, ViscoplasticStateVariables},
     },
     math::{
         ContractSecondFourthWithFirst, Current, Differentiable, Tensor, TensorRank1, TensorRank2,
@@ -11,12 +11,12 @@ use crate::{
     units::{Force, ForcePerLength},
 };
 
-pub use crate::domain::element::solid::elastic_viscoplastic::ElasticViscoplasticElement;
+pub use crate::domain::item::solid::elastic_viscoplastic::ElasticViscoplasticItem;
 
 type NodalForce = TensorRank1<3, Current, Force>;
 type NodalStiffness = TensorRank2<3, Current, Current, ForcePerLength>;
 
-impl<C, Y> ElasticViscoplasticElement<C, 1, Y> for Node
+impl<C, Y> ElasticViscoplasticItem<C, 1, Y> for Node
 where
     C: ElasticViscoplastic<Y>,
     Y: Differentiable + Tensor,

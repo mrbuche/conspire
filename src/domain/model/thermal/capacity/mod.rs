@@ -2,8 +2,8 @@ use crate::{
     domain::{
         Blocks, ElementModel, Model, NodalReferenceCoordinates,
         block::{Elements, lumped::LumpedItems},
-        element::lumped::LumpedElement,
         factor::FreeFactored,
+        item::lumped::LumpedItem,
         thermal::{NodalForcesThermal, NodalStiffnessesThermal},
     },
     math::{Quantity, QuantitySparseVec2D, QuantityVector, Tensor, sparse::SparseError},
@@ -39,7 +39,7 @@ where
 impl<B> LumpedHeatCapacityElements<3> for B
 where
     B: LumpedItems<VolumetricHeatCapacity>,
-    <B::Item as LumpedElement<VolumetricHeatCapacity>>::Lumped:
+    <B::Item as LumpedItem<VolumetricHeatCapacity>>::Lumped:
         Index<usize, Output = Quantity<HeatCapacity>>,
 {
     fn nodal_lumped_heat_capacities_into(

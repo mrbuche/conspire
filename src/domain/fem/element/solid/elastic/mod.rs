@@ -3,19 +3,17 @@ mod test;
 
 pub mod internal_variables;
 
-pub use crate::domain::element::solid::elastic::ElasticElement;
+pub use crate::domain::item::solid::elastic::ElasticItem;
 
-use crate::domain::element::{
-    AtPoints,
-    solid::projection::{forces, stiffnesses},
-};
+use crate::domain::error::element::AtPoints;
+use crate::domain::item::solid::projection::{forces, stiffnesses};
 use crate::{
     constitutive::solid::elastic::Elastic,
     fem::element::{
         Element, ElementNodalCoordinates, FiniteElement, FiniteElementError, GradientVectors,
         IntegrationData,
         solid::{
-            ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidElement, SolidFiniteElement,
+            ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidFiniteElement, SolidItem,
         },
         stabilized::StabilizedElement,
         surface::{SurfaceElement, SurfaceFiniteElement},
@@ -31,7 +29,7 @@ pub trait ElasticFiniteElement<C, const G: usize, const M: usize, const N: usize
 where
     C: Elastic,
     Self: SolidFiniteElement<G, M, N, P>
-        + ElasticElement<
+        + ElasticItem<
             C,
             Forces = ElementNodalForcesSolid<N>,
             Stiffnesses = ElementNodalStiffnessesSolid<N>,
@@ -91,7 +89,7 @@ impl<T, C, const G: usize, const M: usize, const N: usize, const P: usize>
 where
     C: Elastic,
     T: SolidFiniteElement<G, M, N, P>
-        + ElasticElement<
+        + ElasticItem<
             C,
             Forces = ElementNodalForcesSolid<N>,
             Stiffnesses = ElementNodalStiffnessesSolid<N>,
@@ -100,7 +98,7 @@ where
 {
 }
 
-impl<C, const G: usize, const N: usize, const O: usize> ElasticElement<C> for Element<3, G, N, O>
+impl<C, const G: usize, const N: usize, const O: usize> ElasticItem<C> for Element<3, G, N, O>
 where
     C: Elastic,
     Self: SolidFiniteElement<G, 3, N, N>,
@@ -163,7 +161,7 @@ impl<const N: usize> StabilizedElement<N> {
     }
 }
 
-impl<C, const N: usize> ElasticElement<C> for StabilizedElement<N>
+impl<C, const N: usize> ElasticItem<C> for StabilizedElement<N>
 where
     C: Elastic,
     Self: SolidFiniteElement<1, 3, N, N>,
@@ -197,8 +195,7 @@ where
     }
 }
 
-impl<C, const G: usize, const N: usize, const O: usize> ElasticElement<C>
-    for SurfaceElement<G, N, O>
+impl<C, const G: usize, const N: usize, const O: usize> ElasticItem<C> for SurfaceElement<G, N, O>
 where
     C: Elastic,
     Self: SolidFiniteElement<G, 2, N, N>,

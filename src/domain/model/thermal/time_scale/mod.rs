@@ -3,7 +3,7 @@ use crate::{
     domain::{
         Blocks, ElementModelError, Locate, Model, NodalReferenceCoordinates,
         block::{Elements, diffusion::DiffusionItems, lumped::LumpedItems},
-        element::diffusion::DiffusionElement,
+        item::diffusion::DiffusionItem,
         thermal::NodalTemperatures,
         time_scale::{diffusive_time_scale_from_eigenvalue, largest_eigenvalue},
     },
@@ -31,9 +31,9 @@ impl<B> ThermalTimeScaleElements<3> for B
 where
     B: DiffusionItems + LumpedItems<VolumetricHeatCapacity, Lump = Quantity<HeatCapacity>>,
     B::Model: ThermalConduction,
-    <<B as DiffusionItems>::Item as DiffusionElement<B::Model>>::Stiffnesses:
+    <<B as DiffusionItems>::Item as DiffusionItem<B::Model>>::Stiffnesses:
         Index<usize, Output: Index<usize, Output = Quantity<<Power as Diffusive>::Stiffness>>>,
-    <<B as DiffusionItems>::Item as DiffusionElement<B::Model>>::Error: Locate,
+    <<B as DiffusionItems>::Item as DiffusionItem<B::Model>>::Error: Locate,
 {
     fn fastest_diffusive_time_scale(
         &self,

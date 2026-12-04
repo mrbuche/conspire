@@ -19,8 +19,8 @@ use crate::{
     vem::element::{Element, ElementNodalCoordinates, ElementNodalVelocities, VirtualElement},
 };
 
-pub use crate::domain::element::solid::SolidElement;
-pub(super) use crate::domain::element::solid::projection::{dampings, forces, stiffnesses};
+pub use crate::domain::item::solid::SolidItem;
+pub(super) use crate::domain::item::solid::projection::{dampings, forces, stiffnesses};
 
 pub type ElementNodalDampingsSolid = Dampings;
 pub type ElementNodalForcesSolid = Forces;
@@ -29,7 +29,7 @@ pub type ElementNodalStiffnessesSolid = Stiffnesses;
 pub trait SolidVirtualElement
 where
     Self: VirtualElement
-        + SolidElement<
+        + SolidItem<
             Coordinates = ElementNodalCoordinates,
             Velocities = ElementNodalVelocities,
             DeformationGradients = DeformationGradients,
@@ -40,7 +40,7 @@ where
 
 impl<T> SolidVirtualElement for T where
     T: VirtualElement
-        + SolidElement<
+        + SolidItem<
             Coordinates = ElementNodalCoordinates,
             Velocities = ElementNodalVelocities,
             DeformationGradients = DeformationGradients,
@@ -49,7 +49,7 @@ impl<T> SolidVirtualElement for T where
 {
 }
 
-impl SolidElement for Element
+impl SolidItem for Element
 where
     Self: VirtualElement,
 {

@@ -4,7 +4,7 @@ pub mod mass;
 pub mod volume;
 
 use super::Block;
-use crate::cbm::node::{Node, solid::SolidElement};
+use crate::cbm::node::{Node, solid::SolidItem};
 use crate::{
     domain::{NodalCoordinates, NodalVelocities, block::solid::SolidItems},
     mechanics::{DeformationGradient, DeformationGradientRate},

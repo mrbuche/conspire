@@ -3,7 +3,7 @@ use crate::{
     constitutive::solid::hyperelastic::{NeoHookean, SaintVenantKirchhoff},
     fem::element::{
         ElementNodalCoordinates, ElementNodalReferenceCoordinates, FiniteElement,
-        solid::{ElementNodalForcesSolid, elastic::ElasticElement},
+        solid::{ElementNodalForcesSolid, elastic::ElasticItem},
     },
     math::{
         Tensor,

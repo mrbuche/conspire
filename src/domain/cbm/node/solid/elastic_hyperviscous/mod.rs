@@ -1,4 +1,4 @@
-use super::{super::Node, SolidElement};
+use super::{super::Node, SolidItem};
 use crate::{
     constitutive::{ConstitutiveError, solid::elastic_hyperviscous::ElasticHyperviscous},
     domain::{NodalCoordinates, NodalVelocities},
@@ -6,9 +6,9 @@ use crate::{
     units::Power,
 };
 
-pub use crate::domain::element::solid::elastic_hyperviscous::ElasticHyperviscousElement;
+pub use crate::domain::item::solid::elastic_hyperviscous::ElasticHyperviscousItem;
 
-impl<C> ElasticHyperviscousElement<C> for Node
+impl<C> ElasticHyperviscousItem<C> for Node
 where
     C: ElasticHyperviscous,
 {

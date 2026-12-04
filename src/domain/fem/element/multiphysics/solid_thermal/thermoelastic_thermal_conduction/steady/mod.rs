@@ -1,7 +1,7 @@
 #[cfg(all(test, feature = "fem"))]
 pub mod test;
 
-use crate::domain::element::AtPoints;
+use crate::domain::error::element::AtPoints;
 use crate::{
     constitutive::{
         multiphysics::ThermoelasticThermalConduction, solid::thermoelastic::Thermoelastic,
@@ -13,7 +13,7 @@ use crate::{
             ElementNodalForcesSolidThermal, ElementNodalStiffnessesSolidThermal,
             SolidThermalFiniteElement,
         },
-        solid::SolidElement,
+        solid::SolidItem,
         thermal::{ElementNodalTemperatures, ThermalFiniteElement},
     },
     math::{ContractSecondFourthWithFirst, Quantity, Tensor, TensorTuple},

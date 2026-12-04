@@ -1,14 +1,14 @@
-use super::{super::Node, SolidElement};
+use super::{super::Node, SolidItem};
 use crate::{
     constitutive::{ConstitutiveError, solid::hyperelastic_plastic::HyperelasticPlastic},
-    domain::{NodalCoordinates, element::solid::plastic::PlasticStateVariables},
+    domain::{NodalCoordinates, item::solid::plastic::PlasticStateVariables},
     math::Quantity,
     units::Energy,
 };
 
-pub use crate::domain::element::solid::hyperelastic_plastic::HyperelasticPlasticElement;
+pub use crate::domain::item::solid::hyperelastic_plastic::HyperelasticPlasticItem;
 
-impl<C> HyperelasticPlasticElement<C, 1> for Node
+impl<C> HyperelasticPlasticItem<C, 1> for Node
 where
     C: HyperelasticPlastic,
 {

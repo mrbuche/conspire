@@ -13,7 +13,7 @@ use crate::{
             solver_from_neighbors,
         },
         boundary::{ConstrainAt, LoadAt, LoadStiffnessAt, NodalState},
-        element::solid::elastic_plastic::ElasticPlasticElement,
+        item::solid::elastic_plastic::ElasticPlasticItem,
         solid::{NodalForcesSolid, NodalStiffnessesSolid},
     },
     math::{
@@ -196,11 +196,11 @@ impl<B, const G: usize> ElasticPlasticElements<PlasticStateVariablesField<G>, 3>
 where
     B: SolidItems,
     B::Model: ElasticPlastic,
-    B::Item: ElasticPlasticElement<B::Model, G>,
-    <B::Item as ElasticPlasticElement<B::Model, G>>::Forces: Index<usize, Output = NodalForce<3>>,
-    <B::Item as ElasticPlasticElement<B::Model, G>>::Stiffnesses:
+    B::Item: ElasticPlasticItem<B::Model, G>,
+    <B::Item as ElasticPlasticItem<B::Model, G>>::Forces: Index<usize, Output = NodalForce<3>>,
+    <B::Item as ElasticPlasticItem<B::Model, G>>::Stiffnesses:
         Index<usize, Output: Index<usize, Output = NodalStiffness<3>>>,
-    <B::Item as ElasticPlasticElement<B::Model, G>>::Error: Locate,
+    <B::Item as ElasticPlasticItem<B::Model, G>>::Error: Locate,
 {
     fn initial_state(&self) -> PlasticStateVariablesField<G> {
         (0..self.number_of_items())
@@ -272,7 +272,7 @@ where
         })
     }
     fn monolithic_system(&self, num_nodes: usize) -> Option<MonolithicSystem> {
-        if !<B::Item as ElasticPlasticElement<B::Model, G>>::MONOLITHIC {
+        if !<B::Item as ElasticPlasticItem<B::Model, G>>::MONOLITHIC {
             return None;
         }
         let size = coupled::SIZE * G;
@@ -391,7 +391,7 @@ where
         state_variables: &PlasticStateVariablesField<G>,
         local: &Vector,
     ) -> Result<PlasticStateVariablesField<G>, ElementModelError> {
-        if !<B::Item as ElasticPlasticElement<B::Model, G>>::MONOLITHIC {
+        if !<B::Item as ElasticPlasticItem<B::Model, G>>::MONOLITHIC {
             return Err(monolithic_unsupported());
         }
         let size = coupled::SIZE * G;
