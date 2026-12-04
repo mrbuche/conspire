@@ -7,7 +7,7 @@ use crate::{
         solid::{
             NodalForcesSolid,
             elastic::{ElasticElements, ParallelElasticElements},
-            mass::InverseMass,
+            mass::{InverseMass, MassChoice},
         },
     },
     math::{
@@ -20,9 +20,8 @@ use crate::{
 mod execution;
 mod stability;
 
-pub use crate::domain::solid::mass::{Consistent, Lumped, MassChoice};
 pub use execution::Execution;
-pub use stability::{Checked, Stability, Unchecked};
+pub use stability::Stability;
 
 /// The motion of an elastic model with explicit time integration.
 pub trait ElasticExplicitDynamics

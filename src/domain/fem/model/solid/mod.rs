@@ -14,10 +14,12 @@ pub mod modal;
 pub mod time_scale;
 pub mod viscoelastic;
 
+pub use crate::domain::lumping::{Consistent, Lumped};
 pub use crate::domain::solid::dynamics::{
-    Checked, Consistent, ElasticExplicitDynamics, ElasticImplicitDynamics, Execution, Lumped,
-    MassChoice, Stability, Unchecked,
+    ElasticExplicitDynamics, ElasticImplicitDynamics, Execution, Stability,
 };
+pub use crate::domain::solid::mass::MassChoice;
+pub use crate::domain::stability::{Checked, Unchecked};
 
 pub use crate::domain::solid::{
     NodalDampingsSolid, NodalDampingsSolidSymmetric, NodalForcesSolid, NodalStiffnessesSolid,

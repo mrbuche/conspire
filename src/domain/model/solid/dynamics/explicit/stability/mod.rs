@@ -3,9 +3,9 @@
 #[cfg(all(test, feature = "cbm"))]
 mod test;
 
-use super::{Lumped, MassChoice};
+use crate::domain::{lumping::Lumped, solid::mass::MassChoice};
 
-pub use crate::domain::stability::{Checked, Unchecked};
+use crate::domain::stability::{Checked, Unchecked};
 
 use crate::{
     domain::{

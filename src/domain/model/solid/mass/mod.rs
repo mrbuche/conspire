@@ -3,7 +3,7 @@ mod test;
 
 mod choice;
 
-pub use choice::{Consistent, Lumped, MassChoice};
+pub use choice::MassChoice;
 
 use crate::{
     domain::{

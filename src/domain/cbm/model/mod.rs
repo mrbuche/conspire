@@ -63,18 +63,18 @@ pub use crate::domain::{
     NodalCoordinatesHistory, NodalReferenceCoordinates, NodalVelocities, NodalVelocitiesHistory,
     Root,
     block::Elements,
+    lumping::{Consistent, Lumped},
     solid::{
         NodalDampingsSolid, NodalForcesSolid, NodalStiffnessesSolid, SolidElements,
-        dynamics::{
-            Checked, Consistent, ElasticExplicitDynamics, ElasticImplicitDynamics, Execution,
-            Lumped, MassChoice, Stability, Unchecked,
-        },
+        dynamics::{ElasticExplicitDynamics, ElasticImplicitDynamics, Execution, Stability},
         elastic::ElasticElements,
         elastic_hyperviscous::ElasticHyperviscousElements,
         elastic_viscoplastic::ElasticViscoplasticElements,
         hyperelastic::HyperelasticElements,
         hyperelastic_viscoplastic::HyperelasticViscoplasticElements,
         hyperviscoelastic::HyperviscoelasticElements,
+        mass::MassChoice,
         viscoelastic::ViscoelasticElements,
     },
+    stability::{Checked, Unchecked},
 };

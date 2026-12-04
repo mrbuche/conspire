@@ -13,12 +13,12 @@ pub mod electrical;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub(crate) mod factor;
 pub(crate) mod from;
-pub(crate) mod lumping;
+pub mod lumping;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub(crate) mod multiphysics;
 pub(crate) mod parallel;
 pub mod solid;
-pub(crate) mod stability;
+pub mod stability;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub mod thermal;
 #[cfg_attr(

@@ -2,8 +2,6 @@ pub mod implicit;
 mod stability;
 pub mod time_scale;
 
-#[cfg_attr(not(feature = "fem"), allow(unused_imports))]
-pub use crate::domain::stability::{Checked, Unchecked};
 pub use stability::Stability;
 
 use super::{motion::Motion, rates::ThermoelasticThermalConductionRateElements};
