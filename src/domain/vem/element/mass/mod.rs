@@ -2,6 +2,7 @@
 mod test;
 
 use crate::{
+    domain::element::lumped::LumpedElement,
     math::{CrossProduct, Quantity, Scalar, Tensor, TensorVector},
     mechanics::ReferenceCoordinate,
     units::{Density, Mass, Volume},
@@ -113,4 +114,17 @@ pub(crate) fn lumping_fractions(
         .collect::<Vec<_>>();
     let trace = diagonal.iter().sum::<Quantity<_>>();
     diagonal.into_iter().map(|entry| entry / trace).collect()
+}
+
+impl LumpedElement<Density> for Element {
+    type Coordinates = NodalReferenceCoordinates;
+    type Properties = Quantity<Density>;
+    type Lumped = ElementNodalLumpedMasses;
+    fn nodal_lumped(
+        &self,
+        &density: &Self::Properties,
+        reference_coordinates: &Self::Coordinates,
+    ) -> Self::Lumped {
+        LumpedMassVirtualElement::nodal_lumped_masses(self, density, reference_coordinates)
+    }
 }

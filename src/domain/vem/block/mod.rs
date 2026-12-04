@@ -11,7 +11,7 @@ mod time_scale;
 mod volume;
 
 use crate::{
-    domain::block::{Items, trimmed_type_name},
+    domain::block::{Items, lumped::ReferenceItems, trimmed_type_name},
     geometry::mesh::PolytopalConnectivity,
     math::{Scalar, TensorRank1Vec},
     vem::{NodalReferenceCoordinates, element::VirtualElement},
@@ -72,6 +72,24 @@ impl<C, F, R> Items for Block<C, F, R> {
     }
     fn nodes_of(&self, item: usize) -> &[usize] {
         &self.elements_nodes()[item]
+    }
+}
+
+impl<C, F, R> ReferenceItems for Block<C, F, R> {
+    type Coordinates = NodalReferenceCoordinates;
+    fn with_reference_coordinates<T>(
+        &self,
+        item: usize,
+        reference_coordinates: &NodalReferenceCoordinates,
+        function: impl FnOnce(&NodalReferenceCoordinates) -> T,
+    ) -> T {
+        function(&Self::element_coordinates(
+            reference_coordinates,
+            &self.elements_nodes()[item],
+        ))
+    }
+    fn lumped_nodes_of(&self, item: usize) -> impl AsRef<[usize]> {
+        self.nodes_of(item)
     }
 }
 

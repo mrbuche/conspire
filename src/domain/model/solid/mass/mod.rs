@@ -9,7 +9,8 @@ use crate::{
     domain::{
         Blocks, ElementModel, Model, NodalAccelerations, NodalReferenceCoordinates,
         NodalVelocities,
-        block::Elements,
+        block::{Elements, lumped::LumpedItems},
+        element::lumped::LumpedElement,
         factor::FreeFactored,
         solid::{NodalForcesSolid, NodalStiffnessesSolid},
     },
@@ -17,8 +18,9 @@ use crate::{
         Current, Quantity, QuantitySparseVec2D, QuantityVector, Tensor, TensorArray, TensorRank2,
         sparse::SparseError,
     },
-    units::{Energy, Mass, RateSquared},
+    units::{Density, Energy, Mass, RateSquared},
 };
+use core::ops::Index;
 
 pub type NodalMasses = QuantitySparseVec2D<Mass>;
 pub type NodalLumpedMasses = QuantityVector<Mass>;
@@ -39,6 +41,31 @@ where
         reference_coordinates: &NodalReferenceCoordinates<D>,
         nodal_lumped_masses: &mut NodalLumpedMasses,
     );
+}
+
+impl<B> LumpedMassElements<3> for B
+where
+    B: LumpedItems<Density>,
+    <B::Item as LumpedElement<Density>>::Lumped: Index<usize, Output = Quantity<Mass>>,
+{
+    fn nodal_lumped_masses_into(
+        &self,
+        reference_coordinates: &NodalReferenceCoordinates<3>,
+        nodal_lumped_masses: &mut NodalLumpedMasses,
+    ) {
+        (0..self.number_of_items()).for_each(|item| {
+            let masses =
+                self.with_reference_coordinates(item, reference_coordinates, |coordinates| {
+                    self.item(item)
+                        .nodal_lumped(&self.properties_of(item), coordinates)
+                });
+            self.lumped_nodes_of(item)
+                .as_ref()
+                .iter()
+                .enumerate()
+                .for_each(|(local, &node)| nodal_lumped_masses[node] += masses[local])
+        })
+    }
 }
 
 impl<B1, B2> ConsistentMassElements for Blocks<B1, B2>

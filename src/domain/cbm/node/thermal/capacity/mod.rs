@@ -1,5 +1,6 @@
 use super::super::Node;
 use crate::{
+    domain::element::lumped::LumpedElement,
     math::Quantity,
     units::{HeatCapacity, VolumetricHeatCapacity},
 };
@@ -17,5 +18,14 @@ impl NodalHeatCapacity for Node {
         volumetric_heat_capacity: Quantity<VolumetricHeatCapacity>,
     ) -> Quantity<HeatCapacity> {
         volumetric_heat_capacity * self.volume
+    }
+}
+
+impl LumpedElement<VolumetricHeatCapacity> for Node {
+    type Coordinates = ();
+    type Properties = Quantity<VolumetricHeatCapacity>;
+    type Lumped = [Quantity<HeatCapacity>; 1];
+    fn nodal_lumped(&self, &capacity: &Self::Properties, _: &()) -> Self::Lumped {
+        [self.nodal_heat_capacity(capacity)]
     }
 }

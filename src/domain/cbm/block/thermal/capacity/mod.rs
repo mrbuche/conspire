@@ -1,9 +1,6 @@
 use crate::{
-    cbm::{block::Block, node::thermal::capacity::NodalHeatCapacity},
-    domain::{
-        NodalReferenceCoordinates,
-        thermal::capacity::{LumpedHeatCapacityElements, NodalLumpedHeatCapacities},
-    },
+    cbm::{block::Block, node::Node},
+    domain::{block::lumped::LumpedItems, element::lumped::LumpedElement},
     math::Quantity,
     units::VolumetricHeatCapacity,
 };
@@ -35,17 +32,20 @@ impl<C, R> Block<C, R> {
     }
 }
 
-impl<C, R> LumpedHeatCapacityElements<3> for Block<C, R>
+impl<C, R> LumpedItems<VolumetricHeatCapacity> for Block<C, R>
 where
+    Node: LumpedElement<
+            VolumetricHeatCapacity,
+            Coordinates = (),
+            Properties = Quantity<VolumetricHeatCapacity>,
+        >,
     R: HeatCapacities,
 {
-    fn nodal_lumped_heat_capacities_into(
-        &self,
-        _reference_coordinates: &NodalReferenceCoordinates<3>,
-        nodal_lumped_heat_capacities: &mut NodalLumpedHeatCapacities,
-    ) {
-        self.nodes.iter().enumerate().for_each(|(index, node)| {
-            nodal_lumped_heat_capacities[index] += node.nodal_heat_capacity(self.density.at(index))
-        })
+    type Item = Node;
+    fn item(&self, item: usize) -> &Node {
+        &self.nodes[item]
+    }
+    fn properties_of(&self, item: usize) -> Quantity<VolumetricHeatCapacity> {
+        self.density.at(item)
     }
 }

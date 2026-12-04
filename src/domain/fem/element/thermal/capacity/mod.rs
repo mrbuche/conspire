@@ -1,4 +1,5 @@
 use crate::{
+    domain::element::lumped::LumpedElement,
     fem::element::{
         Element, FiniteElement,
         mass::{ConsistentMass, RowSumLumping},
@@ -89,5 +90,20 @@ where
                     .collect()
             })
             .sum()
+    }
+}
+
+impl<const G: usize, const N: usize, const O: usize> LumpedElement<VolumetricHeatCapacity>
+    for Element<3, G, N, O>
+where
+    Self: LumpedHeatCapacityFiniteElement<G, 3, N, N>,
+{
+    type Coordinates = ();
+    type Properties = IntegrationHeatCapacities<G>;
+    type Lumped = ElementNodalLumpedHeatCapacities<N>;
+    fn nodal_lumped(&self, capacities: &Self::Properties, _: &()) -> Self::Lumped {
+        LumpedHeatCapacityFiniteElement::<G, 3, N, N>::nodal_lumped_heat_capacities(
+            self, capacities,
+        )
     }
 }

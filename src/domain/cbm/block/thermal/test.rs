@@ -195,6 +195,29 @@ mod capacity {
         near(total, heat_capacity().value() * volume, 1e-10)?;
         Ok(())
     }
+    #[test]
+    fn the_capacity_of_a_node_is_its_own_capacity_times_its_share_of_the_volume()
+    -> Result<(), AssertionError> {
+        let unit: Quantity<VolumetricHeatCapacity> = Quantity::new(1.0);
+        let shares = Model::<Block<Fourier, Quantity<VolumetricHeatCapacity>>, 3>::from((
+            block().with_heat_capacity(unit),
+            reference(),
+        ))
+        .nodal_lumped_heat_capacities();
+        let capacities: Vec<Quantity<VolumetricHeatCapacity>> = (0..NODES)
+            .map(|node| Quantity::new(10.0 * (1.0 + node as f64)))
+            .collect();
+        let model: Model<Block<Fourier, Vec<Quantity<VolumetricHeatCapacity>>>, 3> =
+            (block().with_heat_capacity(capacities), reference()).into();
+        let found = model.nodal_lumped_heat_capacities();
+        (0..NODES).try_for_each(|node| {
+            near(
+                found[node].value(),
+                10.0 * (1.0 + node as f64) * shares[node].value(),
+                1e-10,
+            )
+        })
+    }
 }
 
 mod time_scale {

@@ -1,11 +1,10 @@
 use crate::{
-    domain::thermal::capacity::{LumpedHeatCapacityElements, NodalLumpedHeatCapacities},
-    math::{Quantity, Tensor},
-    units::VolumetricHeatCapacity,
-    vem::{
-        NodalReferenceCoordinates, block::Block,
-        element::thermal::capacity::LumpedHeatCapacityVirtualElement,
+    domain::{
+        NodalReferenceCoordinates, block::lumped::LumpedItems, element::lumped::LumpedElement,
     },
+    math::Quantity,
+    units::VolumetricHeatCapacity,
+    vem::block::Block,
 };
 
 pub type ElementHeatCapacities = Vec<Quantity<VolumetricHeatCapacity>>;
@@ -35,31 +34,20 @@ impl<C, F, R> Block<C, F, R> {
     }
 }
 
-impl<C, F, R> LumpedHeatCapacityElements<3> for Block<C, F, R>
+impl<C, F, R> LumpedItems<VolumetricHeatCapacity> for Block<C, F, R>
 where
-    F: LumpedHeatCapacityVirtualElement,
+    F: LumpedElement<
+            VolumetricHeatCapacity,
+            Coordinates = NodalReferenceCoordinates<3>,
+            Properties = Quantity<VolumetricHeatCapacity>,
+        >,
     R: HeatCapacities,
 {
-    fn nodal_lumped_heat_capacities_into(
-        &self,
-        reference_coordinates: &NodalReferenceCoordinates,
-        nodal_lumped_heat_capacities: &mut NodalLumpedHeatCapacities,
-    ) {
-        self.elements()
-            .iter()
-            .zip(self.elements_nodes())
-            .enumerate()
-            .for_each(|(element_index, (element, nodes))| {
-                element
-                    .nodal_lumped_heat_capacities(
-                        self.density().at(element_index),
-                        &Self::element_coordinates(reference_coordinates, nodes),
-                    )
-                    .iter()
-                    .zip(nodes)
-                    .for_each(|(&nodal_heat_capacity, &node)| {
-                        nodal_lumped_heat_capacities[node] += nodal_heat_capacity
-                    })
-            })
+    type Item = F;
+    fn item(&self, item: usize) -> &F {
+        &self.elements()[item]
+    }
+    fn properties_of(&self, item: usize) -> Quantity<VolumetricHeatCapacity> {
+        self.density().at(item)
     }
 }

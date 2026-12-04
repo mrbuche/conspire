@@ -12,7 +12,10 @@ mod volume;
 
 use crate::cbm::node::{Node, Weighting};
 use crate::{
-    domain::{NodalReferenceCoordinates, block::Items},
+    domain::{
+        NodalReferenceCoordinates,
+        block::{Items, lumped::ReferenceItems},
+    },
     geometry::mesh::PrimitiveConnectivity,
 };
 use core::fmt::{self, Debug, Formatter};
@@ -78,6 +81,22 @@ impl<C>
             nodes,
             density: NoDensity,
         }
+    }
+}
+
+impl<C, R> ReferenceItems for Block<C, R> {
+    type Coordinates = ();
+    fn with_reference_coordinates<T>(
+        &self,
+        _item: usize,
+        _reference_coordinates: &NodalReferenceCoordinates<3>,
+        function: impl FnOnce(&()) -> T,
+    ) -> T {
+        function(&())
+    }
+    /// A node stands for itself: its lumped value goes to the node, not to its neighbors.
+    fn lumped_nodes_of(&self, item: usize) -> impl AsRef<[usize]> {
+        [item]
     }
 }
 

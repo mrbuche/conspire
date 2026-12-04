@@ -15,7 +15,10 @@ mod time_scale;
 pub mod volume;
 
 use crate::{
-    domain::block::{Items, trimmed_type_name},
+    domain::{
+        NodalReferenceCoordinates as DomainNodalReferenceCoordinates,
+        block::{Items, lumped::ReferenceItems, trimmed_type_name},
+    },
     fem::{
         NodalReferenceCoordinates,
         element::{
@@ -102,6 +105,25 @@ where
     }
     fn nodes_of(&self, item: usize) -> &[usize] {
         &self.connectivity().iter().as_slice()[item]
+    }
+}
+
+impl<C, F, const G: usize, const N: usize, const P: usize, R, H> ReferenceItems
+    for Block<C, F, G, 3, N, P, R, H>
+where
+    F: FiniteElement<G, 3, N, P>,
+{
+    type Coordinates = ();
+    fn with_reference_coordinates<T>(
+        &self,
+        _item: usize,
+        _reference_coordinates: &DomainNodalReferenceCoordinates<3>,
+        function: impl FnOnce(&()) -> T,
+    ) -> T {
+        function(&())
+    }
+    fn lumped_nodes_of(&self, item: usize) -> impl AsRef<[usize]> {
+        self.nodes_of(item)
     }
 }
 

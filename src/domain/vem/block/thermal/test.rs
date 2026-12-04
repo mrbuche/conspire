@@ -165,6 +165,49 @@ mod heat {
         )
     }
     #[test]
+    fn the_capacities_are_those_of_each_element_at_its_own_nodes() {
+        use crate::vem::{
+            block::thermal::capacity::ElementHeatCapacities,
+            element::thermal::capacity::LumpedHeatCapacityVirtualElement,
+        };
+        let reference = NodalReferenceCoordinates::from(coordinates());
+        let block = block();
+        let capacities: ElementHeatCapacities = (0..block.elements().len())
+            .map(|element| capacity() * (1.0 + element as Scalar))
+            .collect();
+        let model: Model<Block<Fourier, Element, ElementHeatCapacities>, 3> = (
+            block.with_heat_capacity(capacities.clone()),
+            reference.clone(),
+        )
+            .into();
+        let mut expected = vec![0.0; NODES];
+        model
+            .blocks
+            .elements()
+            .iter()
+            .zip(model.blocks.elements_nodes())
+            .zip(&capacities)
+            .for_each(|((element, nodes), &capacity)| {
+                element
+                    .nodal_lumped_heat_capacities(
+                        capacity,
+                        &Block::<Fourier, Element>::element_coordinates(&reference, nodes),
+                    )
+                    .iter()
+                    .zip(nodes)
+                    .for_each(|(lumped, &node)| expected[node] += lumped.value())
+            });
+        let found = model.nodal_lumped_heat_capacities();
+        (0..NODES).for_each(|node| {
+            assert!(
+                (found[node].value() / expected[node] - 1.0).abs() < 1e-12,
+                "node {node}: {} != {}",
+                found[node].value(),
+                expected[node]
+            )
+        })
+    }
+    #[test]
     fn the_time_scale_bounds_the_global_one_from_above_and_is_not_loose() {
         let model = model();
         let state = temperatures(&linear([0.3, -0.7, 1.1]));

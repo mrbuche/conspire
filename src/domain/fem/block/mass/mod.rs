@@ -1,11 +1,17 @@
 #[cfg(test)]
 mod test;
 
-use crate::fem::{
-    NodalReferenceCoordinates,
-    block::{Block, Densities},
-    element::mass::{LumpedMassFiniteElement, MassFiniteElement},
-    solid::mass::{ConsistentMassElements, LumpedMassElements},
+use crate::{
+    domain::{block::lumped::LumpedItems, element::lumped::LumpedElement},
+    fem::{
+        block::{Block, Densities},
+        element::{
+            FiniteElement,
+            mass::{IntegrationDensities, MassFiniteElement},
+        },
+        solid::mass::ConsistentMassElements,
+    },
+    units::Density,
 };
 
 pub use crate::domain::solid::mass::{NodalLumpedMasses, NodalMasses};
@@ -35,27 +41,18 @@ where
     }
 }
 
-impl<C, F, R, H, const G: usize, const M: usize, const N: usize, const P: usize>
-    LumpedMassElements<M> for Block<C, F, G, M, N, P, R, H>
+impl<C, F, R, H, const G: usize, const N: usize, const P: usize> LumpedItems<Density>
+    for Block<C, F, G, 3, N, P, R, H>
 where
-    F: LumpedMassFiniteElement<G, M, N, P>,
+    F: LumpedElement<Density, Coordinates = (), Properties = IntegrationDensities<G>>
+        + FiniteElement<G, 3, N, P>,
     R: Densities<G>,
 {
-    fn nodal_lumped_masses_into(
-        &self,
-        _reference_coordinates: &NodalReferenceCoordinates<M>,
-        nodal_lumped_masses: &mut NodalLumpedMasses,
-    ) {
-        self.elements()
-            .iter()
-            .zip(self.connectivity())
-            .enumerate()
-            .for_each(|(element_index, (element, element_connectivity))| {
-                element
-                    .nodal_lumped_masses(&self.density().at(element_index))
-                    .into_iter()
-                    .zip(element_connectivity)
-                    .for_each(|(nodal_mass, &node)| nodal_lumped_masses[node] += nodal_mass)
-            })
+    type Item = F;
+    fn item(&self, item: usize) -> &F {
+        &self.elements()[item]
+    }
+    fn properties_of(&self, item: usize) -> IntegrationDensities<G> {
+        self.density().at(item)
     }
 }

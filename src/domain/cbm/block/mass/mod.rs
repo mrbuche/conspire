@@ -1,26 +1,22 @@
 use super::{Block, density::Densities};
-use crate::cbm::node::mass::NodalMass;
+use crate::cbm::node::{Node, mass::NodalMass};
 use crate::{
-    domain::{
-        NodalReferenceCoordinates,
-        solid::mass::{LumpedMassElements, NodalLumpedMasses},
-    },
+    domain::{block::lumped::LumpedItems, element::lumped::LumpedElement},
     math::Quantity,
-    units::Mass,
+    units::{Density, Mass},
 };
 
-impl<C, R> LumpedMassElements<3> for Block<C, R>
+impl<C, R> LumpedItems<Density> for Block<C, R>
 where
+    Node: LumpedElement<Density, Coordinates = (), Properties = Quantity<Density>>,
     R: Densities,
 {
-    fn nodal_lumped_masses_into(
-        &self,
-        _reference_coordinates: &NodalReferenceCoordinates<3>,
-        nodal_lumped_masses: &mut NodalLumpedMasses,
-    ) {
-        self.nodes.iter().enumerate().for_each(|(index, node)| {
-            nodal_lumped_masses[index] += node.nodal_mass(self.density.at(index))
-        })
+    type Item = Node;
+    fn item(&self, item: usize) -> &Node {
+        &self.nodes[item]
+    }
+    fn properties_of(&self, item: usize) -> Quantity<Density> {
+        self.density.at(item)
     }
 }
 

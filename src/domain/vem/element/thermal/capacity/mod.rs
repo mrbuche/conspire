@@ -2,6 +2,7 @@
 mod test;
 
 use crate::{
+    domain::element::lumped::LumpedElement,
     math::{Quantity, TensorVector},
     units::{HeatCapacity, VolumetricHeatCapacity},
     vem::{
@@ -34,5 +35,22 @@ impl LumpedHeatCapacityVirtualElement for Element {
             .into_iter()
             .map(|fraction| total * fraction)
             .collect()
+    }
+}
+
+impl LumpedElement<VolumetricHeatCapacity> for Element {
+    type Coordinates = NodalReferenceCoordinates;
+    type Properties = Quantity<VolumetricHeatCapacity>;
+    type Lumped = ElementNodalLumpedHeatCapacities;
+    fn nodal_lumped(
+        &self,
+        &capacity: &Self::Properties,
+        reference_coordinates: &Self::Coordinates,
+    ) -> Self::Lumped {
+        LumpedHeatCapacityVirtualElement::nodal_lumped_heat_capacities(
+            self,
+            capacity,
+            reference_coordinates,
+        )
     }
 }

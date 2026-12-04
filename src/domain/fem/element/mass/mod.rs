@@ -2,6 +2,7 @@
 mod test;
 
 use crate::{
+    domain::element::lumped::LumpedElement,
     fem::element::{
         Element, FiniteElement,
         linear::{LinearElement, LinearFiniteElement},
@@ -157,5 +158,29 @@ where
             .sum::<Quantity<Mass>>();
         let scale = total / diagonals.iter().sum::<Quantity<Mass>>();
         diagonals.iter().map(|diagonal| *diagonal * scale).collect()
+    }
+}
+
+impl<const G: usize, const N: usize, const O: usize> LumpedElement<Density> for Element<3, G, N, O>
+where
+    Self: LumpedMassFiniteElement<G, 3, N, N>,
+{
+    type Coordinates = ();
+    type Properties = IntegrationDensities<G>;
+    type Lumped = ElementNodalLumpedMasses<N>;
+    fn nodal_lumped(&self, densities: &Self::Properties, _: &()) -> Self::Lumped {
+        LumpedMassFiniteElement::<G, 3, N, N>::nodal_lumped_masses(self, densities)
+    }
+}
+
+impl<const N: usize> LumpedElement<Density> for StabilizedElement<N>
+where
+    Self: LumpedMassFiniteElement<1, 3, N, N>,
+{
+    type Coordinates = ();
+    type Properties = IntegrationDensities<1>;
+    type Lumped = ElementNodalLumpedMasses<N>;
+    fn nodal_lumped(&self, densities: &Self::Properties, _: &()) -> Self::Lumped {
+        LumpedMassFiniteElement::<1, 3, N, N>::nodal_lumped_masses(self, densities)
     }
 }

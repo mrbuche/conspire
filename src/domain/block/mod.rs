@@ -7,6 +7,8 @@ pub(crate) mod device;
 pub(crate) mod diffusion;
 mod elements;
 mod items;
+#[cfg(any(feature = "cbm", feature = "fem", feature = "vem"))]
+pub(crate) mod lumped;
 pub(crate) mod solid;
 
 #[cfg_attr(
