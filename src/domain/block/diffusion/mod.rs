@@ -1,7 +1,11 @@
 use crate::{
     constitutive::diffusion::Diffusion,
-    domain::{block::Items, diffusion::NodalFields, element::diffusion::DiffusionElement},
+    domain::{
+        ElementModelError, ItemError, Locate, block::Items, diffusion::NodalFields,
+        element::diffusion::DiffusionElement,
+    },
 };
+use core::any::type_name;
 
 /// What a block says about the diffusive elements it holds, from which its diffusive assembly
 /// is derived.
@@ -29,4 +33,18 @@ where
         nodal_fields: &NodalFields<<Self::Model as Diffusion>::Balance>,
         function: impl FnOnce(&<Self::Item as DiffusionElement<Self::Model>>::Fields) -> T,
     ) -> T;
+    /// The stiffnesses of an item.
+    fn stiffnesses_of(
+        &self,
+        item: usize,
+        nodal_fields: &NodalFields<<Self::Model as Diffusion>::Balance>,
+    ) -> Result<<Self::Item as DiffusionElement<Self::Model>>::Stiffnesses, ElementModelError>
+    where
+        <Self::Item as DiffusionElement<Self::Model>>::Error: Locate,
+    {
+        self.with_fields(item, nodal_fields, |fields| {
+            self.item(item).nodal_stiffnesses(self.model(), fields)
+        })
+        .map_err(|error| ElementModelError::new(type_name::<Self>(), ItemError::new(item, error)))
+    }
 }

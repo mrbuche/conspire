@@ -1,15 +1,23 @@
 use super::{LumpedItems, ReferenceItems, VolumeItems};
 use crate::{
+    constitutive::{ConstitutiveError, thermal::conduction::Fourier},
     domain::{
         ElementModelError, NodalCoordinates, NodalReferenceCoordinates,
-        block::Items,
-        element::lumped::{LumpedElement, VolumeElement},
+        block::{Items, diffusion::DiffusionItems},
+        element::{
+            diffusion::DiffusionElement,
+            lumped::{LumpedElement, VolumeElement},
+        },
         solid::{
             elastic::ElasticItems,
             mass::{LumpedMassElements, NodalLumpedMasses},
             time_scale::TimeScaleElements,
         },
-        thermal::capacity::{LumpedHeatCapacityElements, NodalLumpedHeatCapacities},
+        thermal::{
+            NodalTemperatures,
+            capacity::{LumpedHeatCapacityElements, NodalLumpedHeatCapacities},
+            time_scale::ThermalTimeScaleElements,
+        },
         volume::{NodalVolumeElements, NodalVolumes},
     },
     math::{
@@ -17,7 +25,10 @@ use crate::{
         assert::{Assert, AssertionError},
     },
     mechanics::ReferenceCoordinate,
-    units::{Density, Force, ForcePerLength, HeatCapacity, Mass, Volume, VolumetricHeatCapacity},
+    units::{
+        Density, Force, ForcePerLength, HeatCapacity, Mass, Power, PowerPerLengthTemperature,
+        PowerPerTemperature, PowerTemperature, Temperature, Volume, VolumetricHeatCapacity,
+    },
 };
 
 #[derive(Debug)]
@@ -59,8 +70,41 @@ impl VolumeElement for Scaled {
     }
 }
 
+impl DiffusionElement<Fourier> for Scaled {
+    type Fields = Vec<Quantity<Temperature>>;
+    type Forces = Vec<Quantity<Power>>;
+    type Stiffnesses = Vec<Vec<Quantity<PowerPerTemperature>>>;
+    type Error = ConstitutiveError;
+    fn potential(
+        &self,
+        _constitutive_model: &Fourier,
+        _nodal_fields: &Self::Fields,
+    ) -> Result<Quantity<PowerTemperature>, ConstitutiveError> {
+        Ok(Quantity::new(0.0))
+    }
+    fn nodal_forces(
+        &self,
+        _constitutive_model: &Fourier,
+        _nodal_fields: &Self::Fields,
+    ) -> Result<Self::Forces, ConstitutiveError> {
+        Ok(vec![])
+    }
+    fn nodal_stiffnesses(
+        &self,
+        _constitutive_model: &Fourier,
+        nodal_fields: &Self::Fields,
+    ) -> Result<Self::Stiffnesses, ConstitutiveError> {
+        let stiffness = self.0 * nodal_fields[0].value();
+        Ok(vec![
+            vec![Quantity::new(stiffness), Quantity::new(-stiffness)],
+            vec![Quantity::new(-stiffness), Quantity::new(stiffness)],
+        ])
+    }
+}
+
 #[derive(Debug)]
 struct Chain {
+    model: Fourier,
     items: [Scaled; 2],
     nodes: [[usize; 2]; 2],
     receiving: [[usize; 2]; 2],
@@ -72,6 +116,9 @@ struct Chain {
 impl Chain {
     fn new() -> Self {
         Self {
+            model: Fourier {
+                thermal_conductivity: PowerPerLengthTemperature::watts_per_meter_kelvin(1.0),
+            },
             items: [Scaled(1.0), Scaled(2.0)],
             nodes: [[0, 1], [1, 2]],
             receiving: [[2, 0], [1, 2]],
@@ -165,6 +212,30 @@ impl ElasticItems<3> for Chain {
     }
 }
 
+impl DiffusionItems for Chain {
+    type Model = Fourier;
+    type Item = Scaled;
+    fn model(&self) -> &Fourier {
+        &self.model
+    }
+    fn item(&self, item: usize) -> &Scaled {
+        &self.items[item]
+    }
+    fn with_fields<T>(
+        &self,
+        item: usize,
+        nodal_fields: &NodalTemperatures,
+        function: impl FnOnce(&Vec<Quantity<Temperature>>) -> T,
+    ) -> T {
+        function(
+            &self.nodes[item]
+                .iter()
+                .map(|&node| nodal_fields[node])
+                .collect(),
+        )
+    }
+}
+
 impl VolumeItems for Chain {
     type Item = Scaled;
     fn item(&self, item: usize) -> &Scaled {
@@ -243,4 +314,22 @@ fn the_time_scale_is_that_of_the_first_item_when_it_is_the_fastest() {
 fn the_time_scale_is_that_of_the_second_item_when_it_is_the_fastest() {
     let expected = 1.0 / (45.0 as Scalar).sqrt();
     assert!((time_scale([6.0, 1200.0]) / expected - 1.0).abs() < 1e-6);
+}
+
+fn diffusive_time_scale(kelvin: [Scalar; 3]) -> Scalar {
+    let temperatures: NodalTemperatures = kelvin.map(Temperature::kelvin).into();
+    Chain::new()
+        .fastest_diffusive_time_scale(&reference_coordinates(), &temperatures)
+        .unwrap()
+        .value()
+}
+
+#[test]
+fn the_diffusive_time_scale_is_that_of_the_first_item_when_it_is_the_fastest() {
+    assert!((diffusive_time_scale([1000.0, 1.0, 0.0]) * 15.0 - 1.0).abs() < 1e-6);
+}
+
+#[test]
+fn the_diffusive_time_scale_is_that_of_the_second_item_when_it_is_the_fastest() {
+    assert!((diffusive_time_scale([1.0, 40000.0, 0.0]) * 30.0 - 1.0).abs() < 1e-6);
 }

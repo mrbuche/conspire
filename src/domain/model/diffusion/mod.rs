@@ -109,13 +109,7 @@ where
     ) -> Result<(), ElementModelError> {
         (0..self.number_of_items()).try_for_each(|item| {
             let nodes = self.nodes_of(item);
-            let stiffnesses = self
-                .with_fields(item, nodal_fields, |fields| {
-                    self.item(item).nodal_stiffnesses(self.model(), fields)
-                })
-                .map_err(|error| {
-                    ElementModelError::new(type_name::<Self>(), ItemError::new(item, error))
-                })?;
+            let stiffnesses = self.stiffnesses_of(item, nodal_fields)?;
             nodes.iter().enumerate().for_each(|(local_a, &node_a)| {
                 nodes.iter().enumerate().for_each(|(local_b, &node_b)| {
                     nodal_stiffnesses[node_a][node_b] += stiffnesses[local_a][local_b]

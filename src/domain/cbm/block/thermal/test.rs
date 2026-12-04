@@ -180,6 +180,39 @@ mod conduction {
 mod capacity {
     use super::*;
     #[test]
+    fn a_node_is_diffusive_across_its_neighbors_with_the_share_each_has_of_its_own_capacity() {
+        use crate::{
+            cbm::node::thermal::capacity::NodalHeatCapacity,
+            domain::block::{Items, lumped::LumpedItems},
+        };
+        let capacities: Vec<Quantity<VolumetricHeatCapacity>> = (0..NODES)
+            .map(|node| Quantity::new(1.0e6 * (1.0 + node as f64)))
+            .collect();
+        let block = Block::<Fourier>::from((
+            thermal_conductivity(),
+            PrimitiveConnectivity::from(vec![[0, 1, 2, 3], [1, 2, 3, 4]]),
+            &reference(),
+        ))
+        .with_heat_capacity(capacities.clone());
+        (0..NODES).for_each(|item| {
+            let shares =
+                LumpedItems::<VolumetricHeatCapacity>::lumps_of(&block, item, &reference());
+            let expected: Vec<_> = block
+                .nodes_of(item)
+                .iter()
+                .map(|&neighbor| {
+                    block.nodes[neighbor].nodal_heat_capacity(capacities[neighbor])
+                        / block.nodes[neighbor].neighbors().len() as f64
+                })
+                .collect();
+            assert_eq!(shares.len(), expected.len());
+            shares
+                .iter()
+                .zip(&expected)
+                .for_each(|(share, expected)| assert_eq!(share, expected))
+        })
+    }
+    #[test]
     fn the_nodal_capacities_total_the_volumetric_capacity_times_the_volume()
     -> Result<(), AssertionError> {
         let model = model();

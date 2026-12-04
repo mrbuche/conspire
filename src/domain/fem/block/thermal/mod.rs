@@ -1,6 +1,5 @@
 pub mod capacity;
 pub mod conduction;
-mod time_scale;
 
 use crate::{
     constitutive::thermal::Thermal,
