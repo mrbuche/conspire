@@ -1,7 +1,8 @@
+use crate::domain::nodal::block::Block;
 use crate::{
     cbm::{
         ElasticExplicitDynamics, Execution, Lumped, Model, NodalCoordinates,
-        NodalReferenceCoordinates, block::Block,
+        NodalReferenceCoordinates,
     },
     constitutive::solid::hyperelastic::NeoHookean,
     domain::{solid::dynamics::test::fixed_dofs, stability::Unchecked},

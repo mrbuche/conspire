@@ -14,6 +14,8 @@ pub mod fem;
 pub(crate) mod item;
 #[cfg(any(feature = "cbm", feature = "fem", feature = "vem"))]
 mod model;
+#[cfg(feature = "cbm")]
+pub mod nodal;
 pub(crate) mod time_scale;
 #[cfg(feature = "vem")]
 pub mod vem;

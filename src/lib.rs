@@ -31,6 +31,10 @@ use no_std::prelude::*;
 #[doc(hidden)]
 pub use domain::cbm;
 
+#[cfg(feature = "cbm")]
+#[doc(hidden)]
+pub use domain::nodal;
+
 #[cfg(any(feature = "io", feature = "math"))]
 #[cfg_attr(not(feature = "math"), allow(dead_code))]
 mod hash;

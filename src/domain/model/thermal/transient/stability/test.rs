@@ -1,8 +1,8 @@
 use super::{Checked, Stability, Unchecked};
+use crate::domain::nodal::block::Block;
 use crate::{
     cbm::{
         Lumped, Model,
-        block::Block,
         thermal::{time_scale::ThermalTimeScaleElements, transient::ThermalConductionTransient},
     },
     constitutive::thermal::conduction::Fourier,
