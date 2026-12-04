@@ -24,20 +24,6 @@ where
     ) -> ElementNodalHeatCapacities<P>;
 }
 
-pub trait LumpedHeatCapacityFiniteElement<
-    const G: usize,
-    const M: usize,
-    const N: usize,
-    const P: usize,
-> where
-    Self: FiniteElement<G, M, N, P> + RowSumLumping,
-{
-    fn nodal_lumped_heat_capacities(
-        &self,
-        capacities: &IntegrationHeatCapacities<G>,
-    ) -> ElementNodalLumpedHeatCapacities<P>;
-}
-
 impl<const G: usize, const M: usize, const N: usize, const O: usize, const P: usize>
     HeatCapacityFiniteElement<G, M, N, P> for Element<3, G, N, O>
 where
@@ -69,15 +55,15 @@ where
     }
 }
 
-impl<const G: usize, const M: usize, const N: usize, const O: usize, const P: usize>
-    LumpedHeatCapacityFiniteElement<G, M, N, P> for Element<3, G, N, O>
+impl<const G: usize, const N: usize, const O: usize> LumpedElement<VolumetricHeatCapacity>
+    for Element<3, G, N, O>
 where
-    Self: FiniteElement<G, M, N, P> + RowSumLumping,
+    Self: FiniteElement<G, 3, N, N> + RowSumLumping,
 {
-    fn nodal_lumped_heat_capacities(
-        &self,
-        capacities: &IntegrationHeatCapacities<G>,
-    ) -> ElementNodalLumpedHeatCapacities<P> {
+    type Coordinates = ElementNodalReferenceCoordinates<N>;
+    type Properties = IntegrationHeatCapacities<G>;
+    type Lumped = ElementNodalLumpedHeatCapacities<N>;
+    fn nodal_lumped(&self, capacities: &Self::Properties, _: &Self::Coordinates) -> Self::Lumped {
         Self::shape_functions_at_integration_points()
             .iter()
             .zip(capacities)
@@ -90,20 +76,5 @@ where
                     .collect()
             })
             .sum()
-    }
-}
-
-impl<const G: usize, const N: usize, const O: usize> LumpedElement<VolumetricHeatCapacity>
-    for Element<3, G, N, O>
-where
-    Self: LumpedHeatCapacityFiniteElement<G, 3, N, N>,
-{
-    type Coordinates = ElementNodalReferenceCoordinates<N>;
-    type Properties = IntegrationHeatCapacities<G>;
-    type Lumped = ElementNodalLumpedHeatCapacities<N>;
-    fn nodal_lumped(&self, capacities: &Self::Properties, _: &Self::Coordinates) -> Self::Lumped {
-        LumpedHeatCapacityFiniteElement::<G, 3, N, N>::nodal_lumped_heat_capacities(
-            self, capacities,
-        )
     }
 }

@@ -5,7 +5,7 @@ use crate::{
     domain::element::lumped::LumpedElement,
     math::{CrossProduct, Quantity, Scalar, Tensor, TensorVector},
     mechanics::ReferenceCoordinate,
-    units::{Density, Mass, Volume},
+    units::{Density, Mass},
     vem::{
         NodalReferenceCoordinates,
         element::{Element, VirtualElement},
@@ -13,45 +13,6 @@ use crate::{
 };
 
 pub type ElementNodalLumpedMasses = TensorVector<Quantity<Mass>>;
-
-pub trait LumpedMassVirtualElement
-where
-    Self: VirtualElement,
-{
-    fn nodal_lumped_masses(
-        &self,
-        density: Quantity<Density>,
-        nodal_reference_coordinates: &NodalReferenceCoordinates,
-    ) -> ElementNodalLumpedMasses;
-    /// The volume that each node has of the element, whose sum is its volume.
-    fn nodal_volumes(
-        &self,
-        nodal_reference_coordinates: &NodalReferenceCoordinates,
-    ) -> Vec<Quantity<Volume>>;
-}
-
-impl LumpedMassVirtualElement for Element {
-    fn nodal_volumes(
-        &self,
-        nodal_reference_coordinates: &NodalReferenceCoordinates,
-    ) -> Vec<Quantity<Volume>> {
-        lumping_fractions(self, nodal_reference_coordinates)
-            .into_iter()
-            .map(|fraction| self.volume() * fraction)
-            .collect()
-    }
-    fn nodal_lumped_masses(
-        &self,
-        density: Quantity<Density>,
-        nodal_reference_coordinates: &NodalReferenceCoordinates,
-    ) -> ElementNodalLumpedMasses {
-        let mass = density * self.volume();
-        lumping_fractions(self, nodal_reference_coordinates)
-            .into_iter()
-            .map(|fraction| mass * fraction)
-            .collect()
-    }
-}
 
 /// The share of the element that each node has, by diagonal scaling of the mass matrix.
 ///
@@ -125,6 +86,10 @@ impl LumpedElement<Density> for Element {
         &density: &Self::Properties,
         reference_coordinates: &Self::Coordinates,
     ) -> Self::Lumped {
-        LumpedMassVirtualElement::nodal_lumped_masses(self, density, reference_coordinates)
+        let mass = density * self.volume();
+        lumping_fractions(self, reference_coordinates)
+            .into_iter()
+            .map(|fraction| mass * fraction)
+            .collect()
     }
 }

@@ -1,14 +1,12 @@
 use crate::math::assert::{Assert, AssertionError};
 use crate::{
+    domain::element::lumped::LumpedElement,
     math::{Quantity, Scalar, Tensor},
     mechanics::ReferenceCoordinate,
     units::{Density, Mass},
     vem::{
         NodalReferenceCoordinates,
-        element::{
-            Element, ElementNodalReferenceCoordinates, VirtualElement,
-            solid::mass::LumpedMassVirtualElement,
-        },
+        element::{Element, ElementNodalReferenceCoordinates, VirtualElement},
     },
 };
 
@@ -47,8 +45,7 @@ fn element(nodes: &[[Scalar; 3]], faces: &[Vec<usize>]) -> Case {
 
 fn fractions((element, coordinates): &Case) -> Vec<Scalar> {
     let total = DENSITY * element.volume();
-    element
-        .nodal_lumped_masses(DENSITY, coordinates)
+    LumpedElement::<Density>::nodal_lumped(element, &DENSITY, coordinates)
         .iter()
         .map(|mass| (*mass / total).value())
         .collect()
@@ -144,8 +141,7 @@ fn totals_the_mass_of_the_element() -> Result<(), AssertionError> {
     [tetrahedron(), cube(), bipyramid(0.7, 0.4)]
         .iter()
         .try_for_each(|(element, coordinates)| {
-            let total = element
-                .nodal_lumped_masses(DENSITY, coordinates)
+            let total = LumpedElement::<Density>::nodal_lumped(element, &DENSITY, coordinates)
                 .iter()
                 .copied()
                 .sum::<Quantity<Mass>>();
@@ -258,4 +254,30 @@ fn matches_a_quadrature_of_the_projection_on_a_lopsided_bipyramid() -> Result<()
         .zip(&diagonal)
         .try_for_each(|(&fraction, &entry)| assert_close(fraction, entry / trace, 1e-12))?;
     Ok(())
+}
+
+#[test]
+fn samples_the_volume_in_the_shares_of_the_mass_at_the_center() -> Result<(), AssertionError> {
+    use crate::domain::element::lumped::VolumeElement;
+    [tetrahedron(), cube(), bipyramid(0.7, 0.4)]
+        .iter()
+        .try_for_each(|case| {
+            let (element, coordinates) = case;
+            let center =
+                coordinates.iter().sum::<ReferenceCoordinate>() / coordinates.len() as Scalar;
+            let mut samples = vec![];
+            element.for_each_sample(coordinates, &mut |node, position, volume| {
+                samples.push((node, position.clone(), volume))
+            });
+            assert_eq!(samples.len(), coordinates.len());
+            samples
+                .iter()
+                .enumerate()
+                .zip(fractions(case))
+                .try_for_each(|((index, (node, position, volume)), fraction)| {
+                    assert_eq!(*node, index);
+                    assert_eq!(position, &center);
+                    assert_close((*volume / element.volume()).value(), fraction, 1e-12)
+                })
+        })
 }

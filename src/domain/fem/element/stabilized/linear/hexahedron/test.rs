@@ -406,9 +406,8 @@ mod elastic {
     mod mass {
         use super::*;
         use crate::{
-            fem::element::{
-                FiniteElement, solid::mass::LumpedMassFiniteElement, time_scale::fastest_time_scale,
-            },
+            domain::element::lumped::LumpedElement,
+            fem::element::{FiniteElement, time_scale::fastest_time_scale},
             units::Density,
         };
         const DENSITY: Quantity<Density> = Density::kilograms_per_cubic_meter(7.8e3);
@@ -417,14 +416,26 @@ mod elastic {
             let densities = [DENSITY].into();
             let full_densities = [DENSITY; 8].into();
             Assert::default().eq_within_tols(
-                Hexahedron::from(reference_coordinates()).nodal_lumped_masses(&densities),
-                FullHexahedron::from(reference_coordinates()).nodal_lumped_masses(&full_densities),
+                LumpedElement::<Density>::nodal_lumped(
+                    &Hexahedron::from(reference_coordinates()),
+                    &densities,
+                    &reference_coordinates(),
+                ),
+                LumpedElement::<Density>::nodal_lumped(
+                    &FullHexahedron::from(reference_coordinates()),
+                    &full_densities,
+                    &reference_coordinates(),
+                ),
             )
         }
         #[test]
         fn lumped_masses_add_up_to_the_mass() -> Result<(), AssertionError> {
             let element = Hexahedron::from(reference_coordinates());
-            let masses = element.nodal_lumped_masses(&[DENSITY].into());
+            let masses = LumpedElement::<Density>::nodal_lumped(
+                &element,
+                &[DENSITY].into(),
+                &reference_coordinates(),
+            );
             Assert::default().eq_within_tols(
                 masses.iter().map(|mass| mass.value()).sum::<f64>(),
                 DENSITY.value() * element.volume().value(),
@@ -435,7 +446,11 @@ mod elastic {
             let element = Hexahedron::from(reference_coordinates());
             let time_scale = fastest_time_scale(
                 &element.nodal_stiffnesses(&model(), &homogeneous()).unwrap(),
-                &element.nodal_lumped_masses(&[DENSITY].into()),
+                &LumpedElement::<Density>::nodal_lumped(
+                    &element,
+                    &[DENSITY].into(),
+                    &reference_coordinates(),
+                ),
             )
             .value();
             assert!(time_scale.is_finite() && time_scale > 0.0)

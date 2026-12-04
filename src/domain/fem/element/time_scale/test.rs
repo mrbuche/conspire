@@ -1,10 +1,11 @@
 use super::{fastest_time_scale, largest_eigenvalue, time_scale_exceeds};
 use crate::{
     constitutive::solid::hyperelastic::NeoHookean,
+    domain::element::lumped::LumpedElement,
     fem::element::{
         ElementNodalCoordinates, ElementNodalReferenceCoordinates,
         linear::{Hexahedron, Tetrahedron},
-        solid::mass::{ElementNodalLumpedMasses, IntegrationDensities, LumpedMassFiniteElement},
+        solid::mass::{ElementNodalLumpedMasses, IntegrationDensities},
         solid::{ElementNodalStiffnessesSolid, elastic::ElasticElement},
     },
     math::Quantity,
@@ -134,7 +135,11 @@ fn hexahedron_problem(
     let densities: IntegrationDensities<8> = [density; 8].into();
     (
         stiffnesses,
-        LumpedMassFiniteElement::nodal_lumped_masses(&element, &densities),
+        LumpedElement::<Density>::nodal_lumped(
+            &element,
+            &densities,
+            &ElementNodalReferenceCoordinates::from(reference),
+        ),
     )
 }
 
@@ -152,7 +157,11 @@ fn tetrahedron_problem(
     let densities: IntegrationDensities<4> = [DENSITY; 4].into();
     (
         stiffnesses,
-        LumpedMassFiniteElement::nodal_lumped_masses(&element, &densities),
+        LumpedElement::<Density>::nodal_lumped(
+            &element,
+            &densities,
+            &ElementNodalReferenceCoordinates::from(reference),
+        ),
     )
 }
 

@@ -1,4 +1,5 @@
 use crate::{
+    domain::element::lumped::LumpedElement,
     math::{
         Quantity, Scalar, Tensor,
         assert::{Assert, AssertionError},
@@ -9,8 +10,6 @@ use crate::{
         NodalReferenceCoordinates,
         element::{
             DEFAULT_STABILIZATION, Element, ElementNodalReferenceCoordinates, VirtualElement,
-            solid::mass::LumpedMassVirtualElement,
-            thermal::capacity::LumpedHeatCapacityVirtualElement,
         },
     },
 };
@@ -106,11 +105,14 @@ fn cases() -> Vec<Case> {
 #[test]
 fn totals_the_heat_capacity_of_the_element() -> Result<(), AssertionError> {
     cases().iter().try_for_each(|(element, coordinates)| {
-        let total = element
-            .nodal_lumped_heat_capacities(capacity(), coordinates)
-            .iter()
-            .copied()
-            .sum::<Quantity<_>>();
+        let total = LumpedElement::<VolumetricHeatCapacity>::nodal_lumped(
+            element,
+            &capacity(),
+            coordinates,
+        )
+        .iter()
+        .copied()
+        .sum::<Quantity<_>>();
         let expected = capacity() * element.volume();
         Assert::default().eq_within_tols(total, &expected)
     })
@@ -120,8 +122,12 @@ fn totals_the_heat_capacity_of_the_element() -> Result<(), AssertionError> {
 fn lumps_like_the_mass() -> Result<(), AssertionError> {
     let density = Density::kilograms_per_cubic_meter(7.8e3);
     cases().iter().try_for_each(|(element, coordinates)| {
-        let masses = element.nodal_lumped_masses(density, coordinates);
-        let capacities = element.nodal_lumped_heat_capacities(capacity(), coordinates);
+        let masses = LumpedElement::<Density>::nodal_lumped(element, &density, coordinates);
+        let capacities = LumpedElement::<VolumetricHeatCapacity>::nodal_lumped(
+            element,
+            &capacity(),
+            coordinates,
+        );
         let total_mass = masses.iter().copied().sum::<Quantity<Mass>>();
         let total_capacity = capacities.iter().copied().sum::<Quantity<_>>();
         masses

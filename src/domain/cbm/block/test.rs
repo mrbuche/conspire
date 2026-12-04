@@ -720,7 +720,6 @@ fn a_node_samples_its_volume_at_its_own_reference_position() {
 #[test]
 fn a_node_is_stiff_across_its_neighbors_with_the_share_each_has_of_its_own_mass() {
     use crate::{
-        cbm::node::solid::mass::NodalMass,
         domain::block::{Items, lumped::LumpedItems},
         units::Density,
     };
@@ -736,7 +735,7 @@ fn a_node_is_stiff_across_its_neighbors_with_the_share_each_has_of_its_own_mass(
             .nodes_of(item)
             .iter()
             .map(|&neighbor| {
-                block.nodes[neighbor].nodal_mass(densities[neighbor])
+                densities[neighbor] * block.nodes[neighbor].volume()
                     / block.nodes[neighbor].neighbors().len() as f64
             })
             .collect();

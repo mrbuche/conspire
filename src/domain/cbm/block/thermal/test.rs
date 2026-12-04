@@ -181,10 +181,7 @@ mod capacity {
     use super::*;
     #[test]
     fn a_node_is_diffusive_across_its_neighbors_with_the_share_each_has_of_its_own_capacity() {
-        use crate::{
-            cbm::node::thermal::capacity::NodalHeatCapacity,
-            domain::block::{Items, lumped::LumpedItems},
-        };
+        use crate::domain::block::{Items, lumped::LumpedItems};
         let capacities: Vec<Quantity<VolumetricHeatCapacity>> = (0..NODES)
             .map(|node| Quantity::new(1.0e6 * (1.0 + node as f64)))
             .collect();
@@ -201,7 +198,7 @@ mod capacity {
                 .nodes_of(item)
                 .iter()
                 .map(|&neighbor| {
-                    block.nodes[neighbor].nodal_heat_capacity(capacities[neighbor])
+                    capacities[neighbor] * block.nodes[neighbor].volume()
                         / block.nodes[neighbor].neighbors().len() as f64
                 })
                 .collect();

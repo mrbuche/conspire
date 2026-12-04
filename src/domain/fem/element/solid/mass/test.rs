@@ -1,10 +1,11 @@
 use crate::{
+    domain::element::lumped::LumpedElement,
     fem::element::{
         ElementNodalReferenceCoordinates, FiniteElement,
         linear::{Hexahedron, Pyramid, Tetrahedron},
         solid::mass::{
             DiagonallyScaledMassFiniteElement, ElementNodalLumpedMasses, ElementNodalMasses,
-            IntegrationDensities, LumpedMassFiniteElement, MassFiniteElement,
+            IntegrationDensities, MassFiniteElement,
         },
     },
     math::{
@@ -81,13 +82,27 @@ mod lumped {
     fn shares_a_tetrahedron_equally_with_one_point() -> Result<(), AssertionError> {
         let element = Tetrahedron::<1>::from(tetrahedron_coordinates());
         let expected: ElementNodalLumpedMasses<4> = [DENSITY * element.volume() / 4.0; 4].into();
-        Assert::default().eq_within_tols(element.nodal_lumped_masses(&uniform()), &expected)
+        Assert::default().eq_within_tols(
+            LumpedElement::<Density>::nodal_lumped(
+                &element,
+                &uniform(),
+                &tetrahedron_coordinates(),
+            ),
+            &expected,
+        )
     }
     #[test]
     fn shares_a_tetrahedron_equally_with_four_points() -> Result<(), AssertionError> {
         let element = Tetrahedron::<4>::from(tetrahedron_coordinates());
         let expected: ElementNodalLumpedMasses<4> = [DENSITY * element.volume() / 4.0; 4].into();
-        Assert::default().eq_within_tols(element.nodal_lumped_masses(&uniform()), &expected)
+        Assert::default().eq_within_tols(
+            LumpedElement::<Density>::nodal_lumped(
+                &element,
+                &uniform(),
+                &tetrahedron_coordinates(),
+            ),
+            &expected,
+        )
     }
     #[test]
     fn shares_a_hexahedron_equally() -> Result<(), AssertionError> {
@@ -95,7 +110,10 @@ mod lumped {
         let mass = DENSITY * element.volume();
         Assert::default().eq_within_tols(mass, &(DENSITY * Volume::cubic_meters(6.0)))?;
         let expected: ElementNodalLumpedMasses<8> = [mass / 8.0; 8].into();
-        Assert::default().eq_within_tols(element.nodal_lumped_masses(&uniform()), &expected)
+        Assert::default().eq_within_tols(
+            LumpedElement::<Density>::nodal_lumped(&element, &uniform(), &hexahedron_coordinates()),
+            &expected,
+        )
     }
     #[test]
     fn is_the_row_sum_of_the_consistent_mass() -> Result<(), AssertionError> {
@@ -105,7 +123,14 @@ mod lumped {
             .iter()
             .map(|row| row.iter().copied().sum::<Quantity<Mass>>())
             .collect();
-        Assert::default().eq_within_tols(element.nodal_lumped_masses(&varying()), &row_sums)
+        Assert::default().eq_within_tols(
+            LumpedElement::<Density>::nodal_lumped(
+                &element,
+                &varying(),
+                &tetrahedron_coordinates(),
+            ),
+            &row_sums,
+        )
     }
     #[test]
     fn totals_the_mass_integrated_over_the_points() -> Result<(), AssertionError> {
@@ -115,11 +140,14 @@ mod lumped {
             .zip(element.integration_weights())
             .map(|(density, integration_weight)| density * integration_weight)
             .sum::<Quantity<Mass>>();
-        let total = element
-            .nodal_lumped_masses(&varying())
-            .iter()
-            .copied()
-            .sum::<Quantity<Mass>>();
+        let total = LumpedElement::<Density>::nodal_lumped(
+            &element,
+            &varying(),
+            &tetrahedron_coordinates(),
+        )
+        .iter()
+        .copied()
+        .sum::<Quantity<Mass>>();
         Assert::default().eq_within_tols(total, &expected)
     }
 }
@@ -158,7 +186,11 @@ mod diagonally_scaled {
         let element = Tetrahedron::<4>::from(tetrahedron_coordinates());
         Assert::default().eq_within_tols(
             element.nodal_diagonally_scaled_masses(&uniform()),
-            &element.nodal_lumped_masses(&uniform()),
+            &LumpedElement::<Density>::nodal_lumped(
+                &element,
+                &uniform(),
+                &tetrahedron_coordinates(),
+            ),
         )
     }
     #[test]
@@ -166,7 +198,11 @@ mod diagonally_scaled {
         let element = Hexahedron::from(hexahedron_coordinates());
         Assert::default().eq_within_tols(
             element.nodal_diagonally_scaled_masses(&uniform()),
-            &element.nodal_lumped_masses(&uniform()),
+            &LumpedElement::<Density>::nodal_lumped(
+                &element,
+                &uniform(),
+                &hexahedron_coordinates(),
+            ),
         )
     }
     #[test]
@@ -188,7 +224,8 @@ mod diagonally_scaled {
     fn differs_from_the_row_sum_on_a_pyramid_and_keeps_the_mass() -> Result<(), AssertionError> {
         let element = Pyramid::from(pyramid_coordinates());
         let scaled = element.nodal_diagonally_scaled_masses(&uniform());
-        let row_sum = element.nodal_lumped_masses(&uniform());
+        let row_sum =
+            LumpedElement::<Density>::nodal_lumped(&element, &uniform(), &pyramid_coordinates());
         assert!(scaled.iter().all(|mass| mass.value() > 0.0));
         assert!(
             scaled

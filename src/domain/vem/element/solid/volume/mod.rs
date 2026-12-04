@@ -5,7 +5,7 @@ use crate::{
     units::Volume,
     vem::{
         NodalReferenceCoordinates,
-        element::{Element, solid::mass::LumpedMassVirtualElement},
+        element::{Element, VirtualElement, solid::mass::lumping_fractions},
     },
 };
 
@@ -18,9 +18,9 @@ impl VolumeElement for Element {
     ) {
         let center = reference_coordinates.iter().sum::<ReferenceCoordinate>()
             / reference_coordinates.len() as Scalar;
-        self.nodal_volumes(reference_coordinates)
+        lumping_fractions(self, reference_coordinates)
             .into_iter()
             .enumerate()
-            .for_each(|(node, volume)| sample(node, &center, volume))
+            .for_each(|(node, fraction)| sample(node, &center, self.volume() * fraction))
     }
 }

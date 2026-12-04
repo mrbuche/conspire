@@ -1,5 +1,5 @@
 use crate::cbm::block::{Block, solid::density::Densities};
-use crate::cbm::node::{Node, solid::mass::NodalMass};
+use crate::cbm::node::Node;
 use crate::{
     domain::{
         NodalReferenceCoordinates, block::lumped::LumpedItems, element::lumped::LumpedElement,
@@ -39,7 +39,7 @@ where
         self.nodes
             .iter()
             .enumerate()
-            .map(|(index, node)| node.nodal_mass(self.density.at(index)))
+            .map(|(index, node)| self.density.at(index) * node.volume())
             .sum()
     }
 }
