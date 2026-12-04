@@ -1,4 +1,6 @@
+pub(super) mod density;
 mod mass;
+pub(super) mod volume;
 use crate::{
     constitutive::solid::Solid,
     domain::{block::solid::SolidItems, element::solid::SolidElement, solid::SolidElements},

@@ -1,4 +1,3 @@
-mod density;
 mod diffusion;
 #[cfg(test)]
 mod electrical;
@@ -7,7 +6,6 @@ pub mod solid;
 mod test;
 pub mod thermal;
 mod time_scale;
-mod volume;
 
 use crate::{
     domain::block::{Items, lumped::ReferenceItems, trimmed_type_name},
@@ -17,7 +15,7 @@ use crate::{
 };
 use core::fmt::{self, Debug, Formatter};
 
-pub use density::{Densities, DensityField, ElementDensities, NoDensity};
+pub use solid::density::{Densities, DensityField, ElementDensities, NoDensity};
 
 pub struct Block<C, F, R = NoDensity> {
     constitutive_model: C,

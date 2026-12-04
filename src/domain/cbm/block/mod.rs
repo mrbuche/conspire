@@ -1,4 +1,3 @@
-pub mod density;
 mod diffusion;
 #[cfg(test)]
 mod electrical;
@@ -7,7 +6,6 @@ pub mod solid;
 mod test;
 pub mod thermal;
 pub mod time_scale;
-mod volume;
 
 use crate::cbm::node::{Node, Weighting};
 use crate::{
@@ -18,7 +16,7 @@ use crate::{
     geometry::mesh::PrimitiveConnectivity,
 };
 use core::fmt::{self, Debug, Formatter};
-use density::NoDensity;
+use solid::density::NoDensity;
 
 pub struct Block<C, R = NoDensity> {
     constitutive_model: C,

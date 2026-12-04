@@ -1,7 +1,6 @@
 #[cfg(test)]
 pub(crate) mod test;
 
-mod density;
 #[cfg(feature = "gpu")]
 mod device;
 pub(crate) mod diffusion;
@@ -11,7 +10,6 @@ pub mod solid;
 pub mod surface;
 pub mod thermal;
 mod time_scale;
-pub mod volume;
 
 use crate::{
     domain::{
@@ -31,7 +29,7 @@ use crate::{
 };
 use core::fmt::{self, Debug, Formatter};
 
-pub use density::{Densities, DensityField, ElementDensities, NoDensity};
+pub use solid::density::{Densities, DensityField, ElementDensities, NoDensity};
 pub use thermal::capacity::{ElementHeatCapacities, HeatCapacities, NoHeatCapacity};
 
 pub struct Block<

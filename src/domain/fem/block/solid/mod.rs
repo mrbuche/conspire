@@ -1,7 +1,9 @@
+pub(super) mod density;
 pub mod elastic;
 pub mod elastic_viscoplastic;
 pub mod hyperelastic;
 pub mod mass;
+pub mod volume;
 
 use crate::{
     constitutive::solid::Solid,

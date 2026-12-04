@@ -1,4 +1,4 @@
-use crate::cbm::block::{Block, density::Densities};
+use crate::cbm::block::{Block, solid::density::Densities};
 use crate::cbm::node::{Node, solid::mass::NodalMass};
 use crate::{
     domain::{block::lumped::LumpedItems, element::lumped::LumpedElement},
