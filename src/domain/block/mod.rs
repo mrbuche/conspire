@@ -3,6 +3,8 @@ pub(crate) mod test;
 
 #[cfg(all(feature = "gpu", feature = "elements"))]
 pub(crate) mod device;
+#[cfg(any(feature = "cbm", feature = "fem", feature = "vem"))]
+pub(crate) mod diffusion;
 mod elements;
 mod items;
 pub(crate) mod solid;

@@ -7,7 +7,7 @@ use crate::{
     units::{PowerPerLengthTemperature, Temperature},
     vem::element::{
         Element, ElementNodalReferenceCoordinates, VirtualElement,
-        diffusion::DiffusionVirtualElement,
+        diffusion::DiffusionElement,
         thermal::{ElementNodalTemperatures, ThermalVirtualElement},
     },
 };

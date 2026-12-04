@@ -2,6 +2,8 @@ use crate::domain::element::{
     AtPoints,
     diffusion::projection::{forces, stiffnesses},
 };
+
+pub use crate::domain::element::diffusion::DiffusionElement;
 use crate::{
     constitutive::{
         ConstitutiveError,
@@ -51,31 +53,41 @@ where
 pub trait DiffusionFiniteElement<C, const G: usize, const M: usize, const N: usize, const P: usize>
 where
     C: Diffusion,
-    Self: DiffusiveFiniteElement<C::Balance, G, M, N, P>,
+    Self: DiffusiveFiniteElement<C::Balance, G, M, N, P>
+        + DiffusionElement<
+            C,
+            Fields = ElementNodalFields<C::Balance, N>,
+            Forces = ElementNodalForces<C::Balance, N>,
+            Stiffnesses = ElementNodalStiffnesses<C::Balance, N>,
+            Error = FiniteElementError,
+        >,
 {
-    fn potential(
-        &self,
-        constitutive_model: &C,
-        nodal_fields: &ElementNodalFields<C::Balance, N>,
-    ) -> Result<Quantity<<C::Balance as Diffusive>::Energy>, FiniteElementError>;
-    fn nodal_forces(
-        &self,
-        constitutive_model: &C,
-        nodal_fields: &ElementNodalFields<C::Balance, N>,
-    ) -> Result<ElementNodalForces<C::Balance, N>, FiniteElementError>;
-    fn nodal_stiffnesses(
-        &self,
-        constitutive_model: &C,
-        nodal_fields: &ElementNodalFields<C::Balance, N>,
-    ) -> Result<ElementNodalStiffnesses<C::Balance, N>, FiniteElementError>;
 }
 
-impl<C, const G: usize, const M: usize, const N: usize, const O: usize, const P: usize>
-    DiffusionFiniteElement<C, G, M, N, P> for Element<3, G, N, O>
+impl<T, C, const G: usize, const M: usize, const N: usize, const P: usize>
+    DiffusionFiniteElement<C, G, M, N, P> for T
 where
     C: Diffusion,
-    Self: DiffusiveFiniteElement<C::Balance, G, M, N, P>,
+    T: DiffusiveFiniteElement<C::Balance, G, M, N, P>
+        + DiffusionElement<
+            C,
+            Fields = ElementNodalFields<C::Balance, N>,
+            Forces = ElementNodalForces<C::Balance, N>,
+            Stiffnesses = ElementNodalStiffnesses<C::Balance, N>,
+            Error = FiniteElementError,
+        >,
 {
+}
+
+impl<C, const G: usize, const N: usize, const O: usize> DiffusionElement<C> for Element<3, G, N, O>
+where
+    C: Diffusion,
+    Self: DiffusiveFiniteElement<C::Balance, G, 3, N, N>,
+{
+    type Fields = ElementNodalFields<C::Balance, N>;
+    type Forces = ElementNodalForces<C::Balance, N>;
+    type Stiffnesses = ElementNodalStiffnesses<C::Balance, N>;
+    type Error = FiniteElementError;
     fn potential(
         &self,
         constitutive_model: &C,

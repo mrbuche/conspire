@@ -9,6 +9,8 @@ use crate::{
     units::{ReciprocalLength, UnitMul},
 };
 
+pub use crate::domain::element::diffusion::DiffusionElement;
+
 pub type NodeStiffnesses<L> = Vec<Vec<Quantity<<L as Diffusive>::Stiffness>>>;
 
 pub trait DiffusiveNode<L>
@@ -35,30 +37,40 @@ where
 pub trait DiffusionNode<C>
 where
     C: Diffusion,
-    Self: DiffusiveNode<C::Balance>,
+    Self: DiffusiveNode<C::Balance>
+        + DiffusionElement<
+            C,
+            Fields = NodalFields<C::Balance>,
+            Forces = Vec<Quantity<C::Balance>>,
+            Stiffnesses = NodeStiffnesses<C::Balance>,
+            Error = ConstitutiveError,
+        >,
 {
-    fn potential(
-        &self,
-        constitutive_model: &C,
-        nodal_fields: &NodalFields<C::Balance>,
-    ) -> Result<Quantity<<C::Balance as Diffusive>::Energy>, ConstitutiveError>;
-    fn nodal_forces(
-        &self,
-        constitutive_model: &C,
-        nodal_fields: &NodalFields<C::Balance>,
-    ) -> Result<Vec<Quantity<C::Balance>>, ConstitutiveError>;
-    fn nodal_stiffnesses(
-        &self,
-        constitutive_model: &C,
-        nodal_fields: &NodalFields<C::Balance>,
-    ) -> Result<NodeStiffnesses<C::Balance>, ConstitutiveError>;
 }
 
-impl<C> DiffusionNode<C> for Node
+impl<T, C> DiffusionNode<C> for T
+where
+    C: Diffusion,
+    T: DiffusiveNode<C::Balance>
+        + DiffusionElement<
+            C,
+            Fields = NodalFields<C::Balance>,
+            Forces = Vec<Quantity<C::Balance>>,
+            Stiffnesses = NodeStiffnesses<C::Balance>,
+            Error = ConstitutiveError,
+        >,
+{
+}
+
+impl<C> DiffusionElement<C> for Node
 where
     C: Diffusion,
     Self: DiffusiveNode<C::Balance>,
 {
+    type Fields = NodalFields<C::Balance>;
+    type Forces = Vec<Quantity<C::Balance>>;
+    type Stiffnesses = NodeStiffnesses<C::Balance>;
+    type Error = ConstitutiveError;
     fn potential(
         &self,
         constitutive_model: &C,

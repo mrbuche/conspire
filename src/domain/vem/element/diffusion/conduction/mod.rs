@@ -11,6 +11,8 @@ use crate::{
     },
 };
 
+pub use crate::domain::element::diffusion::DiffusionElement;
+
 pub type ElementNodalForces<L> = TensorVector<Quantity<L>>;
 pub type ElementNodalStiffnesses<L> =
     TensorVector<TensorVector<Quantity<<L as Diffusive>::Stiffness>>>;
@@ -18,31 +20,41 @@ pub type ElementNodalStiffnesses<L> =
 pub trait DiffusionVirtualElement<C>
 where
     C: Diffusion,
-    Self: DiffusiveVirtualElement<C::Balance>,
+    Self: DiffusiveVirtualElement<C::Balance>
+        + DiffusionElement<
+            C,
+            Fields = NodalFields<C::Balance>,
+            Forces = ElementNodalForces<C::Balance>,
+            Stiffnesses = ElementNodalStiffnesses<C::Balance>,
+            Error = VirtualElementError,
+        >,
 {
-    fn potential(
-        &self,
-        constitutive_model: &C,
-        nodal_fields: &NodalFields<C::Balance>,
-    ) -> Result<Quantity<<C::Balance as Diffusive>::Energy>, VirtualElementError>;
-    fn nodal_forces(
-        &self,
-        constitutive_model: &C,
-        nodal_fields: &NodalFields<C::Balance>,
-    ) -> Result<ElementNodalForces<C::Balance>, VirtualElementError>;
-    fn nodal_stiffnesses(
-        &self,
-        constitutive_model: &C,
-        nodal_fields: &NodalFields<C::Balance>,
-    ) -> Result<ElementNodalStiffnesses<C::Balance>, VirtualElementError>;
 }
 
-impl<C> DiffusionVirtualElement<C> for Element
+impl<T, C> DiffusionVirtualElement<C> for T
+where
+    C: Diffusion,
+    T: DiffusiveVirtualElement<C::Balance>
+        + DiffusionElement<
+            C,
+            Fields = NodalFields<C::Balance>,
+            Forces = ElementNodalForces<C::Balance>,
+            Stiffnesses = ElementNodalStiffnesses<C::Balance>,
+            Error = VirtualElementError,
+        >,
+{
+}
+
+impl<C> DiffusionElement<C> for Element
 where
     C: Diffusion,
     ReciprocalLength:
         UnitMul<<C::Balance as Diffusive>::Field, Output = <C::Balance as Diffusive>::Gradient>,
 {
+    type Fields = NodalFields<C::Balance>;
+    type Forces = ElementNodalForces<C::Balance>;
+    type Stiffnesses = ElementNodalStiffnesses<C::Balance>;
+    type Error = VirtualElementError;
     fn potential(
         &self,
         constitutive_model: &C,

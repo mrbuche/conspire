@@ -1,17 +1,22 @@
 pub(crate) mod loads;
+#[cfg(all(test, any(feature = "cbm", feature = "fem", feature = "vem")))]
+mod test;
 
 use crate::{
-    constitutive::diffusion::Diffusive,
+    constitutive::diffusion::{Diffusion, Diffusive},
     domain::{
-        Blocks, ElementModel, ElementModelError, Minimize, Model, ProvidesTangent, Root, SolverFor,
-        block::Elements,
+        AtItems, Blocks, ElementModel, ElementModelError, ItemError, Locate, Minimize, Model,
+        ProvidesTangent, Root, SolverFor,
+        block::{Elements, diffusion::DiffusionItems},
         boundary::{Conservative, Constrain, Load, LoadStiffness, NodalState},
+        element::diffusion::DiffusionElement,
     },
     math::{
         Quantity, QuantitySparseVec2D, QuantityVector, Tensor,
         optimize::{Direct, NewtonRaphson, Optimization, OptimizationError, RootFinding},
     },
 };
+use core::{any::type_name, ops::Index};
 
 pub type NodalFields<L> = QuantityVector<<L as Diffusive>::Field>;
 pub type NodalForces<L> = QuantityVector<L>;
@@ -51,6 +56,73 @@ where
         let mut nodal_stiffnesses = NodalStiffnesses::<L>::zero(nodal_fields.len());
         self.nodal_stiffnesses_into(nodal_fields, &mut nodal_stiffnesses)?;
         Ok(nodal_stiffnesses)
+    }
+}
+
+impl<B, L> DiffusionElements<L> for B
+where
+    L: Diffusive,
+    B: DiffusionItems,
+    B::Model: Diffusion<Balance = L>,
+    <B::Item as DiffusionElement<B::Model>>::Forces: Index<usize, Output = Quantity<L>>,
+    <B::Item as DiffusionElement<B::Model>>::Stiffnesses:
+        Index<usize, Output: Index<usize, Output = Quantity<L::Stiffness>>>,
+    <B::Item as DiffusionElement<B::Model>>::Error: Locate,
+{
+    fn potential(
+        &self,
+        nodal_fields: &NodalFields<L>,
+    ) -> Result<Quantity<L::Energy>, ElementModelError> {
+        (0..self.number_of_items())
+            .map(|item| {
+                self.with_fields(item, nodal_fields, |fields| {
+                    self.item(item).potential(self.model(), fields)
+                })
+            })
+            .sum_at_items::<Quantity<L::Energy>>()
+            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
+    }
+    fn nodal_forces_into(
+        &self,
+        nodal_fields: &NodalFields<L>,
+        nodal_forces: &mut NodalForces<L>,
+    ) -> Result<(), ElementModelError> {
+        (0..self.number_of_items()).try_for_each(|item| {
+            let forces = self
+                .with_fields(item, nodal_fields, |fields| {
+                    self.item(item).nodal_forces(self.model(), fields)
+                })
+                .map_err(|error| {
+                    ElementModelError::new(type_name::<Self>(), ItemError::new(item, error))
+                })?;
+            self.nodes_of(item)
+                .iter()
+                .enumerate()
+                .for_each(|(local, &node)| nodal_forces[node] += forces[local]);
+            Ok(())
+        })
+    }
+    fn nodal_stiffnesses_into(
+        &self,
+        nodal_fields: &NodalFields<L>,
+        nodal_stiffnesses: &mut NodalStiffnesses<L>,
+    ) -> Result<(), ElementModelError> {
+        (0..self.number_of_items()).try_for_each(|item| {
+            let nodes = self.nodes_of(item);
+            let stiffnesses = self
+                .with_fields(item, nodal_fields, |fields| {
+                    self.item(item).nodal_stiffnesses(self.model(), fields)
+                })
+                .map_err(|error| {
+                    ElementModelError::new(type_name::<Self>(), ItemError::new(item, error))
+                })?;
+            nodes.iter().enumerate().for_each(|(local_a, &node_a)| {
+                nodes.iter().enumerate().for_each(|(local_b, &node_b)| {
+                    nodal_stiffnesses[node_a][node_b] += stiffnesses[local_a][local_b]
+                })
+            });
+            Ok(())
+        })
     }
 }
 

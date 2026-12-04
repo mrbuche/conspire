@@ -7,7 +7,7 @@ macro_rules! test_thermal {
                 constitutive::thermal::conduction::Fourier,
                 fem::element::{
                     FiniteElementError,
-                    diffusion::DiffusionFiniteElement,
+                    diffusion::DiffusionElement,
                     thermal::{
                         ElementNodalTemperatures,
                         conduction::{ElementNodalForcesThermal, ElementNodalStiffnessesThermal},

@@ -7,7 +7,7 @@ macro_rules! test_dielectric {
                 constitutive::electrical::dielectric::Linear,
                 fem::element::{
                     FiniteElementError,
-                    diffusion::DiffusionFiniteElement,
+                    diffusion::DiffusionElement,
                     electrical::{
                         ElectricalFiniteElement, ElementNodalPotentials,
                         dielectric::{
