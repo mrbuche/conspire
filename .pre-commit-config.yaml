@@ -62,17 +62,17 @@ repos:
         args: ['--features', 'cbm', '--tests', '--', '-D',  'warnings']
         name: cargo clippy cbm tests
     -   id: clippy
-        args: ['--features', 'sph', '--', '-D',  'warnings']
-        name: cargo clippy sph
-    -   id: clippy
-        args: ['--features', 'sph', '--tests', '--', '-D',  'warnings']
-        name: cargo clippy sph tests
-    -   id: clippy
         args: ['--features', 'fem', '--', '-D',  'warnings']
         name: cargo clippy fem
     -   id: clippy
         args: ['--features', 'fem', '--tests', '--', '-D',  'warnings']
         name: cargo clippy fem tests
+    -   id: clippy
+        args: ['--features', 'sph', '--', '-D',  'warnings']
+        name: cargo clippy sph
+    -   id: clippy
+        args: ['--features', 'sph', '--tests', '--', '-D',  'warnings']
+        name: cargo clippy sph tests
     -   id: clippy
         args: ['--features', 'vem', '--', '-D',  'warnings']
         name: cargo clippy vem

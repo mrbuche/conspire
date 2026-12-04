@@ -14,7 +14,7 @@ pub mod fem;
 pub mod item;
 #[cfg(any(feature = "cbm", feature = "fem", feature = "vem"))]
 mod model;
-#[cfg(feature = "cbm")]
+#[cfg(any(feature = "cbm", feature = "sph"))]
 pub mod nodal;
 #[cfg(feature = "sph")]
 pub mod sph;

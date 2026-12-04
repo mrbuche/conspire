@@ -39,12 +39,7 @@ pub fn neighbors(coordinates: &[ReferenceCoordinate], radius: Quantity<Length>) 
                 .flatten()
                 .copied()
                 .filter(|&other| {
-                    other != particle
-                        && (&coordinates[other] - coordinate)
-                            .norm()
-                            .ratio(radius)
-                            .value()
-                            < 1.0
+                    other != particle && (&coordinates[other] - coordinate).norm() < radius
                 })
                 .collect();
             found.sort_unstable();

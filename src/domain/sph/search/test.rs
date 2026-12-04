@@ -1,4 +1,5 @@
 use super::neighbors;
+use crate::domain::sph::test::cloud;
 use crate::{
     math::{
         Quantity, Scalar, Tensor,
@@ -12,20 +13,7 @@ fn radius(value: Scalar) -> Quantity<Length> {
     Quantity::new(value)
 }
 
-fn cloud(number: usize) -> Vec<ReferenceCoordinate> {
-    let mut state: u64 = 0x2545_f491_4f6c_dd1d;
-    let mut next = || {
-        state = state
-            .wrapping_mul(6_364_136_223_846_793_005)
-            .wrapping_add(1_442_695_040_888_963_407);
-        2.0 * ((state >> 11) as Scalar / (1_u64 << 53) as Scalar) - 1.0
-    };
-    (0..number)
-        .map(|_| ReferenceCoordinate::from([next(), next(), next()]))
-        .collect()
-}
-
-fn brute_force(coordinates: &[ReferenceCoordinate], support: Scalar) -> Vec<Vec<usize>> {
+fn brute_force(coordinates: &[ReferenceCoordinate], support: Quantity<Length>) -> Vec<Vec<usize>> {
     coordinates
         .iter()
         .enumerate()
@@ -34,7 +22,7 @@ fn brute_force(coordinates: &[ReferenceCoordinate], support: Scalar) -> Vec<Vec<
                 .iter()
                 .enumerate()
                 .filter(|&(other, point)| {
-                    other != particle && (point - coordinate).norm().value() < support
+                    other != particle && (point - coordinate).norm() < support
                 })
                 .map(|(other, _)| other)
                 .collect()
@@ -48,7 +36,7 @@ fn the_search_finds_what_every_pair_finds() {
     [0.05, 0.2, 0.5, 1.5].iter().for_each(|&support| {
         assert_eq!(
             neighbors(&coordinates, radius(support)),
-            brute_force(&coordinates, support)
+            brute_force(&coordinates, radius(support))
         )
     })
 }

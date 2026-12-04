@@ -1,4 +1,3 @@
-//! Methods whose nodes are bonded to their neighbors, with no elements.
-
+#[cfg(feature = "cbm")]
 pub mod block;
 pub mod node;

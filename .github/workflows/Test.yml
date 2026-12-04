@@ -22,8 +22,8 @@ jobs:
           - constitutive
           - elements
           - cbm
-          - sph
           - fem
+          - sph
           - vem
           - all
           - gpu

@@ -1,0 +1,378 @@
+use crate::{
+    domain::{
+        nodal::node::{BondGradientVector, Node},
+        sph::{
+            Kernel, ParticleError,
+            search::neighbors,
+            test::{cloud, lattice},
+        },
+    },
+    math::{
+        Quantity, Scalar, TensorArray,
+        assert::{Assert, AssertionError},
+    },
+    mechanics::{CurrentCoordinate, DeformationGradient, ReferenceCoordinate},
+    units::{Length, Volume},
+};
+
+const KERNELS: [Kernel; 2] = [Kernel::WendlandC2, Kernel::CubicSpline];
+
+fn tolerance(value: Scalar) -> Assert {
+    Assert {
+        abs_tol: value,
+        rel_tol: value,
+        ..Default::default()
+    }
+}
+
+fn radius(value: Scalar) -> Quantity<Length> {
+    Quantity::new(value)
+}
+
+fn volumes(number: usize, value: Scalar) -> Vec<Quantity<Volume>> {
+    vec![Quantity::new(value); number]
+}
+
+fn setup() -> (
+    Vec<ReferenceCoordinate>,
+    Vec<Quantity<Volume>>,
+    Quantity<Length>,
+) {
+    (cloud(600), volumes(600, 8.0 / 600.0), radius(0.5))
+}
+
+fn affine(
+    coordinates: &[ReferenceCoordinate],
+    gradient: [[Scalar; 3]; 3],
+    translation: [Scalar; 3],
+) -> Vec<CurrentCoordinate> {
+    let gradient = DeformationGradient::from(gradient);
+    let translation = CurrentCoordinate::from(translation);
+    coordinates
+        .iter()
+        .map(|coordinate| &gradient * coordinate + &translation)
+        .collect()
+}
+
+fn deformation_gradient(node: &Node, coordinates: &[CurrentCoordinate]) -> DeformationGradient {
+    node.neighbors()
+        .iter()
+        .zip(node.gradient_vectors())
+        .map(|(&neighbor, gradient_vector)| {
+            DeformationGradient::from((&coordinates[neighbor], gradient_vector))
+        })
+        .sum()
+}
+
+const IDENTITY: [[Scalar; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+const GENERAL: [[Scalar; 3]; 3] = [[1.2, 0.3, -0.1], [0.1, 0.9, 0.2], [-0.2, 0.05, 1.1]];
+
+#[test]
+fn a_node_has_the_volume_and_neighbors_of_its_particle_and_itself_last() {
+    let (coordinates, volumes, support) = setup();
+    let found = neighbors(&coordinates, support);
+    let nodes =
+        Node::vec_from_particles(&coordinates, &volumes, support, Kernel::default()).unwrap();
+    assert_eq!(nodes.len(), coordinates.len());
+    nodes.iter().enumerate().for_each(|(particle, node)| {
+        assert_eq!(node.volume(), volumes[particle]);
+        assert_eq!(node.neighbors().last(), Some(&particle));
+        assert_eq!(
+            &node.neighbors()[..node.neighbors().len() - 1],
+            found[particle]
+        );
+        assert_eq!(node.gradient_vectors().len(), node.neighbors().len())
+    })
+}
+
+#[test]
+fn the_gradient_vectors_of_a_node_sum_to_zero() -> Result<(), AssertionError> {
+    let (coordinates, volumes, support) = setup();
+    KERNELS.iter().try_for_each(|&kernel| {
+        Node::vec_from_particles(&coordinates, &volumes, support, kernel)
+            .unwrap()
+            .iter()
+            .try_for_each(|node| {
+                tolerance(1e-9).eq_within_tols(
+                    node.gradient_vectors().iter().sum::<BondGradientVector>(),
+                    &BondGradientVector::zero(),
+                )
+            })
+    })
+}
+
+#[test]
+fn the_reference_configuration_has_the_identity_for_a_gradient() -> Result<(), AssertionError> {
+    let (coordinates, volumes, support) = setup();
+    let current = affine(&coordinates, IDENTITY, [0.0; 3]);
+    KERNELS.iter().try_for_each(|&kernel| {
+        Node::vec_from_particles(&coordinates, &volumes, support, kernel)
+            .unwrap()
+            .iter()
+            .try_for_each(|node| {
+                tolerance(1e-8).eq_within_tols(
+                    deformation_gradient(node, &current),
+                    &DeformationGradient::identity(),
+                )
+            })
+    })
+}
+
+#[test]
+fn a_linear_map_has_its_gradient_at_every_particle() -> Result<(), AssertionError> {
+    let (coordinates, volumes, support) = setup();
+    let current = affine(&coordinates, GENERAL, [0.3, -0.2, 0.5]);
+    let expected = DeformationGradient::from(GENERAL);
+    KERNELS.iter().try_for_each(|&kernel| {
+        Node::vec_from_particles(&coordinates, &volumes, support, kernel)
+            .unwrap()
+            .iter()
+            .try_for_each(|node| {
+                tolerance(1e-8).eq_within_tols(deformation_gradient(node, &current), &expected)
+            })
+    })
+}
+
+#[test]
+fn a_translation_has_no_gradient() -> Result<(), AssertionError> {
+    let (coordinates, volumes, support) = setup();
+    let current = affine(&coordinates, [[0.0; 3]; 3], [0.3, -0.2, 0.5]);
+    Node::vec_from_particles(&coordinates, &volumes, support, Kernel::default())
+        .unwrap()
+        .iter()
+        .try_for_each(|node| {
+            tolerance(1e-9).eq_within_tols(
+                deformation_gradient(node, &current),
+                &DeformationGradient::zero(),
+            )
+        })
+}
+
+#[test]
+fn the_gradient_vectors_go_as_the_inverse_of_the_length() -> Result<(), AssertionError> {
+    let (coordinates, volumes, support) = setup();
+    let factor = 3.0;
+    let scaled_coordinates: Vec<ReferenceCoordinate> = coordinates
+        .iter()
+        .map(|coordinate| coordinate * factor)
+        .collect();
+    let scaled_volumes: Vec<Quantity<Volume>> = volumes
+        .iter()
+        .map(|volume| *volume * factor.powi(3))
+        .collect();
+    let nodes =
+        Node::vec_from_particles(&coordinates, &volumes, support, Kernel::default()).unwrap();
+    let scaled = Node::vec_from_particles(
+        &scaled_coordinates,
+        &scaled_volumes,
+        support * factor,
+        Kernel::default(),
+    )
+    .unwrap();
+    nodes
+        .iter()
+        .zip(scaled.iter())
+        .try_for_each(|(node, scaled_node)| {
+            assert_eq!(node.neighbors(), scaled_node.neighbors());
+            node.gradient_vectors()
+                .iter()
+                .zip(scaled_node.gradient_vectors())
+                .try_for_each(|(gradient_vector, scaled_gradient_vector)| {
+                    tolerance(1e-9)
+                        .eq_within_tols(&(gradient_vector / factor), scaled_gradient_vector)
+                })
+        })
+}
+
+#[test]
+fn in_the_interior_of_a_lattice_a_bond_goes_along_its_axis_and_is_antisymmetric()
+-> Result<(), AssertionError> {
+    let (side, spacing) = (7, 0.1);
+    let coordinates = lattice(side, spacing);
+    let volumes = volumes(coordinates.len(), spacing.powi(3));
+    let index = |i: usize, j: usize, k: usize| i + side * (j + side * k);
+    let (a, b) = (index(3, 3, 3), index(4, 3, 3));
+    KERNELS.iter().try_for_each(|&kernel| {
+        let nodes = Node::vec_from_particles(&coordinates, &volumes, radius(0.25), kernel).unwrap();
+        let bond = |from: usize, to: usize| -> BondGradientVector {
+            let node = &nodes[from];
+            let position = node.neighbors().iter().position(|&n| n == to).unwrap();
+            node.gradient_vectors()[position].clone()
+        };
+        let (ab, ba) = (bond(a, b), bond(b, a));
+        Assert::non_negative(&ab[0])?;
+        tolerance(1e-9).zero_within_tols(&ab[1])?;
+        tolerance(1e-9).zero_within_tols(&ab[2])?;
+        tolerance(1e-9).eq_within_tols(&ab, &-ba)
+    })
+}
+
+#[test]
+fn a_particle_at_the_same_place_as_another_is_bonded_with_no_gradient() -> Result<(), AssertionError>
+{
+    let (mut coordinates, mut volumes, support) = setup();
+    coordinates.push(coordinates[0].clone());
+    volumes.push(volumes[0]);
+    let last = coordinates.len() - 1;
+    let current = affine(&coordinates, GENERAL, [0.3, -0.2, 0.5]);
+    let nodes =
+        Node::vec_from_particles(&coordinates, &volumes, support, Kernel::default()).unwrap();
+    let position = nodes[0]
+        .neighbors()
+        .iter()
+        .position(|&n| n == last)
+        .unwrap();
+    tolerance(1e-14).eq_within_tols(
+        &nodes[0].gradient_vectors()[position],
+        &BondGradientVector::zero(),
+    )?;
+    let expected = DeformationGradient::from(GENERAL);
+    nodes.iter().try_for_each(|node| {
+        tolerance(1e-8).eq_within_tols(deformation_gradient(node, &current), &expected)
+    })
+}
+
+#[test]
+fn there_is_an_error_when_the_volumes_are_not_those_of_the_coordinates() {
+    let (coordinates, volumes, support) = setup();
+    assert_eq!(
+        Node::vec_from_particles(&coordinates, &volumes[1..], support, Kernel::default()).err(),
+        Some(ParticleError::Lengths {
+            coordinates: 600,
+            volumes: 599
+        })
+    )
+}
+
+#[test]
+fn there_is_an_error_when_the_support_radius_is_not_positive() {
+    let (coordinates, volumes, _) = setup();
+    [0.0, -0.5, Scalar::NAN].iter().for_each(|&value| {
+        assert_eq!(
+            Node::vec_from_particles(&coordinates, &volumes, radius(value), Kernel::default())
+                .err(),
+            Some(ParticleError::Radius)
+        )
+    })
+}
+
+#[test]
+fn there_is_an_error_when_a_volume_is_not_positive() {
+    let (coordinates, volumes, support) = setup();
+    [0.0, -1.0, Scalar::NAN].iter().for_each(|&value| {
+        let mut bad = volumes.clone();
+        bad[17] = Quantity::new(value);
+        assert_eq!(
+            Node::vec_from_particles(&coordinates, &bad, support, Kernel::default()).err(),
+            Some(ParticleError::Volume(17))
+        )
+    })
+}
+
+#[test]
+fn there_is_an_error_when_the_neighbors_of_a_particle_do_not_span_space() {
+    let singular = |coordinates: Vec<ReferenceCoordinate>| {
+        let volumes = volumes(coordinates.len(), 1e-3);
+        Node::vec_from_particles(&coordinates, &volumes, radius(0.25), Kernel::default()).err()
+    };
+    let sheet: Vec<ReferenceCoordinate> = lattice(7, 0.1).into_iter().take(49).collect();
+    assert_eq!(singular(sheet), Some(ParticleError::Singular(0)));
+    let line: Vec<ReferenceCoordinate> = lattice(7, 0.1).into_iter().take(7).collect();
+    assert_eq!(singular(line), Some(ParticleError::Singular(0)));
+    let pair = vec![
+        ReferenceCoordinate::from([0.0, 0.0, 0.0]),
+        ReferenceCoordinate::from([0.1, 0.0, 0.0]),
+    ];
+    assert_eq!(singular(pair), Some(ParticleError::Singular(0)));
+    let alone = vec![ReferenceCoordinate::from([0.0, 0.0, 0.0])];
+    assert_eq!(singular(alone), Some(ParticleError::Singular(0)));
+    let mut far = lattice(7, 0.1);
+    far.push(ReferenceCoordinate::from([10.0, 10.0, 10.0]));
+    assert_eq!(singular(far), Some(ParticleError::Singular(343)))
+}
+
+#[test]
+fn the_errors_say_what_they_are_about() {
+    assert!(
+        ParticleError::Lengths {
+            coordinates: 600,
+            volumes: 599
+        }
+        .to_string()
+        .contains("600")
+    );
+    assert!(ParticleError::Radius.to_string().contains("radius"));
+    assert!(ParticleError::Volume(17).to_string().contains("17"));
+    assert!(ParticleError::Singular(23).to_string().contains("23"))
+}
+
+fn by_definition(
+    coordinates: &[ReferenceCoordinate],
+    volumes: &[Quantity<Volume>],
+    support: Scalar,
+    kernel: Kernel,
+    particle: usize,
+    others: &[usize],
+) -> Vec<[Scalar; 3]> {
+    let offset = |other: usize| -> [Scalar; 3] {
+        [0, 1, 2].map(|axis| coordinates[other][axis].value() - coordinates[particle][axis].value())
+    };
+    let gradient = |other: usize| -> [Scalar; 3] {
+        let r = offset(other);
+        let distance = r.iter().map(|x| x * x).sum::<Scalar>().sqrt();
+        let factor = kernel.derivative(distance / support) / support.powi(4) / distance;
+        r.map(|x| factor * x)
+    };
+    let mut moment = [[0.0; 3]; 3];
+    others.iter().for_each(|&other| {
+        let (r, w) = (offset(other), gradient(other));
+        (0..3)
+            .for_each(|a| (0..3).for_each(|b| moment[a][b] += volumes[other].value() * w[a] * r[b]))
+    });
+    let cofactor = |a: usize, b: usize| -> Scalar {
+        let (r0, r1) = ((a + 1) % 3, (a + 2) % 3);
+        let (c0, c1) = ((b + 1) % 3, (b + 2) % 3);
+        moment[r0][c0] * moment[r1][c1] - moment[r0][c1] * moment[r1][c0]
+    };
+    let determinant: Scalar = (0..3).map(|b| moment[0][b] * cofactor(0, b)).sum();
+    let inverse = |a: usize, b: usize| cofactor(b, a) / determinant;
+    others
+        .iter()
+        .map(|&other| {
+            let w = gradient(other);
+            [0, 1, 2].map(|a| {
+                volumes[other].value() * (0..3).map(|b| inverse(a, b) * w[b]).sum::<Scalar>()
+            })
+        })
+        .collect()
+}
+
+#[test]
+fn the_gradient_vectors_are_those_of_their_definition() -> Result<(), AssertionError> {
+    let (coordinates, _, support) = setup();
+    let volumes: Vec<Quantity<Volume>> = (0..coordinates.len())
+        .map(|particle| Quantity::new(8.0 / 600.0 * (1.0 + 0.5 * (particle as Scalar).sin())))
+        .collect();
+    let found = neighbors(&coordinates, support);
+    KERNELS.iter().try_for_each(|&kernel| {
+        let nodes = Node::vec_from_particles(&coordinates, &volumes, support, kernel).unwrap();
+        (0..coordinates.len()).step_by(7).try_for_each(|particle| {
+            let expected = by_definition(
+                &coordinates,
+                &volumes,
+                support.value(),
+                kernel,
+                particle,
+                &found[particle],
+            );
+            expected.iter().enumerate().try_for_each(|(bond, vector)| {
+                (0..3).try_for_each(|axis| {
+                    tolerance(1e-8).eq_within_tols(
+                        nodes[particle].gradient_vectors()[bond][axis].value(),
+                        &vector[axis],
+                    )
+                })
+            })
+        })
+    })
+}
