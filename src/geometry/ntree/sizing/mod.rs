@@ -19,6 +19,8 @@ use core::{array::from_fn, f64::consts::FRAC_PI_4};
 
 const D: usize = 3;
 
+const ROOT_MARGIN: Scalar = 0.25;
+
 pub struct Sizing<'a> {
     pub(crate) center: Coordinate<D>,
     pub(crate) coordinates: &'a Coordinates<D>,
@@ -125,16 +127,18 @@ impl<'a> Sizing<'a> {
         } else {
             max_extent
         };
-        let min_length = thickness_length.min(min_curvature);
+        let finest = thickness_length.min(min_curvature);
         let zero = Quantity::default();
-        let levels = if max_extent <= zero || min_length <= zero {
-            0u32
+        let root = max_extent * (1.0 + ROOT_MARGIN + padding as Scalar);
+        let (levels, min_length) = if max_extent <= zero || finest <= zero {
+            (0u32, finest)
         } else {
-            (max_extent / min_length + 2.0 * padding as Scalar)
+            let levels = (root / finest)
                 .log2()
                 .ceil()
                 .max(Quantity::default())
-                .value() as u32
+                .value() as u32;
+            (levels, root / (2.0 as Scalar).powi(levels as i32))
         };
         let targets: Vec<Quantity<Length>> = elements
             .iter()

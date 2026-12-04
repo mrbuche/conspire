@@ -33,8 +33,10 @@ where
     /// `scale` controls cells-per-thickness; `curvature` controls
     /// curvature-driven refinement independent of thickness (e.g. a sphere
     /// has ~constant thickness everywhere but can still demand refinement
-    /// from curvature alone). `padding` adds extra empty root levels in case
-    /// the tessellation's boundary overlaps the primordial primal node.
+    /// from curvature alone). The root is `(1 + padding)` times the largest extent
+    /// of the tessellation, independent of `scale`, so that the cell sizes
+    /// available to the tree do not move with it and the boundary does not
+    /// overlap the primordial primal node.
     pub fn from_features(
         watertight: &Watertight,
         scale: Scalar,
