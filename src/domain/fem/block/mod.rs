@@ -110,14 +110,17 @@ impl<C, F, const G: usize, const N: usize, const P: usize, R, H> ReferenceItems
 where
     F: FiniteElement<G, 3, N, P>,
 {
-    type Coordinates = ();
+    type Coordinates = ElementNodalReferenceCoordinates<N>;
     fn with_reference_coordinates<T>(
         &self,
-        _item: usize,
-        _reference_coordinates: &DomainNodalReferenceCoordinates<3>,
-        function: impl FnOnce(&()) -> T,
+        item: usize,
+        reference_coordinates: &DomainNodalReferenceCoordinates<3>,
+        function: impl FnOnce(&ElementNodalReferenceCoordinates<N>) -> T,
     ) -> T {
-        function(&())
+        function(&Self::element_coordinates(
+            reference_coordinates,
+            &self.connectivity().iter().as_slice()[item],
+        ))
     }
     fn lumped_nodes_of(&self, item: usize) -> impl AsRef<[usize]> {
         self.nodes_of(item)

@@ -700,3 +700,19 @@ fn the_nodal_volumes_are_those_of_the_nodes() -> Result<(), crate::math::assert:
         &crate::units::Volume::cubic_meters(1.0 / 6.0 + 1.0 / 3.0),
     )
 }
+
+#[test]
+fn a_node_samples_its_volume_at_its_own_reference_position() {
+    use crate::domain::volume::NodalVolumeElements;
+    let (connectivity, reference_coordinates) = two_tetrahedra_reference();
+    let block = Block::from(((), connectivity, &reference_coordinates));
+    let mut samples = vec![];
+    block.for_each_sample(&reference_coordinates, &mut |node, position, volume| {
+        samples.push((node, position.clone(), volume))
+    });
+    assert_eq!(samples.len(), 5);
+    samples.iter().for_each(|(node, position, volume)| {
+        assert_eq!(position, &reference_coordinates[*node]);
+        assert!(volume.value() > 0.0)
+    })
+}

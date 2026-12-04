@@ -1,7 +1,7 @@
 use crate::{
     domain::element::lumped::LumpedElement,
     fem::element::{
-        Element, FiniteElement,
+        Element, ElementNodalReferenceCoordinates, FiniteElement,
         solid::mass::{ConsistentMass, RowSumLumping},
     },
     math::{Quantity, Tensor, TensorList},
@@ -98,10 +98,10 @@ impl<const G: usize, const N: usize, const O: usize> LumpedElement<VolumetricHea
 where
     Self: LumpedHeatCapacityFiniteElement<G, 3, N, N>,
 {
-    type Coordinates = ();
+    type Coordinates = ElementNodalReferenceCoordinates<N>;
     type Properties = IntegrationHeatCapacities<G>;
     type Lumped = ElementNodalLumpedHeatCapacities<N>;
-    fn nodal_lumped(&self, capacities: &Self::Properties, _: &()) -> Self::Lumped {
+    fn nodal_lumped(&self, capacities: &Self::Properties, _: &Self::Coordinates) -> Self::Lumped {
         LumpedHeatCapacityFiniteElement::<G, 3, N, N>::nodal_lumped_heat_capacities(
             self, capacities,
         )

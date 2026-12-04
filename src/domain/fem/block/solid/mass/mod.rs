@@ -6,7 +6,7 @@ use crate::{
     fem::{
         block::{Block, Densities},
         element::{
-            FiniteElement,
+            ElementNodalReferenceCoordinates, FiniteElement,
             solid::mass::{IntegrationDensities, MassFiniteElement},
         },
         solid::mass::ConsistentMassElements,
@@ -44,8 +44,11 @@ where
 impl<C, F, R, H, const G: usize, const N: usize, const P: usize> LumpedItems<Density>
     for Block<C, F, G, 3, N, P, R, H>
 where
-    F: LumpedElement<Density, Coordinates = (), Properties = IntegrationDensities<G>>
-        + FiniteElement<G, 3, N, P>,
+    F: LumpedElement<
+            Density,
+            Coordinates = ElementNodalReferenceCoordinates<N>,
+            Properties = IntegrationDensities<G>,
+        > + FiniteElement<G, 3, N, P>,
     R: Densities<G>,
 {
     type Item = F;

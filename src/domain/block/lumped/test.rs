@@ -1,17 +1,19 @@
-use super::{LumpedItems, ReferenceItems};
+use super::{LumpedItems, ReferenceItems, VolumeItems};
 use crate::{
     domain::{
         NodalReferenceCoordinates,
         block::Items,
-        element::lumped::LumpedElement,
+        element::lumped::{LumpedElement, VolumeElement},
         solid::mass::{LumpedMassElements, NodalLumpedMasses},
         thermal::capacity::{LumpedHeatCapacityElements, NodalLumpedHeatCapacities},
+        volume::{NodalVolumeElements, NodalVolumes},
     },
     math::{
         Quantity, Scalar,
         assert::{Assert, AssertionError},
     },
-    units::{Density, HeatCapacity, Mass, VolumetricHeatCapacity},
+    mechanics::ReferenceCoordinate,
+    units::{Density, HeatCapacity, Mass, Volume, VolumetricHeatCapacity},
 };
 
 #[derive(Debug)]
@@ -36,6 +38,20 @@ impl LumpedElement<VolumetricHeatCapacity> for Scaled {
         x.iter()
             .map(|x| Quantity::new(self.0 * capacity.value() * x))
             .collect()
+    }
+}
+
+impl VolumeElement for Scaled {
+    type Coordinates = Vec<Scalar>;
+    fn for_each_sample(
+        &self,
+        x: &Self::Coordinates,
+        sample: &mut impl FnMut(usize, &ReferenceCoordinate, Quantity<Volume>),
+    ) {
+        let position = ReferenceCoordinate::from([x[0], 0.0, 0.0]);
+        x.iter()
+            .enumerate()
+            .for_each(|(node, x)| sample(node, &position, Quantity::new(self.0 * x)))
     }
 }
 
@@ -109,6 +125,13 @@ impl LumpedItems<VolumetricHeatCapacity> for Chain {
     }
 }
 
+impl VolumeItems for Chain {
+    type Item = Scaled;
+    fn item(&self, item: usize) -> &Scaled {
+        &self.items[item]
+    }
+}
+
 fn reference_coordinates() -> NodalReferenceCoordinates<3> {
     vec![[1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [4.0, 0.0, 0.0]].into()
 }
@@ -131,4 +154,32 @@ fn the_heat_capacities_of_an_item_go_to_the_nodes_it_lumps_at() -> Result<(), As
         .iter()
         .enumerate()
         .try_for_each(|(node, expected)| Assert::eq(capacities[node].value(), expected))
+}
+
+#[test]
+fn the_samples_of_an_item_are_those_of_its_own_coordinates_at_the_nodes_it_lumps_at()
+-> Result<(), AssertionError> {
+    let mut samples = vec![];
+    Chain::new().for_each_sample(&reference_coordinates(), &mut |node, position, volume| {
+        samples.push((node, position[0].value(), volume.value()))
+    });
+    let expected = [(2, 1.0, 1.0), (0, 1.0, 2.0), (1, 2.0, 4.0), (2, 2.0, 8.0)];
+    assert_eq!(samples.len(), expected.len());
+    samples.iter().zip(&expected).try_for_each(
+        |(&(node, position, volume), &(node_, position_, volume_))| {
+            assert_eq!(node, node_);
+            Assert::eq(position, &position_)?;
+            Assert::eq(volume, &volume_)
+        },
+    )
+}
+
+#[test]
+fn the_volumes_of_the_samples_of_a_node_add_up_to_its_volume() -> Result<(), AssertionError> {
+    let mut volumes = NodalVolumes::zero(3);
+    Chain::new().nodal_volumes_into(&reference_coordinates(), &mut volumes);
+    [2.0, 4.0, 9.0]
+        .iter()
+        .enumerate()
+        .try_for_each(|(node, expected)| Assert::eq(volumes[node].value(), expected))
 }

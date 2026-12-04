@@ -1,34 +1,15 @@
+use crate::domain::element::lumped::VolumeElement;
 use crate::{
-    domain::volume::NodalVolumeElements,
-    math::{Quantity, Scalar, Tensor},
-    mechanics::ReferenceCoordinate,
-    units::Volume,
-    vem::{
-        NodalReferenceCoordinates, block::Block, element::solid::mass::LumpedMassVirtualElement,
-    },
+    domain::block::lumped::VolumeItems,
+    vem::{NodalReferenceCoordinates, block::Block},
 };
 
-impl<C, F, R> NodalVolumeElements for Block<C, F, R>
+impl<C, F, R> VolumeItems for Block<C, F, R>
 where
-    F: LumpedMassVirtualElement,
+    F: VolumeElement<Coordinates = NodalReferenceCoordinates>,
 {
-    fn for_each_sample(
-        &self,
-        reference_coordinates: &NodalReferenceCoordinates,
-        sample: &mut impl FnMut(usize, &ReferenceCoordinate, Quantity<Volume>),
-    ) {
-        self.elements()
-            .iter()
-            .zip(self.elements_nodes())
-            .for_each(|(element, nodes)| {
-                let coordinates = Self::element_coordinates(reference_coordinates, nodes);
-                let center =
-                    coordinates.iter().sum::<ReferenceCoordinate>() / coordinates.len() as Scalar;
-                element
-                    .nodal_volumes(&coordinates)
-                    .into_iter()
-                    .zip(nodes)
-                    .for_each(|(volume, &node)| sample(node, &center, volume))
-            })
+    type Item = F;
+    fn item(&self, item: usize) -> &F {
+        &self.elements()[item]
     }
 }

@@ -10,6 +10,7 @@ pub mod mass;
 pub mod plastic;
 pub mod viscoelastic;
 pub mod viscoplastic;
+mod volume;
 
 use crate::{
     fem::element::{

@@ -3,12 +3,13 @@ use crate::cbm::node::{Node, solid::mass::NodalMass};
 use crate::{
     domain::{block::lumped::LumpedItems, element::lumped::LumpedElement},
     math::Quantity,
+    mechanics::ReferenceCoordinate,
     units::{Density, Mass},
 };
 
 impl<C, R> LumpedItems<Density> for Block<C, R>
 where
-    Node: LumpedElement<Density, Coordinates = (), Properties = Quantity<Density>>,
+    Node: LumpedElement<Density, Coordinates = ReferenceCoordinate, Properties = Quantity<Density>>,
     R: Densities,
 {
     type Item = Node;

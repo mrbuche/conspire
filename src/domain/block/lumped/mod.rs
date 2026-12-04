@@ -1,7 +1,11 @@
 #[cfg(test)]
 mod test;
 
-use crate::domain::{NodalReferenceCoordinates, block::Items, element::lumped::LumpedElement};
+use crate::domain::{
+    NodalReferenceCoordinates,
+    block::Items,
+    element::lumped::{LumpedElement, VolumeElement},
+};
 
 /// What a block says about where its items lump their values, and how the reference coordinates
 /// of an item are gathered.
@@ -38,4 +42,15 @@ where
     fn item(&self, item: usize) -> &Self::Item;
     /// The property of an item, as its element is given it.
     fn properties_of(&self, item: usize) -> <Self::Item as LumpedElement<Q>>::Properties;
+}
+
+/// What a block says about the volume that its items share among their nodes.
+pub trait VolumeItems
+where
+    Self: ReferenceItems,
+{
+    /// The element that is an item of the block.
+    type Item: VolumeElement<Coordinates = Self::Coordinates>;
+    /// An item of the block.
+    fn item(&self, item: usize) -> &Self::Item;
 }

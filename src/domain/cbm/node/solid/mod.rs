@@ -8,6 +8,7 @@ pub mod hyperelastic_viscoplastic;
 pub mod hyperviscoelastic;
 pub mod mass;
 pub mod viscoelastic;
+mod volume;
 
 use super::Node;
 use crate::{

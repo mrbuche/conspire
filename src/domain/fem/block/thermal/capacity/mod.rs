@@ -3,7 +3,7 @@ use crate::{
     fem::{
         block::Block,
         element::{
-            FiniteElement,
+            ElementNodalReferenceCoordinates, FiniteElement,
             thermal::capacity::{HeatCapacityFiniteElement, IntegrationHeatCapacities},
         },
         thermal::capacity::{ConsistentHeatCapacityElements, NodalHeatCapacities},
@@ -85,7 +85,7 @@ impl<C, F, R, H, const G: usize, const N: usize, const P: usize> LumpedItems<Vol
 where
     F: LumpedElement<
             VolumetricHeatCapacity,
-            Coordinates = (),
+            Coordinates = ElementNodalReferenceCoordinates<N>,
             Properties = IntegrationHeatCapacities<G>,
         > + FiniteElement<G, 3, N, P>,
     H: HeatCapacities<G>,

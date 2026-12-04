@@ -2,6 +2,7 @@ use crate::{
     cbm::{block::Block, node::Node},
     domain::{block::lumped::LumpedItems, element::lumped::LumpedElement},
     math::Quantity,
+    mechanics::ReferenceCoordinate,
     units::VolumetricHeatCapacity,
 };
 
@@ -36,7 +37,7 @@ impl<C, R> LumpedItems<VolumetricHeatCapacity> for Block<C, R>
 where
     Node: LumpedElement<
             VolumetricHeatCapacity,
-            Coordinates = (),
+            Coordinates = ReferenceCoordinate,
             Properties = Quantity<VolumetricHeatCapacity>,
         >,
     R: HeatCapacities,

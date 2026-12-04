@@ -4,7 +4,7 @@ mod test;
 use crate::{
     domain::element::lumped::LumpedElement,
     fem::element::{
-        Element, FiniteElement,
+        Element, ElementNodalReferenceCoordinates, FiniteElement,
         linear::{LinearElement, LinearFiniteElement},
         stabilized::StabilizedElement,
     },
@@ -165,10 +165,10 @@ impl<const G: usize, const N: usize, const O: usize> LumpedElement<Density> for 
 where
     Self: LumpedMassFiniteElement<G, 3, N, N>,
 {
-    type Coordinates = ();
+    type Coordinates = ElementNodalReferenceCoordinates<N>;
     type Properties = IntegrationDensities<G>;
     type Lumped = ElementNodalLumpedMasses<N>;
-    fn nodal_lumped(&self, densities: &Self::Properties, _: &()) -> Self::Lumped {
+    fn nodal_lumped(&self, densities: &Self::Properties, _: &Self::Coordinates) -> Self::Lumped {
         LumpedMassFiniteElement::<G, 3, N, N>::nodal_lumped_masses(self, densities)
     }
 }
@@ -177,10 +177,10 @@ impl<const N: usize> LumpedElement<Density> for StabilizedElement<N>
 where
     Self: LumpedMassFiniteElement<1, 3, N, N>,
 {
-    type Coordinates = ();
+    type Coordinates = ElementNodalReferenceCoordinates<N>;
     type Properties = IntegrationDensities<1>;
     type Lumped = ElementNodalLumpedMasses<N>;
-    fn nodal_lumped(&self, densities: &Self::Properties, _: &()) -> Self::Lumped {
+    fn nodal_lumped(&self, densities: &Self::Properties, _: &Self::Coordinates) -> Self::Lumped {
         LumpedMassFiniteElement::<1, 3, N, N>::nodal_lumped_masses(self, densities)
     }
 }

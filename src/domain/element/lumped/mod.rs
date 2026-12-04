@@ -1,3 +1,5 @@
+use crate::{math::Quantity, mechanics::ReferenceCoordinate, units::Volume};
+
 /// An element that lumps a property per volume at its nodes, from which the lumped masses and
 /// heat capacities of a block are derived.
 ///
@@ -20,4 +22,23 @@ pub trait LumpedElement<Q> {
         properties: &Self::Properties,
         reference_coordinates: &Self::Coordinates,
     ) -> Self::Lumped;
+}
+
+/// An element that shares its volume among its nodes at the points where it samples it.
+///
+/// The volumes of the samples of a node add up to the volume that the node has of the element.
+#[cfg_attr(
+    not(any(feature = "cbm", feature = "fem", feature = "vem")),
+    allow(dead_code)
+)]
+pub trait VolumeElement {
+    /// The reference coordinates of the nodes of an element, as the element holds them.
+    type Coordinates;
+    /// Calls `sample` with a node of the element, by its place in the element, a reference
+    /// position and a volume, for every sample.
+    fn for_each_sample(
+        &self,
+        reference_coordinates: &Self::Coordinates,
+        sample: &mut impl FnMut(usize, &ReferenceCoordinate, Quantity<Volume>),
+    );
 }

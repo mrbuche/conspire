@@ -1,20 +1,9 @@
 use super::Block;
-use crate::{
-    domain::{NodalReferenceCoordinates, volume::NodalVolumeElements},
-    math::Quantity,
-    mechanics::ReferenceCoordinate,
-    units::Volume,
-};
+use crate::{cbm::node::Node, domain::block::lumped::VolumeItems};
 
-impl<C, R> NodalVolumeElements for Block<C, R> {
-    fn for_each_sample(
-        &self,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
-        sample: &mut impl FnMut(usize, &ReferenceCoordinate, Quantity<Volume>),
-    ) {
-        self.nodes
-            .iter()
-            .enumerate()
-            .for_each(|(index, node)| sample(index, &reference_coordinates[index], node.volume()))
+impl<C, R> VolumeItems for Block<C, R> {
+    type Item = Node;
+    fn item(&self, item: usize) -> &Node {
+        &self.nodes[item]
     }
 }
