@@ -19,7 +19,7 @@ use crate::{
     vem::element::{Element, ElementNodalCoordinates, ElementNodalVelocities, VirtualElement},
 };
 
-pub use crate::domain::item::solid::SolidItem;
+use crate::domain::item::solid::SolidItem;
 pub(super) use crate::domain::item::solid::projection::{dampings, forces, stiffnesses};
 
 pub type ElementNodalDampingsSolid = Dampings;

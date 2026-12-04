@@ -1,6 +1,6 @@
-pub(crate) mod elastic;
+pub mod elastic;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
-pub(crate) mod elastic_hyperviscous;
+pub mod elastic_hyperviscous;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub(crate) mod elastic_plastic;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
@@ -12,15 +12,15 @@ pub(crate) mod hyperelastic_plastic;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub(crate) mod hyperelastic_viscoplastic;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
-pub(crate) mod hyperviscoelastic;
+pub mod hyperviscoelastic;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
-pub(crate) mod plastic;
+pub mod plastic;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub(crate) mod projection;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
-pub(crate) mod viscoelastic;
+pub mod viscoelastic;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
-pub(crate) mod viscoplastic;
+pub mod viscoplastic;
 
 pub trait SolidItem {
     type Coordinates;

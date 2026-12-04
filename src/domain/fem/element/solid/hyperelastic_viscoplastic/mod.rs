@@ -1,13 +1,11 @@
 use crate::domain::error::element::AtPoints;
+use crate::domain::item::solid::{SolidItem, viscoplastic::ViscoplasticStateVariables};
 use crate::{
     constitutive::{ConstitutiveError, solid::hyperelastic_viscoplastic::HyperelasticViscoplastic},
     domain::item::solid::hyperelastic_viscoplastic::HyperelasticViscoplasticItem,
     fem::element::{
         Element, ElementNodalCoordinates, FiniteElement, FiniteElementError,
-        solid::{
-            SolidFiniteElement, SolidItem, elastic_viscoplastic::ElasticViscoplasticFiniteElement,
-            viscoplastic::ViscoplasticStateVariables,
-        },
+        solid::{SolidFiniteElement, elastic_viscoplastic::ElasticViscoplasticFiniteElement},
     },
     math::{Differentiable, Quantity, Tensor},
     units::Energy,

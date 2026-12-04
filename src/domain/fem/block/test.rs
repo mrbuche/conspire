@@ -22,21 +22,27 @@ macro_rules! test_finite_element_block {
         crate::fem::block::test::test_finite_element_block_inner!($element);
         mod block_plastic {
             use super::*;
-            use crate::{math::{Rank2, TensorRank2, assert::AssertionError}, mechanics::test::{
+            use crate::{
+                math::{Rank2, TensorRank2, assert::AssertionError},
+                mechanics::test::{
                     get_rotation_current_configuration, get_rotation_reference_configuration,
                     get_translation_current_configuration, get_translation_reference_configuration,
-                }};
-            use crate::math::{EPSILON};
+                },
+            };
+            use crate::math::EPSILON;
             mod elastic_plastic {
                 use super::*;
                 use crate::{
                     constitutive::{
                         canonical::Canonical,
- fluid::plastic::{Linear, PlasticFlow, VonMises, Voce},
- solid::{elastic::SaintVenantKirchhoff, hyperelastic::NeoHookean},
+                        fluid::plastic::{Linear, PlasticFlow, Voce, VonMises},
+                        solid::{elastic::SaintVenantKirchhoff, hyperelastic::NeoHookean},
                     },
                     domain::block::test::test_finite_element_block_with_elastic_plastic_constitutive_model,
-                    fem::solid::{NodalForcesSolid, NodalStiffnessesSolid, elastic_plastic::ElasticPlasticElements},
+                    fem::solid::{
+                        NodalForcesSolid, NodalStiffnessesSolid,
+                        elastic_plastic::ElasticPlasticElements,
+                    },
                 };
                 type NeoHookeanPlastic = Canonical<NeoHookean, PlasticFlow<VonMises, Linear>>;
                 type SaintVenantKirchhoffVocePlastic = Canonical<SaintVenantKirchhoff, PlasticFlow<VonMises, Voce>>;
@@ -286,8 +292,8 @@ macro_rules! test_finite_element_block_inner {
                 mod newton_raphson_minimize {
                     use super::*;
                     use crate::{
-                        constitutive::solid::hyperelastic::Minimize as _,
-                        domain::Minimize, math::optimize::NewtonRaphson,
+                        constitutive::solid::hyperelastic::Minimize as _, domain::Minimize,
+                        math::optimize::NewtonRaphson,
                     };
                     test_minimize_with_solver!(NewtonRaphson);
                 }
@@ -296,16 +302,20 @@ macro_rules! test_finite_element_block_inner {
         crate::domain::block::test::test_block_elastic_and_hyperelastic!($element);
         mod block_viscous {
             use super::*;
-            use crate::{fem::block::test::{
+            use crate::{
+                fem::block::test::{
                     test_finite_element_block_with_elastic_hyperviscous_constitutive_model,
                     test_finite_element_block_with_hyperviscoelastic_constitutive_model,
-                }, math::{Rank2, TensorRank2, assert::AssertionError}, mechanics::test::{
+                },
+                math::{Rank2, TensorRank2, assert::AssertionError},
+                mechanics::test::{
                     get_rotation_current_configuration, get_rotation_rate_current_configuration,
                     get_rotation_reference_configuration, get_translation_current_configuration,
                     get_translation_rate_current_configuration,
                     get_translation_reference_configuration,
-                }};
-            use crate::math::{EPSILON};
+                },
+            };
+            use crate::math::EPSILON;
             mod elastic_hyperviscous {
                 use super::*;
                 use crate::{
@@ -317,12 +327,10 @@ macro_rules! test_finite_element_block_inner {
                             elastic_hyperviscous::test::{BULK_VISCOSITY, SHEAR_VISCOSITY},
                         },
                     },
-                    fem::{
-                        block::solid::SolidElements,
-                        solid::{
-                            NodalDampingsSolid, elastic_hyperviscous::ElasticHyperviscousElements,
-                            viscoelastic::ViscoelasticElements,
-                        },
+                    domain::solid::SolidElements,
+                    fem::solid::{
+                        NodalDampingsSolid, elastic_hyperviscous::ElasticHyperviscousElements,
+                        viscoelastic::ViscoelasticElements,
                     },
                 };
                 type AlmansiHamel = Canonical<AlmansiHamelEulerian, Newtonian>;
@@ -356,12 +364,10 @@ macro_rules! test_finite_element_block_inner {
                             hyperviscoelastic::test::{BULK_VISCOSITY, SHEAR_VISCOSITY},
                         },
                     },
-                    fem::{
-                        block::solid::SolidElements,
-                        solid::{
-                            NodalDampingsSolid, elastic_hyperviscous::ElasticHyperviscousElements,
-                            viscoelastic::ViscoelasticElements,
-                        },
+                    domain::solid::SolidElements,
+                    fem::solid::{
+                        NodalDampingsSolid, elastic_hyperviscous::ElasticHyperviscousElements,
+                        viscoelastic::ViscoelasticElements,
                     },
                 };
                 type SaintVenantKirchhoff =

@@ -1,3 +1,4 @@
+use crate::domain::item::solid::SolidItem;
 #[cfg(all(test, feature = "fem"))]
 pub mod test;
 
@@ -17,7 +18,6 @@ use crate::{
             SolidThermalFiniteElement,
             thermoelastic_thermal_conduction::steady::ThermoelasticThermalConductionFiniteElement,
         },
-        solid::SolidItem,
         thermal::{ElementNodalTemperatures, ThermalFiniteElement},
     },
     math::{

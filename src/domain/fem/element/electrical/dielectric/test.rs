@@ -5,9 +5,9 @@ macro_rules! test_dielectric {
             use crate::math::EPSILON;
             use crate::{
                 constitutive::electrical::dielectric::Linear,
+                domain::item::diffusion::DiffusionItem,
                 fem::element::{
                     FiniteElementError,
-                    diffusion::DiffusionItem,
                     electrical::{
                         ElectricalFiniteElement, ElementNodalPotentials,
                         dielectric::{

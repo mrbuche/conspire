@@ -1,5 +1,5 @@
-pub(crate) mod diffusion;
+pub mod diffusion;
 pub(crate) mod lumped;
-pub(crate) mod solid;
+pub mod solid;
 #[cfg(test)]
 pub(crate) mod test;

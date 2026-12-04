@@ -1,14 +1,15 @@
 use crate::domain::error::element::AtPoints;
 use crate::domain::item::solid::projection::{forces, stiffnesses};
+use crate::domain::item::solid::{
+    SolidItem,
+    viscoplastic::{ViscoplasticEvolution, ViscoplasticStateVariables},
+};
 use crate::{
     constitutive::solid::elastic_viscoplastic::ElasticViscoplastic,
     domain::item::solid::elastic_viscoplastic::ElasticViscoplasticItem,
     fem::element::{
         Element, ElementNodalCoordinates, FiniteElement, FiniteElementError,
-        solid::{
-            ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidFiniteElement, SolidItem,
-            viscoplastic::{ViscoplasticEvolution, ViscoplasticStateVariables},
-        },
+        solid::{ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidFiniteElement},
     },
     math::{Differentiable, Tensor},
     mechanics::{FirstPiolaKirchhoffStressList, FirstPiolaKirchhoffTangentStiffnessList},

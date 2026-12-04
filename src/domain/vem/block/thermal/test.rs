@@ -1,10 +1,11 @@
+use crate::domain::thermal::NodalTemperatures;
 use crate::{
     constitutive::thermal::conduction::Fourier,
     math::{Quantity, Scalar},
     units::{PowerPerLengthTemperature, Temperature},
     vem::{
         Checked, Lumped, NodalReferenceCoordinates, Unchecked,
-        block::{Block, thermal::NodalTemperatures},
+        block::Block,
         element::{DEFAULT_STABILIZATION, Element},
     },
 };

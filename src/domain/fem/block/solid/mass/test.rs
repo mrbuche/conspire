@@ -1,7 +1,8 @@
+use crate::domain::solid::mass::NodalLumpedMasses;
 use crate::{
     fem::{
         Blocks, Model, NodalReferenceCoordinates,
-        block::{Block, ElementDensities, solid::mass::NodalLumpedMasses},
+        block::{Block, ElementDensities},
         element::{ElementNodalReferenceCoordinates, FiniteElement, linear::Tetrahedron},
     },
     math::{

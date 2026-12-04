@@ -12,7 +12,7 @@ use crate::{
     mechanics::{DeformationGradientList, DeformationGradientRateList},
 };
 
-pub use crate::domain::solid::SolidElements;
+use crate::domain::solid::SolidElements;
 
 impl<C, F, const G: usize, const M: usize, const N: usize, const P: usize, R, H> SolidItems
     for Block<C, F, G, M, N, P, R, H>

@@ -1,3 +1,4 @@
+use crate::domain::density::NoDensity;
 #[cfg(test)]
 pub(crate) mod test;
 
@@ -28,7 +29,7 @@ use crate::{
 };
 use core::fmt::{self, Debug, Formatter};
 
-pub use solid::density::{Densities, DensityField, ElementDensities, NoDensity};
+pub use solid::density::{Densities, ElementDensities};
 pub use thermal::capacity::{ElementHeatCapacities, HeatCapacities, NoHeatCapacity};
 
 pub struct Block<

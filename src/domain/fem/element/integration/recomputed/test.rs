@@ -1,10 +1,11 @@
 use super::Recomputed;
+use crate::domain::item::solid::elastic::ElasticItem;
 use crate::{
     constitutive::solid::hyperelastic::NeoHookean,
     fem::element::{
         ElementNodalReferenceCoordinates, FiniteElement, IntegrationData,
         linear::{LinearElement, LinearFiniteElement},
-        solid::elastic::{ElasticFiniteElement, ElasticItem},
+        solid::elastic::ElasticFiniteElement,
     },
     math::{
         Tensor,

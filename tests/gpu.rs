@@ -14,6 +14,7 @@ use conspire::{
             hyperelastic::{NeoHookean, SaintVenantKirchhoff},
         },
     },
+    domain::item::solid::elastic::ElasticItem,
     fem::{
         Blocks, Model, NodalCoordinates, NodalReferenceCoordinates,
         block::Block,
@@ -22,10 +23,7 @@ use conspire::{
             Recomputed,
             linear::{Hexahedron, LinearElement, Tetrahedron},
             quadratic::Hexahedron as QuadraticHexahedron,
-            solid::{
-                ElementNodalForcesSolid,
-                elastic::{ElasticFiniteElement, ElasticItem},
-            },
+            solid::{ElementNodalForcesSolid, elastic::ElasticFiniteElement},
             stabilized::linear::Hexahedron as StabilizedHexahedron,
         },
         solid::{NodalForcesSolid, elastic::ElasticElements},

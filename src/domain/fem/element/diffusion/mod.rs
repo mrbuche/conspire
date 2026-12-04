@@ -1,7 +1,7 @@
 use crate::domain::error::element::AtPoints;
 use crate::domain::item::diffusion::projection::{forces, stiffnesses};
 
-pub use crate::domain::item::diffusion::DiffusionItem;
+use crate::domain::item::diffusion::DiffusionItem;
 use crate::{
     constitutive::{
         ConstitutiveError,

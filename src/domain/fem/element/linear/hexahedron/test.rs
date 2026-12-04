@@ -1,3 +1,4 @@
+use crate::domain::solid::SolidElements;
 use crate::{
     fem::{
         NodalCoordinates, NodalReferenceCoordinates, NodalVelocities,
@@ -272,7 +273,6 @@ mod timed_velocity {
         },
         fem::{
             Model,
-            block::solid::SolidElements,
             boundary::{BoundaryConditions, ConstrainAt, SolidRate, Velocity},
         },
         math::{

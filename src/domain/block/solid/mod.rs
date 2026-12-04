@@ -1,7 +1,7 @@
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub(crate) mod plastic;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
-pub(crate) mod viscoplastic;
+pub mod viscoplastic;
 
 #[cfg(any(feature = "cbm", feature = "fem", feature = "vem"))]
 use crate::domain::{NodalCoordinates, NodalVelocities, block::Items, item::solid::SolidItem};

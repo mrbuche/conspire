@@ -6,7 +6,7 @@ use crate::{
     vem::{NodalReferenceCoordinates, block::Block, element::VirtualElement},
 };
 
-pub use crate::domain::density::{DensityField, NoDensity};
+use crate::domain::density::DensityField;
 
 pub trait Densities {
     fn at(&self, element: usize) -> Quantity<Density>;

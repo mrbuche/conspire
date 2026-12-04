@@ -3,7 +3,7 @@ mod test;
 
 pub mod internal_variables;
 
-pub use crate::domain::item::solid::elastic::ElasticItem;
+use crate::domain::item::solid::elastic::ElasticItem;
 
 use crate::domain::error::element::AtPoints;
 use crate::domain::item::solid::projection::{forces, stiffnesses};

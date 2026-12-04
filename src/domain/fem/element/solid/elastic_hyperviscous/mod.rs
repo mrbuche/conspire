@@ -1,4 +1,4 @@
-pub use crate::domain::item::solid::elastic_hyperviscous::ElasticHyperviscousItem;
+use crate::domain::item::solid::elastic_hyperviscous::ElasticHyperviscousItem;
 
 use crate::domain::error::element::AtPoints;
 use crate::{

@@ -1,5 +1,6 @@
 use crate::domain::error::element::AtPoints;
 use crate::domain::item::solid::projection::{forces, stiffnesses};
+use crate::domain::item::solid::{SolidItem, plastic::PlasticStateVariables};
 use crate::{
     constitutive::{
         ConstitutiveError,
@@ -8,10 +9,7 @@ use crate::{
     domain::item::solid::elastic_plastic::{ElasticPlasticItem, MonolithicItem},
     fem::element::{
         Element, ElementNodalCoordinates, FiniteElement, FiniteElementError,
-        solid::{
-            ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidFiniteElement, SolidItem,
-            plastic::PlasticStateVariables,
-        },
+        solid::{ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidFiniteElement},
     },
     math::{
         Tensor,

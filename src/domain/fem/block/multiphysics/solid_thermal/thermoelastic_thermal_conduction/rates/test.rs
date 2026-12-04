@@ -20,7 +20,7 @@ macro_rules! test_thermoelastic_thermal_conduction_rate_block {
                 },
                 fem::{
                     NodalVelocities,
-                    block::{Block, thermal::NodalTemperatures},
+                    block::Block,
                     multiphysics::solid_thermal::thermoelastic_thermal_conduction::{
                         rates::ThermoelasticThermalConductionRateElements,
                         steady::ThermoelasticThermalConductionElements,
@@ -32,6 +32,7 @@ macro_rules! test_thermoelastic_thermal_conduction_rate_block {
                 },
                 units::{Length, Temperature, Velocity},
             };
+            use $crate::domain::thermal::NodalTemperatures;
             fn coupled_block() -> Block<Canonical<AlmansiHamel, Fourier>, $element, G, M, N, P> {
                 (
                     (

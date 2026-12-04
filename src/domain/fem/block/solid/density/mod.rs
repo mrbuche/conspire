@@ -12,7 +12,7 @@ use crate::{
     units::{Density, Mass},
 };
 
-pub use crate::domain::density::{DensityField, NoDensity};
+use crate::domain::density::DensityField;
 
 pub trait Densities<const G: usize> {
     fn at(&self, element: usize) -> TensorList<Quantity<Density>, G>;

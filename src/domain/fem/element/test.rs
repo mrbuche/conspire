@@ -55,10 +55,8 @@ macro_rules! test_finite_element {
                         },
                     },
                     domain::item::solid::elastic_viscoplastic::ElasticViscoplasticItem,
-                    fem::element::solid::{
-                        ElementNodalForcesSolid, ElementNodalStiffnessesSolid,
-                        viscoplastic::ViscoplasticStateVariables,
-                    },
+                    domain::item::solid::viscoplastic::ViscoplasticStateVariables,
+                    fem::element::solid::{ElementNodalForcesSolid, ElementNodalStiffnessesSolid},
                 };
                 fn viscoplastic_flow() -> ViscoplasticFlow {
                     ViscoplasticFlow {
@@ -188,14 +186,12 @@ macro_rules! test_finite_element {
                             test::{BULK_MODULUS, SHEAR_MODULUS},
                         },
                     },
+                    domain::item::solid::viscoplastic::ViscoplasticStateVariables,
                     domain::item::solid::{
                         elastic_viscoplastic::ElasticViscoplasticItem,
                         hyperelastic_viscoplastic::HyperelasticViscoplasticItem,
                     },
-                    fem::element::solid::{
-                        ElementNodalForcesSolid, ElementNodalStiffnessesSolid,
-                        viscoplastic::ViscoplasticStateVariables,
-                    },
+                    fem::element::solid::{ElementNodalForcesSolid, ElementNodalStiffnessesSolid},
                 };
                 fn viscoplastic_flow() -> ViscoplasticFlow {
                     ViscoplasticFlow {

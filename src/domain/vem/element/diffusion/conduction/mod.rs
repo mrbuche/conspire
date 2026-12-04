@@ -11,7 +11,7 @@ use crate::{
     },
 };
 
-pub use crate::domain::item::diffusion::DiffusionItem;
+use crate::domain::item::diffusion::DiffusionItem;
 
 pub type ElementNodalForces<L> = TensorVector<Quantity<L>>;
 pub type ElementNodalStiffnesses<L> =

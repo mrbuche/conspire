@@ -9,7 +9,7 @@ mod elements;
 mod items;
 #[cfg(any(feature = "cbm", feature = "fem", feature = "vem"))]
 pub(crate) mod lumped;
-pub(crate) mod solid;
+pub mod solid;
 
 #[cfg_attr(
     not(any(feature = "cbm", feature = "fem", feature = "vem")),

@@ -1,9 +1,10 @@
 use super::StabilizedElement;
+use crate::domain::item::solid::elastic::ElasticItem;
 use crate::{
     constitutive::solid::hyperelastic::{NeoHookean, SaintVenantKirchhoff},
     fem::element::{
         ElementNodalCoordinates, ElementNodalReferenceCoordinates, FiniteElement,
-        solid::{ElementNodalForcesSolid, elastic::ElasticItem},
+        solid::ElementNodalForcesSolid,
     },
     math::{
         Tensor,

@@ -1,3 +1,4 @@
+use crate::domain::density::NoDensity;
 mod diffusion;
 #[cfg(test)]
 mod electrical;
@@ -15,7 +16,7 @@ use crate::{
 };
 use core::fmt::{self, Debug, Formatter};
 
-pub use solid::density::{Densities, DensityField, ElementDensities, NoDensity};
+pub use solid::density::{Densities, ElementDensities};
 
 pub struct Block<C, F, R = NoDensity> {
     constitutive_model: C,

@@ -1,18 +1,13 @@
+use crate::domain::electrical::NodalForcesElectrical;
+use crate::domain::electrical::NodalPotentials;
+use crate::domain::electrical::NodalStiffnessesElectrical;
 use crate::math::assert::{Assert, AssertionError};
 use crate::{
     constitutive::electrical::dielectric::Linear,
     domain::diffusion::DiffusionElements,
     fem::{
-        Blocks, Minimize, Model, NodalReferenceCoordinates, Root,
-        block::{
-            Block,
-            electrical::{
-                NodalPotentials,
-                dielectric::{NodalForcesElectrical, NodalStiffnessesElectrical},
-            },
-        },
-        electrical::dielectric::DielectricElements,
-        element::linear::Tetrahedron,
+        Blocks, Minimize, Model, NodalReferenceCoordinates, Root, block::Block,
+        electrical::dielectric::DielectricElements, element::linear::Tetrahedron,
     },
     math::{Matrix, Quantity, Tensor, Vector, optimize::NewtonRaphson},
     units::{Energy, Permittivity},

@@ -14,9 +14,10 @@ use conspire::{
         },
         thermal::conduction::Fourier,
     },
+    domain::solid::SolidElements,
     fem::{
         Model,
-        block::{Block, solid::SolidElements, thermal::ThermalElements},
+        block::{Block, thermal::ThermalElements},
         boundary::{
             BoundaryConditions, Constrain, ConstrainAt, Displacement, Enforcement, Field, Rows,
             Solid, SolidRate, Temperature, Velocity,

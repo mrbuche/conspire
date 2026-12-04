@@ -1,3 +1,6 @@
+use crate::domain::density::NoDensity;
+use crate::domain::thermal::NodalForcesThermal;
+use crate::domain::thermal::NodalTemperatures;
 use crate::math::assert::{Assert, AssertionError};
 use crate::{
     constitutive::thermal::conduction::Fourier,
@@ -10,10 +13,7 @@ use crate::{
     },
     fem::{
         Model, NodalReferenceCoordinates,
-        block::{
-            Block, NoDensity,
-            thermal::{NodalTemperatures, conduction::NodalForcesThermal},
-        },
+        block::Block,
         element::linear::Tetrahedron,
         solid::{Checked, Consistent, Lumped, Unchecked},
         thermal::{

@@ -7,9 +7,7 @@ pub mod hyperelastic_plastic;
 pub mod hyperelastic_viscoplastic;
 pub mod hyperviscoelastic;
 pub mod mass;
-pub mod plastic;
 pub mod viscoelastic;
-pub mod viscoplastic;
 mod volume;
 
 use crate::{
@@ -25,7 +23,7 @@ use crate::{
     },
 };
 
-pub use crate::domain::item::solid::SolidItem;
+use crate::domain::item::solid::SolidItem;
 
 pub type ElementNodalForcesSolid<const N: usize> = ForceList<N>;
 pub type ElementNodalStiffnessesSolid<const N: usize> = StiffnessList2D<N>;

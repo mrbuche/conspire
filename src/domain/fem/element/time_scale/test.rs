@@ -1,12 +1,13 @@
 use super::{fastest_time_scale, largest_eigenvalue, time_scale_exceeds};
+use crate::domain::item::solid::elastic::ElasticItem;
 use crate::{
     constitutive::solid::hyperelastic::NeoHookean,
     domain::item::lumped::LumpedItem,
     fem::element::{
         ElementNodalCoordinates, ElementNodalReferenceCoordinates,
         linear::{Hexahedron, Tetrahedron},
+        solid::ElementNodalStiffnessesSolid,
         solid::mass::{ElementNodalLumpedMasses, IntegrationDensities},
-        solid::{ElementNodalStiffnessesSolid, elastic::ElasticItem},
     },
     math::Quantity,
     units::{Density, Stress},

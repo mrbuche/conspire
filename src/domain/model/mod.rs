@@ -3,13 +3,13 @@ pub(crate) mod boundary;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub(crate) mod chemical;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
-pub(crate) mod density;
+pub mod density;
 #[cfg(all(feature = "gpu", feature = "elements"))]
 mod device;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub(crate) mod diffusion;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
-pub(crate) mod electrical;
+pub mod electrical;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub(crate) mod factor;
 pub(crate) mod from;
@@ -17,10 +17,10 @@ pub(crate) mod lumping;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub(crate) mod multiphysics;
 pub(crate) mod parallel;
-pub(crate) mod solid;
+pub mod solid;
 pub(crate) mod stability;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
-pub(crate) mod thermal;
+pub mod thermal;
 #[cfg_attr(
     not(any(feature = "fem", feature = "vem", feature = "cbm")),
     allow(dead_code)

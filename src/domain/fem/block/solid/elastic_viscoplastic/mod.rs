@@ -21,8 +21,8 @@ use crate::{
 };
 use core::any::type_name;
 
-pub use crate::domain::block::solid::viscoplastic::{
-    ViscoplasticEvolution, ViscoplasticStateVariables, ViscoplasticStateVariablesHistory,
+use crate::domain::block::solid::viscoplastic::{
+    ViscoplasticStateVariables, ViscoplasticStateVariablesHistory,
 };
 
 fn flatten_state<const G: usize, Y>(

@@ -1,4 +1,4 @@
-pub use crate::domain::item::solid::viscoelastic::ViscoelasticItem;
+use crate::domain::item::solid::viscoelastic::ViscoelasticItem;
 
 use crate::domain::error::element::AtPoints;
 use crate::domain::item::solid::projection::{dampings, forces, stiffnesses};

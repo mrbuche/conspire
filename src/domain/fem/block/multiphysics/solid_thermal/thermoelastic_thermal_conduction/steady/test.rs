@@ -1,11 +1,13 @@
 macro_rules! test_thermoelastic_thermal_conduction_block {
     ($element: ident) => {
         mod thermoelastic_thermal_conduction_block {
+            use $crate::domain::thermal::NodalTemperatures;
             use super::{
-                D, G, M, N, P, get_connectivity, get_coordinates_block,
-                get_reference_coordinates_block, $element,
+                $element, D, G, M, N, P, get_connectivity, get_coordinates_block,
+                get_reference_coordinates_block,
             };
-            use crate::{domain::diffusion::DiffusionElements, constitutive::{
+            use crate::{
+                constitutive::{
                     multiphysics::Canonical,
                     solid::{
                         elastic::AlmansiHamelEulerian,
@@ -18,15 +20,20 @@ macro_rules! test_thermoelastic_thermal_conduction_block {
                         },
                     },
                     thermal::conduction::{Fourier, test::THERMAL_CONDUCTIVITY},
-                }, fem::{
-                    block::{Block, thermal::NodalTemperatures},
+                },
+                domain::diffusion::DiffusionElements,
+                fem::{
+                    block::Block,
                     multiphysics::solid_thermal::thermoelastic_thermal_conduction::steady::ThermoelasticThermalConductionElements,
                     solid::elastic::ElasticElements,
-                }, math::{
+                },
+                math::{
                     Hessian, Quantity, Tensor,
                     assert::{Assert, AssertionError, perturbation},
-                }, units::{Length, Power, Temperature}};
-            use crate::math::{EPSILON};
+                },
+                units::{Length, Power, Temperature},
+            };
+            use crate::math::EPSILON;
             fn coupled_block() -> Block<
                 Canonical<AlmansiHamel, Fourier>,
                 $element,

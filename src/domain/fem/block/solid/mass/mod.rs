@@ -16,7 +16,7 @@ use crate::{
     units::{Density, Mass},
 };
 
-pub use crate::domain::solid::mass::{NodalLumpedMasses, NodalMasses};
+use crate::domain::solid::mass::NodalMasses;
 
 impl<C, F, R, H, const G: usize, const M: usize, const N: usize, const P: usize>
     ConsistentMassElements for Block<C, F, G, M, N, P, R, H>
