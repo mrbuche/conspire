@@ -1,19 +1,23 @@
 use super::{LumpedItems, ReferenceItems, VolumeItems};
 use crate::{
     domain::{
-        NodalReferenceCoordinates,
+        ElementModelError, NodalCoordinates, NodalReferenceCoordinates,
         block::Items,
         element::lumped::{LumpedElement, VolumeElement},
-        solid::mass::{LumpedMassElements, NodalLumpedMasses},
+        solid::{
+            elastic::ElasticItems,
+            mass::{LumpedMassElements, NodalLumpedMasses},
+            time_scale::TimeScaleElements,
+        },
         thermal::capacity::{LumpedHeatCapacityElements, NodalLumpedHeatCapacities},
         volume::{NodalVolumeElements, NodalVolumes},
     },
     math::{
-        Quantity, Scalar,
+        Current, Quantity, Scalar, TensorArray, TensorRank1, TensorRank2,
         assert::{Assert, AssertionError},
     },
     mechanics::ReferenceCoordinate,
-    units::{Density, HeatCapacity, Mass, Volume, VolumetricHeatCapacity},
+    units::{Density, Force, ForcePerLength, HeatCapacity, Mass, Volume, VolumetricHeatCapacity},
 };
 
 #[derive(Debug)]
@@ -62,6 +66,7 @@ struct Chain {
     receiving: [[usize; 2]; 2],
     densities: [Scalar; 2],
     capacities: [Scalar; 2],
+    stiffnesses: [Scalar; 2],
 }
 
 impl Chain {
@@ -72,6 +77,13 @@ impl Chain {
             receiving: [[2, 0], [1, 2]],
             densities: [1.0, 10.0],
             capacities: [100.0, 1000.0],
+            stiffnesses: [1200.0, 6.0],
+        }
+    }
+    fn with_stiffnesses(self, stiffnesses: [Scalar; 2]) -> Self {
+        Self {
+            stiffnesses,
+            ..self
         }
     }
 }
@@ -106,6 +118,7 @@ impl ReferenceItems for Chain {
 }
 
 impl LumpedItems<Density> for Chain {
+    type Lump = Quantity<Mass>;
     type Item = Scaled;
     fn item(&self, item: usize) -> &Scaled {
         &self.items[item]
@@ -116,12 +129,39 @@ impl LumpedItems<Density> for Chain {
 }
 
 impl LumpedItems<VolumetricHeatCapacity> for Chain {
+    type Lump = Quantity<HeatCapacity>;
     type Item = Scaled;
     fn item(&self, item: usize) -> &Scaled {
         &self.items[item]
     }
     fn properties_of(&self, item: usize) -> Quantity<VolumetricHeatCapacity> {
         Quantity::new(self.capacities[item])
+    }
+}
+
+impl ElasticItems<3> for Chain {
+    type Forces = Vec<TensorRank1<3, Current, Force>>;
+    type Stiffnesses = Vec<Vec<TensorRank2<3, Current, Current, ForcePerLength>>>;
+    fn forces_of(
+        &self,
+        _item: usize,
+        _nodal_coordinates: &NodalCoordinates<3>,
+    ) -> Result<Self::Forces, ElementModelError> {
+        Ok(vec![])
+    }
+    fn stiffnesses_of(
+        &self,
+        item: usize,
+        _nodal_coordinates: &NodalCoordinates<3>,
+    ) -> Result<Self::Stiffnesses, ElementModelError> {
+        let stiffness = |sign: Scalar| {
+            TensorRank2::<3, Current, Current, ForcePerLength>::identity()
+                * (sign * self.stiffnesses[item])
+        };
+        Ok(vec![
+            vec![stiffness(1.0), stiffness(-1.0)],
+            vec![stiffness(-1.0), stiffness(1.0)],
+        ])
     }
 }
 
@@ -182,4 +222,25 @@ fn the_volumes_of_the_samples_of_a_node_add_up_to_its_volume() -> Result<(), Ass
         .iter()
         .enumerate()
         .try_for_each(|(node, expected)| Assert::eq(volumes[node].value(), expected))
+}
+
+fn time_scale(stiffnesses: [Scalar; 2]) -> Scalar {
+    let nodal_coordinates = NodalCoordinates::<3>::from(vec![[0.0; 3]; 3]);
+    Chain::new()
+        .with_stiffnesses(stiffnesses)
+        .fastest_time_scale(&reference_coordinates(), &nodal_coordinates)
+        .unwrap()
+        .value()
+}
+
+#[test]
+fn the_time_scale_is_that_of_the_first_item_when_it_is_the_fastest() {
+    let expected = 1.0 / (1800.0 as Scalar).sqrt();
+    assert!((time_scale([1200.0, 6.0]) / expected - 1.0).abs() < 1e-6);
+}
+
+#[test]
+fn the_time_scale_is_that_of_the_second_item_when_it_is_the_fastest() {
+    let expected = 1.0 / (45.0 as Scalar).sqrt();
+    assert!((time_scale([6.0, 1200.0]) / expected - 1.0).abs() < 1e-6);
 }

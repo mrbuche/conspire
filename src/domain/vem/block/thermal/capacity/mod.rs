@@ -3,9 +3,10 @@ use crate::{
         NodalReferenceCoordinates, block::lumped::LumpedItems, element::lumped::LumpedElement,
     },
     math::Quantity,
-    units::VolumetricHeatCapacity,
+    units::{HeatCapacity, VolumetricHeatCapacity},
     vem::block::Block,
 };
+use core::ops::Index;
 
 pub type ElementHeatCapacities = Vec<Quantity<VolumetricHeatCapacity>>;
 
@@ -40,9 +41,11 @@ where
             VolumetricHeatCapacity,
             Coordinates = NodalReferenceCoordinates<3>,
             Properties = Quantity<VolumetricHeatCapacity>,
+            Lumped: Index<usize, Output = Quantity<HeatCapacity>>,
         >,
     R: HeatCapacities,
 {
+    type Lump = Quantity<HeatCapacity>;
     type Item = F;
     fn item(&self, item: usize) -> &F {
         &self.elements()[item]

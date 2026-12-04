@@ -11,12 +11,20 @@ use crate::cbm::node::{Node, Weighting};
 use crate::{
     domain::{
         NodalReferenceCoordinates,
-        block::{Items, lumped::ReferenceItems},
+        block::{
+            Items,
+            lumped::{LumpedItems, ReferenceItems},
+        },
+        element::lumped::LumpedElement,
     },
     geometry::mesh::PrimitiveConnectivity,
+    math::Scalar,
     mechanics::ReferenceCoordinate,
 };
-use core::fmt::{self, Debug, Formatter};
+use core::{
+    fmt::{self, Debug, Formatter},
+    ops::Div,
+};
 use solid::density::NoDensity;
 
 pub struct Block<C, R = NoDensity> {
@@ -24,6 +32,35 @@ pub struct Block<C, R = NoDensity> {
     connectivity: PrimitiveConnectivity<3, 4>,
     nodes: Vec<Node>,
     density: R,
+}
+
+impl<C, R> Block<C, R> {
+    /// What each neighbor of a node has of its own lump, shared among the nodes it is stiff
+    /// across: the lump of the neighbor, over the number of its neighbors.
+    pub(crate) fn shared_lumps<Q>(
+        &self,
+        item: usize,
+        reference_coordinates: &NodalReferenceCoordinates<3>,
+    ) -> Vec<<Self as LumpedItems<Q>>::Lump>
+    where
+        Self: LumpedItems<Q>,
+        <Self as LumpedItems<Q>>::Lump: Div<Scalar, Output = <Self as LumpedItems<Q>>::Lump>,
+    {
+        self.nodes_of(item)
+            .iter()
+            .map(|&neighbor| {
+                let lumped = self.with_reference_coordinates(
+                    neighbor,
+                    reference_coordinates,
+                    |coordinates| {
+                        LumpedItems::item(self, neighbor)
+                            .nodal_lumped(&LumpedItems::properties_of(self, neighbor), coordinates)
+                    },
+                );
+                lumped[0] / self.nodes[neighbor].neighbors().len() as Scalar
+            })
+            .collect()
+    }
 }
 
 impl<C, R> Debug for Block<C, R> {

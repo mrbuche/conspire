@@ -1,3 +1,4 @@
+use core::ops::Index;
 #[cfg(test)]
 mod test;
 
@@ -11,7 +12,8 @@ use crate::{
         },
         solid::mass::ConsistentMassElements,
     },
-    units::Density,
+    math::Quantity,
+    units::{Density, Mass},
 };
 
 pub use crate::domain::solid::mass::{NodalLumpedMasses, NodalMasses};
@@ -48,9 +50,11 @@ where
             Density,
             Coordinates = ElementNodalReferenceCoordinates<N>,
             Properties = IntegrationDensities<G>,
+            Lumped: Index<usize, Output = Quantity<Mass>>,
         > + FiniteElement<G, 3, N, P>,
     R: Densities<G>,
 {
+    type Lump = Quantity<Mass>;
     type Item = F;
     fn item(&self, item: usize) -> &F {
         &self.elements()[item]

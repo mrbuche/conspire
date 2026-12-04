@@ -1,10 +1,12 @@
 use crate::{
     domain::{
         Blocks, ElementModelError, Model, NodalCoordinates, NodalReferenceCoordinates,
-        block::Elements,
+        block::{Elements, lumped::LumpedItems},
+        solid::elastic::ElasticItems,
+        time_scale::{largest_eigenvalue, time_scale_from_eigenvalue},
     },
     math::Quantity,
-    units::Time,
+    units::{Density, Mass, RateSquared, Time},
 };
 
 /// Elements that report how fast their motion can be.
@@ -20,6 +22,33 @@ where
         reference_coordinates: &NodalReferenceCoordinates<D>,
         nodal_coordinates: &NodalCoordinates<D>,
     ) -> Result<Quantity<Time>, ElementModelError>;
+}
+
+impl<B> TimeScaleElements<3> for B
+where
+    B: ElasticItems<3> + LumpedItems<Density, Lump = Quantity<Mass>>,
+{
+    fn fastest_time_scale(
+        &self,
+        reference_coordinates: &NodalReferenceCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<3>,
+    ) -> Result<Quantity<Time>, ElementModelError> {
+        (0..self.number_of_items())
+            .try_fold(Quantity::<RateSquared>::default(), |largest, item| {
+                let stiffnesses = self.stiffnesses_of(item, nodal_coordinates)?;
+                let masses: Vec<Quantity<Mass>> = self
+                    .lumps_of(item, reference_coordinates)
+                    .into_iter()
+                    .flat_map(|mass| [mass; 3])
+                    .collect();
+                Ok(largest.max(largest_eigenvalue(
+                    masses.len(),
+                    |row, column| stiffnesses[row / 3][column / 3][row % 3][column % 3],
+                    &masses,
+                )))
+            })
+            .map(time_scale_from_eigenvalue)
+    }
 }
 
 impl<B, const D: usize> TimeScaleElements<D> for Model<B, D>

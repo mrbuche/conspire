@@ -9,7 +9,6 @@ pub mod multiphysics;
 pub mod solid;
 pub mod surface;
 pub mod thermal;
-mod time_scale;
 
 use crate::{
     domain::{

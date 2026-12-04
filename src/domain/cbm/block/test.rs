@@ -716,3 +716,34 @@ fn a_node_samples_its_volume_at_its_own_reference_position() {
         assert!(volume.value() > 0.0)
     })
 }
+
+#[test]
+fn a_node_is_stiff_across_its_neighbors_with_the_share_each_has_of_its_own_mass() {
+    use crate::{
+        cbm::node::solid::mass::NodalMass,
+        domain::block::{Items, lumped::LumpedItems},
+        units::Density,
+    };
+    let (connectivity, reference_coordinates) = two_tetrahedra_reference();
+    let densities: Vec<_> = (0..5)
+        .map(|node| Density::kilograms_per_cubic_meter(1.0 + 10.0 * node as f64))
+        .collect();
+    let block =
+        Block::from(((), connectivity, &reference_coordinates)).with_density(densities.clone());
+    (0..5).for_each(|item| {
+        let shares = LumpedItems::<Density>::lumps_of(&block, item, &reference_coordinates);
+        let expected: Vec<_> = block
+            .nodes_of(item)
+            .iter()
+            .map(|&neighbor| {
+                block.nodes[neighbor].nodal_mass(densities[neighbor])
+                    / block.nodes[neighbor].neighbors().len() as f64
+            })
+            .collect();
+        assert_eq!(shares.len(), expected.len());
+        shares
+            .iter()
+            .zip(&expected)
+            .for_each(|(share, expected)| assert_eq!(share, expected))
+    })
+}

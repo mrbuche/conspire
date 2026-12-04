@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod test;
 
+use core::ops::Index;
+
 use crate::domain::{
     NodalReferenceCoordinates,
     block::Items,
@@ -36,12 +38,33 @@ pub trait LumpedItems<Q>
 where
     Self: ReferenceItems,
 {
+    /// What an item lumps at a node, a mass or a heat capacity.
+    type Lump: Copy;
     /// The element that is an item of the block.
-    type Item: LumpedElement<Q, Coordinates = Self::Coordinates>;
+    type Item: LumpedElement<Q, Coordinates = Self::Coordinates, Lumped: Index<usize, Output = Self::Lump>>;
     /// An item of the block.
     fn item(&self, item: usize) -> &Self::Item;
     /// The property of an item, as its element is given it.
     fn properties_of(&self, item: usize) -> <Self::Item as LumpedElement<Q>>::Properties;
+    /// What an item lumps at each of its nodes, which bounds a stable time step when it is
+    /// stiff across them.
+    ///
+    /// By default, what its element lumps. A block whose items lump elsewhere than they are stiff
+    /// across, as a node does at itself while it is stiff across its neighbors, says what each
+    /// of the nodes of the item has of it.
+    fn lumps_of(
+        &self,
+        item: usize,
+        reference_coordinates: &NodalReferenceCoordinates<3>,
+    ) -> Vec<Self::Lump> {
+        let lumped = self.with_reference_coordinates(item, reference_coordinates, |coordinates| {
+            self.item(item)
+                .nodal_lumped(&self.properties_of(item), coordinates)
+        });
+        (0..self.lumped_nodes_of(item).as_ref().len())
+            .map(|local| lumped[local])
+            .collect()
+    }
 }
 
 /// What a block says about the volume that its items share among their nodes.

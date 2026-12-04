@@ -1,9 +1,11 @@
 use crate::{
     cbm::{block::Block, node::Node},
-    domain::{block::lumped::LumpedItems, element::lumped::LumpedElement},
+    domain::{
+        NodalReferenceCoordinates, block::lumped::LumpedItems, element::lumped::LumpedElement,
+    },
     math::Quantity,
     mechanics::ReferenceCoordinate,
-    units::VolumetricHeatCapacity,
+    units::{HeatCapacity, VolumetricHeatCapacity},
 };
 
 pub type NodalHeatCapacities = Vec<Quantity<VolumetricHeatCapacity>>;
@@ -42,11 +44,19 @@ where
         >,
     R: HeatCapacities,
 {
+    type Lump = Quantity<HeatCapacity>;
     type Item = Node;
     fn item(&self, item: usize) -> &Node {
         &self.nodes[item]
     }
     fn properties_of(&self, item: usize) -> Quantity<VolumetricHeatCapacity> {
         self.density.at(item)
+    }
+    fn lumps_of(
+        &self,
+        item: usize,
+        reference_coordinates: &NodalReferenceCoordinates<3>,
+    ) -> Vec<Quantity<HeatCapacity>> {
+        self.shared_lumps::<VolumetricHeatCapacity>(item, reference_coordinates)
     }
 }

@@ -9,8 +9,9 @@ use crate::{
         thermal::capacity::{ConsistentHeatCapacityElements, NodalHeatCapacities},
     },
     math::{Quantity, TensorListVec},
-    units::VolumetricHeatCapacity,
+    units::{HeatCapacity, VolumetricHeatCapacity},
 };
+use core::ops::Index;
 
 pub type ElementHeatCapacities<const G: usize> = TensorListVec<Quantity<VolumetricHeatCapacity>, G>;
 
@@ -87,9 +88,11 @@ where
             VolumetricHeatCapacity,
             Coordinates = ElementNodalReferenceCoordinates<N>,
             Properties = IntegrationHeatCapacities<G>,
+            Lumped: Index<usize, Output = Quantity<HeatCapacity>>,
         > + FiniteElement<G, 3, N, P>,
     H: HeatCapacities<G>,
 {
+    type Lump = Quantity<HeatCapacity>;
     type Item = F;
     fn item(&self, item: usize) -> &F {
         &self.elements()[item]
