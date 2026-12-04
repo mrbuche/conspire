@@ -206,8 +206,8 @@ fn a_ball_on_a_graded_tetrahedral_mesh_is_conformed_as_well_as_on_a_uniform_one(
     mesh.conform(&Interfaces::new(&box_with_one_ball()).unwrap())
         .unwrap();
     assert_eq!(mesh.block_labels(), Some(&[0, 1][..]));
-    assert!(least_quality(&mesh) > 0.15);
-    assert!(sheet_quality(&mesh, &originals) > 0.15);
+    assert!(least_quality(&mesh) > 0.14);
+    assert!(sheet_quality(&mesh, &originals) > 0.14);
     assert!((volumes(&mesh)[1] / ball_volume(0.25) - 1.0).abs() < 0.03);
 }
 

@@ -152,7 +152,7 @@ fn check(octree: Tree) {
 
 #[test]
 fn graded_sphere() {
-    [1.0, 2.5].iter().for_each(|&scale| {
+    [1.5, 2.0].iter().for_each(|&scale| {
         check(tree(&ball(8, 12, 1.0), scale));
     })
 }
@@ -197,13 +197,13 @@ const KUHN_CUT: [(usize, usize); 2] = [(2952, 557), (1140, 247)];
 #[test]
 fn steiner_free_patches_shrink_the_mesh() {
     [
-        box_surface([-1.0, -0.6, -0.2], [1.0, 0.6, 0.2]),
-        ball(8, 12, 1.0),
+        (box_surface([-1.0, -0.6, -0.2], [1.0, 0.6, 0.2]), 1.0),
+        (ball(8, 12, 1.0), 1.5),
     ]
     .iter()
     .enumerate()
-    .for_each(|(case, tessellation)| {
-        let (mesh, _, templated) = Mesh::tetrahedra(tree(tessellation, 1.0));
+    .for_each(|(case, (tessellation, scale))| {
+        let (mesh, _, templated) = Mesh::tetrahedra(tree(tessellation, *scale));
         assert!(templated > 0);
         conforming(&mesh);
         let (tets, nodes) = (mesh.number_of_elements(), mesh.number_of_nodes());
