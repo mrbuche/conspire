@@ -730,7 +730,7 @@ fn a_node_is_stiff_across_its_neighbors_with_the_share_each_has_of_its_own_mass(
     let block =
         Block::from(((), connectivity, &reference_coordinates)).with_density(densities.clone());
     (0..5).for_each(|item| {
-        let shares = LumpedItems::<Density>::lumps_of(&block, item, &reference_coordinates);
+        let shares = LumpedItems::lumps_of(&block, item, &reference_coordinates);
         let expected: Vec<_> = block
             .nodes_of(item)
             .iter()

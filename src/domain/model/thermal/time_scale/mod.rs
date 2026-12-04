@@ -8,7 +8,7 @@ use crate::{
         time_scale::{diffusive_time_scale_from_eigenvalue, largest_eigenvalue},
     },
     math::Quantity,
-    units::{HeatCapacity, Power, Rate, Time, VolumetricHeatCapacity},
+    units::{HeatCapacity, Power, Time, VolumetricHeatCapacity},
 };
 use core::ops::Index;
 
@@ -41,7 +41,7 @@ where
         nodal_temperatures: &NodalTemperatures,
     ) -> Result<Quantity<Time>, ElementModelError> {
         (0..self.number_of_items())
-            .try_fold(Quantity::<Rate>::default(), |largest, item| {
+            .try_fold(Quantity::default(), |largest, item| {
                 let stiffnesses = self.stiffnesses_of(item, nodal_temperatures)?;
                 let capacities = self.lumps_of(item, reference_coordinates);
                 Ok(largest.max(largest_eigenvalue(

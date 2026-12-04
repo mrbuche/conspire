@@ -201,10 +201,7 @@ impl ElasticItems<3> for Chain {
         item: usize,
         _nodal_coordinates: &NodalCoordinates<3>,
     ) -> Result<Self::Stiffnesses, ElementModelError> {
-        let stiffness = |sign: Scalar| {
-            TensorRank2::<3, Current, Current, ForcePerLength>::identity()
-                * (sign * self.stiffnesses[item])
-        };
+        let stiffness = |sign: Scalar| TensorRank2::identity() * (sign * self.stiffnesses[item]);
         Ok(vec![
             vec![stiffness(1.0), stiffness(-1.0)],
             vec![stiffness(-1.0), stiffness(1.0)],
@@ -296,7 +293,7 @@ fn the_volumes_of_the_samples_of_a_node_add_up_to_its_volume() -> Result<(), Ass
 }
 
 fn time_scale(stiffnesses: [Scalar; 2]) -> Scalar {
-    let nodal_coordinates = NodalCoordinates::<3>::from(vec![[0.0; 3]; 3]);
+    let nodal_coordinates = NodalCoordinates::from(vec![[0.0; 3]; 3]);
     Chain::new()
         .with_stiffnesses(stiffnesses)
         .fastest_time_scale(&reference_coordinates(), &nodal_coordinates)

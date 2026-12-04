@@ -6,7 +6,7 @@ use crate::{
         time_scale::{largest_eigenvalue, time_scale_from_eigenvalue},
     },
     math::Quantity,
-    units::{Density, Mass, RateSquared, Time},
+    units::{Density, Mass, Time},
 };
 
 /// Elements that report how fast their motion can be.
@@ -34,7 +34,7 @@ where
         nodal_coordinates: &NodalCoordinates<3>,
     ) -> Result<Quantity<Time>, ElementModelError> {
         (0..self.number_of_items())
-            .try_fold(Quantity::<RateSquared>::default(), |largest, item| {
+            .try_fold(Quantity::default(), |largest, item| {
                 let stiffnesses = self.stiffnesses_of(item, nodal_coordinates)?;
                 let masses: Vec<Quantity<Mass>> = self
                     .lumps_of(item, reference_coordinates)

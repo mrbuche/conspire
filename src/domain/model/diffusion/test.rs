@@ -129,10 +129,7 @@ impl DiffusionItems for Chain {
 }
 
 fn fields() -> NodalFields<Power> {
-    [1.0, 2.0, 4.0]
-        .into_iter()
-        .map(Quantity::<Temperature>::new)
-        .collect()
+    [1.0, 2.0, 4.0].into_iter().map(Quantity::new).collect()
 }
 
 #[test]

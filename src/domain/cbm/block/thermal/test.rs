@@ -185,15 +185,14 @@ mod capacity {
         let capacities: Vec<Quantity<VolumetricHeatCapacity>> = (0..NODES)
             .map(|node| Quantity::new(1.0e6 * (1.0 + node as f64)))
             .collect();
-        let block = Block::<Fourier>::from((
+        let block = Block::from((
             thermal_conductivity(),
             PrimitiveConnectivity::from(vec![[0, 1, 2, 3], [1, 2, 3, 4]]),
             &reference(),
         ))
         .with_heat_capacity(capacities.clone());
         (0..NODES).for_each(|item| {
-            let shares =
-                LumpedItems::<VolumetricHeatCapacity>::lumps_of(&block, item, &reference());
+            let shares = LumpedItems::lumps_of(&block, item, &reference());
             let expected: Vec<_> = block
                 .nodes_of(item)
                 .iter()
@@ -229,11 +228,8 @@ mod capacity {
     fn the_capacity_of_a_node_is_its_own_capacity_times_its_share_of_the_volume()
     -> Result<(), AssertionError> {
         let unit: Quantity<VolumetricHeatCapacity> = Quantity::new(1.0);
-        let shares = Model::<Block<Fourier, Quantity<VolumetricHeatCapacity>>, 3>::from((
-            block().with_heat_capacity(unit),
-            reference(),
-        ))
-        .nodal_lumped_heat_capacities();
+        let shares = Model::from((block().with_heat_capacity(unit), reference()))
+            .nodal_lumped_heat_capacities();
         let capacities: Vec<Quantity<VolumetricHeatCapacity>> = (0..NODES)
             .map(|node| Quantity::new(10.0 * (1.0 + node as f64)))
             .collect();
