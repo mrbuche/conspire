@@ -7,7 +7,9 @@ use crate::{
     units::{Density, Stress},
     vem::{
         NodalCoordinates,
-        element::{Element, ElementNodalReferenceCoordinates, mass::LumpedMassVirtualElement},
+        element::{
+            Element, ElementNodalReferenceCoordinates, solid::mass::LumpedMassVirtualElement,
+        },
     },
 };
 

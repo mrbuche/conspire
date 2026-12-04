@@ -1,6 +1,7 @@
 pub mod elastic;
 pub mod elastic_viscoplastic;
 pub mod hyperelastic;
+pub mod mass;
 
 use crate::{
     constitutive::solid::Solid,

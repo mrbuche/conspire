@@ -9,7 +9,8 @@ use crate::{
         NodalReferenceCoordinates,
         element::{
             DEFAULT_STABILIZATION, Element, ElementNodalReferenceCoordinates, VirtualElement,
-            mass::LumpedMassVirtualElement, thermal::capacity::LumpedHeatCapacityVirtualElement,
+            solid::mass::LumpedMassVirtualElement,
+            thermal::capacity::LumpedHeatCapacityVirtualElement,
         },
     },
 };

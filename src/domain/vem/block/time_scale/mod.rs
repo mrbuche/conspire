@@ -10,8 +10,8 @@ use crate::{
         NodalCoordinates, NodalReferenceCoordinates,
         block::{Block, Densities},
         element::{
-            VirtualElementError, mass::LumpedMassVirtualElement,
-            solid::elastic::ElasticVirtualElement, time_scale::fastest_time_scale,
+            VirtualElementError, solid::elastic::ElasticVirtualElement,
+            solid::mass::LumpedMassVirtualElement, time_scale::fastest_time_scale,
         },
     },
 };

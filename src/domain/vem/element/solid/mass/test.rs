@@ -7,7 +7,7 @@ use crate::{
         NodalReferenceCoordinates,
         element::{
             Element, ElementNodalReferenceCoordinates, VirtualElement,
-            mass::LumpedMassVirtualElement,
+            solid::mass::LumpedMassVirtualElement,
         },
     },
 };

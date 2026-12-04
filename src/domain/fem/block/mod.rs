@@ -6,7 +6,6 @@ mod density;
 mod device;
 pub(crate) mod diffusion;
 pub mod electrical;
-pub mod mass;
 pub mod multiphysics;
 pub mod solid;
 pub mod surface;

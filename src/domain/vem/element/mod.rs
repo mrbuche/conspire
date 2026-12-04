@@ -2,7 +2,6 @@
 mod test;
 
 pub mod diffusion;
-pub mod mass;
 pub mod solid;
 mod stabilization;
 pub mod thermal;

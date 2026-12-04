@@ -2,7 +2,7 @@ use crate::{
     fem::element::{
         ElementNodalReferenceCoordinates, FiniteElement,
         linear::{Hexahedron, Pyramid, Tetrahedron},
-        mass::{
+        solid::mass::{
             DiagonallyScaledMassFiniteElement, ElementNodalLumpedMasses, ElementNodalMasses,
             IntegrationDensities, LumpedMassFiniteElement, MassFiniteElement,
         },

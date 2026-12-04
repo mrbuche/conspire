@@ -6,7 +6,7 @@ use crate::{
         FiniteElement, IntegrationWeights, ParametricCoordinate, ParametricCoordinates,
         ParametricReference, ShapeFunctions, ShapeFunctionsGradients,
         linear::{LinearElement, LinearFiniteElement, M},
-        mass::ConsistentMass,
+        solid::mass::ConsistentMass,
     },
     math::ScalarList,
     units::Volume,

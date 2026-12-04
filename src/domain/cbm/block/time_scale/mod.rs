@@ -2,7 +2,7 @@
 mod test;
 
 use super::{Block, density::Densities};
-use crate::cbm::node::mass::NodalMass;
+use crate::cbm::node::solid::mass::NodalMass;
 use crate::{
     constitutive::{ConstitutiveError, solid::elastic::Elastic},
     domain::{

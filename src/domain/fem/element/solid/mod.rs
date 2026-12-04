@@ -6,6 +6,7 @@ pub mod hyperelastic;
 pub mod hyperelastic_plastic;
 pub mod hyperelastic_viscoplastic;
 pub mod hyperviscoelastic;
+pub mod mass;
 pub mod plastic;
 pub mod viscoelastic;
 pub mod viscoplastic;

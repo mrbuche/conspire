@@ -8,7 +8,7 @@ use crate::{
     },
     math::{Quantity, Tensor},
     units::{ForcePerLength, Mass, RateSquared, Time},
-    vem::element::{mass::ElementNodalLumpedMasses, solid::ElementNodalStiffnessesSolid},
+    vem::element::solid::{ElementNodalStiffnessesSolid, mass::ElementNodalLumpedMasses},
 };
 
 /// The mass of each degree of freedom, for the stiffnesses and masses of the same nodes.

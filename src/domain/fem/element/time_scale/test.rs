@@ -4,7 +4,7 @@ use crate::{
     fem::element::{
         ElementNodalCoordinates, ElementNodalReferenceCoordinates,
         linear::{Hexahedron, Tetrahedron},
-        mass::{ElementNodalLumpedMasses, IntegrationDensities, LumpedMassFiniteElement},
+        solid::mass::{ElementNodalLumpedMasses, IntegrationDensities, LumpedMassFiniteElement},
         solid::{ElementNodalStiffnessesSolid, elastic::ElasticElement},
     },
     math::Quantity,

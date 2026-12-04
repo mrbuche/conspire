@@ -1,5 +1,5 @@
-use super::{Block, density::Densities};
-use crate::cbm::node::{Node, mass::NodalMass};
+use crate::cbm::block::{Block, density::Densities};
+use crate::cbm::node::{Node, solid::mass::NodalMass};
 use crate::{
     domain::{block::lumped::LumpedItems, element::lumped::LumpedElement},
     math::Quantity,

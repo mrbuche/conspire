@@ -7,7 +7,7 @@ use crate::{
         block::{Block, Densities},
         element::{
             FiniteElement,
-            mass::{IntegrationDensities, MassFiniteElement},
+            solid::mass::{IntegrationDensities, MassFiniteElement},
         },
         solid::mass::ConsistentMassElements,
     },

@@ -3,7 +3,9 @@ use crate::{
     math::{Quantity, Scalar, Tensor},
     mechanics::ReferenceCoordinate,
     units::Volume,
-    vem::{NodalReferenceCoordinates, block::Block, element::mass::LumpedMassVirtualElement},
+    vem::{
+        NodalReferenceCoordinates, block::Block, element::solid::mass::LumpedMassVirtualElement,
+    },
 };
 
 impl<C, F, R> NodalVolumeElements for Block<C, F, R>

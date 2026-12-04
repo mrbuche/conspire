@@ -11,8 +11,9 @@ use crate::{
             thermal::{NodalTemperatures, ThermalElements},
         },
         element::{
-            FiniteElementError, mass::LumpedMassFiniteElement,
+            FiniteElementError,
             multiphysics::solid_thermal::thermoelastic_thermal_conduction::steady::ThermoelasticThermalConductionFiniteElement,
+            solid::mass::LumpedMassFiniteElement,
             thermal::capacity::LumpedHeatCapacityFiniteElement, time_scale::fastest_time_scale,
         },
         multiphysics::solid_thermal::thermoelastic_thermal_conduction::dynamics::time_scale::ThermoelasticThermalConductionTimeScaleElements,

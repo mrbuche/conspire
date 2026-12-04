@@ -6,7 +6,7 @@ use crate::{
         largest_eigenvalue as largest_eigenvalue_of, time_scale_exceeds as time_scale_exceeds_of,
         time_scale_from_eigenvalue,
     },
-    fem::element::{mass::ElementNodalLumpedMasses, solid::ElementNodalStiffnessesSolid},
+    fem::element::solid::{ElementNodalStiffnessesSolid, mass::ElementNodalLumpedMasses},
     math::Quantity,
     units::{Mass, RateSquared, Time},
 };

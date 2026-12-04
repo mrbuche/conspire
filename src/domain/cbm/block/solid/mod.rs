@@ -1,4 +1,5 @@
 pub mod elastic_plastic;
+pub mod mass;
 
 use super::Block;
 use crate::cbm::node::{Node, solid::SolidElement};

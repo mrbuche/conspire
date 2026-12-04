@@ -407,7 +407,7 @@ mod elastic {
         use super::*;
         use crate::{
             fem::element::{
-                FiniteElement, mass::LumpedMassFiniteElement, time_scale::fastest_time_scale,
+                FiniteElement, solid::mass::LumpedMassFiniteElement, time_scale::fastest_time_scale,
             },
             units::Density,
         };

@@ -7,7 +7,7 @@ use crate::{
     units::{HeatCapacity, VolumetricHeatCapacity},
     vem::{
         NodalReferenceCoordinates,
-        element::{Element, VirtualElement, mass::lumping_fractions},
+        element::{Element, VirtualElement, solid::mass::lumping_fractions},
     },
 };
 

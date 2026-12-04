@@ -9,7 +9,6 @@ pub mod electrical;
 mod error;
 mod integration;
 pub mod linear;
-pub mod mass;
 pub mod multiphysics;
 pub mod planar;
 pub mod quadratic;

@@ -2,7 +2,6 @@ mod density;
 mod diffusion;
 #[cfg(test)]
 mod electrical;
-mod mass;
 pub mod solid;
 #[cfg(test)]
 mod test;

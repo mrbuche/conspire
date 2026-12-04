@@ -2,7 +2,7 @@ use crate::{
     domain::element::lumped::LumpedElement,
     fem::element::{
         Element, FiniteElement,
-        mass::{ConsistentMass, RowSumLumping},
+        solid::mass::{ConsistentMass, RowSumLumping},
     },
     math::{Quantity, Tensor, TensorList},
     units::{HeatCapacity, VolumetricHeatCapacity},

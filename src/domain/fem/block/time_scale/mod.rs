@@ -4,8 +4,8 @@ use crate::{
         ElementModelError, NodalCoordinates, NodalReferenceCoordinates,
         block::{Block, Densities},
         element::{
-            FiniteElementError, mass::LumpedMassFiniteElement,
-            solid::elastic::ElasticFiniteElement, time_scale::fastest_time_scale,
+            FiniteElementError, solid::elastic::ElasticFiniteElement,
+            solid::mass::LumpedMassFiniteElement, time_scale::fastest_time_scale,
         },
         solid::time_scale::TimeScaleElements,
     },

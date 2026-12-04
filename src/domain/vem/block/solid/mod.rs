@@ -1,3 +1,4 @@
+mod mass;
 use crate::{
     constitutive::solid::Solid,
     domain::{block::solid::SolidItems, element::solid::SolidElement, solid::SolidElements},

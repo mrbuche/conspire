@@ -1,7 +1,7 @@
 use crate::{
     fem::{
         Blocks, Model, NodalReferenceCoordinates,
-        block::{Block, ElementDensities, mass::NodalLumpedMasses},
+        block::{Block, ElementDensities, solid::mass::NodalLumpedMasses},
         element::{ElementNodalReferenceCoordinates, FiniteElement, linear::Tetrahedron},
     },
     math::{
