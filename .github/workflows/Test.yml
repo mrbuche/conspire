@@ -22,6 +22,7 @@ jobs:
           - constitutive
           - elements
           - cbm
+          - sph
           - fem
           - vem
           - all
