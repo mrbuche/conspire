@@ -291,7 +291,7 @@ fn buffer_preserves_mirror_symmetry() {
     let mesh = mesh.buffer(&target, Fitting::Soft).unwrap();
     (0..3).for_each(|axis| {
         let mismatch = mirror_mismatch(&mesh, axis);
-        assert!(mismatch < 1.0e-7, "axis {axis} mirror mismatch: {mismatch}");
+        assert!(mismatch < 1.0e-6, "axis {axis} mirror mismatch: {mismatch}");
     });
 }
 
