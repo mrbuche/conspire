@@ -51,9 +51,10 @@ where
     /// has ~constant thickness everywhere but can still demand refinement
     /// from curvature alone). `separation` controls refinement driven by
     /// narrow features caught via nearby, topologically unrelated creases,
-    /// independent of both thickness and curvature. `padding` adds extra
-    /// empty root levels in case the tessellation's boundary overlaps the
-    /// primordial primal node.
+    /// independent of both thickness and curvature. The root is a little over
+    /// `1 + padding` times the largest extent of the tessellation, independent
+    /// of `scale`, so that the cell sizes available to the tree do not move
+    /// with it and the boundary does not overlap the primordial primal node.
     pub fn from_features(
         tessellation: &Tessellation,
         scale: Scalar,

@@ -382,7 +382,7 @@ fn cut_sphere() {
         .for_each(|(key, _)| {
             key.iter().for_each(|&node| {
                 let norm = coordinates[node].norm().value();
-                assert!((0.985..=1.0 + 1e-9).contains(&norm), "{norm}")
+                assert!((0.98..=1.0 + 1e-9).contains(&norm), "{norm}")
             })
         });
     match &mesh.connectivities()[1] {

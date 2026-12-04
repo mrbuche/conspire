@@ -207,6 +207,6 @@ fn generic_cut_octahedron() {
 fn generic_cut_box() {
     let tessellation = box_surface([-0.7, -0.55, -0.42], [0.63, 0.48, 0.71]);
     let exact = tessellation_volume(&tessellation);
-    let volume = generic_cut(&tessellation, 8.0);
+    let volume = generic_cut(&tessellation, 9.0);
     assert!((volume - exact).abs() / exact < 0.1, "{volume} vs {exact}");
 }
