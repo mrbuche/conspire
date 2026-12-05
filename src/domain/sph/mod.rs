@@ -1,10 +1,10 @@
 //! Smoothed particle hydrodynamics.
 
+mod block;
 mod error;
 mod kernel;
-#[cfg_attr(not(test), allow(dead_code))]
+mod model;
 mod node;
-#[cfg_attr(not(test), allow(dead_code))]
 mod search;
 
 #[cfg(test)]
@@ -12,3 +12,4 @@ mod test;
 
 pub use error::ParticleError;
 pub use kernel::Kernel;
+pub use model::*;

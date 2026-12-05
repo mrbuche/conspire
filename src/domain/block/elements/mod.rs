@@ -6,7 +6,7 @@ use core::fmt::Debug;
 /// Every block made of [`Items`] is [`Elements`], and the models and pairs of blocks that
 /// contain blocks are [`Elements`] when their blocks are.
 #[cfg_attr(
-    not(any(feature = "cbm", feature = "fem", feature = "vem")),
+    not(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem")),
     allow(dead_code)
 )]
 pub trait Elements

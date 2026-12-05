@@ -3,7 +3,7 @@ pub(crate) mod plastic;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub mod viscoplastic;
 
-#[cfg(any(feature = "cbm", feature = "fem", feature = "vem"))]
+#[cfg(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem"))]
 use crate::domain::{NodalCoordinates, NodalVelocities, block::Items, item::solid::SolidItem};
 
 /// What a block says about the solid elements it holds, from which its solid assembly is derived.
@@ -12,7 +12,7 @@ use crate::domain::{NodalCoordinates, NodalVelocities, block::Items, item::solid
 /// written once for every [`SolidItems`], not once for each method of discretization: a block
 /// names its constitutive model and its items, and how the coordinates of an item are gathered
 /// from the coordinates of the nodes.
-#[cfg(any(feature = "cbm", feature = "fem", feature = "vem"))]
+#[cfg(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem"))]
 pub trait SolidItems
 where
     Self: Items,

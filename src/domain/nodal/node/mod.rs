@@ -1,8 +1,5 @@
-#[cfg(feature = "cbm")]
 pub mod diffusion;
-#[cfg(feature = "cbm")]
 pub mod solid;
-#[cfg(feature = "cbm")]
 pub mod thermal;
 
 use crate::{
@@ -21,7 +18,6 @@ pub struct Node {
     gradient_vectors: Vec<BondGradientVector>,
 }
 
-#[cfg_attr(not(feature = "cbm"), allow(dead_code))]
 impl Node {
     pub(crate) fn new(
         volume: Quantity<Volume>,

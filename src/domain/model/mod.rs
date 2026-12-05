@@ -22,7 +22,7 @@ pub mod stability;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub mod thermal;
 #[cfg_attr(
-    not(any(feature = "fem", feature = "vem", feature = "cbm")),
+    not(any(feature = "fem", feature = "vem", feature = "cbm", feature = "sph")),
     allow(dead_code)
 )]
 pub(crate) mod volume;
@@ -161,7 +161,7 @@ impl<B, const D: usize> Model<B, D> {
 }
 
 #[cfg_attr(
-    not(any(feature = "fem", feature = "vem", feature = "cbm")),
+    not(any(feature = "fem", feature = "vem", feature = "cbm", feature = "sph")),
     allow(dead_code)
 )]
 impl<B, const D: usize> Model<B, D>

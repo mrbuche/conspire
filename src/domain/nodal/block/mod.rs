@@ -2,7 +2,7 @@ mod diffusion;
 #[cfg(test)]
 mod electrical;
 pub mod solid;
-#[cfg(test)]
+#[cfg(all(test, feature = "cbm"))]
 mod test;
 pub mod thermal;
 pub mod time_scale;

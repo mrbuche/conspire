@@ -1,5 +1,8 @@
 pub(crate) mod loads;
-#[cfg(all(test, any(feature = "cbm", feature = "fem", feature = "vem")))]
+#[cfg(all(
+    test,
+    any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem")
+))]
 mod test;
 
 use crate::{

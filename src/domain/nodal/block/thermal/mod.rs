@@ -1,3 +1,3 @@
 pub mod capacity;
-#[cfg(test)]
+#[cfg(all(test, feature = "cbm"))]
 mod test;
