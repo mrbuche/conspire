@@ -17,20 +17,6 @@ type Offset = TensorRank1<3, Reference, Dimensionless>;
 type Correction = TensorRank2<3, Reference, Reference, Dimensionless>;
 
 impl Node {
-    /// The nodes of the particles, bonded to the particles within the support radius, with the
-    /// kernel gradient vectors in the reference configuration.
-    ///
-    /// The gradient vector of the bond from particle $i$ to its neighbor $j$ is
-    ///
-    /// $$\boldsymbol{g}_{ij}=V_j\,\boldsymbol{L}_i\,\nabla W(\boldsymbol{X}_j-\boldsymbol{X}_i),\qquad
-    /// \boldsymbol{L}_i=\Big[\sum_j V_j\,\nabla W(\boldsymbol{X}_j-\boldsymbol{X}_i)\otimes(\boldsymbol{X}_j-\boldsymbol{X}_i)\Big]^{-1},$$
-    ///
-    /// where the correction $\boldsymbol{L}_i$ makes a linear field exact, so that
-    /// $\sum_j\boldsymbol{g}_{ij}\otimes\boldsymbol{X}_j=\boldsymbol{I}$. The bond of a particle
-    /// to itself is $-\sum_{j\ne i}\boldsymbol{g}_{ij}$, and comes last, so that a constant field
-    /// has no gradient.
-    ///
-    /// The neighbors are found once, here, and stay what they are as the particles move.
     pub(crate) fn vec_from_particles(
         reference_coordinates: &[ReferenceCoordinate],
         volumes: &[Quantity<Volume>],
