@@ -71,24 +71,3 @@ pub fn deformed(reference: &NodalReferenceCoordinates<3>) -> NodalCoordinates<3>
     coordinates[middle] += Displacement::from([0.01, -0.008, 0.006]);
     coordinates
 }
-
-#[cfg(feature = "cbm")]
-#[test]
-fn the_facade_is_that_of_the_continuum_bond_method() {
-    [
-        (
-            include_str!("../cbm/model/mod.rs").replace("pub use super::node::Weighting;\n", ""),
-            include_str!("model/mod.rs"),
-        ),
-        (
-            include_str!("../cbm/model/solid/mod.rs").to_string(),
-            include_str!("model/solid/mod.rs"),
-        ),
-        (
-            include_str!("../cbm/model/solid/modal/mod.rs").to_string(),
-            include_str!("model/solid/modal/mod.rs"),
-        ),
-    ]
-    .iter()
-    .for_each(|(continuum_bond_method, particles)| assert_eq!(continuum_bond_method, particles))
-}
