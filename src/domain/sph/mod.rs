@@ -8,7 +8,7 @@ mod node;
 mod search;
 
 #[cfg(test)]
-mod test;
+pub(crate) mod test;
 
 pub use error::ParticleError;
 pub use kernel::Kernel;

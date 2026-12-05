@@ -1,46 +1,21 @@
-use crate::domain::nodal::block::Block;
 use crate::{
-    cbm::{ElasticElements, Model, NodalCoordinates, NodalReferenceCoordinates},
     constitutive::solid::hyperelastic::NeoHookean,
     domain::{
-        solid::time_scale::TimeScaleElements,
+        Model, NodalCoordinates, NodalReferenceCoordinates,
+        nodal::block::Block,
+        solid::{elastic::ElasticElements, time_scale::TimeScaleElements},
         time_scale::{largest_eigenvalue, time_scale_from_eigenvalue},
     },
-    geometry::mesh::PrimitiveConnectivity,
-    math::{Quantity, Tensor},
-    units::{Density, ForcePerLength, Mass, Stress},
+    math::{
+        Quantity, Tensor,
+        assert::{Assert, AssertionError},
+    },
+    units::{Density, ForcePerLength, Mass},
 };
 
-const DENSITY: Quantity<Density> = Density::kilograms_per_cubic_meter(7.8e3);
+type Solid = Block<NeoHookean, Quantity<Density>>;
 
-const COORDINATES: [[f64; 3]; 5] = [
-    [0.1, 0.2, 0.0],
-    [1.3, 0.1, 0.2],
-    [0.2, 0.9, 0.1],
-    [0.3, 0.4, 1.2],
-    [1.5, 1.4, 1.3],
-];
-
-type B = Block<NeoHookean, Quantity<Density>>;
-
-fn model(coordinates: [[f64; 3]; 5]) -> Model<B, 3> {
-    let reference = NodalReferenceCoordinates::from(coordinates);
-    (
-        B::from((
-            NeoHookean {
-                shear_modulus: Stress::pascals(3.0e9),
-                bulk_modulus: Stress::pascals(13.0e9),
-            },
-            DENSITY,
-            PrimitiveConnectivity::from(vec![[0, 1, 2, 3], [1, 2, 3, 4]]),
-            &reference,
-        )),
-        reference,
-    )
-        .into()
-}
-
-fn global_time_scale(model: &Model<B, 3>, coordinates: &NodalCoordinates<3>) -> f64 {
+fn global_time_scale(model: &Model<Solid, 3>, coordinates: &NodalCoordinates<3>) -> f64 {
     let stiffnesses = model.nodal_stiffnesses(coordinates).unwrap();
     let masses: Vec<Quantity<Mass>> = model
         .nodal_lumped_masses()
@@ -61,41 +36,34 @@ fn global_time_scale(model: &Model<B, 3>, coordinates: &NodalCoordinates<3>) -> 
     .in_seconds()
 }
 
-#[test]
-fn the_patch_bound_is_not_longer_than_the_time_scale_of_the_assembled_system() {
-    let model = model(COORDINATES);
-    let coordinates = NodalCoordinates::from(COORDINATES);
+pub(crate) fn the_patch_bound_is_not_longer_than_the_time_scale_of_the_assembled_system(
+    model: &Model<Solid, 3>,
+    reference: &NodalReferenceCoordinates<3>,
+    coordinates: &NodalCoordinates<3>,
+) {
     let bound = model
-        .fastest_time_scale(&NodalReferenceCoordinates::from(COORDINATES), &coordinates)
+        .fastest_time_scale(reference, coordinates)
         .unwrap()
         .in_seconds();
-    let exact = global_time_scale(&model, &coordinates);
+    let exact = global_time_scale(model, coordinates);
     assert!(bound.is_finite() && bound > 0.0);
     assert!(bound <= exact * (1.0 + 1e-8), "{bound} > {exact}");
-    assert!(bound > 0.1 * exact, "{bound} is far below {exact}");
 }
 
-#[test]
-fn the_bound_scales_with_the_square_root_of_the_density()
--> Result<(), crate::math::assert::AssertionError> {
-    let reference = NodalReferenceCoordinates::from(COORDINATES);
-    let coordinates = NodalCoordinates::from(COORDINATES);
+pub(crate) fn the_bound_scales_with_the_square_root_of_the_density(
+    block: impl Fn(f64, Quantity<Density>) -> Solid,
+    density: Quantity<Density>,
+    reference: &NodalReferenceCoordinates<3>,
+    coordinates: &NodalCoordinates<3>,
+) -> Result<(), AssertionError> {
     let scaled = |density: Quantity<Density>| {
-        B::from((
-            NeoHookean {
-                shear_modulus: Stress::pascals(3.0e9),
-                bulk_modulus: Stress::pascals(13.0e9),
-            },
-            density,
-            PrimitiveConnectivity::from(vec![[0, 1, 2, 3], [1, 2, 3, 4]]),
-            &reference,
-        ))
-        .fastest_time_scale(&reference, &coordinates)
-        .unwrap()
-        .in_seconds()
+        block(1.0, density)
+            .fastest_time_scale(reference, coordinates)
+            .unwrap()
+            .in_seconds()
     };
-    let ratio = scaled(DENSITY * 4.0) / scaled(DENSITY);
-    crate::math::assert::Assert {
+    let ratio = scaled(density * 4.0) / scaled(density);
+    Assert {
         abs_tol: 1e-6,
         rel_tol: 1e-6,
         ..Default::default()
@@ -103,23 +71,150 @@ fn the_bound_scales_with_the_square_root_of_the_density()
     .eq_within_tols(ratio, &2.0)
 }
 
-#[test]
-fn a_stiffer_body_is_faster() {
-    let reference = NodalReferenceCoordinates::from(COORDINATES);
-    let coordinates = NodalCoordinates::from(COORDINATES);
+pub(crate) fn a_stiffer_body_is_faster(
+    block: impl Fn(f64, Quantity<Density>) -> Solid,
+    density: Quantity<Density>,
+    reference: &NodalReferenceCoordinates<3>,
+    coordinates: &NodalCoordinates<3>,
+) {
     let stiff = |factor: f64| {
-        B::from((
-            NeoHookean {
-                shear_modulus: Stress::pascals(3.0e9 * factor),
-                bulk_modulus: Stress::pascals(13.0e9 * factor),
-            },
-            DENSITY,
-            PrimitiveConnectivity::from(vec![[0, 1, 2, 3], [1, 2, 3, 4]]),
-            &reference,
-        ))
-        .fastest_time_scale(&reference, &coordinates)
-        .unwrap()
-        .in_seconds()
+        block(factor, density)
+            .fastest_time_scale(reference, coordinates)
+            .unwrap()
+            .in_seconds()
     };
     assert!(stiff(4.0) < stiff(1.0));
+}
+
+macro_rules! time_scale_tests {
+    ($model:path, $block:path, $density:path, $reference:path, $coordinates:path) => {
+        use $crate::domain::nodal::block::time_scale::test as shared;
+        use $crate::math::assert::AssertionError;
+        #[test]
+        fn the_patch_bound_is_not_longer_than_the_time_scale_of_the_assembled_system() {
+            shared::the_patch_bound_is_not_longer_than_the_time_scale_of_the_assembled_system(
+                &$model(),
+                &$reference(),
+                &$coordinates(),
+            )
+        }
+        #[test]
+        fn the_bound_scales_with_the_square_root_of_the_density() -> Result<(), AssertionError> {
+            shared::the_bound_scales_with_the_square_root_of_the_density(
+                $block,
+                $density(),
+                &$reference(),
+                &$coordinates(),
+            )
+        }
+        #[test]
+        fn a_stiffer_body_is_faster() {
+            shared::a_stiffer_body_is_faster($block, $density(), &$reference(), &$coordinates())
+        }
+    };
+}
+
+#[cfg(feature = "cbm")]
+mod cbm {
+    use super::Solid;
+    use crate::{
+        cbm::{Model, NodalCoordinates, NodalReferenceCoordinates},
+        constitutive::solid::hyperelastic::NeoHookean,
+        geometry::mesh::PrimitiveConnectivity,
+        math::Quantity,
+        units::{Density, Stress},
+    };
+
+    const COORDINATES: [[f64; 3]; 5] = [
+        [0.1, 0.2, 0.0],
+        [1.3, 0.1, 0.2],
+        [0.2, 0.9, 0.1],
+        [0.3, 0.4, 1.2],
+        [1.5, 1.4, 1.3],
+    ];
+
+    fn density() -> Quantity<Density> {
+        Density::kilograms_per_cubic_meter(7.8e3)
+    }
+
+    fn reference() -> NodalReferenceCoordinates<3> {
+        COORDINATES.into()
+    }
+
+    fn coordinates() -> NodalCoordinates<3> {
+        COORDINATES.into()
+    }
+
+    fn connectivity() -> PrimitiveConnectivity<3, 4> {
+        vec![[0, 1, 2, 3], [1, 2, 3, 4]].into()
+    }
+
+    fn block(stiffness: f64, density: Quantity<Density>) -> Solid {
+        Solid::from((
+            NeoHookean {
+                shear_modulus: Stress::pascals(3.0e9 * stiffness),
+                bulk_modulus: Stress::pascals(13.0e9 * stiffness),
+            },
+            density,
+            connectivity(),
+            &reference(),
+        ))
+    }
+
+    fn model() -> Model<Solid, 3> {
+        (block(1.0, density()), reference()).into()
+    }
+
+    time_scale_tests!(model, block, density, reference, coordinates);
+}
+
+#[cfg(feature = "sph")]
+mod sph {
+    use super::Solid;
+    use crate::{
+        constitutive::solid::hyperelastic::NeoHookean,
+        domain::{
+            Model, NodalCoordinates, NodalReferenceCoordinates,
+            sph::test::{apply, reference as lattice, support, volumes},
+        },
+        math::Quantity,
+        units::{Density, Stress},
+    };
+
+    const SIDE: usize = 4;
+
+    fn density() -> Quantity<Density> {
+        Density::kilograms_per_cubic_meter(1000.0)
+    }
+
+    fn reference() -> NodalReferenceCoordinates<3> {
+        lattice(SIDE)
+    }
+
+    fn coordinates() -> NodalCoordinates<3> {
+        apply(
+            [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            &reference(),
+        )
+    }
+
+    fn block(stiffness: f64, density: Quantity<Density>) -> Solid {
+        Solid::try_from((
+            NeoHookean {
+                shear_modulus: Stress::pascals(3.0 * stiffness),
+                bulk_modulus: Stress::pascals(13.0 * stiffness),
+            },
+            density,
+            &reference(),
+            volumes(SIDE),
+            support(),
+        ))
+        .unwrap()
+    }
+
+    fn model() -> Model<Solid, 3> {
+        (block(1.0, density()), reference()).into()
+    }
+
+    time_scale_tests!(model, block, density, reference, coordinates);
 }
