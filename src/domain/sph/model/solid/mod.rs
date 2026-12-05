@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod dynamics;
+
 pub mod modal;
 
 pub mod mass {

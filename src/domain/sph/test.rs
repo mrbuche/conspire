@@ -81,8 +81,7 @@ fn the_facade_is_that_of_the_continuum_bond_method() {
             include_str!("model/mod.rs"),
         ),
         (
-            include_str!("../cbm/model/solid/mod.rs")
-                .replace("#[cfg(test)]\nmod dynamics;\n\n", ""),
+            include_str!("../cbm/model/solid/mod.rs").to_string(),
             include_str!("model/solid/mod.rs"),
         ),
         (
