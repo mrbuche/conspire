@@ -37,8 +37,8 @@ where
     ) -> Result<NodalAccelerations<3>, ElementModelError>;
     /// Integrates the motion of the model with an explicit dynamics integrator.
     ///
-    /// The masses are those of `mass` ([`Lumped`] or [`Consistent`]) that the blocks of the model
-    /// make, and `stability` ([`Unchecked`] or [`Checked`]) says whether the time step is checked
+    /// The masses are those of `mass` ([`Lumped`](crate::domain::lumping::Lumped) or [`Consistent`](crate::domain::lumping::Consistent)) that the blocks of the model
+    /// make, and `stability` ([`Unchecked`](crate::domain::stability::Unchecked) or [`Checked`](crate::domain::stability::Checked)) says whether the time step is checked
     /// against the stability limit, which a policy may only do for some choices of masses. Fixed
     /// degrees of freedom, whose indices are `D * node + component`, are held by giving them no
     /// velocity, and no acceleration from the inverse of the masses. Linear constraints are not

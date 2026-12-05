@@ -52,7 +52,7 @@ where
     ///
     /// The heat capacities are those of `capacity` ([`Lumped`](crate::domain::lumping::Lumped) or
     /// [`Consistent`](crate::domain::lumping::Consistent)) that the blocks of the model make, and
-    /// `stability` ([`Unchecked`] or [`Checked`]) says whether the time step is checked against
+    /// `stability` ([`Unchecked`](crate::domain::stability::Unchecked) or [`Checked`](crate::domain::stability::Checked)) says whether the time step is checked against
     /// the stability limit, which a policy may only do for some choices of heat capacities.
     /// Fixed temperatures, whose indices are those of their nodes, are held by giving them no
     /// rate of change, so that their initial values are the ones prescribed. Linear constraints
