@@ -635,14 +635,14 @@ mod cbm {
 
 #[cfg(feature = "sph")]
 mod sph {
-    use super::{B, global_time_scale};
+    use super::{B, time_scale_bound};
     use crate::{
         constitutive::thermal::conduction::Fourier,
         domain::{
             Model, NodalReferenceCoordinates,
             nodal::block::Block,
             sph::test::{reference as lattice, support, volumes},
-            stability::Unchecked,
+            stability::Checked,
             thermal::NodalTemperatures,
         },
         math::Quantity,
@@ -695,10 +695,21 @@ mod sph {
     }
 
     fn step(model: &Model<B, 3>, initial: &NodalTemperatures) -> f64 {
-        0.4 * global_time_scale(model, initial)
+        0.4 * time_scale_bound(model, initial)
     }
 
     thermal_tests!(
-        model, block, reference, capacity, initial, held, step, 2000, Unchecked
+        model,
+        block,
+        reference,
+        capacity,
+        initial,
+        held,
+        step,
+        3200,
+        Checked {
+            safety: 0.5,
+            interval: 100,
+        }
     );
 }
