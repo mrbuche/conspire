@@ -40,8 +40,6 @@ impl<C, R> Block<C, R> {
             density,
         }
     }
-    /// What each neighbor of a node has of its own lump, shared among the nodes it is stiff
-    /// across: the lump of the neighbor, over the number of its neighbors.
     pub(crate) fn shared_lumps<Q>(
         &self,
         item: usize,
@@ -54,17 +52,23 @@ impl<C, R> Block<C, R> {
         self.nodes_of(item)
             .iter()
             .map(|&neighbor| {
-                let lumped = self.with_reference_coordinates(
-                    neighbor,
-                    reference_coordinates,
-                    |coordinates| {
-                        LumpedItems::item(self, neighbor)
-                            .nodal_lumped(&LumpedItems::properties_of(self, neighbor), coordinates)
-                    },
-                );
-                lumped[0] / self.nodes[neighbor].neighbors().len() as Scalar
+                self.own_lump(neighbor, reference_coordinates)
+                    / self.nodes[neighbor].neighbors().len() as Scalar
             })
             .collect()
+    }
+    pub(crate) fn own_lump<Q>(
+        &self,
+        node: usize,
+        reference_coordinates: &NodalReferenceCoordinates<3>,
+    ) -> <Self as LumpedItems<Q>>::Lump
+    where
+        Self: LumpedItems<Q>,
+    {
+        self.with_reference_coordinates(node, reference_coordinates, |coordinates| {
+            LumpedItems::item(self, node)
+                .nodal_lumped(&LumpedItems::properties_of(self, node), coordinates)[0]
+        })
     }
 }
 
@@ -84,7 +88,6 @@ impl<C, R> ReferenceItems for Block<C, R> {
     ) -> T {
         function(&reference_coordinates[item])
     }
-    /// A node stands for itself: its lumped value goes to the node, not to its neighbors.
     fn lumped_nodes_of(&self, item: usize) -> impl AsRef<[usize]> {
         [item]
     }

@@ -76,7 +76,7 @@ pub(crate) fn global_time_scale(model: &Model<B, 3>, temperatures: &NodalTempera
     .value()
 }
 
-pub(crate) fn patch_bound(model: &Model<B, 3>, temperatures: &NodalTemperatures) -> f64 {
+pub(crate) fn time_scale_bound(model: &Model<B, 3>, temperatures: &NodalTemperatures) -> f64 {
     model
         .fastest_diffusive_time_scale(model.coordinates(), temperatures)
         .unwrap()
@@ -246,16 +246,38 @@ pub(crate) fn the_capacity_of_a_node_is_its_own_capacity_times_its_share_of_the_
     })
 }
 
-pub(crate) fn the_patch_bound_does_not_pass_the_time_scale_of_the_system(
+pub(crate) fn the_bound_does_not_pass_the_time_scale_of_the_system(
     model: &Model<B, 3>,
     initial: &NodalTemperatures,
 ) {
     let (patches, global) = (
-        patch_bound(model, initial),
+        time_scale_bound(model, initial),
         global_time_scale(model, initial),
     );
     assert!(patches.is_finite() && patches > 0.0);
     assert!(patches <= global * (1.0 + 1e-6), "{patches} > {global}");
+}
+
+pub(crate) fn the_bound_is_the_largest_row_sum_over_the_heat_capacity(
+    model: &Model<B, 3>,
+    initial: &NodalTemperatures,
+) -> Result<(), AssertionError> {
+    let stiffnesses = model.nodal_stiffnesses(initial).unwrap();
+    let capacities = capacities_of(model);
+    let rate = (0..initial.len())
+        .map(|row| {
+            (0..initial.len())
+                .map(|column| stiffnesses.entry(row, column).abs())
+                .sum::<f64>()
+                / capacities[row]
+        })
+        .fold(0.0, f64::max);
+    Assert {
+        abs_tol: 0.0,
+        rel_tol: 1e-12,
+        ..Default::default()
+    }
+    .eq_within_tols(time_scale_bound(model, initial), &(1.0 / rate))
 }
 
 pub(crate) fn an_insulated_body_conserves_its_heat_and_relaxes_to_the_mean(
@@ -343,7 +365,7 @@ fn run_implicit(
     initial: &NodalTemperatures,
     held: &[usize],
 ) -> (NodalTemperaturesHistory, NodalTemperatureRatesHistory) {
-    let dt = 50.0 * patch_bound(model, initial);
+    let dt = 50.0 * time_scale_bound(model, initial);
     let (_, history, rates) = ThermalConductionImplicitTransient::integrate(
         model,
         Lumped,
@@ -464,9 +486,17 @@ macro_rules! thermal_tests {
         mod time_scale {
             use super::*;
             use $crate::domain::nodal::block::thermal::test as shared;
+            use $crate::math::assert::AssertionError;
             #[test]
-            fn the_patch_bound_does_not_pass_the_time_scale_of_the_system() {
-                shared::the_patch_bound_does_not_pass_the_time_scale_of_the_system(
+            fn the_bound_does_not_pass_the_time_scale_of_the_system() {
+                shared::the_bound_does_not_pass_the_time_scale_of_the_system(
+                    &$model(),
+                    &$initial(),
+                )
+            }
+            #[test]
+            fn the_bound_is_the_largest_row_sum_over_the_heat_capacity() -> Result<(), AssertionError> {
+                shared::the_bound_is_the_largest_row_sum_over_the_heat_capacity(
                     &$model(),
                     &$initial(),
                 )
@@ -527,7 +557,7 @@ macro_rules! thermal_tests {
 
 #[cfg(feature = "cbm")]
 mod cbm {
-    use super::{B, patch_bound};
+    use super::{B, time_scale_bound};
     use crate::{
         cbm::{Model, NodalReferenceCoordinates},
         constitutive::thermal::conduction::Fourier,
@@ -584,7 +614,7 @@ mod cbm {
     }
 
     fn step(model: &Model<B, 3>, initial: &NodalTemperatures) -> f64 {
-        0.4 * patch_bound(model, initial)
+        0.4 * time_scale_bound(model, initial)
     }
 
     thermal_tests!(

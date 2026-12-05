@@ -1,5 +1,10 @@
 use crate::{
-    domain::{NodalReferenceCoordinates, block::lumped::LumpedItems, item::lumped::LumpedItem},
+    domain::{
+        NodalReferenceCoordinates,
+        block::{diffusion::DiffusionItems, lumped::LumpedItems},
+        item::lumped::LumpedItem,
+        thermal::time_scale::ThermalRateItems,
+    },
     math::Quantity,
     units::{HeatCapacity, VolumetricHeatCapacity},
     vem::block::Block,
@@ -51,4 +56,9 @@ where
     fn properties_of(&self, item: usize) -> Quantity<VolumetricHeatCapacity> {
         self.density().at(item)
     }
+}
+
+impl<C, F, R> ThermalRateItems for Block<C, F, R> where
+    Self: DiffusionItems + LumpedItems<VolumetricHeatCapacity, Lump = Quantity<HeatCapacity>>
+{
 }

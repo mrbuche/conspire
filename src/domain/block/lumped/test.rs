@@ -16,7 +16,7 @@ use crate::{
         thermal::{
             NodalTemperatures,
             capacity::{LumpedHeatCapacityElements, NodalLumpedHeatCapacities},
-            time_scale::ThermalTimeScaleElements,
+            time_scale::{ThermalRateItems, ThermalTimeScaleElements},
         },
         volume::{NodalVolumeElements, NodalVolumes},
     },
@@ -208,6 +208,8 @@ impl ElasticItems<3> for Chain {
         ])
     }
 }
+
+impl ThermalRateItems for Chain {}
 
 impl DiffusionItems for Chain {
     type Model = Fourier;

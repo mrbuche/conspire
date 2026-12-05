@@ -1,5 +1,9 @@
 use crate::{
-    domain::{block::lumped::LumpedItems, item::lumped::LumpedItem},
+    domain::{
+        block::{diffusion::DiffusionItems, lumped::LumpedItems},
+        item::lumped::LumpedItem,
+        thermal::time_scale::ThermalRateItems,
+    },
     fem::{
         block::Block,
         element::{
@@ -100,4 +104,11 @@ where
     fn properties_of(&self, item: usize) -> IntegrationHeatCapacities<G> {
         self.heat_capacity().at(item)
     }
+}
+
+impl<C, F, R, H, const G: usize, const N: usize, const P: usize> ThermalRateItems
+    for Block<C, F, G, 3, N, P, R, H>
+where
+    Self: DiffusionItems + LumpedItems<VolumetricHeatCapacity, Lump = Quantity<HeatCapacity>>,
+{
 }
