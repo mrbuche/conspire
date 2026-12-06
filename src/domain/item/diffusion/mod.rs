@@ -14,9 +14,9 @@ use crate::{
     not(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem")),
     allow(dead_code)
 )]
-pub trait DiffusionItem<C>
+pub trait DiffusionItem<C, const D: usize>
 where
-    C: Diffusion,
+    C: Diffusion<D>,
 {
     type Fields;
     type Forces;

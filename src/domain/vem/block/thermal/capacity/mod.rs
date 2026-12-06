@@ -58,7 +58,7 @@ where
     }
 }
 
-impl<C, F, R> ThermalRateItems for Block<C, F, R> where
-    Self: DiffusionItems + LumpedItems<VolumetricHeatCapacity, 3, Lump = Quantity<HeatCapacity>>
+impl<C, F, R> ThermalRateItems<3> for Block<C, F, R> where
+    Self: DiffusionItems<3> + LumpedItems<VolumetricHeatCapacity, 3, Lump = Quantity<HeatCapacity>>
 {
 }

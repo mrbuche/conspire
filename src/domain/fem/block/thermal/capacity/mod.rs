@@ -106,9 +106,9 @@ where
     }
 }
 
-impl<C, F, R, H, const G: usize, const M: usize, const N: usize, const P: usize> ThermalRateItems
-    for Block<C, F, G, M, N, P, R, H>
+impl<C, F, R, H, const G: usize, const M: usize, const N: usize, const P: usize, const D: usize>
+    ThermalRateItems<D> for Block<C, F, G, M, N, P, R, H>
 where
-    Self: DiffusionItems + LumpedItems<VolumetricHeatCapacity, 3, Lump = Quantity<HeatCapacity>>,
+    Self: DiffusionItems<D> + LumpedItems<VolumetricHeatCapacity, D, Lump = Quantity<HeatCapacity>>,
 {
 }

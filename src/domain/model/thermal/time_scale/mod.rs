@@ -33,21 +33,21 @@ where
 /// conduction tangent, or a bound of it. By default it is the largest of what each item has of
 /// it, which is the rate of the item alone. A block whose items are not stiff across the nodes
 /// that they lump to, as a node is across its neighbors, says what it bounds it by instead.
-pub trait ThermalRateItems
+pub trait ThermalRateItems<const D: usize>
 where
-    Self: DiffusionItems + LumpedItems<VolumetricHeatCapacity, 3, Lump = Quantity<HeatCapacity>>,
+    Self: DiffusionItems<D> + LumpedItems<VolumetricHeatCapacity, D, Lump = Quantity<HeatCapacity>>,
 {
     /// The largest rate, or a bound of it, at the given temperatures.
     fn largest_diffusive_rate(
         &self,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
         nodal_temperatures: &NodalTemperatures,
     ) -> Result<Quantity<Rate>, ElementModelError>
     where
-        Self::Model: ThermalConduction,
-        <<Self as DiffusionItems>::Item as DiffusionItem<Self::Model>>::Stiffnesses:
+        Self::Model: ThermalConduction<D>,
+        <<Self as DiffusionItems<D>>::Item as DiffusionItem<Self::Model, D>>::Stiffnesses:
             Index<usize, Output: Index<usize, Output = Quantity<<Power as Diffusive>::Stiffness>>>,
-        <<Self as DiffusionItems>::Item as DiffusionItem<Self::Model>>::Error: Locate,
+        <<Self as DiffusionItems<D>>::Item as DiffusionItem<Self::Model, D>>::Error: Locate,
     {
         (0..self.number_of_items()).try_fold(Quantity::default(), |largest, item| {
             let stiffnesses = self.stiffnesses_of(item, nodal_temperatures)?;
@@ -61,17 +61,17 @@ where
     }
 }
 
-impl<B> ThermalTimeScaleElements<3> for B
+impl<B, const D: usize> ThermalTimeScaleElements<D> for B
 where
-    B: ThermalRateItems,
-    B::Model: ThermalConduction,
-    <<B as DiffusionItems>::Item as DiffusionItem<B::Model>>::Stiffnesses:
+    B: ThermalRateItems<D>,
+    B::Model: ThermalConduction<D>,
+    <<B as DiffusionItems<D>>::Item as DiffusionItem<B::Model, D>>::Stiffnesses:
         Index<usize, Output: Index<usize, Output = Quantity<<Power as Diffusive>::Stiffness>>>,
-    <<B as DiffusionItems>::Item as DiffusionItem<B::Model>>::Error: Locate,
+    <<B as DiffusionItems<D>>::Item as DiffusionItem<B::Model, D>>::Error: Locate,
 {
     fn fastest_diffusive_time_scale(
         &self,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
         nodal_temperatures: &NodalTemperatures,
     ) -> Result<Quantity<Time>, ElementModelError> {
         self.largest_diffusive_rate(reference_coordinates, nodal_temperatures)

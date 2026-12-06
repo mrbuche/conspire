@@ -23,6 +23,7 @@ where
     Self: DiffusiveVirtualElement<C::Balance>
         + DiffusionItem<
             C,
+            3,
             Fields = NodalFields<C::Balance>,
             Forces = ElementNodalForces<C::Balance>,
             Stiffnesses = ElementNodalStiffnesses<C::Balance>,
@@ -37,6 +38,7 @@ where
     T: DiffusiveVirtualElement<C::Balance>
         + DiffusionItem<
             C,
+            3,
             Fields = NodalFields<C::Balance>,
             Forces = ElementNodalForces<C::Balance>,
             Stiffnesses = ElementNodalStiffnesses<C::Balance>,
@@ -45,7 +47,7 @@ where
 {
 }
 
-impl<C> DiffusionItem<C> for Element
+impl<C> DiffusionItem<C, 3> for Element
 where
     C: Diffusion,
     ReciprocalLength:
@@ -91,7 +93,7 @@ where
             .stabilization
             .adjoint(&self.stabilization.offsets(nodal_fields.iter()));
         let projected: ElementNodalForces<C::Balance> =
-            forces::<_, C::Balance, _>([&flux], [&self.gradient_vectors()[0]], &[self.volume()]);
+            forces::<_, C::Balance, _, 3>([&flux], [&self.gradient_vectors()[0]], &[self.volume()]);
         Ok(projected
             .into_iter()
             .zip(adjoint)
@@ -109,7 +111,7 @@ where
         let scale = self
             .stabilization
             .scalar_scale(self.field_tangent(constitutive_model)?);
-        let projected: ElementNodalStiffnesses<C::Balance> = stiffnesses::<_, _, C::Balance, _>(
+        let projected: ElementNodalStiffnesses<C::Balance> = stiffnesses::<_, _, C::Balance, _, 3>(
             [&tangent],
             [&self.gradient_vectors()[0]],
             &[self.volume()],

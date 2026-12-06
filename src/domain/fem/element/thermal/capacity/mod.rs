@@ -24,8 +24,8 @@ where
     ) -> ElementNodalHeatCapacities<P>;
 }
 
-impl<const G: usize, const M: usize, const N: usize, const O: usize, const P: usize>
-    HeatCapacityFiniteElement<G, M, N, P> for Element<3, G, N, O>
+impl<const G: usize, const M: usize, const N: usize, const O: usize, const P: usize, const D: usize>
+    HeatCapacityFiniteElement<G, M, N, P> for Element<D, G, N, O>
 where
     Self: FiniteElement<G, M, N, P> + ConsistentMass,
 {
@@ -55,12 +55,12 @@ where
     }
 }
 
-impl<const G: usize, const N: usize, const O: usize> LumpedItem<VolumetricHeatCapacity>
-    for Element<3, G, N, O>
+impl<const G: usize, const N: usize, const O: usize, const D: usize>
+    LumpedItem<VolumetricHeatCapacity> for Element<D, G, N, O>
 where
-    Self: FiniteElement<G, 3, N, N> + RowSumLumping,
+    Self: FiniteElement<G, D, N, N> + RowSumLumping,
 {
-    type Coordinates = ElementNodalReferenceCoordinates<N>;
+    type Coordinates = ElementNodalReferenceCoordinates<N, D>;
     type Properties = IntegrationHeatCapacities<G>;
     type Lumped = ElementNodalLumpedHeatCapacities<N>;
     fn nodal_lumped(&self, capacities: &Self::Properties, _: &Self::Coordinates) -> Self::Lumped {

@@ -205,3 +205,146 @@ mod plane {
         Assert::default().eq_within_tols(total, &(2.0 * mass.value()))
     }
 }
+
+mod plane_conduction {
+    use crate::{
+        constitutive::thermal::conduction::Fourier,
+        domain::{
+            ElementModel, Model, NodalReferenceCoordinates,
+            diffusion::DiffusionElements,
+            nodal::{
+                block::Block,
+                node::{Node, thermal::ThermalNode},
+            },
+            sph::{Kernel, ParticleError},
+            thermal::{NodalTemperatures, time_scale::ThermalTimeScaleElements},
+        },
+        math::{
+            Quantity, Tensor,
+            assert::{Assert, AssertionError},
+        },
+        mechanics::ReferenceCoordinate,
+        units::{PowerPerLengthTemperature, Temperature, Volume, VolumetricHeatCapacity},
+    };
+
+    const SIDE: usize = 6;
+    const SPACING: f64 = 0.1;
+
+    type Plane = Block<Fourier, Quantity<VolumetricHeatCapacity>, 2>;
+
+    fn reference() -> NodalReferenceCoordinates<2> {
+        (0..SIDE * SIDE)
+            .map(|index| {
+                ReferenceCoordinate::<2>::from([
+                    (index % SIDE) as f64 * SPACING,
+                    (index / SIDE) as f64 * SPACING,
+                ])
+            })
+            .collect()
+    }
+
+    fn volumes() -> Vec<Quantity<Volume>> {
+        vec![Quantity::new(SPACING * SPACING); SIDE * SIDE]
+    }
+
+    fn radius() -> Quantity<crate::units::Length> {
+        Quantity::new(2.5 * SPACING)
+    }
+
+    fn fourier(conductivity: f64) -> Fourier {
+        Fourier {
+            thermal_conductivity: PowerPerLengthTemperature::watts_per_meter_kelvin(conductivity),
+        }
+    }
+
+    fn model(conductivity: f64) -> Result<Model<Plane, 2>, ParticleError> {
+        let reference = reference();
+        let block: Plane = Block::<Fourier, _, 2>::try_from((
+            fourier(conductivity),
+            &reference,
+            volumes(),
+            radius(),
+            Kernel::default(),
+        ))?
+        .with_heat_capacity(Quantity::<VolumetricHeatCapacity>::new(10.0));
+        Ok(Model::from((block, reference)))
+    }
+
+    fn field(model: &Model<Plane, 2>, gradient: [f64; 2]) -> NodalTemperatures {
+        model
+            .coordinates()
+            .iter()
+            .map(|x| {
+                Temperature::kelvin(300.0 + gradient[0] * x[0].value() + gradient[1] * x[1].value())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_linear_temperature_field_has_its_gradient_at_every_particle_in_a_plane()
+    -> Result<(), AssertionError> {
+        let gradient = [3.0, -2.0];
+        let reference = reference();
+        let nodes = Node::<2>::vec_from_particles(
+            reference.as_slice(),
+            &volumes(),
+            radius(),
+            Kernel::default(),
+        )
+        .unwrap();
+        let field: NodalTemperatures = reference
+            .iter()
+            .map(|x| {
+                Temperature::kelvin(300.0 + gradient[0] * x[0].value() + gradient[1] * x[1].value())
+            })
+            .collect();
+        nodes.iter().try_for_each(|node| {
+            let found = node.temperature_gradient(&field);
+            (0..2).try_for_each(|i| {
+                Assert {
+                    abs_tol: 1e-9,
+                    rel_tol: 0.0,
+                    ..Assert::default()
+                }
+                .eq_within_tols(found[i].value(), &gradient[i])
+            })
+        })
+    }
+
+    #[test]
+    fn the_heating_of_a_plane_sums_to_zero() -> Result<(), AssertionError> {
+        let model = model(2.0).unwrap();
+        let temperatures: NodalTemperatures = model
+            .coordinates()
+            .iter()
+            .enumerate()
+            .map(|(index, x)| {
+                Temperature::kelvin(300.0 + x[0].value() * x[1].value() + (index % 3) as f64)
+            })
+            .collect();
+        let heating = model.nodal_forces(&temperatures).unwrap();
+        let total: f64 = heating.iter().map(|power| power.value()).sum();
+        Assert {
+            abs_tol: 1e-9,
+            rel_tol: 0.0,
+            ..Assert::default()
+        }
+        .eq_within_tols(total, &0.0)
+    }
+
+    #[test]
+    fn the_time_scale_of_a_plane_is_inversely_proportional_to_the_conductivity()
+    -> Result<(), AssertionError> {
+        let scale = |conductivity: f64| {
+            let model = model(conductivity).unwrap();
+            let temperatures = field(&model, [1.0, 1.0]);
+            model
+                .fastest_diffusive_time_scale(model.coordinates(), &temperatures)
+                .unwrap()
+                .value()
+        };
+        let slow = scale(1.0);
+        assert!(slow.is_finite() && slow > 0.0);
+        Assert::default().eq_within_tols(slow, &(2.0 * scale(2.0)))
+    }
+}

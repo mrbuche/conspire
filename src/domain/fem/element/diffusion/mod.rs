@@ -16,25 +16,38 @@ pub type ElementNodalFields<L, const D: usize> = TensorList<Quantity<<L as Diffu
 pub type ElementNodalForces<L, const D: usize> = TensorList<Quantity<L>, D>;
 pub type ElementNodalStiffnesses<L, const D: usize> =
     TensorList<TensorList<Quantity<<L as Diffusive>::Stiffness>, D>, D>;
-pub type ElementGradients<L, const G: usize> =
-    TensorRank1List<3, Reference, G, <L as Diffusive>::Gradient>;
+pub type ElementGradients<L, const G: usize, const D: usize = 3> =
+    TensorRank1List<D, Reference, G, <L as Diffusive>::Gradient>;
 
-pub trait DiffusiveFiniteElement<L, const G: usize, const M: usize, const N: usize, const P: usize>
-where
+pub trait DiffusiveFiniteElement<
+    L,
+    const G: usize,
+    const M: usize,
+    const N: usize,
+    const P: usize,
+    const D: usize,
+> where
     L: Diffusive,
     Self: FiniteElement<G, M, N, P>,
 {
-    fn gradients(&self, nodal_fields: &ElementNodalFields<L, N>) -> ElementGradients<L, G>;
+    fn gradients(&self, nodal_fields: &ElementNodalFields<L, N>) -> ElementGradients<L, G, D>;
 }
 
-impl<L, const G: usize, const M: usize, const N: usize, const O: usize, const P: usize>
-    DiffusiveFiniteElement<L, G, M, N, P> for Element<3, G, N, O>
+impl<
+    L,
+    const G: usize,
+    const M: usize,
+    const N: usize,
+    const O: usize,
+    const P: usize,
+    const D: usize,
+> DiffusiveFiniteElement<L, G, M, N, P, D> for Element<D, G, N, O>
 where
     L: Diffusive,
     ReciprocalLength: UnitMul<L::Field, Output = L::Gradient>,
     Self: FiniteElement<G, M, N, P>,
 {
-    fn gradients(&self, nodal_fields: &ElementNodalFields<L, N>) -> ElementGradients<L, G> {
+    fn gradients(&self, nodal_fields: &ElementNodalFields<L, N>) -> ElementGradients<L, G, D> {
         self.gradient_vectors()
             .iter()
             .map(|gradient_vectors| {
@@ -48,12 +61,19 @@ where
     }
 }
 
-pub trait DiffusionFiniteElement<C, const G: usize, const M: usize, const N: usize, const P: usize>
-where
-    C: Diffusion,
-    Self: DiffusiveFiniteElement<C::Balance, G, M, N, P>
+pub trait DiffusionFiniteElement<
+    C,
+    const G: usize,
+    const M: usize,
+    const N: usize,
+    const P: usize,
+    const D: usize,
+> where
+    C: Diffusion<D>,
+    Self: DiffusiveFiniteElement<C::Balance, G, M, N, P, D>
         + DiffusionItem<
             C,
+            D,
             Fields = ElementNodalFields<C::Balance, N>,
             Forces = ElementNodalForces<C::Balance, N>,
             Stiffnesses = ElementNodalStiffnesses<C::Balance, N>,
@@ -62,13 +82,14 @@ where
 {
 }
 
-impl<T, C, const G: usize, const M: usize, const N: usize, const P: usize>
-    DiffusionFiniteElement<C, G, M, N, P> for T
+impl<T, C, const G: usize, const M: usize, const N: usize, const P: usize, const D: usize>
+    DiffusionFiniteElement<C, G, M, N, P, D> for T
 where
-    C: Diffusion,
-    T: DiffusiveFiniteElement<C::Balance, G, M, N, P>
+    C: Diffusion<D>,
+    T: DiffusiveFiniteElement<C::Balance, G, M, N, P, D>
         + DiffusionItem<
             C,
+            D,
             Fields = ElementNodalFields<C::Balance, N>,
             Forces = ElementNodalForces<C::Balance, N>,
             Stiffnesses = ElementNodalStiffnesses<C::Balance, N>,
@@ -77,10 +98,11 @@ where
 {
 }
 
-impl<C, const G: usize, const N: usize, const O: usize> DiffusionItem<C> for Element<3, G, N, O>
+impl<C, const G: usize, const N: usize, const O: usize, const D: usize> DiffusionItem<C, D>
+    for Element<D, G, N, O>
 where
-    C: Diffusion,
-    Self: DiffusiveFiniteElement<C::Balance, G, 3, N, N>,
+    C: Diffusion<D>,
+    Self: DiffusiveFiniteElement<C::Balance, G, D, N, N, D>,
 {
     type Fields = ElementNodalFields<C::Balance, N>;
     type Forces = ElementNodalForces<C::Balance, N>;
@@ -111,8 +133,8 @@ where
             .gradients(nodal_fields)
             .iter()
             .map(|gradient| constitutive_model.flux(gradient))
-            .collect_at_points::<DiffusionFluxes<C, G>>()?;
-        Ok(forces::<_, C::Balance, _>(
+            .collect_at_points::<DiffusionFluxes<C, G, D>>()?;
+        Ok(forces::<_, C::Balance, _, D>(
             &fluxes,
             self.gradient_vectors(),
             self.integration_weights(),
@@ -127,8 +149,8 @@ where
             .gradients(nodal_fields)
             .iter()
             .map(|gradient| constitutive_model.tangent(gradient))
-            .collect_at_points::<DiffusionTangents<C, G>>()?;
-        Ok(stiffnesses::<_, _, C::Balance, _>(
+            .collect_at_points::<DiffusionTangents<C, G, D>>()?;
+        Ok(stiffnesses::<_, _, C::Balance, _, D>(
             &tangents,
             self.gradient_vectors(),
             self.integration_weights(),

@@ -141,7 +141,7 @@ fn solve<Bl>(
     >,
 ) -> NodalConcentrations
 where
-    Bl: ChemicalDiffusionElements,
+    Bl: ChemicalDiffusionElements<3>,
 {
     <Model<Bl, 3> as Root<NodalMolarFlowRates, NodalVolumetricFlowRates, NodalConcentrations>>::root(
         model,

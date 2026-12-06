@@ -1,16 +1,16 @@
 use super::super::diffusion::DiffusionNode;
 use crate::constitutive::thermal::conduction::ThermalConduction;
 
-pub trait ThermalConductionNode<C>
+pub trait ThermalConductionNode<C, const D: usize>
 where
-    C: ThermalConduction,
-    Self: DiffusionNode<C>,
+    C: ThermalConduction<D>,
+    Self: DiffusionNode<C, D>,
 {
 }
 
-impl<T, C> ThermalConductionNode<C> for T
+impl<T, C, const D: usize> ThermalConductionNode<C, D> for T
 where
-    C: ThermalConduction,
-    T: DiffusionNode<C>,
+    C: ThermalConduction<D>,
+    T: DiffusionNode<C, D>,
 {
 }
