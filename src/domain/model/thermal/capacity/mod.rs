@@ -38,7 +38,7 @@ where
 
 impl<B> LumpedHeatCapacityElements<3> for B
 where
-    B: LumpedItems<VolumetricHeatCapacity>,
+    B: LumpedItems<VolumetricHeatCapacity, 3>,
     <B::Item as LumpedItem<VolumetricHeatCapacity>>::Lumped:
         Index<usize, Output = Quantity<HeatCapacity>>,
 {

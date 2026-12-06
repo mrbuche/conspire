@@ -105,17 +105,17 @@ where
     }
 }
 
-impl<C, F, const G: usize, const N: usize, const P: usize, R, H> ReferenceItems
-    for Block<C, F, G, 3, N, P, R, H>
+impl<C, F, const D: usize, const G: usize, const M: usize, const N: usize, const P: usize, R, H>
+    ReferenceItems<D> for Block<C, F, G, M, N, P, R, H>
 where
-    F: FiniteElement<G, 3, N, P>,
+    F: FiniteElement<G, M, N, P>,
 {
-    type Coordinates = ElementNodalReferenceCoordinates<N>;
+    type Coordinates = ElementNodalReferenceCoordinates<N, D>;
     fn with_reference_coordinates<T>(
         &self,
         item: usize,
-        reference_coordinates: &DomainNodalReferenceCoordinates<3>,
-        function: impl FnOnce(&ElementNodalReferenceCoordinates<N>) -> T,
+        reference_coordinates: &DomainNodalReferenceCoordinates<D>,
+        function: impl FnOnce(&ElementNodalReferenceCoordinates<N, D>) -> T,
     ) -> T {
         function(&Self::element_coordinates(
             reference_coordinates,

@@ -21,16 +21,16 @@ where
     ) -> Result<Quantity<Energy>, ElementModelError>;
 }
 
-impl<B> HyperviscoelasticElements<3> for B
+impl<B, const D: usize> HyperviscoelasticElements<D> for B
 where
-    B: SolidItems<3> + ElasticHyperviscousElements<3>,
+    B: SolidItems<D> + ElasticHyperviscousElements<D>,
     B::Model: Hyperviscoelastic,
     B::Item: HyperviscoelasticItem<B::Model>,
     <B::Item as ViscoelasticItem<B::Model>>::Error: Locate,
 {
     fn helmholtz_free_energy(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
     ) -> Result<Quantity<Energy>, ElementModelError> {
         (0..self.number_of_items())
             .map(|item| {

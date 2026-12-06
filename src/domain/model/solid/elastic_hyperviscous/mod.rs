@@ -36,17 +36,17 @@ where
     ) -> Result<Quantity<Power>, ElementModelError>;
 }
 
-impl<B> ElasticHyperviscousElements<3> for B
+impl<B, const D: usize> ElasticHyperviscousElements<D> for B
 where
-    B: SolidItems<3> + ViscoelasticElements<3>,
+    B: SolidItems<D> + ViscoelasticElements<D>,
     B::Model: ElasticHyperviscous,
     B::Item: ElasticHyperviscousItem<B::Model>,
     <B::Item as ViscoelasticItem<B::Model>>::Error: Locate,
 {
     fn viscous_dissipation(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
-        nodal_velocities: &NodalVelocities<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_velocities: &NodalVelocities<D>,
     ) -> Result<Quantity<Power>, ElementModelError> {
         (0..self.number_of_items())
             .map(|item| {
@@ -65,8 +65,8 @@ where
     }
     fn dissipation_potential(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
-        nodal_velocities: &NodalVelocities<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_velocities: &NodalVelocities<D>,
     ) -> Result<Quantity<Power>, ElementModelError> {
         (0..self.number_of_items())
             .map(|item| {

@@ -42,16 +42,16 @@ where
     }
 }
 
-impl<B> HyperelasticElements<3> for B
+impl<B, const D: usize> HyperelasticElements<D> for B
 where
-    B: SolidItems<3> + ElasticItems<3>,
+    B: SolidItems<D> + ElasticItems<D>,
     B::Model: Hyperelastic,
     B::Item: HyperelasticItem<B::Model>,
     <B::Item as ElasticItem<B::Model>>::Error: Locate,
 {
     fn helmholtz_free_energy(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
     ) -> Result<Quantity<Energy>, ElementModelError> {
         (0..self.number_of_items())
             .map(|item| {
@@ -65,8 +65,8 @@ where
     }
     fn nodal_stiffnesses_symmetric_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
-        nodal_stiffnesses: &mut NodalStiffnessesSolidSymmetric<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_stiffnesses: &mut NodalStiffnessesSolidSymmetric<D>,
     ) -> Result<(), ElementModelError> {
         (0..self.number_of_items()).try_for_each(|item| {
             let nodes = self.nodes_of(item);

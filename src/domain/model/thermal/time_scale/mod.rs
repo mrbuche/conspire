@@ -35,7 +35,7 @@ where
 /// that they lump to, as a node is across its neighbors, says what it bounds it by instead.
 pub trait ThermalRateItems
 where
-    Self: DiffusionItems + LumpedItems<VolumetricHeatCapacity, Lump = Quantity<HeatCapacity>>,
+    Self: DiffusionItems + LumpedItems<VolumetricHeatCapacity, 3, Lump = Quantity<HeatCapacity>>,
 {
     /// The largest rate, or a bound of it, at the given temperatures.
     fn largest_diffusive_rate(

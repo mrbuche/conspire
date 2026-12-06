@@ -9,7 +9,7 @@ use crate::{
     },
 };
 
-impl VolumeItem for Element {
+impl VolumeItem<3> for Element {
     type Coordinates = NodalReferenceCoordinates;
     fn for_each_sample(
         &self,

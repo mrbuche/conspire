@@ -31,7 +31,7 @@ impl<C, R> ThermalRateItems for Block<C, R>
 where
     C: ThermalConduction,
     Node: DiffusionNode<C>,
-    Self: LumpedItems<VolumetricHeatCapacity, Lump = Quantity<HeatCapacity>>,
+    Self: LumpedItems<VolumetricHeatCapacity, 3, Lump = Quantity<HeatCapacity>>,
 {
     fn largest_diffusive_rate(
         &self,

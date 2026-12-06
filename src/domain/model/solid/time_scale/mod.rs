@@ -30,40 +30,40 @@ where
 /// stiffness, or a bound of it. By default it is the largest of what each item has of it, which
 /// is the rate squared of the item alone. A block whose items are not stiff across the nodes that
 /// they lump to, as a node is across its neighbors, says what it bounds it by instead.
-pub trait ElasticRateItems
+pub trait ElasticRateItems<const D: usize>
 where
-    Self: ElasticItems<3> + LumpedItems<Density, Lump = Quantity<Mass>>,
+    Self: ElasticItems<D> + LumpedItems<Density, D, Lump = Quantity<Mass>>,
 {
     /// The largest rate squared, or a bound of it, at the given coordinates.
     fn largest_squared_rate(
         &self,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
-        nodal_coordinates: &NodalCoordinates<3>,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
+        nodal_coordinates: &NodalCoordinates<D>,
     ) -> Result<Quantity<RateSquared>, ElementModelError> {
         (0..self.number_of_items()).try_fold(Quantity::default(), |largest, item| {
             let stiffnesses = self.stiffnesses_of(item, nodal_coordinates)?;
             let masses: Vec<Quantity<Mass>> = self
                 .lumps_of(item, reference_coordinates)
                 .into_iter()
-                .flat_map(|mass| [mass; 3])
+                .flat_map(|mass| [mass; D])
                 .collect();
             Ok(largest.max(largest_eigenvalue(
                 masses.len(),
-                |row, column| stiffnesses[row / 3][column / 3][row % 3][column % 3],
+                |row, column| stiffnesses[row / D][column / D][row % D][column % D],
                 &masses,
             )))
         })
     }
 }
 
-impl<B> TimeScaleElements<3> for B
+impl<B, const D: usize> TimeScaleElements<D> for B
 where
-    B: ElasticRateItems,
+    B: ElasticRateItems<D>,
 {
     fn fastest_time_scale(
         &self,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
-        nodal_coordinates: &NodalCoordinates<3>,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
+        nodal_coordinates: &NodalCoordinates<D>,
     ) -> Result<Quantity<Time>, ElementModelError> {
         self.largest_squared_rate(reference_coordinates, nodal_coordinates)
             .map(time_scale_from_eigenvalue)

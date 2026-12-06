@@ -34,7 +34,7 @@ impl<C, R> Block<C, R> {
     }
 }
 
-impl<C, R> LumpedItems<VolumetricHeatCapacity> for Block<C, R>
+impl<C, R> LumpedItems<VolumetricHeatCapacity, 3> for Block<C, R>
 where
     Node: LumpedItem<
             VolumetricHeatCapacity,

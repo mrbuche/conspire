@@ -31,7 +31,7 @@ pub trait LumpedItem<Q> {
     not(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem")),
     allow(dead_code)
 )]
-pub trait VolumeItem {
+pub trait VolumeItem<const D: usize> {
     /// The reference coordinates of the nodes of an element, as the element holds them.
     type Coordinates;
     /// Calls `sample` with a node of the element, by its place in the element, a reference
@@ -39,6 +39,6 @@ pub trait VolumeItem {
     fn for_each_sample(
         &self,
         reference_coordinates: &Self::Coordinates,
-        sample: &mut impl FnMut(usize, &ReferenceCoordinate, Quantity<Volume>),
+        sample: &mut impl FnMut(usize, &ReferenceCoordinate<D>, Quantity<Volume>),
     );
 }

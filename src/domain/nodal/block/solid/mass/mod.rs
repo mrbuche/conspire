@@ -7,7 +7,7 @@ use crate::{
     units::{Density, Mass},
 };
 
-impl<C, R> LumpedItems<Density> for Block<C, R>
+impl<C, R> LumpedItems<Density, 3> for Block<C, R>
 where
     Node: LumpedItem<Density, Coordinates = ReferenceCoordinate, Properties = Quantity<Density>>,
     R: Densities,

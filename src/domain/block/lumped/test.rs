@@ -56,7 +56,7 @@ impl LumpedItem<VolumetricHeatCapacity> for Scaled {
     }
 }
 
-impl VolumeItem for Scaled {
+impl VolumeItem<3> for Scaled {
     type Coordinates = Vec<Scalar>;
     fn for_each_sample(
         &self,
@@ -144,7 +144,7 @@ impl Items for Chain {
     }
 }
 
-impl ReferenceItems for Chain {
+impl ReferenceItems<3> for Chain {
     type Coordinates = Vec<Scalar>;
     fn with_reference_coordinates<T>(
         &self,
@@ -164,7 +164,7 @@ impl ReferenceItems for Chain {
     }
 }
 
-impl LumpedItems<Density> for Chain {
+impl LumpedItems<Density, 3> for Chain {
     type Lump = Quantity<Mass>;
     type Item = Scaled;
     fn item(&self, item: usize) -> &Scaled {
@@ -175,7 +175,7 @@ impl LumpedItems<Density> for Chain {
     }
 }
 
-impl LumpedItems<VolumetricHeatCapacity> for Chain {
+impl LumpedItems<VolumetricHeatCapacity, 3> for Chain {
     type Lump = Quantity<HeatCapacity>;
     type Item = Scaled;
     fn item(&self, item: usize) -> &Scaled {
@@ -209,7 +209,7 @@ impl ElasticItems<3> for Chain {
     }
 }
 
-impl ElasticRateItems for Chain {}
+impl ElasticRateItems<3> for Chain {}
 
 impl ThermalRateItems for Chain {}
 
@@ -237,7 +237,7 @@ impl DiffusionItems for Chain {
     }
 }
 
-impl VolumeItems for Chain {
+impl VolumeItems<3> for Chain {
     type Item = Scaled;
     fn item(&self, item: usize) -> &Scaled {
         &self.items[item]

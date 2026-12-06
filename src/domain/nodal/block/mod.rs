@@ -47,10 +47,10 @@ impl<C, R> Block<C, R> {
         &self,
         item: usize,
         reference_coordinates: &NodalReferenceCoordinates<3>,
-    ) -> Vec<<Self as LumpedItems<Q>>::Lump>
+    ) -> Vec<<Self as LumpedItems<Q, 3>>::Lump>
     where
-        Self: LumpedItems<Q>,
-        <Self as LumpedItems<Q>>::Lump: Div<Scalar, Output = <Self as LumpedItems<Q>>::Lump>,
+        Self: LumpedItems<Q, 3>,
+        <Self as LumpedItems<Q, 3>>::Lump: Div<Scalar, Output = <Self as LumpedItems<Q, 3>>::Lump>,
     {
         self.nodes_of(item)
             .iter()
@@ -64,9 +64,9 @@ impl<C, R> Block<C, R> {
         &self,
         node: usize,
         reference_coordinates: &NodalReferenceCoordinates<3>,
-    ) -> <Self as LumpedItems<Q>>::Lump
+    ) -> <Self as LumpedItems<Q, 3>>::Lump
     where
-        Self: LumpedItems<Q>,
+        Self: LumpedItems<Q, 3>,
     {
         self.with_reference_coordinates(node, reference_coordinates, |coordinates| {
             LumpedItems::item(self, node)
@@ -81,13 +81,13 @@ impl<C, R, const D: usize> Debug for Block<C, R, D> {
     }
 }
 
-impl<C, R> ReferenceItems for Block<C, R> {
-    type Coordinates = ReferenceCoordinate;
+impl<C, R, const D: usize> ReferenceItems<D> for Block<C, R, D> {
+    type Coordinates = ReferenceCoordinate<D>;
     fn with_reference_coordinates<T>(
         &self,
         item: usize,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
-        function: impl FnOnce(&ReferenceCoordinate) -> T,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
+        function: impl FnOnce(&ReferenceCoordinate<D>) -> T,
     ) -> T {
         function(&reference_coordinates[item])
     }

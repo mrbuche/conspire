@@ -240,7 +240,7 @@ where
     /// integrated against the shape functions of the nodes at the samples of the elements.
     pub fn body_force_field(
         self,
-        model: &(impl NodalVolumeElements + ElementModel<3>),
+        model: &(impl NodalVolumeElements<3> + ElementModel<3>),
         field: impl Fn(&ReferenceCoordinate) -> BodyForce,
     ) -> WithBodyForce<L, T> {
         let coordinates = model.coordinates();

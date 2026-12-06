@@ -43,14 +43,14 @@ where
     );
 }
 
-impl<B> LumpedMassElements<3> for B
+impl<B, const D: usize> LumpedMassElements<D> for B
 where
-    B: LumpedItems<Density>,
+    B: LumpedItems<Density, D>,
     <B::Item as LumpedItem<Density>>::Lumped: Index<usize, Output = Quantity<Mass>>,
 {
     fn nodal_lumped_masses_into(
         &self,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
         nodal_lumped_masses: &mut NodalLumpedMasses,
     ) {
         (0..self.number_of_items()).for_each(|item| {
