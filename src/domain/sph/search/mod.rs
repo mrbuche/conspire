@@ -6,6 +6,7 @@ use crate::{
     mechanics::ReferenceCoordinate,
     units::Length,
 };
+use core::array::from_fn;
 
 /// The particles within the support radius of each particle, found with a grid of cells.
 ///
@@ -14,9 +15,16 @@ use crate::{
 /// each particle are in the order of the particles, so the result does not depend on the cells.
 ///
 /// The cells are cubes of the support radius, so the neighbors of a particle are in its cell and
-/// the 26 cells around it, and the cost is that of the neighbors found and not of all the pairs.
-pub fn neighbors(coordinates: &[ReferenceCoordinate], radius: Quantity<Length>) -> Vec<Vec<usize>> {
-    let mut cells = FxHashMap::<[i64; 3], Vec<usize>>::default();
+/// the $`3^D-1`$ cells around it, which are 26 in three dimensions and 8 in two, and the cost is
+/// that of the neighbors found and not of all the pairs.
+pub fn neighbors<const D: usize>(
+    coordinates: &[ReferenceCoordinate<D>],
+    radius: Quantity<Length>,
+) -> Vec<Vec<usize>> {
+    let around: Vec<[i64; D]> = (0..3_usize.pow(D as u32))
+        .map(|n| from_fn(|axis| (n / 3_usize.pow(axis as u32) % 3) as i64 - 1))
+        .collect();
+    let mut cells = FxHashMap::<[i64; D], Vec<usize>>::default();
     coordinates
         .iter()
         .enumerate()
@@ -30,12 +38,10 @@ pub fn neighbors(coordinates: &[ReferenceCoordinate], radius: Quantity<Length>) 
         .iter()
         .enumerate()
         .map(|(particle, coordinate)| {
-            let [i, j, k] = cell(coordinate, radius);
-            let mut found: Vec<usize> = (i - 1..=i + 1)
-                .flat_map(|i| {
-                    (j - 1..=j + 1).flat_map(move |j| (k - 1..=k + 1).map(move |k| [i, j, k]))
-                })
-                .filter_map(|neighbor_cell| cells.get(&neighbor_cell))
+            let own = cell(coordinate, radius);
+            let mut found: Vec<usize> = around
+                .iter()
+                .filter_map(|step| cells.get(&from_fn(|axis| own[axis] + step[axis])))
                 .flatten()
                 .copied()
                 .filter(|&other| {
@@ -48,6 +54,6 @@ pub fn neighbors(coordinates: &[ReferenceCoordinate], radius: Quantity<Length>) 
         .collect()
 }
 
-fn cell(coordinate: &ReferenceCoordinate, radius: Quantity<Length>) -> [i64; 3] {
-    [0, 1, 2].map(|axis| coordinate[axis].ratio(radius).value().floor() as i64)
+fn cell<const D: usize>(coordinate: &ReferenceCoordinate<D>, radius: Quantity<Length>) -> [i64; D] {
+    from_fn(|axis| coordinate[axis].ratio(radius).value().floor() as i64)
 }

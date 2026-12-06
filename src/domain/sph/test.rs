@@ -5,8 +5,13 @@ use crate::{
     mechanics::{DeformationGradient, Displacement, ReferenceCoordinate},
     units::{Length, Stress, Volume},
 };
+use core::array::from_fn;
 
 pub fn cloud(number: usize) -> Vec<ReferenceCoordinate> {
+    cloud_in(number)
+}
+
+pub fn cloud_in<const D: usize>(number: usize) -> Vec<ReferenceCoordinate<D>> {
     let mut state: u64 = 0x2545_f491_4f6c_dd1d;
     let mut next = || {
         state = state
@@ -14,9 +19,7 @@ pub fn cloud(number: usize) -> Vec<ReferenceCoordinate> {
             .wrapping_add(1_442_695_040_888_963_407);
         2.0 * ((state >> 11) as Scalar / (1_u64 << 53) as Scalar) - 1.0
     };
-    (0..number)
-        .map(|_| [next(), next(), next()].into())
-        .collect()
+    (0..number).map(|_| from_fn(|_| next()).into()).collect()
 }
 
 pub fn lattice(side: usize, spacing: Scalar) -> Vec<ReferenceCoordinate> {

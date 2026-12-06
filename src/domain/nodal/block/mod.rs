@@ -26,20 +26,23 @@ use core::{
     ops::Div,
 };
 
-pub struct Block<C, R = NoDensity> {
+pub struct Block<C, R = NoDensity, const D: usize = 3> {
     constitutive_model: C,
-    nodes: Vec<Node>,
+    nodes: Vec<Node<D>>,
     density: R,
 }
 
-impl<C, R> Block<C, R> {
-    pub(crate) fn new(constitutive_model: C, nodes: Vec<Node>, density: R) -> Self {
+impl<C, R, const D: usize> Block<C, R, D> {
+    pub(crate) fn new(constitutive_model: C, nodes: Vec<Node<D>>, density: R) -> Self {
         Self {
             constitutive_model,
             nodes,
             density,
         }
     }
+}
+
+impl<C, R> Block<C, R> {
     pub(crate) fn shared_lumps<Q>(
         &self,
         item: usize,
@@ -72,7 +75,7 @@ impl<C, R> Block<C, R> {
     }
 }
 
-impl<C, R> Debug for Block<C, R> {
+impl<C, R, const D: usize> Debug for Block<C, R, D> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(f, "Block {{ {} particles }}", self.nodes.len())
     }
@@ -93,7 +96,7 @@ impl<C, R> ReferenceItems for Block<C, R> {
     }
 }
 
-impl<C, R> Items for Block<C, R> {
+impl<C, R, const D: usize> Items for Block<C, R, D> {
     fn number_of_items(&self) -> usize {
         self.nodes.len()
     }

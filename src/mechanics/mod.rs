@@ -393,7 +393,7 @@ pub type NormalRate = TensorRank1<3, Current, Rate>;
 pub type NormalRates<const N: usize> = TensorRank1List<3, Current, N, Rate>;
 
 /// A coordinate in the reference configuration.
-pub type ReferenceCoordinate = TensorRank1<3, Reference, Length>;
+pub type ReferenceCoordinate<const D: usize = 3> = TensorRank1<D, Reference, Length>;
 
 /// A list of coordinates in the reference configuration.
 pub type ReferenceCoordinates<const W: usize> = TensorRank1List<3, Reference, W, Length>;
