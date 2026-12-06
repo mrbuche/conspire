@@ -79,23 +79,23 @@ where
     }
 }
 
-impl<B> ViscoelasticElements<3> for B
+impl<B, const D: usize> ViscoelasticElements<D> for B
 where
-    B: SolidItems,
+    B: SolidItems<D>,
     B::Model: Viscoelastic,
     B::Item: ViscoelasticItem<B::Model>,
-    <B::Item as ViscoelasticItem<B::Model>>::Forces: Index<usize, Output = NodalForce<3>>,
+    <B::Item as ViscoelasticItem<B::Model>>::Forces: Index<usize, Output = NodalForce<D>>,
     <B::Item as ViscoelasticItem<B::Model>>::Stiffnesses:
-        Index<usize, Output: Index<usize, Output = NodalStiffness<3>>>,
+        Index<usize, Output: Index<usize, Output = NodalStiffness<D>>>,
     <B::Item as ViscoelasticItem<B::Model>>::Dampings:
-        Index<usize, Output: Index<usize, Output = NodalDamping<3>>>,
+        Index<usize, Output: Index<usize, Output = NodalDamping<D>>>,
     <B::Item as ViscoelasticItem<B::Model>>::Error: Locate,
 {
     fn nodal_forces_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
-        nodal_velocities: &NodalVelocities<3>,
-        nodal_forces: &mut NodalForcesSolid<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_velocities: &NodalVelocities<D>,
+        nodal_forces: &mut NodalForcesSolid<D>,
     ) -> Result<(), ElementModelError> {
         (0..self.number_of_items()).try_for_each(|item| {
             let forces = self
@@ -120,9 +120,9 @@ where
     }
     fn nodal_stiffnesses_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
-        nodal_velocities: &NodalVelocities<3>,
-        nodal_stiffnesses: &mut NodalStiffnessesSolid<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_velocities: &NodalVelocities<D>,
+        nodal_stiffnesses: &mut NodalStiffnessesSolid<D>,
     ) -> Result<(), ElementModelError> {
         (0..self.number_of_items()).try_for_each(|item| {
             let nodes = self.nodes_of(item);
@@ -149,9 +149,9 @@ where
     }
     fn nodal_dampings_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
-        nodal_velocities: &NodalVelocities<3>,
-        nodal_dampings: &mut NodalDampingsSolid<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_velocities: &NodalVelocities<D>,
+        nodal_dampings: &mut NodalDampingsSolid<D>,
     ) -> Result<(), ElementModelError> {
         (0..self.number_of_items()).try_for_each(|item| {
             let nodes = self.nodes_of(item);

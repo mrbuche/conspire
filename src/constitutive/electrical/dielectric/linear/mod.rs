@@ -3,7 +3,7 @@ mod test;
 
 use crate::{
     constitutive::{ConstitutiveError, diffusion::Diffusion, electrical::Electrical},
-    math::{IDENTITY_00, Quantity, Tensor},
+    math::{Quantity, Tensor, TensorArray, TensorRank2},
     mechanics::{ElectricDisplacement, ElectricDisplacementTangent, ElectricField},
     units::{Charge, EnergyDensity, Permittivity},
 };
@@ -26,14 +26,14 @@ pub struct Linear {
 
 impl Electrical for Linear {}
 
-impl Diffusion for Linear {
+impl<const D: usize> Diffusion<D> for Linear {
     type Balance = Charge;
     /// ```math
     /// u(\nabla\phi) = \frac{1}{2}\varepsilon\nabla\phi\cdot\nabla\phi
     /// ```
     fn potential(
         &self,
-        potential_gradient: &ElectricField,
+        potential_gradient: &ElectricField<D>,
     ) -> Result<Quantity<EnergyDensity>, ConstitutiveError> {
         Ok(potential_gradient.norm_squared() * self.permittivity * 0.5)
     }
@@ -42,8 +42,8 @@ impl Diffusion for Linear {
     /// ```
     fn flux(
         &self,
-        potential_gradient: &ElectricField,
-    ) -> Result<ElectricDisplacement, ConstitutiveError> {
+        potential_gradient: &ElectricField<D>,
+    ) -> Result<ElectricDisplacement<D>, ConstitutiveError> {
         Ok(potential_gradient * -self.permittivity)
     }
     /// ```math
@@ -51,8 +51,8 @@ impl Diffusion for Linear {
     /// ```
     fn tangent(
         &self,
-        _potential_gradient: &ElectricField,
-    ) -> Result<ElectricDisplacementTangent, ConstitutiveError> {
-        Ok(IDENTITY_00 * -self.permittivity)
+        _potential_gradient: &ElectricField<D>,
+    ) -> Result<ElectricDisplacementTangent<D>, ConstitutiveError> {
+        Ok(TensorRank2::<_, _, _>::identity() * -self.permittivity)
     }
 }

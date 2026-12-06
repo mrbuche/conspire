@@ -19,7 +19,7 @@ use crate::{
 };
 
 /// The motion of an elastic model with implicit time integration.
-pub trait ElasticImplicitDynamics
+pub trait ElasticImplicitDynamics<const D: usize>
 where
     Self: Sized,
 {
@@ -35,52 +35,52 @@ where
         &self,
         mass: C,
         integrator: &impl ImplicitDynamics<
-            NodalCoordinates<3>,
-            NodalForcesSolid<3>,
-            NodalStiffnessesSolid<3>,
-            NodalCoordinatesHistory<3>,
-            NodalVelocitiesHistory<3>,
-            NodalAccelerationsHistory<3>,
+            NodalCoordinates<D>,
+            NodalForcesSolid<D>,
+            NodalStiffnessesSolid<D>,
+            NodalCoordinatesHistory<D>,
+            NodalVelocitiesHistory<D>,
+            NodalAccelerationsHistory<D>,
         >,
-        solver: impl RootFinding<NodalForcesSolid<3>, NodalStiffnessesSolid<3>, NodalCoordinates<3>>,
+        solver: impl RootFinding<NodalForcesSolid<D>, NodalStiffnessesSolid<D>, NodalCoordinates<D>>,
         time: &[Quantity<Time>],
-        initial_state: (NodalCoordinates<3>, NodalVelocities<3>),
+        initial_state: (NodalCoordinates<D>, NodalVelocities<D>),
         applied_loads: &(
-             impl LoadAt<NodalCoordinates<3>, NodalForcesSolid<3>>
-             + LoadStiffnessAt<NodalCoordinates<3>, NodalStiffnessesSolid<3>>
+             impl LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>>
+             + LoadStiffnessAt<NodalCoordinates<D>, NodalStiffnessesSolid<D>>
          ),
-        conditions: &impl ConstrainAt<Solid<3>>,
-    ) -> Result<Solution, IntegrationError>
+        conditions: &impl ConstrainAt<Solid<D>>,
+    ) -> Result<Solution<D>, IntegrationError>
     where
-        C: MassChoice<Self>;
+        C: MassChoice<Self, D>;
 }
 
-impl<B> ElasticImplicitDynamics for Model<B, 3>
+impl<B, const D: usize> ElasticImplicitDynamics<D> for Model<B, D>
 where
-    B: ElasticElements<3>,
+    B: ElasticElements<D>,
 {
     fn integrate<C>(
         &self,
         mass: C,
         integrator: &impl ImplicitDynamics<
-            NodalCoordinates<3>,
-            NodalForcesSolid<3>,
-            NodalStiffnessesSolid<3>,
-            NodalCoordinatesHistory<3>,
-            NodalVelocitiesHistory<3>,
-            NodalAccelerationsHistory<3>,
+            NodalCoordinates<D>,
+            NodalForcesSolid<D>,
+            NodalStiffnessesSolid<D>,
+            NodalCoordinatesHistory<D>,
+            NodalVelocitiesHistory<D>,
+            NodalAccelerationsHistory<D>,
         >,
-        solver: impl RootFinding<NodalForcesSolid<3>, NodalStiffnessesSolid<3>, NodalCoordinates<3>>,
+        solver: impl RootFinding<NodalForcesSolid<D>, NodalStiffnessesSolid<D>, NodalCoordinates<D>>,
         time: &[Quantity<Time>],
-        (mut initial_coordinates, initial_velocities): (NodalCoordinates<3>, NodalVelocities<3>),
+        (mut initial_coordinates, initial_velocities): (NodalCoordinates<D>, NodalVelocities<D>),
         applied_loads: &(
-             impl LoadAt<NodalCoordinates<3>, NodalForcesSolid<3>>
-             + LoadStiffnessAt<NodalCoordinates<3>, NodalStiffnessesSolid<3>>
+             impl LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>>
+             + LoadStiffnessAt<NodalCoordinates<D>, NodalStiffnessesSolid<D>>
          ),
-        conditions: &impl ConstrainAt<Solid<3>>,
-    ) -> Result<Solution, IntegrationError>
+        conditions: &impl ConstrainAt<Solid<D>>,
+    ) -> Result<Solution<D>, IntegrationError>
     where
-        C: MassChoice<Self>,
+        C: MassChoice<Self, D>,
     {
         let initial_time = *time
             .first()
@@ -94,9 +94,9 @@ where
             initial_velocities,
             Stepping::Implicit,
         )?;
-        let sparse = self.sparse_solver(&motion.constraint_at(initial_time), 3, false);
+        let sparse = self.sparse_solver(&motion.constraint_at(initial_time), D, false);
         integrator.integrate(
-            |time, coordinates: &NodalCoordinates<3>, _: &NodalVelocities<3>| {
+            |time, coordinates: &NodalCoordinates<D>, _: &NodalVelocities<D>| {
                 let mut unbalanced_forces = self
                     .nodal_forces(coordinates)
                     .map_err(|error| error.to_string())?;
@@ -104,9 +104,9 @@ where
                 Ok(inverse.nodal_accelerations(&unbalanced_forces))
             },
             |time,
-             coordinates: &NodalCoordinates<3>,
-             _: &NodalVelocities<3>,
-             accelerations: &NodalAccelerations<3>| {
+             coordinates: &NodalCoordinates<D>,
+             _: &NodalVelocities<D>,
+             accelerations: &NodalAccelerations<D>| {
                 let mut residual = InertialMass::inertial_forces(&masses, accelerations)
                     + self
                         .nodal_forces(coordinates)
@@ -114,7 +114,7 @@ where
                 applied_loads.subtract_at(time, coordinates, &mut residual)?;
                 Ok(residual)
             },
-            |time, coordinates: &NodalCoordinates<3>, _: &NodalVelocities<3>, dt, beta, _| {
+            |time, coordinates: &NodalCoordinates<D>, _: &NodalVelocities<D>, dt, beta, _| {
                 let mut tangent = self
                     .nodal_stiffnesses(coordinates)
                     .map_err(|error| error.to_string())?;

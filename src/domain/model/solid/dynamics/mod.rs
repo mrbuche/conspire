@@ -13,9 +13,9 @@ use crate::{
     math::integrate::Times,
 };
 
-type Solution = (
+type Solution<const D: usize = 3> = (
     Times,
-    NodalCoordinatesHistory<3>,
-    NodalVelocitiesHistory<3>,
-    NodalAccelerationsHistory<3>,
+    NodalCoordinatesHistory<D>,
+    NodalVelocitiesHistory<D>,
+    NodalAccelerationsHistory<D>,
 );

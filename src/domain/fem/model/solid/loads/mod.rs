@@ -82,7 +82,7 @@ pub fn traction_forces(
 
 impl<L, T> Loads<L, T>
 where
-    L: SolidLayout,
+    L: SolidLayout<3>,
 {
     /// Adds a dead traction per unit reference area on the faces of a side set.
     pub fn traction(
@@ -106,7 +106,7 @@ type WithTimedTraction<L, T, G> = Result<Loads<L, (T, TimedTraction<G>)>, String
 
 impl<L, T> Loads<L, T>
 where
-    L: SolidLayout,
+    L: SolidLayout<3>,
 {
     /// Adds a dead traction per unit reference area on the faces of a side set, that is a
     /// function of time.
@@ -160,7 +160,7 @@ pub struct TimedPressure<G> {
 
 impl<L, T> Loads<L, T>
 where
-    L: SolidLayout,
+    L: SolidLayout<3>,
 {
     /// Adds a pressure on the faces of a side set, which follows them as the body deforms.
     pub fn pressure(

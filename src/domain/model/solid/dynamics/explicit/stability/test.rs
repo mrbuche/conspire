@@ -78,7 +78,7 @@ fn a_bounded_integration_runs_below_the_limit_and_errors_above_it() {
 
 fn rest(
     model: &Model<B, 3>,
-    stability: impl Stability<Model<B, 3>, Lumped>,
+    stability: impl Stability<Model<B, 3>, Lumped, 3>,
     dt: f64,
 ) -> Result<(), IntegrationError> {
     model

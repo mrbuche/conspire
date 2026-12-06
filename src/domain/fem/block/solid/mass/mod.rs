@@ -47,15 +47,15 @@ where
     }
 }
 
-impl<C, F, R, H, const G: usize, const N: usize, const P: usize> LumpedItems<Density>
-    for Block<C, F, G, 3, N, P, R, H>
+impl<C, F, R, H, const D: usize, const G: usize, const M: usize, const N: usize, const P: usize>
+    LumpedItems<Density, D> for Block<C, F, G, M, N, P, R, H>
 where
     F: LumpedItem<
             Density,
-            Coordinates = ElementNodalReferenceCoordinates<N>,
+            Coordinates = ElementNodalReferenceCoordinates<N, D>,
             Properties = IntegrationDensities<G>,
             Lumped: Index<usize, Output = Quantity<Mass>>,
-        > + FiniteElement<G, 3, N, P>,
+        > + FiniteElement<G, M, N, P>,
     R: Densities<G>,
 {
     type Lump = Quantity<Mass>;
@@ -68,9 +68,9 @@ where
     }
 }
 
-impl<C, F, R, H, const G: usize, const N: usize, const P: usize> ElasticRateItems
-    for Block<C, F, G, 3, N, P, R, H>
+impl<C, F, R, H, const D: usize, const G: usize, const M: usize, const N: usize, const P: usize>
+    ElasticRateItems<D> for Block<C, F, G, M, N, P, R, H>
 where
-    Self: ElasticItems<3> + LumpedItems<Density, Lump = Quantity<Mass>>,
+    Self: ElasticItems<D> + LumpedItems<Density, D, Lump = Quantity<Mass>>,
 {
 }

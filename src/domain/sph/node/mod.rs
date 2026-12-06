@@ -13,12 +13,12 @@ use crate::{
 
 const SINGULAR: Scalar = 1e-8;
 
-type Offset = TensorRank1<3, Reference, Dimensionless>;
-type Correction = TensorRank2<3, Reference, Reference, Dimensionless>;
+type Offset<const D: usize> = TensorRank1<D, Reference, Dimensionless>;
+type Correction<const D: usize> = TensorRank2<D, Reference, Reference, Dimensionless>;
 
-impl Node {
+impl<const D: usize> Node<D> {
     pub(crate) fn vec_from_particles(
-        reference_coordinates: &[ReferenceCoordinate],
+        reference_coordinates: &[ReferenceCoordinate<D>],
         volumes: &[Quantity<Volume>],
         radius: Quantity<Length>,
         kernel: Kernel,
@@ -56,7 +56,7 @@ impl Node {
     fn from_neighbors(
         particle: usize,
         others: Vec<usize>,
-        reference_coordinates: &[ReferenceCoordinate],
+        reference_coordinates: &[ReferenceCoordinate<D>],
         volumes: &[Quantity<Volume>],
         radius: Quantity<Length>,
         kernel: Kernel,
@@ -64,11 +64,11 @@ impl Node {
         let weighted_offsets = others
             .iter()
             .map(|&other| {
-                let offset: Offset =
+                let offset: Offset<D> =
                     (&reference_coordinates[other] - &reference_coordinates[particle]) / radius;
                 let distance = offset.norm().value();
-                let weight = if distance > 0.0 {
-                    volumes[other] / (radius * radius * radius)
+                let weight: Quantity = if distance > 0.0 {
+                    Quantity::new(volumes[other].value() / radius.value().powi(D as i32))
                         * (kernel.derivative(distance) / distance)
                 } else {
                     Quantity::zero()
@@ -90,7 +90,7 @@ impl Node {
             .iter()
             .map(|(weight, offset)| (&inverse * offset) * weight / radius)
             .collect::<Vec<_>>();
-        let self_gradient_vector = -gradient_vectors.iter().sum::<BondGradientVector>();
+        let self_gradient_vector = -gradient_vectors.iter().sum::<BondGradientVector<D>>();
         neighbors.push(particle);
         gradient_vectors.push(self_gradient_vector);
         Ok(Self::new(volumes[particle], neighbors, gradient_vectors))

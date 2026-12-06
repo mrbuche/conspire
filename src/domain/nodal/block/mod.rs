@@ -26,28 +26,31 @@ use core::{
     ops::Div,
 };
 
-pub struct Block<C, R = NoDensity> {
+pub struct Block<C, R = NoDensity, const D: usize = 3> {
     constitutive_model: C,
-    nodes: Vec<Node>,
+    nodes: Vec<Node<D>>,
     density: R,
 }
 
-impl<C, R> Block<C, R> {
-    pub(crate) fn new(constitutive_model: C, nodes: Vec<Node>, density: R) -> Self {
+impl<C, R, const D: usize> Block<C, R, D> {
+    pub(crate) fn new(constitutive_model: C, nodes: Vec<Node<D>>, density: R) -> Self {
         Self {
             constitutive_model,
             nodes,
             density,
         }
     }
+}
+
+impl<C, R, const D: usize> Block<C, R, D> {
     pub(crate) fn shared_lumps<Q>(
         &self,
         item: usize,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
-    ) -> Vec<<Self as LumpedItems<Q>>::Lump>
+        reference_coordinates: &NodalReferenceCoordinates<D>,
+    ) -> Vec<<Self as LumpedItems<Q, D>>::Lump>
     where
-        Self: LumpedItems<Q>,
-        <Self as LumpedItems<Q>>::Lump: Div<Scalar, Output = <Self as LumpedItems<Q>>::Lump>,
+        Self: LumpedItems<Q, D>,
+        <Self as LumpedItems<Q, D>>::Lump: Div<Scalar, Output = <Self as LumpedItems<Q, D>>::Lump>,
     {
         self.nodes_of(item)
             .iter()
@@ -60,10 +63,10 @@ impl<C, R> Block<C, R> {
     pub(crate) fn own_lump<Q>(
         &self,
         node: usize,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
-    ) -> <Self as LumpedItems<Q>>::Lump
+        reference_coordinates: &NodalReferenceCoordinates<D>,
+    ) -> <Self as LumpedItems<Q, D>>::Lump
     where
-        Self: LumpedItems<Q>,
+        Self: LumpedItems<Q, D>,
     {
         self.with_reference_coordinates(node, reference_coordinates, |coordinates| {
             LumpedItems::item(self, node)
@@ -72,19 +75,19 @@ impl<C, R> Block<C, R> {
     }
 }
 
-impl<C, R> Debug for Block<C, R> {
+impl<C, R, const D: usize> Debug for Block<C, R, D> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(f, "Block {{ {} particles }}", self.nodes.len())
     }
 }
 
-impl<C, R> ReferenceItems for Block<C, R> {
-    type Coordinates = ReferenceCoordinate;
+impl<C, R, const D: usize> ReferenceItems<D> for Block<C, R, D> {
+    type Coordinates = ReferenceCoordinate<D>;
     fn with_reference_coordinates<T>(
         &self,
         item: usize,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
-        function: impl FnOnce(&ReferenceCoordinate) -> T,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
+        function: impl FnOnce(&ReferenceCoordinate<D>) -> T,
     ) -> T {
         function(&reference_coordinates[item])
     }
@@ -93,7 +96,7 @@ impl<C, R> ReferenceItems for Block<C, R> {
     }
 }
 
-impl<C, R> Items for Block<C, R> {
+impl<C, R, const D: usize> Items for Block<C, R, D> {
     fn number_of_items(&self) -> usize {
         self.nodes.len()
     }

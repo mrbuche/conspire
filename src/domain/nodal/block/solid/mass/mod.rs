@@ -1,20 +1,18 @@
 use crate::domain::nodal::block::{Block, solid::density::Densities};
 use crate::domain::nodal::node::Node;
 use crate::{
-    domain::{NodalReferenceCoordinates, block::lumped::LumpedItems, item::lumped::LumpedItem},
+    domain::{NodalReferenceCoordinates, block::lumped::LumpedItems},
     math::Quantity,
-    mechanics::ReferenceCoordinate,
     units::{Density, Mass},
 };
 
-impl<C, R> LumpedItems<Density> for Block<C, R>
+impl<C, R, const D: usize> LumpedItems<Density, D> for Block<C, R, D>
 where
-    Node: LumpedItem<Density, Coordinates = ReferenceCoordinate, Properties = Quantity<Density>>,
     R: Densities,
 {
     type Lump = Quantity<Mass>;
-    type Item = Node;
-    fn item(&self, item: usize) -> &Node {
+    type Item = Node<D>;
+    fn item(&self, item: usize) -> &Node<D> {
         &self.nodes[item]
     }
     fn properties_of(&self, item: usize) -> Quantity<Density> {
@@ -23,13 +21,13 @@ where
     fn lumps_of(
         &self,
         item: usize,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
     ) -> Vec<Quantity<Mass>> {
         self.shared_lumps::<Density>(item, reference_coordinates)
     }
 }
 
-impl<C, R> Block<C, R>
+impl<C, R, const D: usize> Block<C, R, D>
 where
     R: Densities,
 {

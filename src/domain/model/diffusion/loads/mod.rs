@@ -266,7 +266,7 @@ impl<U, T> Loads<Field<U>, T> {
     /// integrated against the shape functions of the nodes at the samples of the elements.
     pub fn source_density_field<L>(
         self,
-        model: &(impl NodalVolumeElements + ElementModel<3>),
+        model: &(impl NodalVolumeElements<3> + ElementModel<3>),
         field: impl Fn(&ReferenceCoordinate) -> Density<L>,
     ) -> WithSource<U, T, L>
     where
@@ -309,7 +309,7 @@ impl<T> Loads<SolidThermal<3>, T> {
     /// integrated against the shape functions of the nodes at the samples of the elements.
     pub fn source_density_field(
         self,
-        model: &(impl NodalVolumeElements + ElementModel<3>),
+        model: &(impl NodalVolumeElements<3> + ElementModel<3>),
         field: impl Fn(&ReferenceCoordinate) -> Quantity<PowerDensity>,
     ) -> WithHeat<T> {
         let coordinates = model.coordinates();

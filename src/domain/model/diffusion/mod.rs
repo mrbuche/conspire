@@ -25,7 +25,7 @@ pub type NodalFields<L> = QuantityVector<<L as Diffusive>::Field>;
 pub type NodalForces<L> = QuantityVector<L>;
 pub type NodalStiffnesses<L> = QuantitySparseVec2D<<L as Diffusive>::Stiffness>;
 
-pub trait DiffusionElements<L>
+pub trait DiffusionElements<L, const D: usize>
 where
     L: Diffusive,
     Self: Elements,
@@ -62,15 +62,15 @@ where
     }
 }
 
-impl<B, L> DiffusionElements<L> for B
+impl<B, L, const D: usize> DiffusionElements<L, D> for B
 where
     L: Diffusive,
-    B: DiffusionItems,
-    B::Model: Diffusion<Balance = L>,
-    <B::Item as DiffusionItem<B::Model>>::Forces: Index<usize, Output = Quantity<L>>,
-    <B::Item as DiffusionItem<B::Model>>::Stiffnesses:
+    B: DiffusionItems<D>,
+    B::Model: Diffusion<D, Balance = L>,
+    <B::Item as DiffusionItem<B::Model, D>>::Forces: Index<usize, Output = Quantity<L>>,
+    <B::Item as DiffusionItem<B::Model, D>>::Stiffnesses:
         Index<usize, Output: Index<usize, Output = Quantity<L::Stiffness>>>,
-    <B::Item as DiffusionItem<B::Model>>::Error: Locate,
+    <B::Item as DiffusionItem<B::Model, D>>::Error: Locate,
 {
     fn potential(
         &self,
@@ -123,10 +123,10 @@ where
     }
 }
 
-impl<L, B, const D: usize> DiffusionElements<L> for Model<B, D>
+impl<L, B, const D: usize> DiffusionElements<L, D> for Model<B, D>
 where
     L: Diffusive,
-    B: DiffusionElements<L>,
+    B: DiffusionElements<L, D>,
 {
     fn potential(
         &self,
@@ -151,11 +151,11 @@ where
     }
 }
 
-impl<L, B1, B2> DiffusionElements<L> for Blocks<B1, B2>
+impl<L, B1, B2, const D: usize> DiffusionElements<L, D> for Blocks<B1, B2>
 where
     L: Diffusive,
-    B1: DiffusionElements<L>,
-    B2: DiffusionElements<L>,
+    B1: DiffusionElements<L, D>,
+    B2: DiffusionElements<L, D>,
 {
     fn potential(
         &self,
@@ -200,7 +200,7 @@ impl<L, B, const D: usize, S> SolverFor<Model<B, D>, NodalForces<L>, NodalStiffn
     for NewtonRaphson<Direct, S>
 where
     L: Diffusive,
-    B: DiffusionElements<L>,
+    B: DiffusionElements<L, D>,
 {
     type Tangent = NodalStiffnesses<L>;
     const SPARSE: bool = true;
@@ -209,7 +209,7 @@ where
 impl<L, B, const D: usize> Root<NodalForces<L>, NodalStiffnesses<L>, NodalFields<L>> for Model<B, D>
 where
     L: Diffusive,
-    B: DiffusionElements<L>,
+    B: DiffusionElements<L, D>,
 {
     fn root<S>(
         &self,
@@ -248,7 +248,7 @@ impl<L, B, const D: usize, S> SolverFor<Model<B, D>, Quantity<L::Energy>, NodalF
     for NewtonRaphson<Direct, S>
 where
     L: Diffusive,
-    B: DiffusionElements<L>,
+    B: DiffusionElements<L, D>,
 {
     type Tangent = NodalStiffnesses<L>;
     const SPARSE: bool = true;
@@ -258,7 +258,7 @@ impl<L, B, const D: usize> Minimize<Quantity<L::Energy>, NodalForces<L>, NodalFi
     for Model<B, D>
 where
     L: Diffusive,
-    B: DiffusionElements<L>,
+    B: DiffusionElements<L, D>,
 {
     fn minimize<S>(
         &self,

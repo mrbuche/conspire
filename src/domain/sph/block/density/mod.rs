@@ -12,23 +12,23 @@ use crate::{
     units::{Length, Volume},
 };
 
-impl<C, D>
+impl<C, F, const D: usize>
     TryFrom<(
         C,
-        D,
-        &NodalReferenceCoordinates<3>,
+        F,
+        &NodalReferenceCoordinates<D>,
         Vec<Quantity<Volume>>,
         Quantity<Length>,
-    )> for Block<C, <D as DensityField>::Resolved<NodalDensities>>
+    )> for Block<C, <F as DensityField<D>>::Resolved<NodalDensities>, D>
 where
-    D: DensityField,
+    F: DensityField<D>,
 {
     type Error = ParticleError;
     fn try_from(
         (constitutive_model, density_field, reference_coordinates, volumes, radius): (
             C,
-            D,
-            &NodalReferenceCoordinates<3>,
+            F,
+            &NodalReferenceCoordinates<D>,
             Vec<Quantity<Volume>>,
             Quantity<Length>,
         ),
@@ -45,24 +45,24 @@ where
     }
 }
 
-impl<C, D>
+impl<C, F, const D: usize>
     TryFrom<(
         C,
-        D,
-        &NodalReferenceCoordinates<3>,
+        F,
+        &NodalReferenceCoordinates<D>,
         Vec<Quantity<Volume>>,
         Quantity<Length>,
         Kernel,
-    )> for Block<C, <D as DensityField>::Resolved<NodalDensities>>
+    )> for Block<C, <F as DensityField<D>>::Resolved<NodalDensities>, D>
 where
-    D: DensityField,
+    F: DensityField<D>,
 {
     type Error = ParticleError;
     fn try_from(
         (constitutive_model, density_field, reference_coordinates, volumes, radius, kernel): (
             C,
-            D,
-            &NodalReferenceCoordinates<3>,
+            F,
+            &NodalReferenceCoordinates<D>,
             Vec<Quantity<Volume>>,
             Quantity<Length>,
             Kernel,

@@ -139,7 +139,7 @@ fn solve<Bl>(
     >,
 ) -> NodalPotentials
 where
-    Bl: ElectricalConductionElements,
+    Bl: ElectricalConductionElements<3>,
 {
     <Model<Bl, 3> as Root<NodalCurrents, NodalConductances, NodalPotentials>>::root(
         model,

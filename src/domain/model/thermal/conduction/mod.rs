@@ -7,17 +7,17 @@ use crate::{
     units::Power,
 };
 
-pub trait ThermalConductionElements
+pub trait ThermalConductionElements<const D: usize>
 where
-    Self: DiffusionElements<Power>,
+    Self: DiffusionElements<Power, D>,
 {
 }
 
-impl<B> ThermalConductionElements for B where B: DiffusionElements<Power> {}
+impl<B, const D: usize> ThermalConductionElements<D> for B where B: DiffusionElements<Power, D> {}
 
 impl<B, const D: usize> ProvidesTangent<NodalTemperatures, NodalStiffnessesThermal> for Model<B, D>
 where
-    B: ThermalConductionElements,
+    B: ThermalConductionElements<D>,
 {
     fn provide_tangent(
         &self,

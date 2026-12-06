@@ -7,24 +7,24 @@ use crate::{
     },
 };
 
-impl<C, R> DiffusionItems for Block<C, R>
+impl<C, R, const D: usize> DiffusionItems<D> for Block<C, R, D>
 where
-    C: Diffusion,
-    Node: DiffusionNode<C>,
+    C: Diffusion<D>,
+    Node<D>: DiffusionNode<C, D>,
 {
     type Model = C;
-    type Item = Node;
+    type Item = Node<D>;
     fn model(&self) -> &C {
         &self.constitutive_model
     }
-    fn item(&self, item: usize) -> &Node {
+    fn item(&self, item: usize) -> &Node<D> {
         &self.nodes[item]
     }
     fn with_fields<T>(
         &self,
         _item: usize,
         nodal_fields: &NodalFields<C::Balance>,
-        function: impl FnOnce(&<Node as DiffusionItem<C>>::Fields) -> T,
+        function: impl FnOnce(&<Node<D> as DiffusionItem<C, D>>::Fields) -> T,
     ) -> T {
         function(nodal_fields)
     }

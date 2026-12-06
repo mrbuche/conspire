@@ -11,24 +11,32 @@ use crate::{
     },
 };
 
-pub trait DiffusiveElements<L, C, F, const G: usize, const M: usize, const N: usize, const P: usize>
-where
+pub trait DiffusiveElements<
+    L,
+    C,
+    F,
+    const G: usize,
+    const M: usize,
+    const N: usize,
+    const P: usize,
+    const D: usize,
+> where
     L: Diffusive,
-    F: DiffusiveFiniteElement<L, G, M, N, P>,
+    F: DiffusiveFiniteElement<L, G, M, N, P, D>,
 {
     fn nodal_fields_element(
         &self,
         element_connectivity: &[usize; N],
         nodal_fields: &NodalFields<L>,
     ) -> ElementNodalFields<L, N>;
-    fn gradients(&self, nodal_fields: &NodalFields<L>) -> Vec<ElementGradients<L, G>>;
+    fn gradients(&self, nodal_fields: &NodalFields<L>) -> Vec<ElementGradients<L, G, D>>;
 }
 
-impl<L, C, F, const G: usize, const M: usize, const N: usize, const P: usize, R, H>
-    DiffusiveElements<L, C, F, G, M, N, P> for Block<C, F, G, M, N, P, R, H>
+impl<L, C, F, const G: usize, const M: usize, const N: usize, const P: usize, const D: usize, R, H>
+    DiffusiveElements<L, C, F, G, M, N, P, D> for Block<C, F, G, M, N, P, R, H>
 where
     L: Diffusive,
-    F: DiffusiveFiniteElement<L, G, M, N, P>,
+    F: DiffusiveFiniteElement<L, G, M, N, P, D>,
 {
     fn nodal_fields_element(
         &self,
@@ -40,7 +48,7 @@ where
             .map(|&node| nodal_fields[node])
             .collect()
     }
-    fn gradients(&self, nodal_fields: &NodalFields<L>) -> Vec<ElementGradients<L, G>> {
+    fn gradients(&self, nodal_fields: &NodalFields<L>) -> Vec<ElementGradients<L, G, D>> {
         self.elements()
             .iter()
             .zip(self.connectivity())
@@ -51,11 +59,11 @@ where
     }
 }
 
-impl<C, F, const G: usize, const M: usize, const N: usize, const P: usize, R, H> DiffusionItems
-    for Block<C, F, G, M, N, P, R, H>
+impl<C, F, const G: usize, const M: usize, const N: usize, const P: usize, const D: usize, R, H>
+    DiffusionItems<D> for Block<C, F, G, M, N, P, R, H>
 where
-    C: Diffusion,
-    F: DiffusionFiniteElement<C, G, M, N, P>,
+    C: Diffusion<D>,
+    F: DiffusionFiniteElement<C, G, M, N, P, D>,
 {
     type Model = C;
     type Item = F;
@@ -69,7 +77,7 @@ where
         &self,
         item: usize,
         nodal_fields: &NodalFields<C::Balance>,
-        function: impl FnOnce(&<F as DiffusionItem<C>>::Fields) -> T,
+        function: impl FnOnce(&<F as DiffusionItem<C, D>>::Fields) -> T,
     ) -> T {
         function(
             &self.nodal_fields_element(&self.connectivity().iter().as_slice()[item], nodal_fields),

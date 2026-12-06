@@ -85,15 +85,15 @@ where
     }
 }
 
-impl<C, F, R, H, const G: usize, const N: usize, const P: usize> LumpedItems<VolumetricHeatCapacity>
-    for Block<C, F, G, 3, N, P, R, H>
+impl<C, F, R, H, const D: usize, const G: usize, const M: usize, const N: usize, const P: usize>
+    LumpedItems<VolumetricHeatCapacity, D> for Block<C, F, G, M, N, P, R, H>
 where
     F: LumpedItem<
             VolumetricHeatCapacity,
-            Coordinates = ElementNodalReferenceCoordinates<N>,
+            Coordinates = ElementNodalReferenceCoordinates<N, D>,
             Properties = IntegrationHeatCapacities<G>,
             Lumped: Index<usize, Output = Quantity<HeatCapacity>>,
-        > + FiniteElement<G, 3, N, P>,
+        > + FiniteElement<G, M, N, P>,
     H: HeatCapacities<G>,
 {
     type Lump = Quantity<HeatCapacity>;
@@ -106,9 +106,9 @@ where
     }
 }
 
-impl<C, F, R, H, const G: usize, const N: usize, const P: usize> ThermalRateItems
-    for Block<C, F, G, 3, N, P, R, H>
+impl<C, F, R, H, const G: usize, const M: usize, const N: usize, const P: usize, const D: usize>
+    ThermalRateItems<D> for Block<C, F, G, M, N, P, R, H>
 where
-    Self: DiffusionItems + LumpedItems<VolumetricHeatCapacity, Lump = Quantity<HeatCapacity>>,
+    Self: DiffusionItems<D> + LumpedItems<VolumetricHeatCapacity, D, Lump = Quantity<HeatCapacity>>,
 {
 }

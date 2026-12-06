@@ -35,3 +35,38 @@ fn zero() -> Result<(), crate::math::assert::AssertionError> {
     .iter()
     .try_for_each(Assert::zero)
 }
+
+mod plane {
+    use super::*;
+
+    #[test]
+    fn the_flux_and_the_tangent_are_those_of_a_scalar_in_two_dimensions()
+    -> Result<(), crate::math::assert::AssertionError> {
+        use crate::{
+            constitutive::diffusion::Diffusion,
+            math::{Tensor, assert::Assert},
+        };
+        let model = Fourier {
+            thermal_conductivity: THERMAL_CONDUCTIVITY,
+        };
+        let gradient = TemperatureGradient::<2>::from([3.0, -4.0]);
+        let scalar = model.thermal_conductivity;
+        Diffusion::<2>::flux(&model, &gradient)?
+            .iter()
+            .zip((gradient.clone() * -scalar).iter())
+            .try_for_each(|(flux_i, entry_i)| Assert::eq(flux_i, entry_i))?;
+        Diffusion::<2>::tangent(&model, &gradient)?
+            .iter()
+            .enumerate()
+            .try_for_each(|(i, row)| {
+                row.iter().enumerate().try_for_each(|(j, entry)| {
+                    let expected = if i == j {
+                        -scalar
+                    } else {
+                        crate::math::Quantity::default()
+                    };
+                    Assert::default().eq_within_tols(entry, &expected)
+                })
+            })
+    }
+}

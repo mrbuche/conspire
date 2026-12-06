@@ -24,17 +24,17 @@ pub use execution::Execution;
 pub use stability::Stability;
 
 /// The motion of an elastic model with explicit time integration.
-pub trait ElasticExplicitDynamics
+pub trait ElasticExplicitDynamics<const D: usize>
 where
     Self: Sized,
 {
     fn nodal_accelerations(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         time: Quantity<Time>,
-        applied_loads: &impl LoadAt<NodalCoordinates<3>, NodalForcesSolid<3>>,
-        masses: &impl InverseMass<3>,
-    ) -> Result<NodalAccelerations<3>, ElementModelError>;
+        applied_loads: &impl LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>>,
+        masses: &impl InverseMass<D>,
+    ) -> Result<NodalAccelerations<D>, ElementModelError>;
     /// Integrates the motion of the model with an explicit dynamics integrator.
     ///
     /// The masses are those of `mass` ([`Lumped`](crate::domain::lumping::Lumped) or [`Consistent`](crate::domain::lumping::Consistent)) that the blocks of the model
@@ -48,34 +48,34 @@ where
     fn integrate<C>(
         &self,
         execution: Execution,
-        stability: impl Stability<Self, C>,
+        stability: impl Stability<Self, C, D>,
         mass: C,
         integrator: &impl ExplicitDynamics<
-            NodalCoordinates<3>,
-            NodalCoordinatesHistory<3>,
-            NodalVelocitiesHistory<3>,
-            NodalAccelerationsHistory<3>,
+            NodalCoordinates<D>,
+            NodalCoordinatesHistory<D>,
+            NodalVelocitiesHistory<D>,
+            NodalAccelerationsHistory<D>,
         >,
         time: &[Quantity<Time>],
-        initial_state: (NodalCoordinates<3>, NodalVelocities<3>),
-        applied_loads: &impl LoadAt<NodalCoordinates<3>, NodalForcesSolid<3>>,
-        conditions: &impl ConstrainAt<Solid<3>>,
-    ) -> Result<Solution, IntegrationError>
+        initial_state: (NodalCoordinates<D>, NodalVelocities<D>),
+        applied_loads: &impl LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>>,
+        conditions: &impl ConstrainAt<Solid<D>>,
+    ) -> Result<Solution<D>, IntegrationError>
     where
-        C: MassChoice<Self>;
+        C: MassChoice<Self, D>;
 }
 
-impl<B> ElasticExplicitDynamics for Model<B, 3>
+impl<B, const D: usize> ElasticExplicitDynamics<D> for Model<B, D>
 where
-    B: ParallelElasticElements<3>,
+    B: ParallelElasticElements<D>,
 {
     fn nodal_accelerations(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         time: Quantity<Time>,
-        applied_loads: &impl LoadAt<NodalCoordinates<3>, NodalForcesSolid<3>>,
-        masses: &impl InverseMass<3>,
-    ) -> Result<NodalAccelerations<3>, ElementModelError> {
+        applied_loads: &impl LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>>,
+        masses: &impl InverseMass<D>,
+    ) -> Result<NodalAccelerations<D>, ElementModelError> {
         let mut unbalanced_forces = self.nodal_forces(nodal_coordinates)?;
         applied_loads
             .subtract_at(time, nodal_coordinates, &mut unbalanced_forces)
@@ -85,21 +85,21 @@ where
     fn integrate<C>(
         &self,
         execution: Execution,
-        stability: impl Stability<Self, C>,
+        stability: impl Stability<Self, C, D>,
         mass: C,
         integrator: &impl ExplicitDynamics<
-            NodalCoordinates<3>,
-            NodalCoordinatesHistory<3>,
-            NodalVelocitiesHistory<3>,
-            NodalAccelerationsHistory<3>,
+            NodalCoordinates<D>,
+            NodalCoordinatesHistory<D>,
+            NodalVelocitiesHistory<D>,
+            NodalAccelerationsHistory<D>,
         >,
         time: &[Quantity<Time>],
-        (mut initial_coordinates, initial_velocities): (NodalCoordinates<3>, NodalVelocities<3>),
-        applied_loads: &impl LoadAt<NodalCoordinates<3>, NodalForcesSolid<3>>,
-        conditions: &impl ConstrainAt<Solid<3>>,
-    ) -> Result<Solution, IntegrationError>
+        (mut initial_coordinates, initial_velocities): (NodalCoordinates<D>, NodalVelocities<D>),
+        applied_loads: &impl LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>>,
+        conditions: &impl ConstrainAt<Solid<D>>,
+    ) -> Result<Solution<D>, IntegrationError>
     where
-        C: MassChoice<Self>,
+        C: MassChoice<Self, D>,
     {
         let initial_time = *time
             .first()
@@ -122,7 +122,7 @@ where
                 coordinates
             },
             integrator,
-            |time, coordinates: &NodalCoordinates<3>, _: &NodalVelocities<3>| {
+            |time, coordinates: &NodalCoordinates<D>, _: &NodalVelocities<D>| {
                 let mut coordinates = coordinates.clone();
                 motion.apply(time, &mut coordinates);
                 self.nodal_accelerations_in(&mut run, &coordinates, time, applied_loads, &masses)

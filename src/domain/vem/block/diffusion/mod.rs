@@ -18,7 +18,7 @@ impl<C, F, R> Block<C, F, R> {
     }
 }
 
-impl<C, F, R> DiffusionItems for Block<C, F, R>
+impl<C, F, R> DiffusionItems<3> for Block<C, F, R>
 where
     C: Diffusion,
     F: DiffusionVirtualElement<C>,
@@ -35,7 +35,7 @@ where
         &self,
         item: usize,
         nodal_fields: &NodalFields<C::Balance>,
-        function: impl FnOnce(&<F as DiffusionItem<C>>::Fields) -> T,
+        function: impl FnOnce(&<F as DiffusionItem<C, 3>>::Fields) -> T,
     ) -> T {
         function(&Self::element_fields::<C::Balance>(
             &self.elements_nodes()[item],

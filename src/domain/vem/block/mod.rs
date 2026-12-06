@@ -73,7 +73,7 @@ impl<C, F, R> Items for Block<C, F, R> {
     }
 }
 
-impl<C, F, R> ReferenceItems for Block<C, F, R> {
+impl<C, F, R> ReferenceItems<3> for Block<C, F, R> {
     type Coordinates = NodalReferenceCoordinates;
     fn with_reference_coordinates<T>(
         &self,

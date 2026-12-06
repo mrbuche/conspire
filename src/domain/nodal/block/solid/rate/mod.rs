@@ -25,9 +25,9 @@ use crate::{
 /// where $`a`$ and $`b`$ are the components, which is close to it, and does not grow with the
 /// number of neighbors of a node as the rate squared of the patch of a node does, since that has
 /// to share the mass of each neighbor among the patches that it is in.
-impl<C, R> ElasticRateItems for Block<C, R>
+impl<C, R> ElasticRateItems<3> for Block<C, R>
 where
-    Self: ElasticItems<3> + LumpedItems<Density, Lump = Quantity<Mass>>,
+    Self: ElasticItems<3> + LumpedItems<Density, 3, Lump = Quantity<Mass>>,
 {
     fn largest_squared_rate(
         &self,

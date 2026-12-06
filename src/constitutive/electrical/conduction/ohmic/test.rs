@@ -106,3 +106,38 @@ fn finite_difference_tangent() -> Result<(), AssertionError> {
         Ok(())
     }
 }
+
+mod plane {
+    use super::*;
+
+    #[test]
+    fn the_flux_and_the_tangent_are_those_of_a_scalar_in_two_dimensions()
+    -> Result<(), crate::math::assert::AssertionError> {
+        use crate::{
+            constitutive::diffusion::Diffusion,
+            math::{Tensor, assert::Assert},
+        };
+        let model = Ohmic {
+            electrical_conductivity: ELECTRICAL_CONDUCTIVITY,
+        };
+        let gradient = ElectricField::<2>::from([3.0, -4.0]);
+        let scalar = model.electrical_conductivity;
+        Diffusion::<2>::flux(&model, &gradient)?
+            .iter()
+            .zip((gradient.clone() * -scalar).iter())
+            .try_for_each(|(flux_i, entry_i)| Assert::eq(flux_i, entry_i))?;
+        Diffusion::<2>::tangent(&model, &gradient)?
+            .iter()
+            .enumerate()
+            .try_for_each(|(i, row)| {
+                row.iter().enumerate().try_for_each(|(j, entry)| {
+                    let expected = if i == j {
+                        -scalar
+                    } else {
+                        crate::math::Quantity::default()
+                    };
+                    Assert::default().eq_within_tols(entry, &expected)
+                })
+            })
+    }
+}

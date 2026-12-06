@@ -14,7 +14,7 @@ use crate::{
     vem::block::{Block, Densities},
 };
 
-impl<C, F, R> LumpedItems<Density> for Block<C, F, R>
+impl<C, F, R> LumpedItems<Density, 3> for Block<C, F, R>
 where
     F: LumpedItem<
             Density,
@@ -34,7 +34,7 @@ where
     }
 }
 
-impl<C, F, R> ElasticRateItems for Block<C, F, R> where
-    Self: ElasticItems<3> + LumpedItems<Density, Lump = Quantity<Mass>>
+impl<C, F, R> ElasticRateItems<3> for Block<C, F, R> where
+    Self: ElasticItems<3> + LumpedItems<Density, 3, Lump = Quantity<Mass>>
 {
 }

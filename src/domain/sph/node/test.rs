@@ -4,11 +4,11 @@ use crate::{
         sph::{
             Kernel, ParticleError,
             search::neighbors,
-            test::{cloud, lattice},
+            test::{cloud, cloud_in, lattice},
         },
     },
     math::{
-        Quantity, Scalar, TensorArray,
+        Current, Quantity, Reference, Scalar, TensorArray, TensorRank1, TensorRank2,
         assert::{Assert, AssertionError},
     },
     mechanics::{CurrentCoordinate, DeformationGradient, ReferenceCoordinate},
@@ -375,4 +375,67 @@ fn the_gradient_vectors_are_those_of_their_definition() -> Result<(), AssertionE
             })
         })
     })
+}
+
+fn the_gradient_vectors_in_two_dimensions() -> (Vec<Node<2>>, Vec<ReferenceCoordinate<2>>) {
+    let coordinates = cloud_in::<2>(400);
+    let nodes = Node::vec_from_particles(
+        &coordinates,
+        &volumes(400, 4.0 / 400.0),
+        radius(0.4),
+        Kernel::default(),
+    )
+    .unwrap();
+    (nodes, coordinates)
+}
+
+#[test]
+fn the_gradient_vectors_of_a_node_sum_to_zero_in_two_dimensions() -> Result<(), AssertionError> {
+    the_gradient_vectors_in_two_dimensions()
+        .0
+        .iter()
+        .try_for_each(|node| {
+            tolerance(1e-9).eq_within_tols(
+                node.gradient_vectors()
+                    .iter()
+                    .sum::<BondGradientVector<2>>(),
+                &BondGradientVector::zero(),
+            )
+        })
+}
+
+#[test]
+fn an_affine_motion_has_its_matrix_for_a_gradient_in_two_dimensions() -> Result<(), AssertionError>
+{
+    let (nodes, coordinates) = the_gradient_vectors_in_two_dimensions();
+    let matrix = TensorRank2::<2, Current, Reference>::from([[1.2, 0.3], [-0.1, 0.9]]);
+    let translation = TensorRank1::<2, Current, Length>::from([0.4, -0.2]);
+    let current: Vec<TensorRank1<2, Current, Length>> = coordinates
+        .iter()
+        .map(|coordinate| &matrix * coordinate + &translation)
+        .collect();
+    nodes.iter().try_for_each(|node| {
+        let gradient = node
+            .neighbors()
+            .iter()
+            .zip(node.gradient_vectors())
+            .map(|(&neighbor, gradient_vector)| {
+                TensorRank2::<2, Current, Reference>::from((&current[neighbor], gradient_vector))
+            })
+            .sum::<TensorRank2<2, Current, Reference>>();
+        tolerance(1e-9).eq_within_tols(gradient, &matrix)
+    })
+}
+
+#[test]
+fn a_node_in_two_dimensions_is_singular_when_its_neighbors_are_on_a_line() {
+    let coordinates: Vec<ReferenceCoordinate<2>> =
+        (0..5).map(|i| [0.1 * i as Scalar, 0.0].into()).collect();
+    let error = Node::vec_from_particles(
+        &coordinates,
+        &volumes(5, 0.01),
+        radius(0.25),
+        Kernel::default(),
+    );
+    assert!(matches!(error, Err(ParticleError::Singular(_))))
 }

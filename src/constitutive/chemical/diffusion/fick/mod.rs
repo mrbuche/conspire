@@ -3,7 +3,7 @@ mod test;
 
 use crate::{
     constitutive::{ConstitutiveError, chemical::Chemical, diffusion::Diffusion},
-    math::{IDENTITY_00, Quantity, Tensor},
+    math::{Quantity, Tensor, TensorArray, TensorRank2},
     mechanics::{ConcentrationGradient, MolarFlux, MolarFluxTangent},
     units::{Diffusivity, MolarFlowRate, MolarFlowRateConcentrationDensity},
 };
@@ -26,14 +26,14 @@ pub struct Fick {
 
 impl Chemical for Fick {}
 
-impl Diffusion for Fick {
+impl<const D: usize> Diffusion<D> for Fick {
     type Balance = MolarFlowRate;
     /// ```math
     /// u(\nabla c) = \frac{1}{2}D\nabla c\cdot\nabla c
     /// ```
     fn potential(
         &self,
-        concentration_gradient: &ConcentrationGradient,
+        concentration_gradient: &ConcentrationGradient<D>,
     ) -> Result<Quantity<MolarFlowRateConcentrationDensity>, ConstitutiveError> {
         Ok(concentration_gradient.norm_squared() * self.diffusivity * 0.5)
     }
@@ -42,8 +42,8 @@ impl Diffusion for Fick {
     /// ```
     fn flux(
         &self,
-        concentration_gradient: &ConcentrationGradient,
-    ) -> Result<MolarFlux, ConstitutiveError> {
+        concentration_gradient: &ConcentrationGradient<D>,
+    ) -> Result<MolarFlux<D>, ConstitutiveError> {
         Ok(concentration_gradient * -self.diffusivity)
     }
     /// ```math
@@ -51,8 +51,8 @@ impl Diffusion for Fick {
     /// ```
     fn tangent(
         &self,
-        _concentration_gradient: &ConcentrationGradient,
-    ) -> Result<MolarFluxTangent, ConstitutiveError> {
-        Ok(IDENTITY_00 * -self.diffusivity)
+        _concentration_gradient: &ConcentrationGradient<D>,
+    ) -> Result<MolarFluxTangent<D>, ConstitutiveError> {
+        Ok(TensorRank2::<_, _, _>::identity() * -self.diffusivity)
     }
 }

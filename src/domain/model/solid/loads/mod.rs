@@ -21,24 +21,24 @@ use crate::{
 };
 use core::marker::PhantomData;
 
-/// A layout whose degrees of freedom begin with the coordinates of a solid in three dimensions.
-pub trait SolidLayout: Layout {}
+/// A layout whose degrees of freedom begin with the coordinates of a solid in `D` dimensions.
+pub trait SolidLayout<const D: usize>: Layout {}
 
-impl SolidLayout for Solid<3> {}
+impl<const D: usize> SolidLayout<D> for Solid<D> {}
 
-impl SolidLayout for SolidThermal<3> {}
+impl SolidLayout<3> for SolidThermal<3> {}
 
 /// Forces on the nodes of a solid that do not change as the body deforms.
 #[derive(Clone, Debug)]
-pub struct DeadLoad {
-    reference: NodalCoordinates<3>,
-    forces: NodalForcesSolid<3>,
+pub struct DeadLoad<const D: usize = 3> {
+    reference: NodalCoordinates<D>,
+    forces: NodalForcesSolid<D>,
 }
 
-impl DeadLoad {
+impl<const D: usize> DeadLoad<D> {
     pub(crate) fn new(
-        coordinates: &NodalReferenceCoordinates<3>,
-        forces: NodalForcesSolid<3>,
+        coordinates: &NodalReferenceCoordinates<D>,
+        forces: NodalForcesSolid<D>,
     ) -> Result<Self, String> {
         if coordinates.len() == forces.len() {
             Ok(Self {
@@ -58,41 +58,45 @@ impl DeadLoad {
     }
 }
 
-impl<L, T> Loads<L, T>
-where
-    L: SolidLayout,
-{
+impl<L, T> Loads<L, T> {
     /// Adds the weight of a body, which is the force of an acceleration on the masses of its nodes.
     ///
     /// The masses are those of `mass` ([`Lumped`](crate::domain::lumping::Lumped) or
     /// [`Consistent`](crate::domain::lumping::Consistent)) that the blocks of the model
     /// make, as they are for a run of dynamics that is given the same choice, and the
     /// acceleration is the same at every node.
-    pub fn body_acceleration<B, C>(
+    pub fn body_acceleration<B, C, const D: usize>(
         self,
-        model: &Model<B, 3>,
+        model: &Model<B, D>,
         mass: C,
-        acceleration: &TensorRank1<3, Current, Acceleration>,
-    ) -> Result<Loads<L, (T, DeadLoad)>, String>
+        acceleration: &TensorRank1<D, Current, Acceleration>,
+    ) -> Result<Loads<L, (T, DeadLoad<D>)>, String>
     where
-        C: MassChoice<Model<B, 3>>,
+        L: SolidLayout<D>,
+        C: MassChoice<Model<B, D>, D>,
     {
         let accelerations = model
             .coordinates
             .iter()
             .map(|_| acceleration.clone())
-            .collect::<NodalAccelerations<3>>();
+            .collect::<NodalAccelerations<D>>();
         self.nodal_forces(
             &model.coordinates,
             mass.masses(model).inertial_forces(&accelerations),
         )
     }
+}
+
+impl<L, T> Loads<L, T> {
     /// Adds a force on each node, such as the weight of a body.
-    pub fn nodal_forces(
+    pub fn nodal_forces<const D: usize>(
         self,
-        coordinates: &NodalReferenceCoordinates<3>,
-        forces: NodalForcesSolid<3>,
-    ) -> Result<Loads<L, (T, DeadLoad)>, String> {
+        coordinates: &NodalReferenceCoordinates<D>,
+        forces: NodalForcesSolid<D>,
+    ) -> Result<Loads<L, (T, DeadLoad<D>)>, String>
+    where
+        L: SolidLayout<D>,
+    {
         Ok(self.with(DeadLoad::new(coordinates, forces)?))
     }
 }
@@ -103,11 +107,11 @@ impl<X, J> LoadStiffnessAt<X, J> for DeadLoad {}
 
 impl<W, G, X, J> LoadStiffnessAt<X, J> for TimedLoad<W, G> {}
 
-impl Load<NodalCoordinates<3>, NodalForcesSolid<3>> for DeadLoad {
+impl<const D: usize> Load<NodalCoordinates<D>, NodalForcesSolid<D>> for DeadLoad<D> {
     fn subtract_from(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
-        residual: &mut NodalForcesSolid<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
+        residual: &mut NodalForcesSolid<D>,
     ) -> Result<(), String> {
         self.check(nodal_coordinates.len())?;
         residual
@@ -118,12 +122,12 @@ impl Load<NodalCoordinates<3>, NodalForcesSolid<3>> for DeadLoad {
     }
 }
 
-impl LoadAt<NodalCoordinates<3>, NodalForcesSolid<3>> for DeadLoad {
+impl<const D: usize> LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>> for DeadLoad<D> {
     fn subtract_at(
         &self,
         _: Quantity<Time>,
-        nodal_coordinates: &NodalCoordinates<3>,
-        residual: &mut NodalForcesSolid<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
+        residual: &mut NodalForcesSolid<D>,
     ) -> Result<(), String> {
         self.subtract_from(nodal_coordinates, residual)
     }
@@ -147,10 +151,10 @@ impl DeviceLoads for DeadLoad {
     }
 }
 
-impl Conservative<NodalCoordinates<3>, Quantity<Energy>> for DeadLoad {
+impl<const D: usize> Conservative<NodalCoordinates<D>, Quantity<Energy>> for DeadLoad<D> {
     fn potential_energy(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
     ) -> Result<Quantity<Energy>, String> {
         self.check(nodal_coordinates.len())?;
         Ok(-nodal_coordinates
@@ -188,22 +192,24 @@ impl LoadAt<NodalStatesSolidThermal, NodalForcesSolidThermal> for DeadLoad {
     }
 }
 
-impl ConservativeAt<NodalCoordinates<3>, Quantity<Energy>> for DeadLoad {
+impl<const D: usize> ConservativeAt<NodalCoordinates<D>, Quantity<Energy>> for DeadLoad<D> {
     fn potential_energy_at(
         &self,
         _: Quantity<Time>,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
     ) -> Result<Quantity<Energy>, String> {
         self.potential_energy(nodal_coordinates)
     }
 }
 
-impl PowerAt<NodalCoordinates<3>, NodalVelocities<3>, Quantity<Power>> for DeadLoad {
+impl<const D: usize> PowerAt<NodalCoordinates<D>, NodalVelocities<D>, Quantity<Power>>
+    for DeadLoad<D>
+{
     fn power_at(
         &self,
         _: Quantity<Time>,
-        nodal_coordinates: &NodalCoordinates<3>,
-        nodal_velocities: &NodalVelocities<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_velocities: &NodalVelocities<D>,
     ) -> Result<Quantity<Power>, String> {
         self.check(nodal_coordinates.len())?;
         Ok(-nodal_velocities
@@ -215,22 +221,23 @@ impl PowerAt<NodalCoordinates<3>, NodalVelocities<3>, Quantity<Power>> for DeadL
 }
 
 /// A force per unit volume, such as a weight.
-pub type BodyForce = TensorRank1<3, Current, StressPerLength>;
+pub type BodyForce<const D: usize = 3> = TensorRank1<D, Current, StressPerLength>;
 
-type WithBodyForce<L, T> = Result<Loads<L, (T, DeadLoad)>, String>;
-type WithTimedBodyForce<L, T, G> = Result<Loads<L, (T, TimedLoad<Volume, G>)>, String>;
+type WithBodyForce<L, T, const D: usize = 3> = Result<Loads<L, (T, DeadLoad<D>)>, String>;
+type WithTimedBodyForce<L, T, G, const D: usize = 3> =
+    Result<Loads<L, (T, TimedLoad<Volume, G, D>)>, String>;
 
-impl<L, T> Loads<L, T>
-where
-    L: SolidLayout,
-{
+impl<L, T> Loads<L, T> {
     /// Adds a force per unit reference volume, the same at every node.
-    pub fn body_force(
+    pub fn body_force<const D: usize>(
         self,
-        coordinates: &NodalReferenceCoordinates<3>,
+        coordinates: &NodalReferenceCoordinates<D>,
         volumes: &NodalVolumes,
-        force: &BodyForce,
-    ) -> WithBodyForce<L, T> {
+        force: &BodyForce<D>,
+    ) -> WithBodyForce<L, T, D>
+    where
+        L: SolidLayout<D>,
+    {
         self.nodal_forces(
             coordinates,
             volumes.iter().map(|&volume| force * volume).collect(),
@@ -238,27 +245,31 @@ where
     }
     /// Adds a force per unit reference volume that is a function of position, which is
     /// integrated against the shape functions of the nodes at the samples of the elements.
-    pub fn body_force_field(
+    pub fn body_force_field<const D: usize>(
         self,
-        model: &(impl NodalVolumeElements + ElementModel<3>),
-        field: impl Fn(&ReferenceCoordinate) -> BodyForce,
-    ) -> WithBodyForce<L, T> {
+        model: &(impl NodalVolumeElements<D> + ElementModel<D>),
+        field: impl Fn(&ReferenceCoordinate<D>) -> BodyForce<D>,
+    ) -> WithBodyForce<L, T, D>
+    where
+        L: SolidLayout<D>,
+    {
         let coordinates = model.coordinates();
-        let mut forces = NodalForcesSolid::<3>::zero(coordinates.len());
+        let mut forces = NodalForcesSolid::<D>::zero(coordinates.len());
         model.for_each_sample(coordinates, &mut |node, position, volume| {
             forces[node] += &field(position) * volume
         });
         self.nodal_forces(coordinates, forces)
     }
     /// Adds a force per unit reference volume that is a function of time.
-    pub fn body_force_with<G>(
+    pub fn body_force_with<const D: usize, G>(
         self,
-        coordinates: &NodalReferenceCoordinates<3>,
+        coordinates: &NodalReferenceCoordinates<D>,
         volumes: &NodalVolumes,
         force: G,
-    ) -> WithTimedBodyForce<L, T, G>
+    ) -> WithTimedBodyForce<L, T, G, D>
     where
-        G: Fn(Quantity<Time>) -> BodyForce,
+        L: SolidLayout<D>,
+        G: Fn(Quantity<Time>) -> BodyForce<D>,
     {
         Ok(self.with(TimedLoad::new(
             coordinates,
@@ -270,16 +281,16 @@ where
 
 /// A force per unit of some measure, such as area or volume, on the nodes of a solid, whose
 /// force does not change as the body deforms, and is a function of time.
-pub struct TimedLoad<W, G> {
+pub struct TimedLoad<W, G, const D: usize = 3> {
     weights: Vec<Quantity<W>>,
-    reference: NodalCoordinates<3>,
+    reference: NodalCoordinates<D>,
     density: G,
     unit: PhantomData<W>,
 }
 
-impl<W, G> TimedLoad<W, G> {
+impl<W, G, const D: usize> TimedLoad<W, G, D> {
     pub(crate) fn new(
-        coordinates: &NodalReferenceCoordinates<3>,
+        coordinates: &NodalReferenceCoordinates<D>,
         weights: Vec<Quantity<W>>,
         density: G,
     ) -> Result<Self, String> {
@@ -296,12 +307,12 @@ impl<W, G> TimedLoad<W, G> {
     }
 }
 
-impl<W, D, G> TimedLoad<W, G>
+impl<W, U, G, const D: usize> TimedLoad<W, G, D>
 where
-    G: Fn(Quantity<Time>) -> TensorRank1<3, Current, D>,
-    D: UnitMul<W, Output = Force>,
+    G: Fn(Quantity<Time>) -> TensorRank1<D, Current, U>,
+    U: UnitMul<W, Output = Force>,
 {
-    fn forces(&self, time: Quantity<Time>, nodes: usize) -> Result<NodalForcesSolid<3>, String> {
+    fn forces(&self, time: Quantity<Time>, nodes: usize) -> Result<NodalForcesSolid<D>, String> {
         if nodes != self.weights.len() {
             return Err("The load is on a mesh with another number of nodes.".to_string());
         }
@@ -314,16 +325,17 @@ where
     }
 }
 
-impl<W, D, G> LoadAt<NodalCoordinates<3>, NodalForcesSolid<3>> for TimedLoad<W, G>
+impl<W, U, G, const D: usize> LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>>
+    for TimedLoad<W, G, D>
 where
-    G: Fn(Quantity<Time>) -> TensorRank1<3, Current, D>,
-    D: UnitMul<W, Output = Force>,
+    G: Fn(Quantity<Time>) -> TensorRank1<D, Current, U>,
+    U: UnitMul<W, Output = Force>,
 {
     fn subtract_at(
         &self,
         time: Quantity<Time>,
-        nodal_coordinates: &NodalCoordinates<3>,
-        residual: &mut NodalForcesSolid<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
+        residual: &mut NodalForcesSolid<D>,
     ) -> Result<(), String> {
         residual
             .iter_mut()
@@ -334,10 +346,10 @@ where
 }
 
 #[cfg(feature = "gpu")]
-impl<W, D, G> DeviceLoads for TimedLoad<W, G>
+impl<W, U, G> DeviceLoads for TimedLoad<W, G>
 where
-    G: Fn(Quantity<Time>) -> TensorRank1<3, Current, D>,
-    D: UnitMul<W, Output = Force>,
+    G: Fn(Quantity<Time>) -> TensorRank1<3, Current, U>,
+    U: UnitMul<W, Output = Force>,
 {
     fn device_forces(&self, each: &mut impl FnMut(DeviceForce)) {
         each(DeviceForce::Weighted(
@@ -357,15 +369,16 @@ where
     }
 }
 
-impl<W, D, G> ConservativeAt<NodalCoordinates<3>, Quantity<Energy>> for TimedLoad<W, G>
+impl<W, U, G, const D: usize> ConservativeAt<NodalCoordinates<D>, Quantity<Energy>>
+    for TimedLoad<W, G, D>
 where
-    G: Fn(Quantity<Time>) -> TensorRank1<3, Current, D>,
-    D: UnitMul<W, Output = Force>,
+    G: Fn(Quantity<Time>) -> TensorRank1<D, Current, U>,
+    U: UnitMul<W, Output = Force>,
 {
     fn potential_energy_at(
         &self,
         time: Quantity<Time>,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
     ) -> Result<Quantity<Energy>, String> {
         Ok(-nodal_coordinates
             .iter()
@@ -376,16 +389,17 @@ where
     }
 }
 
-impl<W, D, G> PowerAt<NodalCoordinates<3>, NodalVelocities<3>, Quantity<Power>> for TimedLoad<W, G>
+impl<W, U, G, const D: usize> PowerAt<NodalCoordinates<D>, NodalVelocities<D>, Quantity<Power>>
+    for TimedLoad<W, G, D>
 where
-    G: Fn(Quantity<Time>) -> TensorRank1<3, Current, D>,
-    D: UnitMul<W, Output = Force>,
+    G: Fn(Quantity<Time>) -> TensorRank1<D, Current, U>,
+    U: UnitMul<W, Output = Force>,
 {
     fn power_at(
         &self,
         time: Quantity<Time>,
-        nodal_coordinates: &NodalCoordinates<3>,
-        nodal_velocities: &NodalVelocities<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_velocities: &NodalVelocities<D>,
     ) -> Result<Quantity<Power>, String> {
         Ok(-nodal_velocities
             .iter()
@@ -395,10 +409,10 @@ where
     }
 }
 
-impl<W, D, G> LoadAt<NodalStatesSolidThermal, NodalForcesSolidThermal> for TimedLoad<W, G>
+impl<W, U, G> LoadAt<NodalStatesSolidThermal, NodalForcesSolidThermal> for TimedLoad<W, G>
 where
-    G: Fn(Quantity<Time>) -> TensorRank1<3, Current, D>,
-    D: UnitMul<W, Output = Force>,
+    G: Fn(Quantity<Time>) -> TensorRank1<3, Current, U>,
+    U: UnitMul<W, Output = Force>,
 {
     fn subtract_at(
         &self,

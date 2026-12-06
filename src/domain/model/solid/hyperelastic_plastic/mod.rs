@@ -24,16 +24,17 @@ where
     ) -> Result<Quantity<Energy>, ElementModelError>;
 }
 
-impl<B, const G: usize> HyperelasticPlasticElements<PlasticStateVariablesField<G>, 3> for B
+impl<B, const G: usize, const D: usize>
+    HyperelasticPlasticElements<PlasticStateVariablesField<G>, D> for B
 where
-    B: SolidItems + ElasticPlasticElements<PlasticStateVariablesField<G>, 3>,
+    B: SolidItems<D> + ElasticPlasticElements<PlasticStateVariablesField<G>, D>,
     B::Model: HyperelasticPlastic,
     B::Item: HyperelasticPlasticItem<B::Model, G>,
     <B::Item as ElasticPlasticItem<B::Model, G>>::Error: Locate,
 {
     fn helmholtz_free_energy(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         state_variables: &PlasticStateVariablesField<G>,
     ) -> Result<Quantity<Energy>, ElementModelError> {
         (0..self.number_of_items())

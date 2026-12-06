@@ -18,16 +18,17 @@ pub trait ThermalConductionFiniteElement<
     const M: usize,
     const N: usize,
     const P: usize,
+    const D: usize,
 > where
-    C: ThermalConduction,
-    Self: DiffusionFiniteElement<C, G, M, N, P>,
+    C: ThermalConduction<D>,
+    Self: DiffusionFiniteElement<C, G, M, N, P, D>,
 {
 }
 
-impl<T, C, const G: usize, const M: usize, const N: usize, const P: usize>
-    ThermalConductionFiniteElement<C, G, M, N, P> for T
+impl<T, C, const G: usize, const M: usize, const N: usize, const P: usize, const D: usize>
+    ThermalConductionFiniteElement<C, G, M, N, P, D> for T
 where
-    C: ThermalConduction,
-    T: DiffusionFiniteElement<C, G, M, N, P>,
+    C: ThermalConduction<D>,
+    T: DiffusionFiniteElement<C, G, M, N, P, D>,
 {
 }

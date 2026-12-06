@@ -4,9 +4,9 @@ use crate::{
     vem::{NodalReferenceCoordinates, block::Block},
 };
 
-impl<C, F, R> VolumeItems for Block<C, F, R>
+impl<C, F, R> VolumeItems<3> for Block<C, F, R>
 where
-    F: VolumeItem<Coordinates = NodalReferenceCoordinates>,
+    F: VolumeItem<3, Coordinates = NodalReferenceCoordinates>,
 {
     type Item = F;
     fn item(&self, item: usize) -> &F {

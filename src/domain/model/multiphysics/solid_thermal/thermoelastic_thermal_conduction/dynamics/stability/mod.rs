@@ -25,7 +25,7 @@ use crate::{
 /// for a choice of masses and of heat capacities, which a policy that checks may not support.
 pub trait Stability<M, C, K>
 where
-    C: MassChoice<M>,
+    C: MassChoice<M, 3>,
     K: CapacityChoice<M>,
 {
     /// Takes the steps, with the accelerations and the rates of the temperatures from `function`,
@@ -63,7 +63,7 @@ where
 
 impl<M, C, K> Stability<M, C, K> for Unchecked
 where
-    C: MassChoice<M>,
+    C: MassChoice<M, 3>,
     K: CapacityChoice<M>,
 {
     fn integrate(

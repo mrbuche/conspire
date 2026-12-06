@@ -18,24 +18,24 @@ use crate::{
 pub use linear::Linear;
 
 /// Required methods for dielectric constitutive models.
-pub trait Dielectric
+pub trait Dielectric<const D: usize = 3>
 where
-    Self: Electrical + Diffusion<Balance = Charge>,
+    Self: Electrical + Diffusion<D, Balance = Charge>,
 {
     /// Calculates and returns the electric displacement.
     fn electric_displacement(
         &self,
-        potential_gradient: &ElectricField,
-    ) -> Result<ElectricDisplacement, ConstitutiveError> {
+        potential_gradient: &ElectricField<D>,
+    ) -> Result<ElectricDisplacement<D>, ConstitutiveError> {
         self.flux(potential_gradient)
     }
     /// Calculates and returns the tangent to the electric displacement.
     fn electric_displacement_tangent(
         &self,
-        potential_gradient: &ElectricField,
-    ) -> Result<ElectricDisplacementTangent, ConstitutiveError> {
+        potential_gradient: &ElectricField<D>,
+    ) -> Result<ElectricDisplacementTangent<D>, ConstitutiveError> {
         self.tangent(potential_gradient)
     }
 }
 
-impl<C> Dielectric for C where C: Electrical + Diffusion<Balance = Charge> {}
+impl<C, const D: usize> Dielectric<D> for C where C: Electrical + Diffusion<D, Balance = Charge> {}

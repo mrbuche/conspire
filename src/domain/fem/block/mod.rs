@@ -18,10 +18,7 @@ use crate::{
     },
     fem::{
         NodalReferenceCoordinates,
-        element::{
-            ElementNodalReferenceCoordinates, FiniteElement,
-            planar::PlanarElementNodalReferenceCoordinates,
-        },
+        element::{ElementNodalReferenceCoordinates, FiniteElement},
     },
     geometry::mesh::PrimitiveConnectivity,
     math::{Quantity, TensorRank1List, TensorRank1Vec},
@@ -105,17 +102,17 @@ where
     }
 }
 
-impl<C, F, const G: usize, const N: usize, const P: usize, R, H> ReferenceItems
-    for Block<C, F, G, 3, N, P, R, H>
+impl<C, F, const D: usize, const G: usize, const M: usize, const N: usize, const P: usize, R, H>
+    ReferenceItems<D> for Block<C, F, G, M, N, P, R, H>
 where
-    F: FiniteElement<G, 3, N, P>,
+    F: FiniteElement<G, M, N, P>,
 {
-    type Coordinates = ElementNodalReferenceCoordinates<N>;
+    type Coordinates = ElementNodalReferenceCoordinates<N, D>;
     fn with_reference_coordinates<T>(
         &self,
         item: usize,
-        reference_coordinates: &DomainNodalReferenceCoordinates<3>,
-        function: impl FnOnce(&ElementNodalReferenceCoordinates<N>) -> T,
+        reference_coordinates: &DomainNodalReferenceCoordinates<D>,
+        function: impl FnOnce(&ElementNodalReferenceCoordinates<N, D>) -> T,
     ) -> T {
         function(&Self::element_coordinates(
             reference_coordinates,
@@ -127,20 +124,20 @@ where
     }
 }
 
-impl<C, F, const G: usize, const N: usize, const P: usize>
+impl<C, F, const D: usize, const G: usize, const M: usize, const N: usize, const P: usize>
     From<(
         C,
-        PrimitiveConnectivity<3, N>,
-        &NodalReferenceCoordinates<3>,
-    )> for Block<C, F, G, 3, N, P>
+        PrimitiveConnectivity<M, N>,
+        &NodalReferenceCoordinates<D>,
+    )> for Block<C, F, G, M, N, P>
 where
-    F: FiniteElement<G, 3, N, P> + From<ElementNodalReferenceCoordinates<N>>,
+    F: FiniteElement<G, M, N, P> + From<ElementNodalReferenceCoordinates<N, D>>,
 {
     fn from(
         (constitutive_model, connectivity, coordinates): (
             C,
-            PrimitiveConnectivity<3, N>,
-            &NodalReferenceCoordinates<3>,
+            PrimitiveConnectivity<M, N>,
+            &NodalReferenceCoordinates<D>,
         ),
     ) -> Self {
         let elements = connectivity
@@ -157,67 +154,17 @@ where
     }
 }
 
-impl<C, F, const G: usize, const N: usize, const P: usize>
-    From<(C, Vec<[usize; N]>, &NodalReferenceCoordinates<3>)> for Block<C, F, G, 3, N, P>
+impl<C, F, const D: usize, const G: usize, const M: usize, const N: usize, const P: usize>
+    From<(C, Vec<[usize; N]>, &NodalReferenceCoordinates<D>)> for Block<C, F, G, M, N, P>
 where
-    F: FiniteElement<G, 3, N, P> + From<ElementNodalReferenceCoordinates<N>>,
+    F: FiniteElement<G, M, N, P> + From<ElementNodalReferenceCoordinates<N, D>>,
+    PrimitiveConnectivity<M, N>: From<Vec<[usize; N]>>,
 {
     fn from(
         (constitutive_model, connectivity, coordinates): (
             C,
             Vec<[usize; N]>,
-            &NodalReferenceCoordinates<3>,
-        ),
-    ) -> Self {
-        (
-            constitutive_model,
-            PrimitiveConnectivity::from(connectivity),
-            coordinates,
-        )
-            .into()
-    }
-}
-
-impl<C, F, const G: usize, const N: usize, const P: usize>
-    From<(
-        C,
-        PrimitiveConnectivity<2, N>,
-        &NodalReferenceCoordinates<2>,
-    )> for Block<C, F, G, 2, N, P>
-where
-    F: FiniteElement<G, 2, N, P> + From<PlanarElementNodalReferenceCoordinates<N>>,
-{
-    fn from(
-        (constitutive_model, connectivity, coordinates): (
-            C,
-            PrimitiveConnectivity<2, N>,
-            &NodalReferenceCoordinates<2>,
-        ),
-    ) -> Self {
-        let elements = connectivity
-            .iter()
-            .map(|nodes| Self::element_coordinates(coordinates, nodes).into())
-            .collect();
-        Self {
-            constitutive_model,
-            connectivity,
-            elements,
-            density: NoDensity,
-            heat_capacity: NoHeatCapacity,
-        }
-    }
-}
-
-impl<C, F, const G: usize, const N: usize, const P: usize>
-    From<(C, Vec<[usize; N]>, &NodalReferenceCoordinates<2>)> for Block<C, F, G, 2, N, P>
-where
-    F: FiniteElement<G, 2, N, P> + From<PlanarElementNodalReferenceCoordinates<N>>,
-{
-    fn from(
-        (constitutive_model, connectivity, coordinates): (
-            C,
-            Vec<[usize; N]>,
-            &NodalReferenceCoordinates<2>,
+            &NodalReferenceCoordinates<D>,
         ),
     ) -> Self {
         (

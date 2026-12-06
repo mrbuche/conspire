@@ -49,14 +49,14 @@ where
     ) -> Result<Self::Stiffnesses, ElementModelError>;
 }
 
-impl<B> ElasticItems<3> for B
+impl<B, const D: usize> ElasticItems<D> for B
 where
-    B: SolidItems,
+    B: SolidItems<D>,
     B::Model: Elastic,
     B::Item: ElasticItem<B::Model>,
-    <B::Item as ElasticItem<B::Model>>::Forces: Index<usize, Output = NodalForce<3>>,
+    <B::Item as ElasticItem<B::Model>>::Forces: Index<usize, Output = NodalForce<D>>,
     <B::Item as ElasticItem<B::Model>>::Stiffnesses:
-        Index<usize, Output: Index<usize, Output = NodalStiffness<3>>>,
+        Index<usize, Output: Index<usize, Output = NodalStiffness<D>>>,
     <B::Item as ElasticItem<B::Model>>::Error: Locate,
 {
     type Forces = <B::Item as ElasticItem<B::Model>>::Forces;
@@ -64,7 +64,7 @@ where
     fn forces_of(
         &self,
         item: usize,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
     ) -> Result<Self::Forces, ElementModelError> {
         self.with_coordinates(item, nodal_coordinates, |coordinates| {
             self.item(item).nodal_forces(self.model(), coordinates)
@@ -74,7 +74,7 @@ where
     fn stiffnesses_of(
         &self,
         item: usize,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
     ) -> Result<Self::Stiffnesses, ElementModelError> {
         self.with_coordinates(item, nodal_coordinates, |coordinates| {
             self.item(item).nodal_stiffnesses(self.model(), coordinates)

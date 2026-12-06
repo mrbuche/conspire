@@ -8,12 +8,12 @@ use crate::{
     units::Volume,
 };
 
-fn for_each_sample<E, const G: usize, const N: usize>(
+fn for_each_sample<E, const D: usize, const G: usize, const N: usize>(
     element: &E,
-    reference_coordinates: &ElementNodalReferenceCoordinates<N>,
-    sample: &mut impl FnMut(usize, &ReferenceCoordinate, Quantity<Volume>),
+    reference_coordinates: &ElementNodalReferenceCoordinates<N, D>,
+    sample: &mut impl FnMut(usize, &ReferenceCoordinate<D>, Quantity<Volume>),
 ) where
-    E: FiniteElement<G, 3, N, N>,
+    E: FiniteElement<G, D, N, N>,
 {
     let shape_functions = E::shape_functions_at_integration_points();
     element
@@ -35,29 +35,30 @@ fn for_each_sample<E, const G: usize, const N: usize>(
         })
 }
 
-impl<const G: usize, const N: usize, const O: usize> VolumeItem for Element<3, G, N, O>
+impl<const D: usize, const G: usize, const N: usize, const O: usize> VolumeItem<D>
+    for Element<D, G, N, O>
 where
-    Self: FiniteElement<G, 3, N, N>,
+    Self: FiniteElement<G, D, N, N>,
 {
-    type Coordinates = ElementNodalReferenceCoordinates<N>;
+    type Coordinates = ElementNodalReferenceCoordinates<N, D>;
     fn for_each_sample(
         &self,
         reference_coordinates: &Self::Coordinates,
-        sample: &mut impl FnMut(usize, &ReferenceCoordinate, Quantity<Volume>),
+        sample: &mut impl FnMut(usize, &ReferenceCoordinate<D>, Quantity<Volume>),
     ) {
         for_each_sample(self, reference_coordinates, sample)
     }
 }
 
-impl<const N: usize> VolumeItem for StabilizedElement<N>
+impl<const D: usize, const N: usize> VolumeItem<D> for StabilizedElement<N>
 where
-    Self: FiniteElement<1, 3, N, N>,
+    Self: FiniteElement<1, D, N, N>,
 {
-    type Coordinates = ElementNodalReferenceCoordinates<N>;
+    type Coordinates = ElementNodalReferenceCoordinates<N, D>;
     fn for_each_sample(
         &self,
         reference_coordinates: &Self::Coordinates,
-        sample: &mut impl FnMut(usize, &ReferenceCoordinate, Quantity<Volume>),
+        sample: &mut impl FnMut(usize, &ReferenceCoordinate<D>, Quantity<Volume>),
     ) {
         for_each_sample(self, reference_coordinates, sample)
     }

@@ -13,7 +13,7 @@ use crate::domain::{NodalCoordinates, NodalVelocities, block::Items, item::solid
 /// names its constitutive model and its items, and how the coordinates of an item are gathered
 /// from the coordinates of the nodes.
 #[cfg(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem"))]
-pub trait SolidItems
+pub trait SolidItems<const D: usize>
 where
     Self: Items,
 {
@@ -29,15 +29,15 @@ where
     fn with_coordinates<T>(
         &self,
         item: usize,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         function: impl FnOnce(&<Self::Item as SolidItem>::Coordinates) -> T,
     ) -> T;
     /// Calls the function with the coordinates and velocities of an item.
     fn with_coordinates_and_velocities<T>(
         &self,
         item: usize,
-        nodal_coordinates: &NodalCoordinates<3>,
-        nodal_velocities: &NodalVelocities<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_velocities: &NodalVelocities<D>,
         function: impl FnOnce(
             &<Self::Item as SolidItem>::Coordinates,
             &<Self::Item as SolidItem>::Velocities,

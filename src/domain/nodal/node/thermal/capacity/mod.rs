@@ -6,8 +6,8 @@ use crate::{
     units::{HeatCapacity, VolumetricHeatCapacity},
 };
 
-impl LumpedItem<VolumetricHeatCapacity> for Node {
-    type Coordinates = ReferenceCoordinate;
+impl<const D: usize> LumpedItem<VolumetricHeatCapacity> for Node<D> {
+    type Coordinates = ReferenceCoordinate<D>;
     type Properties = Quantity<VolumetricHeatCapacity>;
     type Lumped = [Quantity<HeatCapacity>; 1];
     fn nodal_lumped(&self, &capacity: &Self::Properties, _: &Self::Coordinates) -> Self::Lumped {

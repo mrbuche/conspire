@@ -1,9 +1,8 @@
 use crate::domain::nodal::block::Block;
 use crate::domain::nodal::node::Node;
 use crate::{
-    domain::{NodalReferenceCoordinates, block::lumped::LumpedItems, item::lumped::LumpedItem},
+    domain::{NodalReferenceCoordinates, block::lumped::LumpedItems},
     math::Quantity,
-    mechanics::ReferenceCoordinate,
     units::{HeatCapacity, VolumetricHeatCapacity},
 };
 
@@ -25,8 +24,8 @@ impl HeatCapacities for Quantity<VolumetricHeatCapacity> {
     }
 }
 
-impl<C, R> Block<C, R> {
-    pub fn with_heat_capacity<S>(self, heat_capacity: S) -> Block<C, S>
+impl<C, R, const D: usize> Block<C, R, D> {
+    pub fn with_heat_capacity<S>(self, heat_capacity: S) -> Block<C, S, D>
     where
         S: HeatCapacities,
     {
@@ -34,18 +33,13 @@ impl<C, R> Block<C, R> {
     }
 }
 
-impl<C, R> LumpedItems<VolumetricHeatCapacity> for Block<C, R>
+impl<C, R, const D: usize> LumpedItems<VolumetricHeatCapacity, D> for Block<C, R, D>
 where
-    Node: LumpedItem<
-            VolumetricHeatCapacity,
-            Coordinates = ReferenceCoordinate,
-            Properties = Quantity<VolumetricHeatCapacity>,
-        >,
     R: HeatCapacities,
 {
     type Lump = Quantity<HeatCapacity>;
-    type Item = Node;
-    fn item(&self, item: usize) -> &Node {
+    type Item = Node<D>;
+    fn item(&self, item: usize) -> &Node<D> {
         &self.nodes[item]
     }
     fn properties_of(&self, item: usize) -> Quantity<VolumetricHeatCapacity> {
@@ -54,7 +48,7 @@ where
     fn lumps_of(
         &self,
         item: usize,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
     ) -> Vec<Quantity<HeatCapacity>> {
         self.shared_lumps::<VolumetricHeatCapacity>(item, reference_coordinates)
     }

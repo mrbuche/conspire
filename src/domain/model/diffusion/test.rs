@@ -25,7 +25,7 @@ impl Scaled {
     }
 }
 
-impl DiffusionItem<Fourier> for Scaled {
+impl DiffusionItem<Fourier, 3> for Scaled {
     type Fields = Vec<Quantity<Temperature>>;
     type Forces = Vec<Quantity<Power>>;
     type Stiffnesses = Vec<Vec<Quantity<PowerPerTemperature>>>;
@@ -104,7 +104,7 @@ impl Items for Chain {
     }
 }
 
-impl DiffusionItems for Chain {
+impl DiffusionItems<3> for Chain {
     type Model = Fourier;
     type Item = Scaled;
     fn model(&self) -> &Fourier {

@@ -14,7 +14,7 @@ use crate::{
 
 use crate::domain::solid::SolidElements;
 
-impl<C, F, const G: usize, const M: usize, const N: usize, const P: usize, R, H> SolidItems
+impl<C, F, const G: usize, const M: usize, const N: usize, const P: usize, R, H> SolidItems<3>
     for Block<C, F, G, M, N, P, R, H>
 where
     F: SolidFiniteElement<G, M, N, P>,

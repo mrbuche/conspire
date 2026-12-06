@@ -7,17 +7,17 @@ use crate::{
     units::Charge,
 };
 
-pub trait DielectricElements
+pub trait DielectricElements<const D: usize>
 where
-    Self: DiffusionElements<Charge>,
+    Self: DiffusionElements<Charge, D>,
 {
 }
 
-impl<B> DielectricElements for B where B: DiffusionElements<Charge> {}
+impl<B, const D: usize> DielectricElements<D> for B where B: DiffusionElements<Charge, D> {}
 
 impl<B, const D: usize> ProvidesTangent<NodalPotentials, NodalStiffnessesElectrical> for Model<B, D>
 where
-    B: DielectricElements,
+    B: DielectricElements<D>,
 {
     fn provide_tangent(
         &self,

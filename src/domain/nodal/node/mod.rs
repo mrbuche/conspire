@@ -7,22 +7,23 @@ use crate::{
     units::{ReciprocalLength, Volume},
 };
 
-pub(crate) type BondGradientVector = TensorRank1<3, Reference, ReciprocalLength>;
+pub(crate) type BondGradientVector<const D: usize = 3> =
+    TensorRank1<D, Reference, ReciprocalLength>;
 
 /// A node with the bonds to its neighbors: the volume it stands for, the neighbors it is
 /// bonded to, and the gradient vector of each bond, in the reference configuration.
 #[doc(hidden)]
-pub struct Node {
+pub struct Node<const D: usize = 3> {
     volume: Quantity<Volume>,
     neighbors: Vec<usize>,
-    gradient_vectors: Vec<BondGradientVector>,
+    gradient_vectors: Vec<BondGradientVector<D>>,
 }
 
-impl Node {
+impl<const D: usize> Node<D> {
     pub(crate) fn new(
         volume: Quantity<Volume>,
         neighbors: Vec<usize>,
-        gradient_vectors: Vec<BondGradientVector>,
+        gradient_vectors: Vec<BondGradientVector<D>>,
     ) -> Self {
         Self {
             volume,
@@ -36,7 +37,7 @@ impl Node {
     pub(crate) fn neighbors(&self) -> &[usize] {
         &self.neighbors
     }
-    pub(crate) fn gradient_vectors(&self) -> &[BondGradientVector] {
+    pub(crate) fn gradient_vectors(&self) -> &[BondGradientVector<D>] {
         &self.gradient_vectors
     }
 }

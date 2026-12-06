@@ -27,15 +27,15 @@ use crate::{
 /// which is close to it, and does not grow with the number of neighbors of a node as the rate of
 /// the patch of a node does, since that has to share the heat capacity of each neighbor among
 /// the patches that it is in.
-impl<C, R> ThermalRateItems for Block<C, R>
+impl<C, R, const D: usize> ThermalRateItems<D> for Block<C, R, D>
 where
-    C: ThermalConduction,
-    Node: DiffusionNode<C>,
-    Self: LumpedItems<VolumetricHeatCapacity, Lump = Quantity<HeatCapacity>>,
+    C: ThermalConduction<D>,
+    Node<D>: DiffusionNode<C, D>,
+    Self: LumpedItems<VolumetricHeatCapacity, D, Lump = Quantity<HeatCapacity>>,
 {
     fn largest_diffusive_rate(
         &self,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
         nodal_temperatures: &NodalTemperatures,
     ) -> Result<Quantity<Rate>, ElementModelError> {
         let stiffnesses = DiffusionElements::nodal_stiffnesses(self, nodal_temperatures)?;
