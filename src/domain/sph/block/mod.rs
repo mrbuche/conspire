@@ -14,19 +14,19 @@ use crate::{
     units::{Length, Volume},
 };
 
-impl<C>
+impl<C, const D: usize>
     TryFrom<(
         C,
-        &NodalReferenceCoordinates<3>,
+        &NodalReferenceCoordinates<D>,
         Vec<Quantity<Volume>>,
         Quantity<Length>,
-    )> for Block<C>
+    )> for Block<C, NoDensity, D>
 {
     type Error = ParticleError;
     fn try_from(
         (constitutive_model, reference_coordinates, volumes, radius): (
             C,
-            &NodalReferenceCoordinates<3>,
+            &NodalReferenceCoordinates<D>,
             Vec<Quantity<Volume>>,
             Quantity<Length>,
         ),
@@ -42,20 +42,20 @@ impl<C>
     }
 }
 
-impl<C>
+impl<C, const D: usize>
     TryFrom<(
         C,
-        &NodalReferenceCoordinates<3>,
+        &NodalReferenceCoordinates<D>,
         Vec<Quantity<Volume>>,
         Quantity<Length>,
         Kernel,
-    )> for Block<C>
+    )> for Block<C, NoDensity, D>
 {
     type Error = ParticleError;
     fn try_from(
         (constitutive_model, reference_coordinates, volumes, radius, kernel): (
             C,
-            &NodalReferenceCoordinates<3>,
+            &NodalReferenceCoordinates<D>,
             Vec<Quantity<Volume>>,
             Quantity<Length>,
             Kernel,

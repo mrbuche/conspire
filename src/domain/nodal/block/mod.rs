@@ -42,15 +42,15 @@ impl<C, R, const D: usize> Block<C, R, D> {
     }
 }
 
-impl<C, R> Block<C, R> {
+impl<C, R, const D: usize> Block<C, R, D> {
     pub(crate) fn shared_lumps<Q>(
         &self,
         item: usize,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
-    ) -> Vec<<Self as LumpedItems<Q, 3>>::Lump>
+        reference_coordinates: &NodalReferenceCoordinates<D>,
+    ) -> Vec<<Self as LumpedItems<Q, D>>::Lump>
     where
-        Self: LumpedItems<Q, 3>,
-        <Self as LumpedItems<Q, 3>>::Lump: Div<Scalar, Output = <Self as LumpedItems<Q, 3>>::Lump>,
+        Self: LumpedItems<Q, D>,
+        <Self as LumpedItems<Q, D>>::Lump: Div<Scalar, Output = <Self as LumpedItems<Q, D>>::Lump>,
     {
         self.nodes_of(item)
             .iter()
@@ -63,10 +63,10 @@ impl<C, R> Block<C, R> {
     pub(crate) fn own_lump<Q>(
         &self,
         node: usize,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
-    ) -> <Self as LumpedItems<Q, 3>>::Lump
+        reference_coordinates: &NodalReferenceCoordinates<D>,
+    ) -> <Self as LumpedItems<Q, D>>::Lump
     where
-        Self: LumpedItems<Q, 3>,
+        Self: LumpedItems<Q, D>,
     {
         self.with_reference_coordinates(node, reference_coordinates, |coordinates| {
             LumpedItems::item(self, node)

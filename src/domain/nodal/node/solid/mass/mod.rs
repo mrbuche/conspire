@@ -6,8 +6,8 @@ use crate::{
     units::{Density, Mass},
 };
 
-impl LumpedItem<Density> for Node {
-    type Coordinates = ReferenceCoordinate;
+impl<const D: usize> LumpedItem<Density> for Node<D> {
+    type Coordinates = ReferenceCoordinate<D>;
     type Properties = Quantity<Density>;
     type Lumped = [Quantity<Mass>; 1];
     fn nodal_lumped(&self, &density: &Self::Properties, _: &Self::Coordinates) -> Self::Lumped {

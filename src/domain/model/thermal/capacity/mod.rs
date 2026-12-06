@@ -36,15 +36,15 @@ where
     );
 }
 
-impl<B> LumpedHeatCapacityElements<3> for B
+impl<B, const D: usize> LumpedHeatCapacityElements<D> for B
 where
-    B: LumpedItems<VolumetricHeatCapacity, 3>,
+    B: LumpedItems<VolumetricHeatCapacity, D>,
     <B::Item as LumpedItem<VolumetricHeatCapacity>>::Lumped:
         Index<usize, Output = Quantity<HeatCapacity>>,
 {
     fn nodal_lumped_heat_capacities_into(
         &self,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
         nodal_lumped_heat_capacities: &mut NodalLumpedHeatCapacities,
     ) {
         (0..self.number_of_items()).for_each(|item| {

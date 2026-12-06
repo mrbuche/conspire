@@ -19,8 +19,8 @@ impl Densities for Quantity<Density> {
     }
 }
 
-impl<C, R> Block<C, R> {
-    pub fn with_density<S>(self, density: S) -> Block<C, S> {
+impl<C, R, const D: usize> Block<C, R, D> {
+    pub fn with_density<S>(self, density: S) -> Block<C, S, D> {
         Block {
             constitutive_model: self.constitutive_model,
             nodes: self.nodes,

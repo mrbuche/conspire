@@ -58,30 +58,28 @@ impl<const D: usize> DeadLoad<D> {
     }
 }
 
-impl<L, T> Loads<L, T>
-where
-    L: SolidLayout<3>,
-{
+impl<L, T> Loads<L, T> {
     /// Adds the weight of a body, which is the force of an acceleration on the masses of its nodes.
     ///
     /// The masses are those of `mass` ([`Lumped`](crate::domain::lumping::Lumped) or
     /// [`Consistent`](crate::domain::lumping::Consistent)) that the blocks of the model
     /// make, as they are for a run of dynamics that is given the same choice, and the
     /// acceleration is the same at every node.
-    pub fn body_acceleration<B, C>(
+    pub fn body_acceleration<B, C, const D: usize>(
         self,
-        model: &Model<B, 3>,
+        model: &Model<B, D>,
         mass: C,
-        acceleration: &TensorRank1<3, Current, Acceleration>,
-    ) -> Result<Loads<L, (T, DeadLoad)>, String>
+        acceleration: &TensorRank1<D, Current, Acceleration>,
+    ) -> Result<Loads<L, (T, DeadLoad<D>)>, String>
     where
-        C: MassChoice<Model<B, 3>, 3>,
+        L: SolidLayout<D>,
+        C: MassChoice<Model<B, D>, D>,
     {
         let accelerations = model
             .coordinates
             .iter()
             .map(|_| acceleration.clone())
-            .collect::<NodalAccelerations<3>>();
+            .collect::<NodalAccelerations<D>>();
         self.nodal_forces(
             &model.coordinates,
             mass.masses(model).inertial_forces(&accelerations),

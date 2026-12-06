@@ -116,3 +116,92 @@ fn a_block_with_a_density_that_cannot_be_set_up_is_an_error() {
         Some(ParticleError::Radius)
     )
 }
+
+mod plane {
+    use super::{LEFT, material};
+    use crate::{
+        domain::{
+            NodalReferenceCoordinates,
+            boundary::{LoadAt, Loads, Solid},
+            nodal::block::Block,
+        },
+        math::{
+            Current, Quantity, Tensor, TensorRank1,
+            assert::{Assert, AssertionError},
+        },
+        mechanics::ReferenceCoordinate,
+        sph::{Kernel, Lumped, Model, NodalForcesSolid},
+        units::{Acceleration, Mass, Time, Volume},
+    };
+
+    const SIDE: usize = 5;
+    const SPACING: f64 = 0.1;
+
+    type Plane = Block<
+        crate::constitutive::solid::hyperelastic::NeoHookean,
+        Quantity<crate::units::Density>,
+        2,
+    >;
+
+    fn reference() -> NodalReferenceCoordinates<2> {
+        (0..SIDE * SIDE)
+            .map(|index| {
+                ReferenceCoordinate::<2>::from([
+                    (index % SIDE) as f64 * SPACING,
+                    (index / SIDE) as f64 * SPACING,
+                ])
+            })
+            .collect()
+    }
+
+    fn area() -> Quantity<Volume> {
+        Quantity::new(SPACING * SPACING)
+    }
+
+    fn block() -> Plane {
+        Plane::try_from((
+            material(),
+            LEFT,
+            &reference(),
+            vec![area(); SIDE * SIDE],
+            Quantity::new(2.5 * SPACING),
+            Kernel::default(),
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_block_in_a_plane_has_the_mass_of_its_area() -> Result<(), AssertionError> {
+        Assert::default().eq_within_tols(block().mass(), &(LEFT * (area() * (SIDE * SIDE) as f64)))
+    }
+
+    #[test]
+    fn the_lumped_masses_of_a_plane_total_its_mass() -> Result<(), AssertionError> {
+        let block = block();
+        let mass = block.mass();
+        let model = Model::<_, 2>::from((block, reference()));
+        let total: Quantity<Mass> = model.nodal_lumped_masses().iter().copied().sum();
+        Assert::default().eq_within_tols(total, &mass)
+    }
+
+    #[test]
+    fn the_weight_of_a_plane_is_its_mass_times_the_acceleration() -> Result<(), AssertionError> {
+        let block = block();
+        let mass = block.mass();
+        let model = Model::<_, 2>::from((block, reference()));
+        let acceleration: TensorRank1<2, Current, Acceleration> = [0.0, -2.0].into();
+        let weight = Loads::<Solid<2>>::new()
+            .body_acceleration(&model, Lumped, &acceleration)
+            .unwrap();
+        let mut residual = NodalForcesSolid::<2>::zero(SIDE * SIDE);
+        weight
+            .subtract_at(
+                Time::seconds(0.0),
+                &vec![[0.0, 0.0]; SIDE * SIDE].into(),
+                &mut residual,
+            )
+            .unwrap();
+        let total: f64 = residual.iter().map(|force| force[1].value()).sum();
+        Assert::default().eq_within_tols(total, &(2.0 * mass.value()))
+    }
+}
