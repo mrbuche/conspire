@@ -69,7 +69,7 @@ fn start<'a, B, C, L>(
     conditions: &'a C,
 ) -> Result<ExplicitRun<'a, C, L>, GpuError>
 where
-    Lumped: MassChoice<Model<B, 3>, Mass = QuantityVector<Mass>>,
+    Lumped: MassChoice<Model<B, 3>, 3, Mass = QuantityVector<Mass>>,
     C: ConstrainAt<Solid<3>>,
     L: DeviceLoads,
 {
@@ -95,8 +95,8 @@ fn against_the_host<B>(
 ) -> Result<(), AssertionError>
 where
     B: DeviceBlocks,
-    Model<B, 3>: ElasticExplicitDynamics,
-    Lumped: MassChoice<Model<B, 3>, Mass = QuantityVector<Mass>>,
+    Model<B, 3>: ElasticExplicitDynamics<3>,
+    Lumped: MassChoice<Model<B, 3>, 3, Mass = QuantityVector<Mass>>,
 {
     let steps = 20;
     let (initial, velocities) = (deformed(&work.coordinates), work.velocities());

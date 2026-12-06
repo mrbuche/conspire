@@ -56,7 +56,7 @@ fn uniform_velocities(velocity: [f64; 3]) -> NodalVelocities<3> {
 
 fn weights<T, C>(model: &Model<T, 3>, mass: C) -> Loads<Solid<3>, ((), DeadLoad)>
 where
-    C: MassChoice<Model<T, 3>>,
+    C: MassChoice<Model<T, 3>, 3>,
 {
     Loads::<Solid<3>>::new()
         .body_acceleration(model, mass, &gravity()[0])

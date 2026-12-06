@@ -70,7 +70,7 @@ fn weights<T, C>(
     ((), crate::domain::solid::loads::DeadLoad),
 >
 where
-    C: MassChoice<Model<T, 3>>,
+    C: MassChoice<Model<T, 3>, 3>,
 {
     crate::domain::boundary::Loads::<crate::domain::boundary::Solid<3>>::new()
         .body_acceleration(model, mass, &gravity()[0])

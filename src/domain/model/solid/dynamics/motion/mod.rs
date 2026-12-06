@@ -18,20 +18,20 @@ use alloc::collections::BTreeSet;
 
 /// The degrees of freedom of a solid held in place, and the motion of those that are moved.
 ///
-/// The conditions are on the coordinates of the nodes, indexed as `3 * node + component`. What
+/// The conditions are on the coordinates of the nodes, indexed as `D * node + component`. What
 /// is held at a distance from where it starts is held at that distance from the coordinates
 /// the motion starts at, whatever the step it is held in. Fixed degrees of freedom have no
 /// velocity, and those that are moved keep the one they are given, which a scheme that
 /// moves them itself uses, and an explicit one does not report.
-pub(crate) struct Motion<'c, C> {
+pub(crate) struct Motion<'c, C, const D: usize = 3> {
     conditions: &'c C,
-    anchor: NodalCoordinates<3>,
+    anchor: NodalCoordinates<D>,
     moving: Vec<usize>,
 }
 
-impl<'c, C> Motion<'c, C>
+impl<'c, C, const D: usize> Motion<'c, C, D>
 where
-    C: ConstrainAt<Solid<3>>,
+    C: ConstrainAt<Solid<D>>,
 {
     /// The masses with the held degrees of freedom removed, the velocities with them removed,
     /// and the motion, once the coordinates are moved to where the motion starts.
@@ -39,12 +39,12 @@ where
         masses: &M,
         conditions: &'c C,
         initial_time: Quantity<Time>,
-        coordinates: &mut NodalCoordinates<3>,
-        velocities: NodalVelocities<3>,
+        coordinates: &mut NodalCoordinates<D>,
+        velocities: NodalVelocities<D>,
         stepping: Stepping,
-    ) -> Result<(M::Inverse, NodalVelocities<3>, Self), IntegrationError>
+    ) -> Result<(M::Inverse, NodalVelocities<D>, Self), IntegrationError>
     where
-        M: MassMatrix<3>,
+        M: MassMatrix<D>,
     {
         let (held, velocities, motion) =
             Self::start(conditions, initial_time, coordinates, velocities, stepping)?;
@@ -61,10 +61,10 @@ where
     pub(crate) fn start(
         conditions: &'c C,
         initial_time: Quantity<Time>,
-        coordinates: &mut NodalCoordinates<3>,
-        mut velocities: NodalVelocities<3>,
+        coordinates: &mut NodalCoordinates<D>,
+        mut velocities: NodalVelocities<D>,
         stepping: Stepping,
-    ) -> Result<(Vec<usize>, NodalVelocities<3>, Self), IntegrationError> {
+    ) -> Result<(Vec<usize>, NodalVelocities<D>, Self), IntegrationError> {
         let mut fixed = BTreeSet::new();
         let mut moving = BTreeSet::new();
         for constraint in conditions.constraint_at(initial_time) {
@@ -104,14 +104,14 @@ where
         }
         moving.retain(|dof| !fixed.contains(dof));
         let held: Vec<usize> = fixed.union(&moving).copied().collect();
-        if let Some(dof) = held.iter().find(|&&dof| dof >= 3 * coordinates.len()) {
+        if let Some(dof) = held.iter().find(|&&dof| dof >= D * coordinates.len()) {
             return Err(IntegrationError::Intermediate(format!(
                 "The degree of freedom {dof} that a boundary condition holds is not in the model."
             )));
         }
         fixed
             .iter()
-            .for_each(|&dof| velocities[dof / 3][dof % 3] = Default::default());
+            .for_each(|&dof| velocities[dof / D][dof % D] = Default::default());
         let motion = Self {
             conditions,
             anchor: coordinates.clone(),
@@ -132,7 +132,7 @@ where
     }
     /// Where a degree of freedom is when the motion starts.
     fn anchored(&self, dof: usize) -> f64 {
-        self.anchor[dof / 3][dof % 3].value()
+        self.anchor[dof / D][dof % D].value()
     }
     /// Puts into `targets` what each of the moved degrees of freedom is held at, at a time, in
     /// their order, which is ascending: where it starts, unless a condition holds it elsewhere,
@@ -168,15 +168,15 @@ where
             });
     }
     /// Moves the degrees of freedom that are moved to where they are held at a time.
-    pub(super) fn apply(&self, time: Quantity<Time>, coordinates: &mut NodalCoordinates<3>) {
+    pub(super) fn apply(&self, time: Quantity<Time>, coordinates: &mut NodalCoordinates<D>) {
         let mut targets = vec![0.0; self.moving.len()];
         self.targets_into(time, &mut targets);
         self.moving.iter().zip(targets).for_each(|(&dof, target)| {
-            coordinates[dof / 3][dof % 3] = Quantity::new(target);
+            coordinates[dof / D][dof % D] = Quantity::new(target);
         });
     }
     /// Gives the degrees of freedom that are moved the motion they are held at in the history.
-    pub(super) fn record(&self, times: &Times, coordinates: &mut NodalCoordinatesHistory<3>) {
+    pub(super) fn record(&self, times: &Times, coordinates: &mut NodalCoordinatesHistory<D>) {
         times
             .iter()
             .take(coordinates.len())

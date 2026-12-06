@@ -75,7 +75,7 @@ where
         acceleration: &TensorRank1<3, Current, Acceleration>,
     ) -> Result<Loads<L, (T, DeadLoad)>, String>
     where
-        C: MassChoice<Model<B, 3>>,
+        C: MassChoice<Model<B, 3>, 3>,
     {
         let accelerations = model
             .coordinates

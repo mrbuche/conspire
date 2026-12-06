@@ -42,9 +42,12 @@ pub(super) enum Run<S> {
 }
 
 impl Execution {
-    pub(super) fn start<B>(self, model: &Model<B, 3>) -> Result<Run<B::Scratch>, IntegrationError>
+    pub(super) fn start<B, const D: usize>(
+        self,
+        model: &Model<B, D>,
+    ) -> Result<Run<B::Scratch>, IntegrationError>
     where
-        B: ParallelElasticElements<3>,
+        B: ParallelElasticElements<D>,
     {
         let threads = match self {
             Self::Serial => return Ok(Run::Serial),
@@ -58,18 +61,18 @@ impl Execution {
     }
 }
 
-impl<B> Model<B, 3>
+impl<B, const D: usize> Model<B, D>
 where
-    B: ParallelElasticElements<3>,
+    B: ParallelElasticElements<D>,
 {
     pub(super) fn nodal_accelerations_in(
         &self,
         run: &mut Run<B::Scratch>,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         time: Quantity<Time>,
-        applied_loads: &impl LoadAt<NodalCoordinates<3>, NodalForcesSolid<3>>,
-        masses: &impl InverseMass<3>,
-    ) -> Result<NodalAccelerations<3>, ElementModelError> {
+        applied_loads: &impl LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>>,
+        masses: &impl InverseMass<D>,
+    ) -> Result<NodalAccelerations<D>, ElementModelError> {
         match run {
             Run::Serial => self.nodal_accelerations(nodal_coordinates, time, applied_loads, masses),
             Run::Parallel(workers, scratch) => {
