@@ -64,8 +64,8 @@ where
 {
     /// Adds the weight of a body, which is the force of an acceleration on the masses of its nodes.
     ///
-    /// The masses are those of `mass` ([`Lumped`](crate::domain::solid::mass::Lumped) or
-    /// [`Consistent`](crate::domain::solid::mass::Consistent)) that the blocks of the model
+    /// The masses are those of `mass` ([`Lumped`](crate::domain::lumping::Lumped) or
+    /// [`Consistent`](crate::domain::lumping::Consistent)) that the blocks of the model
     /// make, as they are for a run of dynamics that is given the same choice, and the
     /// acceleration is the same at every node.
     pub fn body_acceleration<B, C>(

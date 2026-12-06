@@ -1,28 +1,31 @@
+#[cfg(test)]
+mod test;
+
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub(crate) mod boundary;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub(crate) mod chemical;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
-pub(crate) mod density;
+pub mod density;
 #[cfg(all(feature = "gpu", feature = "elements"))]
 mod device;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub(crate) mod diffusion;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
-pub(crate) mod electrical;
+pub mod electrical;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub(crate) mod factor;
 pub(crate) mod from;
-pub(crate) mod lumping;
+pub mod lumping;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub(crate) mod multiphysics;
 pub(crate) mod parallel;
-pub(crate) mod solid;
-pub(crate) mod stability;
+pub mod solid;
+pub mod stability;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
-pub(crate) mod thermal;
+pub mod thermal;
 #[cfg_attr(
-    not(any(feature = "fem", feature = "vem", feature = "cbm")),
+    not(any(feature = "fem", feature = "vem", feature = "cbm", feature = "sph")),
     allow(dead_code)
 )]
 pub(crate) mod volume;
@@ -33,7 +36,7 @@ pub use device::{DeviceError, ExplicitRun, Resident};
 use crate::{
     domain::{
         ElementModelError,
-        block::{element::Elements, finalize_node_neighbors, solver_from_neighbors},
+        block::{Elements, finalize_node_neighbors, solver_from_neighbors},
         boundary::{Conservative, Constrain, Load, LoadStiffness, NodalState},
     },
     geometry::{
@@ -161,7 +164,7 @@ impl<B, const D: usize> Model<B, D> {
 }
 
 #[cfg_attr(
-    not(any(feature = "fem", feature = "vem", feature = "cbm")),
+    not(any(feature = "fem", feature = "vem", feature = "cbm", feature = "sph")),
     allow(dead_code)
 )]
 impl<B, const D: usize> Model<B, D>

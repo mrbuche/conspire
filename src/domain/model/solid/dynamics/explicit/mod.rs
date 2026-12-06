@@ -7,7 +7,7 @@ use crate::{
         solid::{
             NodalForcesSolid,
             elastic::{ElasticElements, ParallelElasticElements},
-            mass::InverseMass,
+            mass::{InverseMass, MassChoice},
         },
     },
     math::{
@@ -20,9 +20,8 @@ use crate::{
 mod execution;
 mod stability;
 
-pub use crate::domain::solid::mass::{Consistent, Lumped, MassChoice};
 pub use execution::Execution;
-pub use stability::{Checked, Stability, Unchecked};
+pub use stability::Stability;
 
 /// The motion of an elastic model with explicit time integration.
 pub trait ElasticExplicitDynamics
@@ -38,8 +37,8 @@ where
     ) -> Result<NodalAccelerations<3>, ElementModelError>;
     /// Integrates the motion of the model with an explicit dynamics integrator.
     ///
-    /// The masses are those of `mass` ([`Lumped`] or [`Consistent`]) that the blocks of the model
-    /// make, and `stability` ([`Unchecked`] or [`Checked`]) says whether the time step is checked
+    /// The masses are those of `mass` ([`Lumped`](crate::domain::lumping::Lumped) or [`Consistent`](crate::domain::lumping::Consistent)) that the blocks of the model
+    /// make, and `stability` ([`Unchecked`](crate::domain::stability::Unchecked) or [`Checked`](crate::domain::stability::Checked)) says whether the time step is checked
     /// against the stability limit, which a policy may only do for some choices of masses. Fixed
     /// degrees of freedom, whose indices are `D * node + component`, are held by giving them no
     /// velocity, and no acceleration from the inverse of the masses. Linear constraints are not

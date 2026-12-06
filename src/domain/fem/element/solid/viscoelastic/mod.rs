@@ -1,9 +1,7 @@
-pub use crate::domain::block::element::solid::viscoelastic::ViscoelasticElement;
+use crate::domain::item::solid::viscoelastic::ViscoelasticItem;
 
-use crate::domain::block::element::{
-    AtPoints,
-    solid::projection::{dampings, forces, stiffnesses},
-};
+use crate::domain::error::element::AtPoints;
+use crate::domain::item::solid::projection::{dampings, forces, stiffnesses};
 use crate::{
     constitutive::{ConstitutiveError, Unavailable, solid::viscoelastic::Viscoelastic},
     fem::element::{
@@ -11,7 +9,7 @@ use crate::{
         FiniteElementError, GradientVectors,
         solid::{
             ElementNodalDampingsSolid, ElementNodalForcesSolid, ElementNodalStiffnessesSolid,
-            SolidElement, SolidFiniteElement,
+            SolidFiniteElement, SolidItem,
         },
         surface::{SurfaceElement, SurfaceFiniteElement},
     },
@@ -32,7 +30,7 @@ pub trait ViscoelasticFiniteElement<
 > where
     C: Viscoelastic,
     Self: SolidFiniteElement<G, M, N, P>
-        + ViscoelasticElement<
+        + ViscoelasticItem<
             C,
             Forces = ElementNodalForcesSolid<N>,
             Stiffnesses = ElementNodalStiffnessesSolid<N>,
@@ -47,7 +45,7 @@ impl<T, C, const G: usize, const M: usize, const N: usize, const P: usize>
 where
     C: Viscoelastic,
     T: SolidFiniteElement<G, M, N, P>
-        + ViscoelasticElement<
+        + ViscoelasticItem<
             C,
             Forces = ElementNodalForcesSolid<N>,
             Stiffnesses = ElementNodalStiffnessesSolid<N>,
@@ -57,8 +55,7 @@ where
 {
 }
 
-impl<C, const G: usize, const N: usize, const O: usize> ViscoelasticElement<C>
-    for Element<3, G, N, O>
+impl<C, const G: usize, const N: usize, const O: usize> ViscoelasticItem<C> for Element<3, G, N, O>
 where
     C: Viscoelastic,
     Self: SolidFiniteElement<G, 3, N, N>,
@@ -135,7 +132,7 @@ where
     }
 }
 
-impl<C, const G: usize, const N: usize, const O: usize> ViscoelasticElement<C>
+impl<C, const G: usize, const N: usize, const O: usize> ViscoelasticItem<C>
     for SurfaceElement<G, N, O>
 where
     C: Viscoelastic,

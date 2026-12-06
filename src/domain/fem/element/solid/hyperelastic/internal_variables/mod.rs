@@ -1,4 +1,4 @@
-use crate::domain::block::element::AtPoints;
+use crate::domain::error::element::AtPoints;
 use crate::units::{Dimensionless, UnitDiv};
 use core::ops::{Div, Mul};
 
@@ -7,7 +7,7 @@ use crate::{
     fem::element::{
         Element, ElementNodalCoordinates, FiniteElement, FiniteElementError,
         solid::{
-            SolidElement, SolidFiniteElement,
+            SolidFiniteElement, SolidItem,
             elastic::internal_variables::{ElasticIVFiniteElement, InternalVariables},
         },
     },

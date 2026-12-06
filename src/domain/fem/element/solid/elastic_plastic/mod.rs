@@ -1,19 +1,15 @@
-use crate::domain::block::element::{
-    AtPoints,
-    solid::projection::{forces, stiffnesses},
-};
+use crate::domain::error::element::AtPoints;
+use crate::domain::item::solid::projection::{forces, stiffnesses};
+use crate::domain::item::solid::{SolidItem, plastic::PlasticStateVariables};
 use crate::{
     constitutive::{
         ConstitutiveError,
         solid::elastic_plastic::{ElasticPlastic, StepError, coupled},
     },
-    domain::block::element::solid::elastic_plastic::ElasticPlasticElement,
+    domain::item::solid::elastic_plastic::{ElasticPlasticItem, MonolithicItem},
     fem::element::{
         Element, ElementNodalCoordinates, FiniteElement, FiniteElementError,
-        solid::{
-            ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidElement,
-            SolidFiniteElement, plastic::PlasticStateVariables,
-        },
+        solid::{ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidFiniteElement},
     },
     math::{
         Tensor,
@@ -32,7 +28,7 @@ pub trait ElasticPlasticFiniteElement<
 > where
     C: ElasticPlastic,
     Self: SolidFiniteElement<G, M, N, P>
-        + ElasticPlasticElement<
+        + ElasticPlasticItem<
             C,
             G,
             Forces = ElementNodalForcesSolid<N>,
@@ -47,7 +43,7 @@ impl<T, C, const G: usize, const M: usize, const N: usize, const P: usize>
 where
     C: ElasticPlastic,
     T: SolidFiniteElement<G, M, N, P>
-        + ElasticPlasticElement<
+        + ElasticPlasticItem<
             C,
             G,
             Forces = ElementNodalForcesSolid<N>,
@@ -57,7 +53,7 @@ where
 {
 }
 
-impl<C, const G: usize, const N: usize, const O: usize> ElasticPlasticElement<C, G>
+impl<C, const G: usize, const N: usize, const O: usize> ElasticPlasticItem<C, G>
     for Element<3, G, N, O>
 where
     C: ElasticPlastic,
@@ -66,6 +62,21 @@ where
     type Forces = ElementNodalForcesSolid<N>;
     type Stiffnesses = ElementNodalStiffnessesSolid<N>;
     type Error = FiniteElementError;
+    const MONOLITHIC: bool = true;
+    fn monolithic(
+        &self,
+        constitutive_model: &C,
+        nodal_coordinates: &ElementNodalCoordinates<N>,
+        state_variables: &PlasticStateVariables<G>,
+        local: &[Scalar],
+    ) -> Option<Result<MonolithicItem, FiniteElementError>> {
+        Some(self.monolithic_element(
+            constitutive_model,
+            nodal_coordinates,
+            state_variables,
+            local,
+        ))
+    }
     fn nodal_forces_and_stiffnesses(
         &self,
         constitutive_model: &C,
@@ -172,45 +183,21 @@ where
     }
 }
 
-/// The residuals and tangent blocks of one element of the monolithic system, in the
-/// element's own numbering: `3 * N` nodal unknowns, then the local unknowns of each
-/// integration point in turn. Matrices are row-major.
-pub struct MonolithicElement {
-    pub residual_global: Vec<Scalar>,
-    pub residual_local: Vec<Scalar>,
-    pub tangent_uu: Vec<Scalar>,
-    pub tangent_uv: Vec<Scalar>,
-    pub tangent_vu: Vec<Scalar>,
-    pub tangent_vv: Vec<Scalar>,
-}
-
-pub trait MonolithicElasticPlasticFiniteElement<C, const G: usize, const N: usize> {
-    /// Evaluates the monolithic system with the local unknowns of every integration
-    /// point given as trial values, `SIZE` consecutive entries per point.
-    fn monolithic(
-        &self,
-        constitutive_model: &C,
-        nodal_coordinates: &ElementNodalCoordinates<N>,
-        state_variables: &PlasticStateVariables<G>,
-        local: &[Scalar],
-    ) -> Result<MonolithicElement, FiniteElementError>;
-}
-
-impl<C, const G: usize, const N: usize, const O: usize>
-    MonolithicElasticPlasticFiniteElement<C, G, N> for Element<3, G, N, O>
+impl<const G: usize, const N: usize, const O: usize> Element<3, G, N, O>
 where
-    C: ElasticPlastic,
     Self: SolidFiniteElement<G, 3, N, N>,
 {
-    fn monolithic(
+    /// Evaluates the monolithic system with the local unknowns of every integration
+    /// point given as trial values, `SIZE` consecutive entries per point.
+    fn monolithic_element<C: ElasticPlastic>(
         &self,
         constitutive_model: &C,
         nodal_coordinates: &ElementNodalCoordinates<N>,
         state_variables: &PlasticStateVariables<G>,
         local: &[Scalar],
-    ) -> Result<MonolithicElement, FiniteElementError> {
+    ) -> Result<MonolithicItem, FiniteElementError> {
         let (num_u, num_v) = (3 * N, coupled::SIZE * G);
-        let mut element = MonolithicElement {
+        let mut element = MonolithicItem {
             residual_global: vec![0.0; num_u],
             residual_local: vec![0.0; num_v],
             tangent_uu: vec![0.0; num_u * num_u],

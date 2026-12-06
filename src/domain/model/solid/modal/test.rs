@@ -1,3 +1,8 @@
+#![cfg_attr(
+    not(any(feature = "cbm", feature = "fem", feature = "vem")),
+    allow(unused_macros, unused_imports)
+)]
+
 use super::{HyperelasticModes, HyperviscoelasticModes, ModalError};
 use crate::{
     constitutive::{

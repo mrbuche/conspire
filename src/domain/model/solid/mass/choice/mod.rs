@@ -5,7 +5,7 @@ use super::{
 };
 use crate::domain::Model;
 
-pub use crate::domain::lumping::{Consistent, Lumped};
+use crate::domain::lumping::{Consistent, Lumped};
 
 /// Which masses are used, taken from the blocks of the model.
 ///

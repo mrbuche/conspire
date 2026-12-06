@@ -1,5 +1,6 @@
+use crate::domain::nodal::block::Block;
 use crate::{
-    cbm::{Model, block::Block},
+    cbm::Model,
     constitutive::{
         canonical::Canonical,
         fluid::{

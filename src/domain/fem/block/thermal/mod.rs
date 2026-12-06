@@ -1,6 +1,5 @@
 pub mod capacity;
 pub mod conduction;
-mod time_scale;
 
 use crate::{
     constitutive::thermal::Thermal,
@@ -12,7 +11,7 @@ use crate::{
     units::Power,
 };
 
-pub use crate::domain::thermal::NodalTemperatures;
+use crate::domain::thermal::NodalTemperatures;
 
 pub trait ThermalElements<C, F, const G: usize, const M: usize, const N: usize, const P: usize>
 where

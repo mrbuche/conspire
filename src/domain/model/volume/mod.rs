@@ -1,5 +1,9 @@
 use crate::{
-    domain::{Blocks, ElementModel, Model, NodalReferenceCoordinates, block::element::Elements},
+    domain::{
+        Blocks, ElementModel, Model, NodalReferenceCoordinates,
+        block::{Elements, lumped::VolumeItems},
+        item::lumped::VolumeItem,
+    },
     math::{Quantity, QuantityVector, Tensor},
     mechanics::ReferenceCoordinate,
     units::Volume,
@@ -27,6 +31,27 @@ where
     ) {
         self.for_each_sample(reference_coordinates, &mut |node, _, volume| {
             nodal_volumes[node] += volume
+        })
+    }
+}
+
+impl<B> NodalVolumeElements for B
+where
+    B: VolumeItems,
+{
+    fn for_each_sample(
+        &self,
+        reference_coordinates: &NodalReferenceCoordinates<3>,
+        sample: &mut impl FnMut(usize, &ReferenceCoordinate, Quantity<Volume>),
+    ) {
+        (0..self.number_of_items()).for_each(|item| {
+            let nodes = self.lumped_nodes_of(item);
+            self.with_reference_coordinates(item, reference_coordinates, |coordinates| {
+                self.item(item)
+                    .for_each_sample(coordinates, &mut |local, position, volume| {
+                        sample(nodes.as_ref()[local], position, volume)
+                    })
+            })
         })
     }
 }

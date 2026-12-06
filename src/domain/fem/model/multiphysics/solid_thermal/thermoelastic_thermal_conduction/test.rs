@@ -313,6 +313,7 @@ fn fixed_temperatures_hold_the_reference_temperature_and_leave_the_body_unstrain
 
 mod dynamics {
     use super::conditions;
+    use crate::domain::thermal::NodalTemperatures;
     use crate::{
         constitutive::{
             multiphysics::Canonical,
@@ -327,7 +328,7 @@ mod dynamics {
         },
         fem::{
             Model, NodalCoordinates, NodalReferenceCoordinates, NodalVelocities,
-            block::{Block, thermal::NodalTemperatures},
+            block::Block,
             element::linear::Tetrahedron,
             multiphysics::solid_thermal::thermoelastic_thermal_conduction::dynamics::{
                 ThermoelasticThermalConductionDynamics,
@@ -880,6 +881,7 @@ mod dynamics {
     }
     mod implicit {
         use super::*;
+        use crate::domain::thermal::NodalTemperatures;
         use crate::{
             fem::{
                 multiphysics::solid_thermal::thermoelastic_thermal_conduction::dynamics::implicit::ThermoelasticThermalConductionImplicitDynamics,
@@ -1173,6 +1175,8 @@ mod dynamics {
 
 mod quasistatic {
     use super::conditions;
+    use crate::domain::thermal::NodalForcesThermal;
+    use crate::domain::thermal::NodalTemperatures;
     use crate::{
         constitutive::{
             multiphysics::Canonical,
@@ -1186,11 +1190,7 @@ mod quasistatic {
             thermal::conduction::{Fourier, test::THERMAL_CONDUCTIVITY},
         },
         fem::{
-            Model, NodalCoordinates, NodalReferenceCoordinates,
-            block::{
-                Block,
-                thermal::{NodalTemperatures, conduction::NodalForcesThermal},
-            },
+            Model, NodalCoordinates, NodalReferenceCoordinates, block::Block,
             element::linear::Tetrahedron,
             multiphysics::solid_thermal::thermoelastic_thermal_conduction::quasistatic::ThermoelasticThermalConductionQuasistatic,
             solid::Lumped,
@@ -1221,7 +1221,7 @@ mod quasistatic {
         3,
         4,
         4,
-        crate::fem::block::NoDensity,
+        crate::domain::density::NoDensity,
         Quantity<VolumetricHeatCapacity>,
     >;
     fn reference() -> NodalReferenceCoordinates<3> {

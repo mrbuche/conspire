@@ -1,11 +1,13 @@
 use super::{fastest_time_scale, largest_eigenvalue, time_scale_exceeds};
+use crate::domain::item::solid::elastic::ElasticItem;
 use crate::{
     constitutive::solid::hyperelastic::NeoHookean,
+    domain::item::lumped::LumpedItem,
     fem::element::{
         ElementNodalCoordinates, ElementNodalReferenceCoordinates,
         linear::{Hexahedron, Tetrahedron},
-        mass::{ElementNodalLumpedMasses, IntegrationDensities, LumpedMassFiniteElement},
-        solid::{ElementNodalStiffnessesSolid, elastic::ElasticElement},
+        solid::ElementNodalStiffnessesSolid,
+        solid::mass::{ElementNodalLumpedMasses, IntegrationDensities},
     },
     math::Quantity,
     units::{Density, Stress},
@@ -125,16 +127,17 @@ fn hexahedron_problem(
     material: &NeoHookean,
 ) -> (ElementNodalStiffnessesSolid<8>, ElementNodalLumpedMasses<8>) {
     let element = Hexahedron::from(ElementNodalReferenceCoordinates::from(reference));
-    let stiffnesses = ElasticElement::nodal_stiffnesses(
-        &element,
-        material,
-        &ElementNodalCoordinates::from(current),
-    )
-    .unwrap();
+    let stiffnesses =
+        ElasticItem::nodal_stiffnesses(&element, material, &ElementNodalCoordinates::from(current))
+            .unwrap();
     let densities: IntegrationDensities<8> = [density; 8].into();
     (
         stiffnesses,
-        LumpedMassFiniteElement::nodal_lumped_masses(&element, &densities),
+        LumpedItem::<Density>::nodal_lumped(
+            &element,
+            &densities,
+            &ElementNodalReferenceCoordinates::from(reference),
+        ),
     )
 }
 
@@ -143,7 +146,7 @@ fn tetrahedron_problem(
     current: [[f64; 3]; 4],
 ) -> (ElementNodalStiffnessesSolid<4>, ElementNodalLumpedMasses<4>) {
     let element = Tetrahedron::<4>::from(ElementNodalReferenceCoordinates::from(reference));
-    let stiffnesses = ElasticElement::nodal_stiffnesses(
+    let stiffnesses = ElasticItem::nodal_stiffnesses(
         &element,
         &material(),
         &ElementNodalCoordinates::from(current),
@@ -152,7 +155,11 @@ fn tetrahedron_problem(
     let densities: IntegrationDensities<4> = [DENSITY; 4].into();
     (
         stiffnesses,
-        LumpedMassFiniteElement::nodal_lumped_masses(&element, &densities),
+        LumpedItem::<Density>::nodal_lumped(
+            &element,
+            &densities,
+            &ElementNodalReferenceCoordinates::from(reference),
+        ),
     )
 }
 

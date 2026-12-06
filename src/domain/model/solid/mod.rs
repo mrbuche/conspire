@@ -17,7 +17,7 @@ pub(crate) mod hyperelastic_viscoplastic;
 pub(crate) mod hyperviscoelastic;
 pub(crate) mod loads;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
-pub(crate) mod mass;
+pub mod mass;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub(crate) mod modal;
 pub(crate) mod time_scale;

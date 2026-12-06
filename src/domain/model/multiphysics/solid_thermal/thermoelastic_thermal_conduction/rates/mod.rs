@@ -1,7 +1,7 @@
 use crate::{
     domain::{
         Blocks, ElementModelError, Model, NodalCoordinates, NodalVelocities,
-        block::element::Elements,
+        block::Elements,
         multiphysics::solid_thermal::{
             NodalForceSolidThermal, NodalForcesSolidThermal, NodalHeatingsSolidThermal,
             NodalStiffnessesSolidThermal,

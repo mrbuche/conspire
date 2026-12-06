@@ -277,7 +277,7 @@ impl<H: HessianBlock> HessianBlock for Transposed<H> {
 /// transpose of the (b, a) contribution, so implementors may store or
 /// mirror as they see fit.
 pub trait HessianAccumulate<const D: usize, I, U = Dimensionless> {
-    fn accumulate(&mut self, a: usize, b: usize, block: rank_2::TensorRank2<D, I, I, U>);
+    fn accumulate(&mut self, a: usize, b: usize, block: &rank_2::TensorRank2<D, I, I, U>);
 }
 
 /// Common methods for rank-2 tensors.

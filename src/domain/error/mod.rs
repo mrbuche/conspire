@@ -1,9 +1,11 @@
 #[cfg(all(test, feature = "fem"))]
 mod test;
 
+pub(crate) mod element;
+
 use crate::{
     constitutive::ConstitutiveError,
-    domain::block::element::{ElementError, ElementKind},
+    domain::error::element::{ElementError, ElementKind},
     math::assert::AssertionError,
 };
 use core::{

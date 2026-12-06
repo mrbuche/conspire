@@ -1,8 +1,9 @@
+use crate::domain::nodal::block::Block;
 use crate::{
     cbm::{
         ElasticElements, ElasticExplicitDynamics, Execution, HyperelasticElements, Lumped,
         MassChoice, Model, NodalAccelerations, NodalCoordinates, NodalReferenceCoordinates,
-        NodalVelocities, Unchecked, block::Block,
+        NodalVelocities, Unchecked,
     },
     constitutive::solid::hyperelastic::NeoHookean,
     domain::{

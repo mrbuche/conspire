@@ -1,21 +1,21 @@
+use crate::domain::density::NoDensity;
 #[cfg(test)]
 pub(crate) mod test;
 
-mod density;
 #[cfg(feature = "gpu")]
 mod device;
 pub(crate) mod diffusion;
 pub mod electrical;
-pub mod mass;
 pub mod multiphysics;
 pub mod solid;
 pub mod surface;
 pub mod thermal;
-mod time_scale;
-pub mod volume;
 
 use crate::{
-    domain::block::{element::Items, trimmed_type_name},
+    domain::{
+        NodalReferenceCoordinates as DomainNodalReferenceCoordinates,
+        block::{Items, lumped::ReferenceItems, trimmed_type_name},
+    },
     fem::{
         NodalReferenceCoordinates,
         element::{
@@ -29,7 +29,7 @@ use crate::{
 };
 use core::fmt::{self, Debug, Formatter};
 
-pub use density::{Densities, DensityField, ElementDensities, NoDensity};
+pub use solid::density::{Densities, ElementDensities};
 pub use thermal::capacity::{ElementHeatCapacities, HeatCapacities, NoHeatCapacity};
 
 pub struct Block<
@@ -102,6 +102,28 @@ where
     }
     fn nodes_of(&self, item: usize) -> &[usize] {
         &self.connectivity().iter().as_slice()[item]
+    }
+}
+
+impl<C, F, const G: usize, const N: usize, const P: usize, R, H> ReferenceItems
+    for Block<C, F, G, 3, N, P, R, H>
+where
+    F: FiniteElement<G, 3, N, P>,
+{
+    type Coordinates = ElementNodalReferenceCoordinates<N>;
+    fn with_reference_coordinates<T>(
+        &self,
+        item: usize,
+        reference_coordinates: &DomainNodalReferenceCoordinates<3>,
+        function: impl FnOnce(&ElementNodalReferenceCoordinates<N>) -> T,
+    ) -> T {
+        function(&Self::element_coordinates(
+            reference_coordinates,
+            &self.connectivity().iter().as_slice()[item],
+        ))
+    }
+    fn lumped_nodes_of(&self, item: usize) -> impl AsRef<[usize]> {
+        self.nodes_of(item)
     }
 }
 

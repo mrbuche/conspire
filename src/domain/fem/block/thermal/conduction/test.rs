@@ -8,18 +8,12 @@ macro_rules! test_thermal_block {
             use crate::{
                 constitutive::thermal::conduction::Fourier,
                 domain::diffusion::DiffusionElements,
-                fem::{
-                    ElementModelError,
-                    block::{
-                        Block,
-                        thermal::{
-                            NodalTemperatures,
-                            conduction::{NodalForcesThermal, NodalStiffnessesThermal},
-                        },
-                    },
-                },
+                fem::{ElementModelError, block::Block},
                 math::{Quantity, assert::AssertionError},
             };
+            use $crate::domain::thermal::NodalForcesThermal;
+            use $crate::domain::thermal::NodalStiffnessesThermal;
+            use $crate::domain::thermal::NodalTemperatures;
             mod finite_difference {
                 use super::*;
                 use crate::units::{PowerPerLengthTemperature, Temperature};

@@ -14,9 +14,10 @@ use conspire::{
         },
         thermal::conduction::Fourier,
     },
+    domain::solid::SolidElements,
     fem::{
         Model,
-        block::{Block, solid::SolidElements, thermal::ThermalElements},
+        block::{Block, thermal::ThermalElements},
         boundary::{
             BoundaryConditions, Constrain, ConstrainAt, Displacement, Enforcement, Field, Rows,
             Solid, SolidRate, Temperature, Velocity,
@@ -8136,10 +8137,11 @@ fn temporary_elastic_internal_variables() -> Result<(), AssertionError> {
 #[cfg(feature = "cbm")]
 mod cbm_kinematics_smoke {
     use conspire::{
-        cbm::{SolidElements, block::Block},
+        cbm::SolidElements,
         geometry::{Coordinate, Coordinates, mesh::PrimitiveConnectivity},
         math::{Tensor, assert::Assert},
         mechanics::DeformationGradient,
+        nodal::block::Block,
     };
 
     #[test]
@@ -8176,7 +8178,7 @@ mod cbm_kinematics_smoke {
 #[cfg(feature = "cbm")]
 mod cbm_forces_smoke {
     use conspire::{
-        cbm::{ElasticElements, NodalReferenceCoordinates, NodalStiffnessesSolid, block::Block},
+        cbm::{ElasticElements, NodalReferenceCoordinates, NodalStiffnessesSolid},
         constitutive::solid::elastic::AlmansiHamelEulerian,
         geometry::{Coordinate, Coordinates, mesh::PrimitiveConnectivity},
         math::{
@@ -8184,6 +8186,7 @@ mod cbm_forces_smoke {
             assert::{Assert, AssertionError, perturbation},
         },
         mechanics::{DeformationGradient, Displacement},
+        nodal::block::Block,
         units::{Length, Stress},
     };
     const EPSILON: f64 = 1e-6;
@@ -8331,11 +8334,11 @@ fn temporary_elastic_plastic() -> Result<(), AssertionError> {
 fn assert_same_plastic_solution(
     reference: &(
         conspire::fem::NodalCoordinatesHistory<3>,
-        Vec<conspire::fem::block::solid::elastic_plastic::PlasticStateVariablesField<G>>,
+        Vec<conspire::fem::solid::elastic_plastic::PlasticStateVariablesField<G>>,
     ),
     other: &(
         conspire::fem::NodalCoordinatesHistory<3>,
-        Vec<conspire::fem::block::solid::elastic_plastic::PlasticStateVariablesField<G>>,
+        Vec<conspire::fem::solid::elastic_plastic::PlasticStateVariablesField<G>>,
     ),
     tol: f64,
 ) -> Result<(), AssertionError> {

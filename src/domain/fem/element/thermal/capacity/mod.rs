@@ -1,7 +1,8 @@
 use crate::{
+    domain::item::lumped::LumpedItem,
     fem::element::{
-        Element, FiniteElement,
-        mass::{ConsistentMass, RowSumLumping},
+        Element, ElementNodalReferenceCoordinates, FiniteElement,
+        solid::mass::{ConsistentMass, RowSumLumping},
     },
     math::{Quantity, Tensor, TensorList},
     units::{HeatCapacity, VolumetricHeatCapacity},
@@ -21,20 +22,6 @@ where
         &self,
         capacities: &IntegrationHeatCapacities<G>,
     ) -> ElementNodalHeatCapacities<P>;
-}
-
-pub trait LumpedHeatCapacityFiniteElement<
-    const G: usize,
-    const M: usize,
-    const N: usize,
-    const P: usize,
-> where
-    Self: FiniteElement<G, M, N, P> + RowSumLumping,
-{
-    fn nodal_lumped_heat_capacities(
-        &self,
-        capacities: &IntegrationHeatCapacities<G>,
-    ) -> ElementNodalLumpedHeatCapacities<P>;
 }
 
 impl<const G: usize, const M: usize, const N: usize, const O: usize, const P: usize>
@@ -68,15 +55,15 @@ where
     }
 }
 
-impl<const G: usize, const M: usize, const N: usize, const O: usize, const P: usize>
-    LumpedHeatCapacityFiniteElement<G, M, N, P> for Element<3, G, N, O>
+impl<const G: usize, const N: usize, const O: usize> LumpedItem<VolumetricHeatCapacity>
+    for Element<3, G, N, O>
 where
-    Self: FiniteElement<G, M, N, P> + RowSumLumping,
+    Self: FiniteElement<G, 3, N, N> + RowSumLumping,
 {
-    fn nodal_lumped_heat_capacities(
-        &self,
-        capacities: &IntegrationHeatCapacities<G>,
-    ) -> ElementNodalLumpedHeatCapacities<P> {
+    type Coordinates = ElementNodalReferenceCoordinates<N>;
+    type Properties = IntegrationHeatCapacities<G>;
+    type Lumped = ElementNodalLumpedHeatCapacities<N>;
+    fn nodal_lumped(&self, capacities: &Self::Properties, _: &Self::Coordinates) -> Self::Lumped {
         Self::shape_functions_at_integration_points()
             .iter()
             .zip(capacities)

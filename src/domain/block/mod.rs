@@ -3,8 +3,24 @@ pub(crate) mod test;
 
 #[cfg(all(feature = "gpu", feature = "elements"))]
 pub(crate) mod device;
-pub(crate) mod element;
-pub(crate) mod solid;
+#[cfg(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem"))]
+pub(crate) mod diffusion;
+mod elements;
+mod items;
+#[cfg(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem"))]
+pub(crate) mod lumped;
+pub mod solid;
+
+#[cfg_attr(
+    not(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem")),
+    allow(unused_imports)
+)]
+pub use elements::Elements;
+#[cfg_attr(
+    not(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem")),
+    allow(unused_imports)
+)]
+pub use items::Items;
 
 use crate::math::{optimize::EqualityConstraint, sparse::SparseSolver};
 use core::any::type_name;
@@ -21,7 +37,7 @@ pub(crate) fn trimmed_type_name<T>() -> &'static str {
 }
 
 #[cfg_attr(
-    not(any(feature = "cbm", feature = "fem", feature = "vem")),
+    not(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem")),
     allow(dead_code)
 )]
 pub(crate) fn add_node_neighbors<'a>(
@@ -38,7 +54,7 @@ pub(crate) fn add_node_neighbors<'a>(
 }
 
 #[cfg_attr(
-    not(any(feature = "cbm", feature = "fem", feature = "vem")),
+    not(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem")),
     allow(dead_code)
 )]
 pub(crate) fn finalize_node_neighbors(neighbors: &mut [Vec<usize>]) {
@@ -49,7 +65,7 @@ pub(crate) fn finalize_node_neighbors(neighbors: &mut [Vec<usize>]) {
 }
 
 #[cfg_attr(
-    not(any(feature = "cbm", feature = "fem", feature = "vem")),
+    not(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem")),
     allow(dead_code)
 )]
 pub(crate) fn solver_from_neighbors(

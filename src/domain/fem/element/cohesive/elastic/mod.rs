@@ -1,5 +1,5 @@
 use crate::constitutive::cohesive::elastic::StiffnessCohesive;
-use crate::domain::block::element::AtPoints;
+use crate::domain::error::element::AtPoints;
 use crate::{
     constitutive::cohesive::elastic::Elastic,
     fem::element::{

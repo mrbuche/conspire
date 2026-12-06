@@ -1,8 +1,9 @@
 use super::{Checked, Stability, Unchecked};
+use crate::domain::nodal::block::Block;
 use crate::{
     cbm::{
         ElasticExplicitDynamics, Execution, Lumped, Model, NodalCoordinates,
-        NodalReferenceCoordinates, NodalVelocities, block::Block,
+        NodalReferenceCoordinates, NodalVelocities,
     },
     constitutive::solid::hyperelastic::NeoHookean,
     domain::solid::{dynamics::test::fixed_dofs, time_scale::TimeScaleElements},

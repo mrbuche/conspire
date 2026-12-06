@@ -5,7 +5,7 @@ use crate::{
     mechanics::TemperatureGradient, units::Power, vem::element::diffusion::DiffusiveVirtualElement,
 };
 
-pub use crate::domain::thermal::NodalTemperatures as ElementNodalTemperatures;
+use crate::domain::thermal::NodalTemperatures as ElementNodalTemperatures;
 
 pub trait ThermalVirtualElement
 where

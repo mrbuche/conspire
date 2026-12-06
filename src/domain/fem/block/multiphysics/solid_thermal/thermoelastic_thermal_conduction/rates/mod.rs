@@ -1,3 +1,4 @@
+use crate::domain::thermal::NodalTemperatures;
 #[cfg(test)]
 pub mod test;
 
@@ -5,10 +6,7 @@ use crate::{
     constitutive::multiphysics::ThermoelasticThermalConduction,
     fem::{
         ElementModelError, NodalCoordinates, NodalVelocities,
-        block::{
-            Block,
-            thermal::{NodalTemperatures, ThermalElements},
-        },
+        block::{Block, thermal::ThermalElements},
         element::{
             FiniteElementError,
             multiphysics::solid_thermal::thermoelastic_thermal_conduction::rates::ThermoelasticThermalConductionRateFiniteElement,

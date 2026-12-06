@@ -23,6 +23,7 @@ jobs:
           - elements
           - cbm
           - fem
+          - sph
           - vem
           - all
           - gpu

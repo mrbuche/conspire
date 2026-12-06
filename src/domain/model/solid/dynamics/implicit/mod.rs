@@ -25,8 +25,8 @@ where
 {
     /// Integrates the motion of the model with an implicit dynamics integrator.
     ///
-    /// The masses are those of `mass` ([`Lumped`](crate::domain::solid::mass::Lumped) or
-    /// [`Consistent`](crate::domain::solid::mass::Consistent)) that the blocks of the model make,
+    /// The masses are those of `mass` ([`Lumped`](crate::domain::lumping::Lumped) or
+    /// [`Consistent`](crate::domain::lumping::Consistent)) that the blocks of the model make,
     /// and are added to the sparse tangent.
     /// Fixed degrees of freedom are held like the explicit integration does, and linear
     /// constraints are not supported.

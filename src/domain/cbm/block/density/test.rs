@@ -1,5 +1,6 @@
+use crate::domain::nodal::block::Block;
 use crate::{
-    cbm::{Model, Weighting, block::Block},
+    cbm::{Model, Weighting},
     domain::NodalReferenceCoordinates,
     geometry::mesh::PrimitiveConnectivity,
     math::{

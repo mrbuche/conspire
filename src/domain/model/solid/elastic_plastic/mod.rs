@@ -1,23 +1,36 @@
 use crate::{
-    constitutive::solid::elastic_plastic::{Outcome, StepError, Stepper},
+    constitutive::{
+        ConstitutiveError,
+        fluid::plastic::RateIndependentPlastic,
+        solid::elastic_plastic::{ElasticPlastic, Outcome, StepError, Stepper, coupled},
+    },
     domain::{
-        ElementModel, ElementModelError, Model, NodalCoordinates, NodalCoordinatesHistory, Source,
-        block::{element::Elements, solver_from_neighbors},
+        AtItems, ElementModel, ElementModelError, ItemError, Locate, Model, NodalCoordinates,
+        NodalCoordinatesHistory, Source,
+        block::{
+            Elements,
+            solid::{SolidItems, plastic::PlasticStateVariablesField},
+            solver_from_neighbors,
+        },
         boundary::{ConstrainAt, LoadAt, LoadStiffnessAt, NodalState},
+        item::solid::elastic_plastic::ElasticPlasticItem,
         solid::{NodalForcesSolid, NodalStiffnessesSolid},
     },
     math::{
-        Jacobian, Quantity, Tensor, TensorVec, Vector,
+        Current, Jacobian, Quantity, Tensor, TensorRank1, TensorRank2, TensorVec, Vector,
         optimize::{
             Direct, EqualityConstraint, NewtonRaphson, OptimizationError, Prescription,
             ResidualMerit, RootFinding, RootFindingBlock, SolveStrategy,
         },
         sparse::{CscMatrix, SparseSolver},
     },
-    units::Time,
+    units::{Force, ForcePerLength, Time},
 };
 use alloc::collections::BTreeMap;
-use core::cell::RefCell;
+use core::{any::type_name, array::from_fn, cell::RefCell, ops::Index};
+
+type NodalForce<const D: usize> = TensorRank1<D, Current, Force>;
+type NodalStiffness<const D: usize> = TensorRank2<D, Current, Current, ForcePerLength>;
 
 /// The assembled residuals and tangent blocks of the monolithic system. The unknowns
 /// are the nodal coordinates, then the local unknowns of every integration point of
@@ -177,6 +190,276 @@ where
         state_variables: &S,
         updated_state: &S,
     ) -> Result<StepError, ElementModelError>;
+}
+
+impl<B, const G: usize> ElasticPlasticElements<PlasticStateVariablesField<G>, 3> for B
+where
+    B: SolidItems,
+    B::Model: ElasticPlastic,
+    B::Item: ElasticPlasticItem<B::Model, G>,
+    <B::Item as ElasticPlasticItem<B::Model, G>>::Forces: Index<usize, Output = NodalForce<3>>,
+    <B::Item as ElasticPlasticItem<B::Model, G>>::Stiffnesses:
+        Index<usize, Output: Index<usize, Output = NodalStiffness<3>>>,
+    <B::Item as ElasticPlasticItem<B::Model, G>>::Error: Locate,
+{
+    fn initial_state(&self) -> PlasticStateVariablesField<G> {
+        (0..self.number_of_items())
+            .map(|_| {
+                from_fn(|_| <B::Model as RateIndependentPlastic>::initial_state(self.model()))
+                    .into()
+            })
+            .collect()
+    }
+    fn nodal_forces_and_stiffnesses_into(
+        &self,
+        nodal_coordinates: &NodalCoordinates<3>,
+        state_variables: &PlasticStateVariablesField<G>,
+        local_solver: &NewtonRaphson<Direct, impl ResidualMerit>,
+        nodal_forces: &mut NodalForcesSolid<3>,
+        nodal_stiffnesses: &mut NodalStiffnessesSolid<3>,
+    ) -> Result<(), ElementModelError> {
+        (0..self.number_of_items()).try_for_each(|item| {
+            let nodes = self.nodes_of(item);
+            let (forces, stiffnesses) = self
+                .with_coordinates(item, nodal_coordinates, |coordinates| {
+                    self.item(item).nodal_forces_and_stiffnesses(
+                        self.model(),
+                        coordinates,
+                        &state_variables[item],
+                        local_solver,
+                    )
+                })
+                .map_err(|error| {
+                    ElementModelError::new(type_name::<Self>(), ItemError::new(item, error))
+                })?;
+            nodes
+                .iter()
+                .enumerate()
+                .for_each(|(local, &node)| nodal_forces[node] += &forces[local]);
+            nodes.iter().enumerate().for_each(|(local_a, &node_a)| {
+                nodes.iter().enumerate().for_each(|(local_b, &node_b)| {
+                    nodal_stiffnesses[node_a][node_b] += &stiffnesses[local_a][local_b]
+                })
+            });
+            Ok(())
+        })
+    }
+    fn nodal_elastic_stiffnesses_into(
+        &self,
+        nodal_coordinates: &NodalCoordinates<3>,
+        state_variables: &PlasticStateVariablesField<G>,
+        nodal_stiffnesses: &mut NodalStiffnessesSolid<3>,
+    ) -> Result<(), ElementModelError> {
+        (0..self.number_of_items()).try_for_each(|item| {
+            let nodes = self.nodes_of(item);
+            let stiffnesses = self
+                .with_coordinates(item, nodal_coordinates, |coordinates| {
+                    self.item(item).nodal_elastic_stiffnesses(
+                        self.model(),
+                        coordinates,
+                        &state_variables[item],
+                    )
+                })
+                .map_err(|error| {
+                    ElementModelError::new(type_name::<Self>(), ItemError::new(item, error))
+                })?;
+            nodes.iter().enumerate().for_each(|(local_a, &node_a)| {
+                nodes.iter().enumerate().for_each(|(local_b, &node_b)| {
+                    nodal_stiffnesses[node_a][node_b] += &stiffnesses[local_a][local_b]
+                })
+            });
+            Ok(())
+        })
+    }
+    fn monolithic_system(&self, num_nodes: usize) -> Option<MonolithicSystem> {
+        if !<B::Item as ElasticPlasticItem<B::Model, G>>::MONOLITHIC {
+            return None;
+        }
+        let size = coupled::SIZE * G;
+        let num_global = 3 * num_nodes;
+        let num_local = size * self.number_of_items();
+        let (mut uu, mut uv, mut vu, mut vv) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        (0..self.number_of_items()).for_each(|item| {
+            let base = size * item;
+            let dofs: Vec<usize> = self
+                .nodes_of(item)
+                .iter()
+                .flat_map(|&node| (0..3).map(move |i| 3 * node + i))
+                .collect();
+            dofs.iter().for_each(|&row| {
+                dofs.iter().for_each(|&column| uu.push((row, column)));
+                (0..size).for_each(|local| {
+                    uv.push((row, base + local));
+                    vu.push((base + local, row))
+                })
+            });
+            (0..G).for_each(|g| {
+                (0..coupled::SIZE).for_each(|l| {
+                    (0..coupled::SIZE).for_each(|m| {
+                        let offset = base + coupled::SIZE * g;
+                        vv.push((offset + l, offset + m))
+                    })
+                })
+            })
+        });
+        let finish = |mut pattern: Vec<(usize, usize)>, height, width| {
+            pattern.sort_unstable();
+            pattern.dedup();
+            CscMatrix::from_pattern(height, width, pattern)
+        };
+        Some(MonolithicSystem {
+            residual_global: Vector::zero(num_global),
+            residual_local: Vector::zero(num_local),
+            tangent_uu: finish(uu, num_global, num_global),
+            tangent_uv: finish(uv, num_global, num_local),
+            tangent_vu: finish(vu, num_local, num_global),
+            tangent_vv: finish(vv, num_local, num_local).with_block_size(coupled::SIZE),
+        })
+    }
+    fn monolithic_into(
+        &self,
+        nodal_coordinates: &NodalCoordinates<3>,
+        state_variables: &PlasticStateVariablesField<G>,
+        local: &Vector,
+        system: &mut MonolithicSystem,
+    ) -> Result<(), ElementModelError> {
+        let size = coupled::SIZE * G;
+        system.clear();
+        (0..self.number_of_items()).try_for_each(|item| {
+            let base = size * item;
+            let contributions = self
+                .with_coordinates(item, nodal_coordinates, |coordinates| {
+                    self.item(item).monolithic(
+                        self.model(),
+                        coordinates,
+                        &state_variables[item],
+                        &local.as_slice()[base..base + size],
+                    )
+                })
+                .ok_or_else(monolithic_unsupported)?
+                .map_err(|error| {
+                    ElementModelError::new(type_name::<Self>(), ItemError::new(item, error))
+                })?;
+            let dofs: Vec<usize> = self
+                .nodes_of(item)
+                .iter()
+                .flat_map(|&node| (0..3).map(move |i| 3 * node + i))
+                .collect();
+            let num_u = dofs.len();
+            dofs.iter().enumerate().for_each(|(row, &dof_row)| {
+                system.residual_global[dof_row] += contributions.residual_global[row];
+                dofs.iter().enumerate().for_each(|(column, &dof_column)| {
+                    system.tangent_uu.accumulate(
+                        dof_row,
+                        dof_column,
+                        contributions.tangent_uu[row * num_u + column],
+                    )
+                });
+                (0..size).for_each(|column| {
+                    system.tangent_uv.accumulate(
+                        dof_row,
+                        base + column,
+                        contributions.tangent_uv[row * size + column],
+                    );
+                    system.tangent_vu.accumulate(
+                        base + column,
+                        dof_row,
+                        contributions.tangent_vu[column * num_u + row],
+                    )
+                })
+            });
+            (0..size).for_each(|row| {
+                system.residual_local[base + row] = contributions.residual_local[row]
+            });
+            (0..G).for_each(|g| {
+                (0..coupled::SIZE).for_each(|l| {
+                    (0..coupled::SIZE).for_each(|m| {
+                        let offset = base + coupled::SIZE * g;
+                        system.tangent_vv.accumulate(
+                            offset + l,
+                            offset + m,
+                            contributions.tangent_vv[(g * coupled::SIZE + l) * coupled::SIZE + m],
+                        )
+                    })
+                })
+            });
+            Ok(())
+        })
+    }
+    fn monolithic_state(
+        &self,
+        state_variables: &PlasticStateVariablesField<G>,
+        local: &Vector,
+    ) -> Result<PlasticStateVariablesField<G>, ElementModelError> {
+        if !<B::Item as ElasticPlasticItem<B::Model, G>>::MONOLITHIC {
+            return Err(monolithic_unsupported());
+        }
+        let size = coupled::SIZE * G;
+        state_variables
+            .iter()
+            .enumerate()
+            .map(|(index, state_variables_item)| {
+                let states = (0..G)
+                    .map(|g| {
+                        let offset = size * index + coupled::SIZE * g;
+                        coupled::monolithic_state(
+                            &state_variables_item[g],
+                            &Vector::from(
+                                local.as_slice()[offset..offset + coupled::SIZE].to_vec(),
+                            ),
+                        )
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok::<_, ConstitutiveError>(from_fn(|g| states[g].clone()).into())
+            })
+            .collect::<Result<_, _>>()
+            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
+    }
+    fn updated_state(
+        &self,
+        nodal_coordinates: &NodalCoordinates<3>,
+        state_variables: &PlasticStateVariablesField<G>,
+        local_solver: &NewtonRaphson<Direct, impl ResidualMerit>,
+    ) -> Result<PlasticStateVariablesField<G>, ElementModelError> {
+        (0..self.number_of_items())
+            .map(|item| {
+                self.with_coordinates(item, nodal_coordinates, |coordinates| {
+                    self.item(item).updated_state(
+                        self.model(),
+                        coordinates,
+                        &state_variables[item],
+                        local_solver,
+                    )
+                })
+            })
+            .collect_at_items()
+            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
+    }
+    fn step_error(
+        &self,
+        nodal_coordinates_old: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<3>,
+        state_variables: &PlasticStateVariablesField<G>,
+        updated_state: &PlasticStateVariablesField<G>,
+    ) -> Result<StepError, ElementModelError> {
+        (0..self.number_of_items()).try_fold(StepError::default(), |worst, item| {
+            self.with_coordinates(item, nodal_coordinates_old, |coordinates_old| {
+                self.with_coordinates(item, nodal_coordinates, |coordinates| {
+                    self.item(item).step_error(
+                        self.model(),
+                        coordinates_old,
+                        coordinates,
+                        &state_variables[item],
+                        &updated_state[item],
+                    )
+                })
+            })
+            .map(|error| worst.max(error))
+            .map_err(|error| {
+                ElementModelError::new(type_name::<Self>(), ItemError::new(item, error))
+            })
+        })
+    }
 }
 
 impl<B, S, const D: usize> ElasticPlasticElements<S, D> for Model<B, D>

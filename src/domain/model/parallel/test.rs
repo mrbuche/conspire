@@ -1,5 +1,5 @@
 use super::{ItemIndex, Workers};
-use crate::domain::block::element::Items;
+use crate::domain::block::Items;
 
 #[derive(Debug)]
 struct Chain(Vec<Vec<usize>>);

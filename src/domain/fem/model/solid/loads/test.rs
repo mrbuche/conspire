@@ -689,6 +689,7 @@ mod follower {
         );
     }
     mod timed {
+        use crate::domain::thermal::NodalTemperatures;
         use crate::{
             domain::{
                 boundary::{LoadAt, LoadStiffnessAt, Loads, Solid, SolidThermal},
@@ -698,7 +699,6 @@ mod follower {
             },
             fem::{
                 NodalCoordinates,
-                block::thermal::NodalTemperatures,
                 solid::{NodalForcesSolid, NodalStiffnessesSolid},
             },
             geometry::mesh::SideSet,
