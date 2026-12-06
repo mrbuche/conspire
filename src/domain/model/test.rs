@@ -4,6 +4,10 @@ const VIRTUAL_ELEMENT: &str = include_str!("../vem/model/mod.rs");
 const CONTINUUM_BOND: &str = include_str!("../cbm/model/mod.rs");
 const PARTICLES: &str = include_str!("../sph/model/mod.rs");
 
+fn unix(text: &str) -> String {
+    text.replace("\r\n", "\n")
+}
+
 fn block(facade: &str, name: &str) -> Option<String> {
     let text = format!("\n{facade}");
     let start = text.find(&format!("\npub mod {name} {{\n"))? + 1;
@@ -15,7 +19,7 @@ fn shared(facades: &[(&str, &str)], name: &str) {
     let blocks = facades
         .iter()
         .map(|(method, facade)| {
-            let block = block(&facade.replace(DEVICE_LOADS, ""), name)
+            let block = block(&unix(facade).replace(DEVICE_LOADS, ""), name)
                 .unwrap_or_else(|| panic!("the facade of {method} has no module {name}"));
             (method, block)
         })
@@ -69,19 +73,31 @@ fn the_facades_without_files_for_them_name_the_chemical_and_the_electrical_alike
 #[test]
 fn the_facade_of_the_particles_is_that_of_the_continuum_bond_method() {
     [
+        (CONTINUUM_BOND, PARTICLES),
         (
-            CONTINUUM_BOND.replace("pub use super::node::Weighting;\n", ""),
-            PARTICLES,
-        ),
-        (
-            include_str!("../cbm/model/solid/mod.rs").to_string(),
+            include_str!("../cbm/model/solid/mod.rs"),
             include_str!("../sph/model/solid/mod.rs"),
         ),
         (
-            include_str!("../cbm/model/solid/modal/mod.rs").to_string(),
+            include_str!("../cbm/model/solid/modal/mod.rs"),
             include_str!("../sph/model/solid/modal/mod.rs"),
         ),
     ]
     .iter()
-    .for_each(|(continuum_bond_method, particles)| assert_eq!(continuum_bond_method, particles))
+    .for_each(|(continuum_bond_method, particles)| {
+        assert_eq!(
+            unix(continuum_bond_method).replace("pub use super::node::Weighting;\n", ""),
+            unix(particles)
+        )
+    })
+}
+
+#[test]
+fn a_facade_with_the_line_endings_of_windows_is_cut_as_one_without() {
+    let facade = "pub mod a {\r\n    x\r\n}\r\n";
+    assert_eq!(block(facade, "a"), None);
+    assert_eq!(
+        block(&unix(facade), "a").unwrap(),
+        "pub mod a {\n    x\n}\n"
+    )
 }
