@@ -38,7 +38,7 @@ where
 
 impl<B> ElasticHyperviscousElements<3> for B
 where
-    B: SolidItems + ViscoelasticElements<3>,
+    B: SolidItems<3> + ViscoelasticElements<3>,
     B::Model: ElasticHyperviscous,
     B::Item: ElasticHyperviscousItem<B::Model>,
     <B::Item as ViscoelasticItem<B::Model>>::Error: Locate,

@@ -80,16 +80,17 @@ where
     ) -> Result<Derivative<S>, ElementModelError>;
 }
 
-impl<B, const G: usize, Y> ElasticViscoplasticElements<ViscoplasticStateVariables<G, Y>, 3> for B
+impl<B, const G: usize, const D: usize, Y>
+    ElasticViscoplasticElements<ViscoplasticStateVariables<G, Y>, D> for B
 where
-    B: SolidItems,
+    B: SolidItems<D>,
     B::Model: ElasticViscoplastic<Y>,
     B::Item: ElasticViscoplasticItem<B::Model, G, Y>,
     Y: Differentiable + Tensor,
     <B::Item as ElasticViscoplasticItem<B::Model, G, Y>>::Forces:
-        Index<usize, Output = NodalForce<3>>,
+        Index<usize, Output = NodalForce<D>>,
     <B::Item as ElasticViscoplasticItem<B::Model, G, Y>>::Stiffnesses:
-        Index<usize, Output: Index<usize, Output = NodalStiffness<3>>>,
+        Index<usize, Output: Index<usize, Output = NodalStiffness<D>>>,
     <B::Item as ElasticViscoplasticItem<B::Model, G, Y>>::Error: Locate,
 {
     fn initial_state(&self) -> ViscoplasticStateVariables<G, Y> {
@@ -99,9 +100,9 @@ where
     }
     fn nodal_forces_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         state_variables: &ViscoplasticStateVariables<G, Y>,
-        nodal_forces: &mut NodalForcesSolid<3>,
+        nodal_forces: &mut NodalForcesSolid<D>,
     ) -> Result<(), ElementModelError> {
         (0..self.number_of_items()).try_for_each(|item| {
             let forces = self
@@ -121,9 +122,9 @@ where
     }
     fn nodal_stiffnesses_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         state_variables: &ViscoplasticStateVariables<G, Y>,
-        nodal_stiffnesses: &mut NodalStiffnessesSolid<3>,
+        nodal_stiffnesses: &mut NodalStiffnessesSolid<D>,
     ) -> Result<(), ElementModelError> {
         (0..self.number_of_items()).try_for_each(|item| {
             let nodes = self.nodes_of(item);
@@ -148,7 +149,7 @@ where
     }
     fn state_variables_evolution(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         state_variables: &ViscoplasticStateVariables<G, Y>,
     ) -> Result<ViscoplasticEvolution<G, Y>, ElementModelError> {
         (0..self.number_of_items())
@@ -461,9 +462,9 @@ where
     }
 }
 
-impl<B, Y> RootRkmkDae<3, Y> for Model<B, 3>
+impl<B, Y, const D: usize> RootRkmkDae<D, Y> for Model<B, D>
 where
-    B: ElasticViscoplasticDaeElements<Y, 3> + ElasticViscoplasticElements<B::State, 3>,
+    B: ElasticViscoplasticDaeElements<Y, D> + ElasticViscoplasticElements<B::State, D>,
     <B::Field as Integrable>::Point: Clone,
     <B::Field as Integrable>::Increment: Clone + Differentiable<Time>,
     for<'a> &'a Derivative<<B::Field as Integrable>::Increment, Time>:
@@ -477,32 +478,32 @@ where
     #[allow(clippy::type_complexity)]
     fn root_rkmk_dae<Tab: ButcherTableau>(
         &self,
-        solver: impl RootFinding<NodalForcesSolid<3>, NodalStiffnessesSolid<3>, NodalCoordinates<3>>,
+        solver: impl RootFinding<NodalForcesSolid<D>, NodalStiffnessesSolid<D>, NodalCoordinates<D>>,
         time: &[Quantity<Time>],
-        bcs: &impl ConstrainAt<<NodalCoordinates<3> as NodalState>::Layout>,
+        bcs: &impl ConstrainAt<<NodalCoordinates<D> as NodalState>::Layout>,
         applied_loads: &(
-             impl LoadAt<NodalCoordinates<3>, NodalForcesSolid<3>>
-             + LoadStiffnessAt<NodalCoordinates<3>, NodalStiffnessesSolid<3>>
+             impl LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>>
+             + LoadStiffnessAt<NodalCoordinates<D>, NodalStiffnessesSolid<D>>
          ),
-    ) -> Result<(Times, NodalCoordinatesHistory<3>, Self::History), IntegrationError> {
+    ) -> Result<(Times, NodalCoordinatesHistory<D>, Self::History), IntegrationError> {
         let blocks = self.blocks();
-        let reference: NodalCoordinates<3> = self.coordinates().clone().into();
+        let reference = NodalCoordinates::from(self.coordinates().clone());
         let at = |t: Quantity<Time>| {
             EqualityConstraint::from_reference(bcs.constraint_at(t), &reference)
         };
-        let sparse = self.sparse_solver(&at(time[0]), 3, false);
+        let sparse = self.sparse_solver(&at(time[0]), D, false);
         let function = |time: Quantity<Time>,
                         state: &<B::Field as Integrable>::Point,
-                        nodal_coordinates: &NodalCoordinates<3>|
-         -> Result<NodalForcesSolid<3>, String> {
+                        nodal_coordinates: &NodalCoordinates<D>|
+         -> Result<NodalForcesSolid<D>, String> {
             let mut nodal_forces = blocks.nodal_forces(nodal_coordinates, &B::unflatten(state))?;
             applied_loads.subtract_at(time, nodal_coordinates, &mut nodal_forces)?;
             Ok(nodal_forces)
         };
         let jacobian = |time: Quantity<Time>,
                         state: &<B::Field as Integrable>::Point,
-                        nodal_coordinates: &NodalCoordinates<3>|
-         -> Result<NodalStiffnessesSolid<3>, String> {
+                        nodal_coordinates: &NodalCoordinates<D>|
+         -> Result<NodalStiffnessesSolid<D>, String> {
             let mut nodal_stiffnesses =
                 blocks.nodal_stiffnesses(nodal_coordinates, &B::unflatten(state))?;
             applied_loads.add_stiffness_at(time, nodal_coordinates, &mut nodal_stiffnesses)?;
@@ -511,17 +512,17 @@ where
         let rate =
             |t: Quantity<Time>,
              state: &<B::Field as Integrable>::Point,
-             nodal_coordinates: &NodalCoordinates<3>|
+             nodal_coordinates: &NodalCoordinates<D>|
              -> Result<Derivative<<B::Field as Integrable>::Increment, Time>, String> {
                 Ok(blocks.dae_rate(t, nodal_coordinates, state)?)
             };
         let equality_constraint = at;
         let mut state = B::flatten(&ElasticViscoplasticElements::initial_state(blocks));
-        let guess: NodalCoordinates<3> = self.coordinates().clone().into();
+        let guess: NodalCoordinates<D> = self.coordinates().clone().into();
         let mut nodal_coordinates = solver
             .root(
-                |x: &NodalCoordinates<3>| function(time[0], &state, x),
-                |x: &NodalCoordinates<3>| jacobian(time[0], &state, x),
+                |x: &NodalCoordinates<D>| function(time[0], &state, x),
+                |x: &NodalCoordinates<D>| jacobian(time[0], &state, x),
                 guess,
                 equality_constraint(time[0]),
                 Some(sparse.clone()),
@@ -539,9 +540,9 @@ where
             let advanced = rkmk_dae_step_root::<
                 B::Field,
                 Tab,
-                NodalForcesSolid<3>,
-                NodalStiffnessesSolid<3>,
-                NodalCoordinates<3>,
+                NodalForcesSolid<D>,
+                NodalStiffnessesSolid<D>,
+                NodalCoordinates<D>,
                 Time,
             >(
                 &mut |t, state, nodal_coordinates| rate(t, state, nodal_coordinates),
@@ -570,34 +571,34 @@ where
     #[allow(clippy::type_complexity)]
     fn root_rkmk_dae_adaptive<Tab: EmbeddedTableau>(
         &self,
-        solver: impl RootFinding<NodalForcesSolid<3>, NodalStiffnessesSolid<3>, NodalCoordinates<3>>,
+        solver: impl RootFinding<NodalForcesSolid<D>, NodalStiffnessesSolid<D>, NodalCoordinates<D>>,
         time: &[Quantity<Time>],
-        bcs: &impl ConstrainAt<<NodalCoordinates<3> as NodalState>::Layout>,
+        bcs: &impl ConstrainAt<<NodalCoordinates<D> as NodalState>::Layout>,
         applied_loads: &(
-             impl LoadAt<NodalCoordinates<3>, NodalForcesSolid<3>>
-             + LoadStiffnessAt<NodalCoordinates<3>, NodalStiffnessesSolid<3>>
+             impl LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>>
+             + LoadStiffnessAt<NodalCoordinates<D>, NodalStiffnessesSolid<D>>
          ),
         abs_tol: Scalar,
         rel_tol: Scalar,
-    ) -> Result<(Times, NodalCoordinatesHistory<3>, Self::History), IntegrationError> {
+    ) -> Result<(Times, NodalCoordinatesHistory<D>, Self::History), IntegrationError> {
         let blocks = self.blocks();
-        let reference: NodalCoordinates<3> = self.coordinates().clone().into();
+        let reference = NodalCoordinates::from(self.coordinates().clone());
         let at = |t: Quantity<Time>| {
             EqualityConstraint::from_reference(bcs.constraint_at(t), &reference)
         };
-        let sparse = self.sparse_solver(&at(time[0]), 3, false);
+        let sparse = self.sparse_solver(&at(time[0]), D, false);
         let function = |time: Quantity<Time>,
                         state: &<B::Field as Integrable>::Point,
-                        nodal_coordinates: &NodalCoordinates<3>|
-         -> Result<NodalForcesSolid<3>, String> {
+                        nodal_coordinates: &NodalCoordinates<D>|
+         -> Result<NodalForcesSolid<D>, String> {
             let mut nodal_forces = blocks.nodal_forces(nodal_coordinates, &B::unflatten(state))?;
             applied_loads.subtract_at(time, nodal_coordinates, &mut nodal_forces)?;
             Ok(nodal_forces)
         };
         let jacobian = |time: Quantity<Time>,
                         state: &<B::Field as Integrable>::Point,
-                        nodal_coordinates: &NodalCoordinates<3>|
-         -> Result<NodalStiffnessesSolid<3>, String> {
+                        nodal_coordinates: &NodalCoordinates<D>|
+         -> Result<NodalStiffnessesSolid<D>, String> {
             let mut nodal_stiffnesses =
                 blocks.nodal_stiffnesses(nodal_coordinates, &B::unflatten(state))?;
             applied_loads.add_stiffness_at(time, nodal_coordinates, &mut nodal_stiffnesses)?;
@@ -606,17 +607,17 @@ where
         let rate =
             |t: Quantity<Time>,
              state: &<B::Field as Integrable>::Point,
-             nodal_coordinates: &NodalCoordinates<3>|
+             nodal_coordinates: &NodalCoordinates<D>|
              -> Result<Derivative<<B::Field as Integrable>::Increment, Time>, String> {
                 Ok(blocks.dae_rate(t, nodal_coordinates, state)?)
             };
         let equality_constraint = at;
         let state = B::flatten(&ElasticViscoplasticElements::initial_state(blocks));
-        let guess: NodalCoordinates<3> = self.coordinates().clone().into();
+        let guess = NodalCoordinates::from(self.coordinates().clone());
         let nodal_coordinates = solver
             .root(
-                |x: &NodalCoordinates<3>| function(time[0], &state, x),
-                |x: &NodalCoordinates<3>| jacobian(time[0], &state, x),
+                |x: &NodalCoordinates<D>| function(time[0], &state, x),
+                |x: &NodalCoordinates<D>| jacobian(time[0], &state, x),
                 guess,
                 equality_constraint(time[0]),
                 Some(sparse.clone()),
@@ -626,11 +627,11 @@ where
             integrate_rkmk_dae_adaptive_root::<
                 B::Field,
                 Tab,
-                NodalForcesSolid<3>,
-                NodalStiffnessesSolid<3>,
-                NodalCoordinates<3>,
+                NodalForcesSolid<D>,
+                NodalStiffnessesSolid<D>,
+                NodalCoordinates<D>,
                 TensorVector<<B::Field as Integrable>::Point>,
-                NodalCoordinatesHistory<3>,
+                NodalCoordinatesHistory<D>,
                 Time,
             >(
                 |t, state, nodal_coordinates| rate(t, state, nodal_coordinates),

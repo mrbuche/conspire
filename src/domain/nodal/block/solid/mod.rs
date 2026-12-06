@@ -13,7 +13,7 @@ use crate::{
 
 use crate::domain::solid::SolidElements;
 
-impl<C, R> SolidItems for Block<C, R> {
+impl<C, R> SolidItems<3> for Block<C, R> {
     type Model = C;
     type Item = Node;
     fn model(&self) -> &C {

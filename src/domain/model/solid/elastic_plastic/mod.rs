@@ -192,14 +192,15 @@ where
     ) -> Result<StepError, ElementModelError>;
 }
 
-impl<B, const G: usize> ElasticPlasticElements<PlasticStateVariablesField<G>, 3> for B
+impl<B, const G: usize, const D: usize> ElasticPlasticElements<PlasticStateVariablesField<G>, D>
+    for B
 where
-    B: SolidItems,
+    B: SolidItems<D>,
     B::Model: ElasticPlastic,
     B::Item: ElasticPlasticItem<B::Model, G>,
-    <B::Item as ElasticPlasticItem<B::Model, G>>::Forces: Index<usize, Output = NodalForce<3>>,
+    <B::Item as ElasticPlasticItem<B::Model, G>>::Forces: Index<usize, Output = NodalForce<D>>,
     <B::Item as ElasticPlasticItem<B::Model, G>>::Stiffnesses:
-        Index<usize, Output: Index<usize, Output = NodalStiffness<3>>>,
+        Index<usize, Output: Index<usize, Output = NodalStiffness<D>>>,
     <B::Item as ElasticPlasticItem<B::Model, G>>::Error: Locate,
 {
     fn initial_state(&self) -> PlasticStateVariablesField<G> {
@@ -212,11 +213,11 @@ where
     }
     fn nodal_forces_and_stiffnesses_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         state_variables: &PlasticStateVariablesField<G>,
         local_solver: &NewtonRaphson<Direct, impl ResidualMerit>,
-        nodal_forces: &mut NodalForcesSolid<3>,
-        nodal_stiffnesses: &mut NodalStiffnessesSolid<3>,
+        nodal_forces: &mut NodalForcesSolid<D>,
+        nodal_stiffnesses: &mut NodalStiffnessesSolid<D>,
     ) -> Result<(), ElementModelError> {
         (0..self.number_of_items()).try_for_each(|item| {
             let nodes = self.nodes_of(item);
@@ -246,9 +247,9 @@ where
     }
     fn nodal_elastic_stiffnesses_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         state_variables: &PlasticStateVariablesField<G>,
-        nodal_stiffnesses: &mut NodalStiffnessesSolid<3>,
+        nodal_stiffnesses: &mut NodalStiffnessesSolid<D>,
     ) -> Result<(), ElementModelError> {
         (0..self.number_of_items()).try_for_each(|item| {
             let nodes = self.nodes_of(item);
@@ -276,7 +277,7 @@ where
             return None;
         }
         let size = coupled::SIZE * G;
-        let num_global = 3 * num_nodes;
+        let num_global = D * num_nodes;
         let num_local = size * self.number_of_items();
         let (mut uu, mut uv, mut vu, mut vv) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         (0..self.number_of_items()).for_each(|item| {
@@ -284,7 +285,7 @@ where
             let dofs: Vec<usize> = self
                 .nodes_of(item)
                 .iter()
-                .flat_map(|&node| (0..3).map(move |i| 3 * node + i))
+                .flat_map(|&node| (0..D).map(move |i| D * node + i))
                 .collect();
             dofs.iter().for_each(|&row| {
                 dofs.iter().for_each(|&column| uu.push((row, column)));
@@ -318,7 +319,7 @@ where
     }
     fn monolithic_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         state_variables: &PlasticStateVariablesField<G>,
         local: &Vector,
         system: &mut MonolithicSystem,
@@ -343,7 +344,7 @@ where
             let dofs: Vec<usize> = self
                 .nodes_of(item)
                 .iter()
-                .flat_map(|&node| (0..3).map(move |i| 3 * node + i))
+                .flat_map(|&node| (0..D).map(move |i| D * node + i))
                 .collect();
             let num_u = dofs.len();
             dofs.iter().enumerate().for_each(|(row, &dof_row)| {
@@ -417,7 +418,7 @@ where
     }
     fn updated_state(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         state_variables: &PlasticStateVariablesField<G>,
         local_solver: &NewtonRaphson<Direct, impl ResidualMerit>,
     ) -> Result<PlasticStateVariablesField<G>, ElementModelError> {
@@ -437,8 +438,8 @@ where
     }
     fn step_error(
         &self,
-        nodal_coordinates_old: &NodalCoordinates<3>,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates_old: &NodalCoordinates<D>,
+        nodal_coordinates: &NodalCoordinates<D>,
         state_variables: &PlasticStateVariablesField<G>,
         updated_state: &PlasticStateVariablesField<G>,
     ) -> Result<StepError, ElementModelError> {

@@ -51,7 +51,7 @@ where
 
 impl<B> ElasticItems<3> for B
 where
-    B: SolidItems,
+    B: SolidItems<3>,
     B::Model: Elastic,
     B::Item: ElasticItem<B::Model>,
     <B::Item as ElasticItem<B::Model>>::Forces: Index<usize, Output = NodalForce<3>>,

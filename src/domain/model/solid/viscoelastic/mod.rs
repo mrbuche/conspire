@@ -81,7 +81,7 @@ where
 
 impl<B> ViscoelasticElements<3> for B
 where
-    B: SolidItems,
+    B: SolidItems<3>,
     B::Model: Viscoelastic,
     B::Item: ViscoelasticItem<B::Model>,
     <B::Item as ViscoelasticItem<B::Model>>::Forces: Index<usize, Output = NodalForce<3>>,

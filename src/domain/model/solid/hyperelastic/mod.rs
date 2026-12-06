@@ -44,7 +44,7 @@ where
 
 impl<B> HyperelasticElements<3> for B
 where
-    B: SolidItems + ElasticItems<3>,
+    B: SolidItems<3> + ElasticItems<3>,
     B::Model: Hyperelastic,
     B::Item: HyperelasticItem<B::Model>,
     <B::Item as ElasticItem<B::Model>>::Error: Locate,

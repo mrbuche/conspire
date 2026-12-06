@@ -13,7 +13,7 @@ pub type NodalForcesSolid = crate::domain::solid::NodalForcesSolid<3>;
 pub type NodalStiffnessesSolid = crate::domain::solid::NodalStiffnessesSolid<3>;
 pub type NodalStiffnessesSolidSymmetric = crate::domain::solid::NodalStiffnessesSolidSymmetric<3>;
 
-impl<C, F, R> SolidItems for Block<C, F, R>
+impl<C, F, R> SolidItems<3> for Block<C, F, R>
 where
     F: SolidVirtualElement,
 {
