@@ -11,7 +11,7 @@ use crate::{
         solid::{
             elastic::ElasticItems,
             mass::{LumpedMassElements, NodalLumpedMasses},
-            time_scale::TimeScaleElements,
+            time_scale::{ElasticRateItems, TimeScaleElements},
         },
         thermal::{
             NodalTemperatures,
@@ -208,6 +208,8 @@ impl ElasticItems<3> for Chain {
         ])
     }
 }
+
+impl ElasticRateItems for Chain {}
 
 impl ThermalRateItems for Chain {}
 

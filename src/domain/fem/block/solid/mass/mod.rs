@@ -3,7 +3,11 @@ use core::ops::Index;
 mod test;
 
 use crate::{
-    domain::{block::lumped::LumpedItems, item::lumped::LumpedItem},
+    domain::{
+        block::lumped::LumpedItems,
+        item::lumped::LumpedItem,
+        solid::{elastic::ElasticItems, time_scale::ElasticRateItems},
+    },
     fem::{
         block::{Block, Densities},
         element::{
@@ -62,4 +66,11 @@ where
     fn properties_of(&self, item: usize) -> IntegrationDensities<G> {
         self.density().at(item)
     }
+}
+
+impl<C, F, R, H, const G: usize, const N: usize, const P: usize> ElasticRateItems
+    for Block<C, F, G, 3, N, P, R, H>
+where
+    Self: ElasticItems<3> + LumpedItems<Density, Lump = Quantity<Mass>>,
+{
 }

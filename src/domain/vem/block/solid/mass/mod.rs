@@ -3,7 +3,12 @@ use core::ops::Index;
 mod test;
 
 use crate::{
-    domain::{NodalReferenceCoordinates, block::lumped::LumpedItems, item::lumped::LumpedItem},
+    domain::{
+        NodalReferenceCoordinates,
+        block::lumped::LumpedItems,
+        item::lumped::LumpedItem,
+        solid::{elastic::ElasticItems, time_scale::ElasticRateItems},
+    },
     math::Quantity,
     units::{Density, Mass},
     vem::block::{Block, Densities},
@@ -27,4 +32,9 @@ where
     fn properties_of(&self, item: usize) -> Quantity<Density> {
         self.density().at(item)
     }
+}
+
+impl<C, F, R> ElasticRateItems for Block<C, F, R> where
+    Self: ElasticItems<3> + LumpedItems<Density, Lump = Quantity<Mass>>
+{
 }

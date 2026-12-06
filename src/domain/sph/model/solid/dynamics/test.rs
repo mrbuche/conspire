@@ -13,8 +13,8 @@ use crate::{
     },
     mechanics::Displacement,
     sph::{
-        ElasticElements, ElasticExplicitDynamics, Execution, HyperelasticElements, Lumped,
-        MassChoice, Model, NodalAccelerations, NodalCoordinates, NodalVelocities, Unchecked,
+        Checked, ElasticElements, ElasticExplicitDynamics, Execution, HyperelasticElements, Lumped,
+        MassChoice, Model, NodalAccelerations, NodalCoordinates, NodalVelocities,
     },
     units::{Density, Energy, STANDARD_GRAVITY, Time},
 };
@@ -25,6 +25,10 @@ const DENSITY: Quantity<Density> = Density::kilograms_per_cubic_meter(1000.0);
 const IDENTITY: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 const DT: f64 = 1e-2;
 const STEPS: usize = 100;
+const CHECKED: Checked = Checked {
+    safety: 0.5,
+    interval: 100,
+};
 
 type B = Block<NeoHookean, Quantity<Density>>;
 
@@ -120,7 +124,7 @@ fn a_free_body_in_uniform_motion_translates_uniformly() -> Result<(), AssertionE
     let model = model();
     let (times, coordinates, ..) = model.integrate(
         Execution::Serial,
-        Unchecked,
+        CHECKED,
         Lumped,
         &integrator(),
         &time(STEPS),
@@ -141,7 +145,7 @@ fn a_free_body_falls_with_gravity() -> Result<(), AssertionError> {
     let weights = weights(&model, Lumped);
     let (times, coordinates, velocities, accelerations) = model.integrate(
         Execution::Serial,
-        Unchecked,
+        CHECKED,
         Lumped,
         &integrator(),
         &time(STEPS),
@@ -169,7 +173,7 @@ fn fixed_degrees_of_freedom_do_not_move() -> Result<(), AssertionError> {
     let model = model();
     let (_, coordinates, velocities, accelerations) = model.integrate(
         Execution::Serial,
-        Unchecked,
+        CHECKED,
         Lumped,
         &integrator(),
         &time(STEPS),
@@ -193,7 +197,7 @@ fn the_total_energy_of_a_released_particle_is_conserved() -> Result<(), Assertio
     let steps = 200;
     let (_, coordinates, velocities, _) = model.integrate(
         Execution::Serial,
-        Unchecked,
+        CHECKED,
         Lumped,
         &integrator(),
         &time(steps),
@@ -225,7 +229,7 @@ fn the_momentum_of_a_released_particle_stays_zero() -> Result<(), AssertionError
     let steps = 200;
     let (_, _, velocities, _) = model.integrate(
         Execution::Serial,
-        Unchecked,
+        CHECKED,
         Lumped,
         &integrator(),
         &time(steps),

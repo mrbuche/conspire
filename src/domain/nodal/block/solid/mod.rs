@@ -1,6 +1,7 @@
 pub mod density;
 pub mod elastic_plastic;
 pub mod mass;
+mod rate;
 pub mod volume;
 
 use super::Block;

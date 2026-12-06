@@ -15,7 +15,10 @@ use crate::{
 
 type Solid = Block<NeoHookean, Quantity<Density>>;
 
-fn global_time_scale(model: &Model<Solid, 3>, coordinates: &NodalCoordinates<3>) -> f64 {
+fn dense_stiffnesses(
+    model: &Model<Solid, 3>,
+    coordinates: &NodalCoordinates<3>,
+) -> (Vec<Vec<Quantity<ForcePerLength>>>, Vec<Quantity<Mass>>) {
     let stiffnesses = model.nodal_stiffnesses(coordinates).unwrap();
     let masses: Vec<Quantity<Mass>> = model
         .nodal_lumped_masses()
@@ -28,6 +31,11 @@ fn global_time_scale(model: &Model<Solid, 3>, coordinates: &NodalCoordinates<3>)
             (0..3).for_each(|i| (0..3).for_each(|j| dense[3 * a + i][3 * b + j] = block[i][j]))
         })
     });
+    (dense, masses)
+}
+
+fn global_time_scale(model: &Model<Solid, 3>, coordinates: &NodalCoordinates<3>) -> f64 {
+    let (dense, masses) = dense_stiffnesses(model, coordinates);
     time_scale_from_eigenvalue(largest_eigenvalue(
         masses.len(),
         |row, column| dense[row][column],
@@ -36,7 +44,7 @@ fn global_time_scale(model: &Model<Solid, 3>, coordinates: &NodalCoordinates<3>)
     .in_seconds()
 }
 
-pub(crate) fn the_patch_bound_is_not_longer_than_the_time_scale_of_the_assembled_system(
+pub(crate) fn the_bound_is_not_longer_than_the_time_scale_of_the_assembled_system(
     model: &Model<Solid, 3>,
     reference: &NodalReferenceCoordinates<3>,
     coordinates: &NodalCoordinates<3>,
@@ -48,6 +56,31 @@ pub(crate) fn the_patch_bound_is_not_longer_than_the_time_scale_of_the_assembled
     let exact = global_time_scale(model, coordinates);
     assert!(bound.is_finite() && bound > 0.0);
     assert!(bound <= exact * (1.0 + 1e-8), "{bound} > {exact}");
+}
+
+pub(crate) fn the_bound_is_the_largest_row_sum_over_the_mass(
+    model: &Model<Solid, 3>,
+    reference: &NodalReferenceCoordinates<3>,
+    coordinates: &NodalCoordinates<3>,
+) -> Result<(), AssertionError> {
+    let (dense, masses) = dense_stiffnesses(model, coordinates);
+    let rate_squared = dense
+        .iter()
+        .zip(&masses)
+        .map(|(row, mass)| row.iter().map(|entry| entry.value().abs()).sum::<f64>() / mass.value())
+        .fold(0.0, f64::max);
+    Assert {
+        abs_tol: 0.0,
+        rel_tol: 1e-12,
+        ..Default::default()
+    }
+    .eq_within_tols(
+        model
+            .fastest_time_scale(reference, coordinates)
+            .unwrap()
+            .in_seconds(),
+        &(1.0 / rate_squared.sqrt()),
+    )
 }
 
 pub(crate) fn the_bound_scales_with_the_square_root_of_the_density(
@@ -91,8 +124,16 @@ macro_rules! time_scale_tests {
         use $crate::domain::nodal::block::time_scale::test as shared;
         use $crate::math::assert::AssertionError;
         #[test]
-        fn the_patch_bound_is_not_longer_than_the_time_scale_of_the_assembled_system() {
-            shared::the_patch_bound_is_not_longer_than_the_time_scale_of_the_assembled_system(
+        fn the_bound_is_not_longer_than_the_time_scale_of_the_assembled_system() {
+            shared::the_bound_is_not_longer_than_the_time_scale_of_the_assembled_system(
+                &$model(),
+                &$reference(),
+                &$coordinates(),
+            )
+        }
+        #[test]
+        fn the_bound_is_the_largest_row_sum_over_the_mass() -> Result<(), AssertionError> {
+            shared::the_bound_is_the_largest_row_sum_over_the_mass(
                 &$model(),
                 &$reference(),
                 &$coordinates(),
@@ -193,7 +234,7 @@ mod sph {
 
     fn coordinates() -> NodalCoordinates<3> {
         apply(
-            [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            [[1.2, 0.1, 0.0], [0.0, 0.9, 0.05], [0.0, 0.0, 1.1]],
             &reference(),
         )
     }
