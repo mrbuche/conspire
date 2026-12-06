@@ -18,24 +18,24 @@ use crate::{
 pub use fourier::Fourier;
 
 /// Required methods for thermal conduction constitutive models.
-pub trait ThermalConduction
+pub trait ThermalConduction<const D: usize = 3>
 where
-    Self: Thermal + Diffusion<Balance = Power>,
+    Self: Thermal + Diffusion<D, Balance = Power>,
 {
     /// Calculates and returns the heat flux.
     fn heat_flux(
         &self,
-        temperature_gradient: &TemperatureGradient,
-    ) -> Result<HeatFlux, ConstitutiveError> {
+        temperature_gradient: &TemperatureGradient<D>,
+    ) -> Result<HeatFlux<D>, ConstitutiveError> {
         self.flux(temperature_gradient)
     }
     /// Calculates and returns the tangent to the heat flux.
     fn heat_flux_tangent(
         &self,
-        temperature_gradient: &TemperatureGradient,
-    ) -> Result<HeatFluxTangent, ConstitutiveError> {
+        temperature_gradient: &TemperatureGradient<D>,
+    ) -> Result<HeatFluxTangent<D>, ConstitutiveError> {
         self.tangent(temperature_gradient)
     }
 }
 
-impl<C> ThermalConduction for C where C: Thermal + Diffusion<Balance = Power> {}
+impl<C, const D: usize> ThermalConduction<D> for C where C: Thermal + Diffusion<D, Balance = Power> {}

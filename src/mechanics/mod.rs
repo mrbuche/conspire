@@ -140,11 +140,12 @@ pub type Coordinates<I> = TensorRank1Vec<3, I, Length>;
 pub type CoordinatesRef<'a, I> = TensorRank1RefVec<'a, 3, I, Length>;
 
 /// The concentration gradient $`\nabla c`$.
-pub type ConcentrationGradient = TensorRank1<3, Reference, crate::units::ConcentrationPerLength>;
+pub type ConcentrationGradient<const D: usize = 3> =
+    TensorRank1<D, Reference, crate::units::ConcentrationPerLength>;
 
 /// A list of concentration gradients.
-pub type ConcentrationGradients<const N: usize> =
-    TensorRank1List<3, Reference, N, crate::units::ConcentrationPerLength>;
+pub type ConcentrationGradients<const N: usize, const D: usize = 3> =
+    TensorRank1List<D, Reference, N, crate::units::ConcentrationPerLength>;
 
 /// A coordinate in the current configuration.
 pub type CurrentCoordinate = TensorRank1<3, Current, Length>;
@@ -156,19 +157,20 @@ pub type CurrentCoordinates<const W: usize> = TensorRank1List<3, Current, W, Len
 pub type CurrentCoordinatesRef<'a> = TensorRank1RefVec<'a, 3, Current, Length>;
 
 /// The current density $`\mathbf{J}`$.
-pub type CurrentDensity = TensorRank1<3, Reference, crate::units::CurrentDensity>;
+pub type CurrentDensity<const D: usize = 3> =
+    TensorRank1<D, Reference, crate::units::CurrentDensity>;
 
 /// A list of current densities.
-pub type CurrentDensities<const W: usize> =
-    TensorRank1List<3, Reference, W, crate::units::CurrentDensity>;
+pub type CurrentDensities<const W: usize, const D: usize = 3> =
+    TensorRank1List<D, Reference, W, crate::units::CurrentDensity>;
 
 /// The current density tangent $`\partial\mathbf{J}/\partial\nabla\phi`$.
-pub type CurrentDensityTangent =
-    TensorRank2<3, Reference, Reference, crate::units::ElectricalConductivity>;
+pub type CurrentDensityTangent<const D: usize = 3> =
+    TensorRank2<D, Reference, Reference, crate::units::ElectricalConductivity>;
 
 /// A list of current density tangents.
-pub type CurrentDensityTangents<const W: usize> =
-    TensorRank2List<3, Reference, Reference, W, crate::units::ElectricalConductivity>;
+pub type CurrentDensityTangents<const W: usize, const D: usize = 3> =
+    TensorRank2List<D, Reference, Reference, W, crate::units::ElectricalConductivity>;
 
 /// A velocity in the current configuration.
 pub type CurrentVelocity = TensorRank1<3, Current, Velocity>;
@@ -220,25 +222,27 @@ pub type DeformationGradientRatesPlastic = TensorRank2Vec<3, Intermediate, Refer
 pub type Displacement = TensorRank1<3, Current, Length>;
 
 /// The electric displacement $`\mathbf{D}`$.
-pub type ElectricDisplacement = TensorRank1<3, Reference, crate::units::ElectricDisplacement>;
+pub type ElectricDisplacement<const D: usize = 3> =
+    TensorRank1<D, Reference, crate::units::ElectricDisplacement>;
 
 /// A list of electric displacements.
-pub type ElectricDisplacements<const N: usize> =
-    TensorRank1List<3, Reference, N, crate::units::ElectricDisplacement>;
+pub type ElectricDisplacements<const N: usize, const D: usize = 3> =
+    TensorRank1List<D, Reference, N, crate::units::ElectricDisplacement>;
 
 /// The electric displacement tangent $`\partial\mathbf{D}/\partial\mathbf{E}`$.
-pub type ElectricDisplacementTangent = TensorRank2<3, Reference, Reference, Permittivity>;
+pub type ElectricDisplacementTangent<const D: usize = 3> =
+    TensorRank2<D, Reference, Reference, Permittivity>;
 
 /// A list of electric displacement tangents.
-pub type ElectricDisplacementTangents<const N: usize> =
-    TensorRank2List<3, Reference, Reference, N, Permittivity>;
+pub type ElectricDisplacementTangents<const N: usize, const D: usize = 3> =
+    TensorRank2List<D, Reference, Reference, N, Permittivity>;
 
 /// The electric field $`\mathbf{E}`$.
-pub type ElectricField = TensorRank1<3, Reference, crate::units::ElectricField>;
+pub type ElectricField<const D: usize = 3> = TensorRank1<D, Reference, crate::units::ElectricField>;
 
 /// A list of electric fields.
-pub type ElectricFields<const N: usize> =
-    TensorRank1List<3, Reference, N, crate::units::ElectricField>;
+pub type ElectricFields<const N: usize, const D: usize = 3> =
+    TensorRank1List<D, Reference, N, crate::units::ElectricField>;
 
 /// The derivative of the Cauchy stress with respect to temperature $`\partial\boldsymbol{\sigma}/\partial T`$.
 pub type CauchyThermalTangent = TensorRank2<3, Current, Current, StressPerTemperature>;
@@ -342,33 +346,37 @@ pub type Forces = TensorRank1Vec<3, Current, crate::units::Force>;
 pub type FrameSpin = TensorRank2<3, Current, Current, Rate>;
 
 /// The heat flux.
-pub type HeatFlux = TensorRank1<3, Reference, PowerPerArea>;
+pub type HeatFlux<const D: usize = 3> = TensorRank1<D, Reference, PowerPerArea>;
 
 /// A list of heat fluxes.
-pub type HeatFluxes<const N: usize> = TensorRank1List<3, Reference, N, PowerPerArea>;
+pub type HeatFluxes<const N: usize, const D: usize = 3> =
+    TensorRank1List<D, Reference, N, PowerPerArea>;
 
 /// The heat flux tangent.
-pub type HeatFluxTangent = TensorRank2<3, Reference, Reference, PowerPerLengthTemperature>;
+pub type HeatFluxTangent<const D: usize = 3> =
+    TensorRank2<D, Reference, Reference, PowerPerLengthTemperature>;
 
 /// A list of heat flux tangents.
-pub type HeatFluxTangents<const N: usize> =
-    TensorRank2List<3, Reference, Reference, N, PowerPerLengthTemperature>;
+pub type HeatFluxTangents<const N: usize, const D: usize = 3> =
+    TensorRank2List<D, Reference, Reference, N, PowerPerLengthTemperature>;
 
 /// The left Cauchy-Green deformation $`\mathbf{B}`$.
 pub type LeftCauchyGreenDeformation = TensorRank2<3, Current, Current>;
 
 /// The molar flux $`\mathbf{J}`$.
-pub type MolarFlux = TensorRank1<3, Reference, crate::units::MolarFlux>;
+pub type MolarFlux<const D: usize = 3> = TensorRank1<D, Reference, crate::units::MolarFlux>;
 
 /// A list of molar fluxes.
-pub type MolarFluxes<const N: usize> = TensorRank1List<3, Reference, N, crate::units::MolarFlux>;
+pub type MolarFluxes<const N: usize, const D: usize = 3> =
+    TensorRank1List<D, Reference, N, crate::units::MolarFlux>;
 
 /// The molar flux tangent $`\partial\mathbf{J}/\partial\nabla c`$.
-pub type MolarFluxTangent = TensorRank2<3, Reference, Reference, crate::units::Diffusivity>;
+pub type MolarFluxTangent<const D: usize = 3> =
+    TensorRank2<D, Reference, Reference, crate::units::Diffusivity>;
 
 /// A list of molar flux tangents.
-pub type MolarFluxTangents<const N: usize> =
-    TensorRank2List<3, Reference, Reference, N, crate::units::Diffusivity>;
+pub type MolarFluxTangents<const N: usize, const D: usize = 3> =
+    TensorRank2List<D, Reference, Reference, N, crate::units::Diffusivity>;
 
 /// The Mandel stress $`\mathbf{M}`$.
 pub type MandelStress = TensorRank2<3, Reference, Reference, Stress>;
@@ -492,11 +500,11 @@ pub type SurfaceDualBasis<I> = TensorRank1List<3, I, 2, ReciprocalLength>;
 pub type SurfaceDualBases<I, const N: usize> = TensorRank1List2D<3, I, 2, N, ReciprocalLength>;
 
 /// The temperature gradient.
-pub type TemperatureGradient = TensorRank1<3, Reference, TemperaturePerLength>;
+pub type TemperatureGradient<const D: usize = 3> = TensorRank1<D, Reference, TemperaturePerLength>;
 
 /// A list of temperature gradients.
-pub type TemperatureGradients<const N: usize> =
-    TensorRank1List<3, Reference, N, TemperaturePerLength>;
+pub type TemperatureGradients<const N: usize, const D: usize = 3> =
+    TensorRank1List<D, Reference, N, TemperaturePerLength>;
 
 /// A vector of times.
 pub type Times = crate::math::integrate::Times;

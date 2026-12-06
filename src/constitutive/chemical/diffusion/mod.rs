@@ -18,24 +18,27 @@ use crate::{
 pub use fick::Fick;
 
 /// Required methods for chemical diffusion constitutive models.
-pub trait ChemicalDiffusion
+pub trait ChemicalDiffusion<const D: usize = 3>
 where
-    Self: Chemical + Diffusion<Balance = MolarFlowRate>,
+    Self: Chemical + Diffusion<D, Balance = MolarFlowRate>,
 {
     /// Calculates and returns the molar flux.
     fn molar_flux(
         &self,
-        concentration_gradient: &ConcentrationGradient,
-    ) -> Result<MolarFlux, ConstitutiveError> {
+        concentration_gradient: &ConcentrationGradient<D>,
+    ) -> Result<MolarFlux<D>, ConstitutiveError> {
         self.flux(concentration_gradient)
     }
     /// Calculates and returns the tangent to the molar flux.
     fn molar_flux_tangent(
         &self,
-        concentration_gradient: &ConcentrationGradient,
-    ) -> Result<MolarFluxTangent, ConstitutiveError> {
+        concentration_gradient: &ConcentrationGradient<D>,
+    ) -> Result<MolarFluxTangent<D>, ConstitutiveError> {
         self.tangent(concentration_gradient)
     }
 }
 
-impl<C> ChemicalDiffusion for C where C: Chemical + Diffusion<Balance = MolarFlowRate> {}
+impl<C, const D: usize> ChemicalDiffusion<D> for C where
+    C: Chemical + Diffusion<D, Balance = MolarFlowRate>
+{
+}
