@@ -678,12 +678,16 @@ fn connectivity_2d() -> Vec<[usize; 3]> {
         .collect()
 }
 
+fn thickness() -> Quantity<Length> {
+    Quantity::new(0.25)
+}
+
 fn planar_model() -> Result<Model<Tri, 2>, AssertionError> {
     let mesh = Mesh::from((
         vec![Connectivity::Triangular(connectivity_2d().into())],
         coordinates_2d(),
     ));
-    (mesh, constitutive_model())
+    (mesh, (constitutive_model(), thickness()))
         .try_into()
         .map_err(|error: String| AssertionError { message: error })
 }
@@ -828,7 +832,7 @@ fn planar_quad_patch_root() -> Result<(), AssertionError> {
         vec![Connectivity::Quadrilateral(quad_connectivity_2d().into())],
         coordinates_2d(),
     ));
-    let model = Model::<Quad, 2>::try_from((mesh, constitutive_model()))
+    let model = Model::<Quad, 2>::try_from((mesh, (constitutive_model(), thickness())))
         .map_err(|error: String| AssertionError { message: error })?;
     let deformation = [[1.1, 0.1], [0.0, 0.9]];
     let coordinates = coordinates_2d();
@@ -890,7 +894,7 @@ fn planar_minimize_vs_root() -> Result<(), AssertionError> {
         vec![Connectivity::Triangular(connectivity_2d().into())],
         coordinates_2d(),
     ));
-    let model = Model::<TriNeoHookean, 2>::try_from((mesh, neo_hookean_model()))
+    let model = Model::<TriNeoHookean, 2>::try_from((mesh, (neo_hookean_model(), thickness())))
         .map_err(|error: String| AssertionError { message: error })?;
     let (a, b) = planar_constraint();
     let solution_root = model.root(

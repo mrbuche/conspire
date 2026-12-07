@@ -11,8 +11,8 @@ use crate::{
     },
     fem::element::{
         Element, FiniteElement, FiniteElementError, IntegrationWeights, ParametricCoordinate,
-        ParametricCoordinates, ParametricReference, ShapeFunctions, ShapeFunctionsGradients,
-        basic_from, surface::SurfaceElement,
+        ParametricCoordinates, ParametricReference, Recomputed, ShapeFunctions,
+        ShapeFunctionsGradients, surface::SurfaceElement,
     },
     math::{
         Current, Quantity, Reference, ScalarList, Tensor, TensorArray, TensorRank1,
@@ -61,13 +61,27 @@ where
     }
 }
 
-impl<const G: usize, const N: usize, const O: usize> From<PlanarElementNodalReferenceCoordinates<N>>
-    for Element<2, G, N, O>
+impl<const G: usize, const N: usize, const O: usize>
+    From<(PlanarElementNodalReferenceCoordinates<N>, Quantity<Length>)> for Element<2, G, N, O>
 where
     Self: FiniteElement<G, M, N, N>,
 {
-    fn from(reference_nodal_coordinates: PlanarElementNodalReferenceCoordinates<N>) -> Self {
-        basic_from(reference_nodal_coordinates)
+    fn from(
+        (reference_nodal_coordinates, thickness): (
+            PlanarElementNodalReferenceCoordinates<N>,
+            Quantity<Length>,
+        ),
+    ) -> Self {
+        let (derivatives, weights) = Recomputed::tables::<Element<2, G, N, O>>();
+        let recomputed = Recomputed::new(reference_nodal_coordinates, &derivatives, &weights);
+        Self {
+            gradient_vectors: (0..G)
+                .map(|point| recomputed.gradient_vectors(point))
+                .collect(),
+            integration_weights: (0..G)
+                .map(|point| recomputed.integration_area(point) * thickness)
+                .collect(),
+        }
     }
 }
 
@@ -271,3 +285,6 @@ where
             .map_err(Into::into)
     }
 }
+
+#[cfg(test)]
+mod test;

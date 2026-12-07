@@ -16,6 +16,8 @@ use crate::{
         Coordinates,
         mesh::{Connectivities, Connectivity, Mesh, NodeSets, PrimitiveConnectivity, SideSets},
     },
+    math::Quantity,
+    units::Length,
 };
 
 fn block<C, F, const D: usize, const G: usize, const N: usize, const P: usize>(
@@ -55,15 +57,16 @@ where
     }
 }
 
-impl<C, F, const G: usize, const N: usize, const P: usize> FromConnectivities<2, C>
-    for Block<C, F, G, 2, N, P>
+impl<C, F, const G: usize, const N: usize, const P: usize>
+    FromConnectivities<2, (C, Quantity<Length>)> for Block<C, F, G, 2, N, P>
 where
-    F: FiniteElement<G, 2, N, P> + From<PlanarElementNodalReferenceCoordinates<N>>,
+    F: FiniteElement<G, 2, N, P>
+        + From<(PlanarElementNodalReferenceCoordinates<N>, Quantity<Length>)>,
     PrimitiveConnectivity<2, N>: TryFrom<Connectivity, Error = &'static str>,
 {
     fn from_connectivities(
         mut connectivities: Vec<Connectivity>,
-        constitutive_model: C,
+        (constitutive_model, thickness): (C, Quantity<Length>),
         coordinates: &NodalReferenceCoordinates<2>,
     ) -> Result<Self, String> {
         if connectivities.len() != 1 {
@@ -72,7 +75,13 @@ where
                 connectivities.len()
             ));
         }
-        block(constitutive_model, connectivities.remove(0), coordinates)
+        Ok((
+            constitutive_model,
+            PrimitiveConnectivity::try_from(connectivities.remove(0))?,
+            coordinates,
+            thickness,
+        )
+            .into())
     }
 }
 
