@@ -6,6 +6,7 @@ use crate::{
         FRAC_SQRT_3_5, FiniteElement, IntegrationWeights, ParametricCoordinate,
         ParametricCoordinates, ParametricReference, ShapeFunctions, ShapeFunctionsGradients,
         quadratic::{M, QuadraticElement, QuadraticFiniteElement},
+        solid::mass::ConsistentMass,
     },
     math::{Scalar, ScalarList, TensorRank1},
     units::Volume,
@@ -256,3 +257,5 @@ impl FiniteElement<G, M, N, P> for Hexahedron {
 }
 
 impl QuadraticFiniteElement<G, N> for Hexahedron {}
+
+impl ConsistentMass for Hexahedron {}

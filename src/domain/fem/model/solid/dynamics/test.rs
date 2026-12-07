@@ -797,6 +797,41 @@ mod consistent_masses {
         units::Time,
     };
     const FIXED: [usize; 4] = [0, 1, 2, 5];
+    #[test]
+    fn the_consistent_masses_of_a_hexahedron_total_its_mass() -> Result<(), AssertionError> {
+        use crate::fem::element::linear::Hexahedron;
+        let reference = NodalReferenceCoordinates::from([
+            [0.0, 0.0, 0.0],
+            [2.0, 0.0, 0.0],
+            [2.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 3.0],
+            [2.0, 0.0, 3.0],
+            [2.0, 1.0, 3.0],
+            [0.0, 1.0, 3.0],
+        ]);
+        let model: Model<Block<NeoHookean, Hexahedron, 8, 3, 8, 8, Quantity<Density>>, 3> = (
+            Block::from((
+                NeoHookean {
+                    shear_modulus: Stress::pascals(3.0e9),
+                    bulk_modulus: Stress::pascals(13.0e9),
+                },
+                DENSITY,
+                vec![[0, 1, 2, 3, 4, 5, 6, 7]],
+                &reference,
+            )),
+            reference,
+        )
+            .into();
+        Assert::default().eq_within_tols(
+            model
+                .nodal_masses()
+                .iter()
+                .map(|row| row.entries().map(|(_, mass)| mass.value()).sum::<f64>())
+                .sum::<f64>(),
+            &(DENSITY.value() * 6.0),
+        )
+    }
     fn integrator() -> VelocityVerlet {
         VelocityVerlet::new(Time::seconds(1e-4))
     }
