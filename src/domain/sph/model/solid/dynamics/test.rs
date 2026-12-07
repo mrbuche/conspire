@@ -278,7 +278,6 @@ mod plane_strain {
             assert::{Assert, AssertionError},
             integrate::{IntegrationError, VelocityVerlet},
         },
-        mechanics::ReferenceCoordinate,
         sph::{
             Checked, ElasticExplicitDynamics, Execution, HyperelasticElements, Lumped, Model,
             NodalCoordinates, NodalReferenceCoordinates, NodalVelocities,
@@ -300,10 +299,11 @@ mod plane_strain {
     fn reference() -> NodalReferenceCoordinates<2> {
         (0..PARTICLES)
             .map(|index| {
-                ReferenceCoordinate::<2>::from([
+                [
                     (index % SIDE) as f64 * SPACING,
                     (index / SIDE) as f64 * SPACING,
-                ])
+                ]
+                .into()
             })
             .collect()
     }
