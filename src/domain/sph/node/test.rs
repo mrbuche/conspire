@@ -12,7 +12,7 @@ use crate::{
         assert::{Assert, AssertionError},
     },
     mechanics::{CurrentCoordinate, DeformationGradient, ReferenceCoordinate},
-    units::{Length, Volume},
+    units::{Area, Length, Volume},
 };
 
 const KERNELS: [Kernel; 2] = [Kernel::WendlandC2, Kernel::CubicSpline];
@@ -377,11 +377,19 @@ fn the_gradient_vectors_are_those_of_their_definition() -> Result<(), AssertionE
     })
 }
 
+fn areas(
+    number: usize,
+    value: Scalar,
+    thickness: Scalar,
+) -> (Vec<Quantity<Area>>, Quantity<Length>) {
+    (vec![Quantity::new(value); number], Quantity::new(thickness))
+}
+
 fn the_gradient_vectors_in_two_dimensions() -> (Vec<Node<2>>, Vec<ReferenceCoordinate<2>>) {
     let coordinates = cloud_in::<2>(400);
     let nodes = Node::vec_from_particles(
         &coordinates,
-        &volumes(400, 4.0 / 400.0),
+        &areas(400, 4.0 / 400.0, 1.0),
         radius(0.4),
         Kernel::default(),
     )
@@ -433,9 +441,84 @@ fn a_node_in_two_dimensions_is_singular_when_its_neighbors_are_on_a_line() {
         (0..5).map(|i| [0.1 * i as Scalar, 0.0].into()).collect();
     let error = Node::vec_from_particles(
         &coordinates,
-        &volumes(5, 0.01),
+        &areas(5, 0.01, 1.0),
         radius(0.25),
         Kernel::default(),
     );
     assert!(matches!(error, Err(ParticleError::Singular(_))))
+}
+
+#[test]
+fn a_node_in_two_dimensions_stands_for_its_area_times_the_thickness() -> Result<(), AssertionError>
+{
+    let coordinates = cloud_in::<2>(400);
+    let nodes = Node::vec_from_particles(
+        &coordinates,
+        &areas(400, 4.0 / 400.0, 0.25),
+        radius(0.4),
+        Kernel::default(),
+    )
+    .unwrap();
+    nodes.iter().try_for_each(|node| {
+        tolerance(1e-12).eq_within_tols(node.volume(), &Quantity::<Volume>::new(4.0 / 400.0 * 0.25))
+    })
+}
+
+#[test]
+fn the_gradient_vectors_in_two_dimensions_do_not_depend_on_the_thickness()
+-> Result<(), AssertionError> {
+    let coordinates = cloud_in::<2>(400);
+    let nodes = |thickness: Scalar| {
+        Node::vec_from_particles(
+            &coordinates,
+            &areas(400, 4.0 / 400.0, thickness),
+            radius(0.4),
+            Kernel::default(),
+        )
+        .unwrap()
+    };
+    let (thin, thick) = (nodes(1e-9), nodes(100.0));
+    thin.iter().zip(&thick).try_for_each(|(thin, thick)| {
+        thin.gradient_vectors()
+            .iter()
+            .zip(thick.gradient_vectors())
+            .try_for_each(|(a, b)| tolerance(1e-9).eq_within_tols(a, b))
+    })
+}
+
+#[test]
+fn a_thickness_that_is_not_a_positive_number_is_an_error() {
+    let coordinates = cloud_in::<2>(400);
+    [0.0, -1.0, Scalar::NAN].iter().for_each(|&thickness| {
+        assert_eq!(
+            Node::vec_from_particles(
+                &coordinates,
+                &areas(400, 4.0 / 400.0, thickness),
+                radius(0.4),
+                Kernel::default(),
+            )
+            .err(),
+            Some(ParticleError::Thickness)
+        )
+    })
+}
+
+#[test]
+fn a_node_in_one_dimension_stands_for_its_length_times_the_cross_section()
+-> Result<(), AssertionError> {
+    let coordinates: Vec<ReferenceCoordinate<1>> =
+        (0..10).map(|i| [0.1 * i as Scalar].into()).collect();
+    let nodes = Node::vec_from_particles(
+        &coordinates,
+        &(
+            vec![Quantity::<Length>::new(0.1); 10],
+            Quantity::<Area>::new(0.02),
+        ),
+        radius(0.25),
+        Kernel::default(),
+    )
+    .unwrap();
+    nodes.iter().try_for_each(|node| {
+        tolerance(1e-12).eq_within_tols(node.volume(), &Quantity::<Volume>::new(0.002))
+    })
 }

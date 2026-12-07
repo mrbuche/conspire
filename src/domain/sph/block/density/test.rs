@@ -130,12 +130,13 @@ mod plane {
             assert::{Assert, AssertionError},
         },
         mechanics::ReferenceCoordinate,
-        sph::{Kernel, Lumped, Model, NodalForcesSolid},
-        units::{Acceleration, Mass, Time, Volume},
+        sph::{Kernel, Lumped, Model, NodalForcesSolid, ParticleError},
+        units::{Acceleration, Area, Length, Mass, Time},
     };
 
     const SIDE: usize = 5;
     const SPACING: f64 = 0.1;
+    const THICKNESS: f64 = 0.5;
 
     type Plane = Block<
         crate::constitutive::solid::hyperelastic::NeoHookean,
@@ -154,8 +155,12 @@ mod plane {
             .collect()
     }
 
-    fn area() -> Quantity<Volume> {
+    fn area() -> Quantity<Area> {
         Quantity::new(SPACING * SPACING)
+    }
+
+    fn thickness() -> Quantity<Length> {
+        Quantity::new(THICKNESS)
     }
 
     fn block() -> Plane {
@@ -163,7 +168,7 @@ mod plane {
             material(),
             LEFT,
             &reference(),
-            vec![area(); SIDE * SIDE],
+            (vec![area(); SIDE * SIDE], thickness()),
             Quantity::new(2.5 * SPACING),
             Kernel::default(),
         ))
@@ -171,8 +176,48 @@ mod plane {
     }
 
     #[test]
-    fn a_block_in_a_plane_has_the_mass_of_its_area() -> Result<(), AssertionError> {
-        Assert::default().eq_within_tols(block().mass(), &(LEFT * (area() * (SIDE * SIDE) as f64)))
+    fn a_block_in_a_plane_has_the_mass_of_its_area_times_its_thickness()
+    -> Result<(), AssertionError> {
+        Assert::default().eq_within_tols(
+            block().mass(),
+            &(LEFT * (area() * thickness() * (SIDE * SIDE) as f64)),
+        )
+    }
+
+    #[test]
+    fn the_mass_of_a_plane_is_proportional_to_its_thickness() -> Result<(), AssertionError> {
+        let block = |thickness: f64| {
+            Plane::try_from((
+                material(),
+                LEFT,
+                &reference(),
+                (vec![area(); SIDE * SIDE], Quantity::new(thickness)),
+                Quantity::new(2.5 * SPACING),
+            ))
+            .unwrap()
+        };
+        let (thin, thick) = (block(0.5), block(5.0));
+        Assert::default().eq_within_tols(thick.mass(), &(10.0 * thin.mass()))
+    }
+
+    #[test]
+    fn a_plane_needs_a_thickness_that_is_a_positive_number() {
+        [0.0, -1.0, f64::NAN].iter().for_each(|&thickness| {
+            assert_eq!(
+                Plane::try_from((
+                    material(),
+                    LEFT,
+                    &reference(),
+                    (
+                        vec![area(); SIDE * SIDE],
+                        Quantity::<Length>::new(thickness)
+                    ),
+                    Quantity::new(2.5 * SPACING),
+                ))
+                .err(),
+                Some(ParticleError::Thickness)
+            )
+        })
     }
 
     #[test]
@@ -224,7 +269,7 @@ mod plane_conduction {
             assert::{Assert, AssertionError},
         },
         mechanics::ReferenceCoordinate,
-        units::{PowerPerLengthTemperature, Temperature, Volume, VolumetricHeatCapacity},
+        units::{Area, Length, PowerPerLengthTemperature, Temperature, VolumetricHeatCapacity},
     };
 
     const SIDE: usize = 6;
@@ -243,8 +288,11 @@ mod plane_conduction {
             .collect()
     }
 
-    fn volumes() -> Vec<Quantity<Volume>> {
-        vec![Quantity::new(SPACING * SPACING); SIDE * SIDE]
+    fn volumes() -> (Vec<Quantity<Area>>, Quantity<Length>) {
+        (
+            vec![Quantity::new(SPACING * SPACING); SIDE * SIDE],
+            Quantity::new(1.0),
+        )
     }
 
     fn radius() -> Quantity<crate::units::Length> {
