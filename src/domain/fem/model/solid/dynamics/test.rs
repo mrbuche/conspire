@@ -1518,4 +1518,140 @@ mod plane_strain {
 
     plane_strain!(triangles, Triangle, 1, 3, triangles());
     plane_strain!(quadrilaterals, Quadrilateral, 4, 4, quadrilaterals());
+
+    mod consistent_quadrilaterals {
+        use super::*;
+        use crate::fem::solid::{Consistent, Unchecked};
+
+        type B = Block<PlaneStrain<NeoHookean>, Quadrilateral, 4, 2, 4, 4, Quantity<Density>>;
+
+        fn model() -> Model<B, 2> {
+            (
+                Block::from((
+                    material(),
+                    quadrilaterals(),
+                    &reference(),
+                    Quantity::<Length>::new(THICKNESS),
+                ))
+                .with_density(DENSITY),
+                reference(),
+            )
+                .into()
+        }
+
+        #[test]
+        fn the_consistent_masses_total_the_mass_of_the_slab() -> Result<(), AssertionError> {
+            let masses = model().nodal_masses();
+            Assert::default().eq_within_tols(
+                masses
+                    .iter()
+                    .map(|row| row.entries().map(|(_, mass)| mass.value()).sum::<f64>())
+                    .sum::<f64>(),
+                &slab_mass(),
+            )
+        }
+
+        #[test]
+        fn a_free_plane_falls_with_gravity_with_consistent_masses() -> Result<(), AssertionError> {
+            let model = model();
+            let g = STANDARD_GRAVITY.in_meters_per_second_squared();
+            let acceleration: TensorRank1<2, Current, Acceleration> = [0.0, -g].into();
+            let weights = Loads::<Solid<2>>::new()
+                .body_acceleration(&model, Consistent, &acceleration)
+                .unwrap();
+            let (times, coordinates, velocities, _) = model.integrate(
+                Execution::Serial,
+                Unchecked,
+                Consistent,
+                &integrator(DT),
+                &time(STEPS),
+                (start(), at_rest()),
+                &weights,
+                &free(),
+            )?;
+            let elapsed = times[times.len() - 1].in_seconds();
+            let fallen: NodalCoordinates<2> = reference()
+                .iter()
+                .map(|x| {
+                    TensorRank1::<2, Current, Length>::from([
+                        x[0].value(),
+                        x[1].value() - 0.5 * g * elapsed * elapsed,
+                    ])
+                })
+                .collect::<Vec<_>>()
+                .into();
+            noise_tolerant().eq_within_tols(&coordinates[STEPS], &fallen)?;
+            let speed: NodalVelocities<2> = vec![[0.0, -g * elapsed]; NODES].into();
+            noise_tolerant().eq_within_tols(&velocities[STEPS], &speed)
+        }
+
+        #[test]
+        fn the_total_energy_of_a_released_node_is_conserved_with_consistent_masses()
+        -> Result<(), AssertionError> {
+            let model = model();
+            let masses = model.nodal_masses();
+            let steps = 200;
+            let (_, coordinates, velocities, _) = model.integrate(
+                Execution::Serial,
+                Unchecked,
+                Consistent,
+                &integrator(DT),
+                &time(steps),
+                (released(), at_rest()),
+                &(),
+                &free(),
+            )?;
+            let energy = |step: usize| -> Quantity<Energy> {
+                masses.kinetic_energy(&velocities[step])
+                    + model.helmholtz_free_energy(&coordinates[step]).unwrap()
+            };
+            let initial = energy(0);
+            assert!(initial.in_joules() > 0.0);
+            assert!(velocities[steps].iter().any(|v| v.norm().value() > 0.0));
+            (0..=steps).try_for_each(|step| {
+                Assert {
+                    abs_tol: 0.0,
+                    rel_tol: 1e-3,
+                    ..Assert::default()
+                }
+                .eq_within_tols(energy(step), &initial)
+            })
+        }
+
+        #[test]
+        fn the_consistent_motion_differs_from_the_lumped_motion() -> Result<(), AssertionError> {
+            let model = model();
+            let run = |consistent: bool| {
+                if consistent {
+                    model.integrate(
+                        Execution::Serial,
+                        Unchecked,
+                        Consistent,
+                        &integrator(DT),
+                        &time(STEPS),
+                        (released(), at_rest()),
+                        &(),
+                        &free(),
+                    )
+                } else {
+                    model.integrate(
+                        Execution::Serial,
+                        Unchecked,
+                        Lumped,
+                        &integrator(DT),
+                        &time(STEPS),
+                        (released(), at_rest()),
+                        &(),
+                        &free(),
+                    )
+                }
+            };
+            let (_, consistent, ..) = run(true)?;
+            let (_, lumped, ..) = run(false)?;
+            let moved = (&consistent[STEPS] - &start()).norm().value();
+            assert!(moved > 0.0);
+            assert!((&consistent[STEPS] - &lumped[STEPS]).norm().value() > 1e-3 * moved);
+            Ok(())
+        }
+    }
 }

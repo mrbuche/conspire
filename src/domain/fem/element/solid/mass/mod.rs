@@ -60,8 +60,8 @@ pub trait DiagonallyScaledMassFiniteElement<
     ) -> ElementNodalLumpedMasses<P>;
 }
 
-impl<const G: usize, const M: usize, const N: usize, const O: usize, const P: usize>
-    MassFiniteElement<G, M, N, P> for Element<3, G, N, O>
+impl<const D: usize, const G: usize, const M: usize, const N: usize, const O: usize, const P: usize>
+    MassFiniteElement<G, M, N, P> for Element<D, G, N, O>
 where
     Self: FiniteElement<G, M, N, P> + ConsistentMass,
 {
