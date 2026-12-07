@@ -13,40 +13,51 @@ use crate::{
 
 use crate::domain::solid::SolidElements;
 
-impl<C, R> SolidItems<3> for Block<C, R> {
+impl<C, R, const D: usize> SolidItems<D> for Block<C, R, D>
+where
+    Node<D>: SolidItem<Coordinates = NodalCoordinates<D>, Velocities = NodalVelocities<D>>,
+{
     type Model = C;
-    type Item = Node;
+    type Item = Node<D>;
     fn model(&self) -> &C {
         &self.constitutive_model
     }
-    fn item(&self, item: usize) -> &Node {
+    fn item(&self, item: usize) -> &Node<D> {
         &self.nodes[item]
     }
     fn with_coordinates<T>(
         &self,
         _item: usize,
-        nodal_coordinates: &NodalCoordinates<3>,
-        function: impl FnOnce(&NodalCoordinates<3>) -> T,
+        nodal_coordinates: &NodalCoordinates<D>,
+        function: impl FnOnce(&NodalCoordinates<D>) -> T,
     ) -> T {
         function(nodal_coordinates)
     }
     fn with_coordinates_and_velocities<T>(
         &self,
         _item: usize,
-        nodal_coordinates: &NodalCoordinates<3>,
-        nodal_velocities: &NodalVelocities<3>,
-        function: impl FnOnce(&NodalCoordinates<3>, &NodalVelocities<3>) -> T,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_velocities: &NodalVelocities<D>,
+        function: impl FnOnce(&NodalCoordinates<D>, &NodalVelocities<D>) -> T,
     ) -> T {
         function(nodal_coordinates, nodal_velocities)
     }
 }
 
-impl<C, R> SolidElements for Block<C, R> {
+impl<C, R, const D: usize> SolidElements<D> for Block<C, R, D>
+where
+    Node<D>: SolidItem<
+            Coordinates = NodalCoordinates<D>,
+            Velocities = NodalVelocities<D>,
+            DeformationGradients = DeformationGradient,
+            DeformationGradientRates = DeformationGradientRate,
+        >,
+{
     type DeformationGradients = DeformationGradient;
     type DeformationGradientRates = DeformationGradientRate;
     fn deformation_gradients(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
     ) -> Vec<Self::DeformationGradients> {
         self.nodes
             .iter()
@@ -55,8 +66,8 @@ impl<C, R> SolidElements for Block<C, R> {
     }
     fn deformation_gradient_rates(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
-        nodal_velocities: &NodalVelocities<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_velocities: &NodalVelocities<D>,
     ) -> Vec<Self::DeformationGradientRates> {
         self.nodes
             .iter()

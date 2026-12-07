@@ -396,3 +396,114 @@ mod plane_conduction {
         Assert::default().eq_within_tols(slow, &(2.0 * scale(2.0)))
     }
 }
+
+mod plane_strain {
+    use super::{LEFT, material};
+    use crate::{
+        constitutive::solid::{PlaneStrain, hyperelastic::NeoHookean},
+        domain::{ElementModel, NodalReferenceCoordinates, nodal::block::Block},
+        math::{
+            Current, Quantity, Tensor, TensorRank1,
+            assert::{Assert, AssertionError},
+        },
+        mechanics::ReferenceCoordinate,
+        sph::{ElasticElements, Kernel, Model},
+        units::{Area, Density, Length},
+    };
+
+    const SIDE: usize = 6;
+    const SPACING: f64 = 0.1;
+
+    type Plane = Block<PlaneStrain<NeoHookean>, Quantity<Density>, 2>;
+
+    fn reference() -> NodalReferenceCoordinates<2> {
+        (0..SIDE * SIDE)
+            .map(|index| {
+                ReferenceCoordinate::<2>::from([
+                    (index % SIDE) as f64 * SPACING,
+                    (index / SIDE) as f64 * SPACING,
+                ])
+            })
+            .collect()
+    }
+
+    fn model() -> Model<Plane, 2> {
+        let reference = reference();
+        let block = Plane::try_from((
+            PlaneStrain(material()),
+            LEFT,
+            &reference,
+            (
+                vec![Quantity::<Area>::new(SPACING * SPACING); SIDE * SIDE],
+                Quantity::<Length>::new(0.5),
+            ),
+            Quantity::new(2.5 * SPACING),
+            Kernel::default(),
+        ))
+        .unwrap();
+        Model::from((block, reference))
+    }
+
+    fn mapped(
+        model: &Model<Plane, 2>,
+        matrix: [[f64; 2]; 2],
+    ) -> crate::domain::NodalCoordinates<2> {
+        model
+            .coordinates()
+            .iter()
+            .map(|x| {
+                TensorRank1::<2, Current, Length>::from([
+                    matrix[0][0] * x[0].value() + matrix[0][1] * x[1].value(),
+                    matrix[1][0] * x[0].value() + matrix[1][1] * x[1].value(),
+                ])
+            })
+            .collect()
+    }
+
+    fn stretched(model: &Model<Plane, 2>) -> crate::domain::NodalCoordinates<2> {
+        mapped(model, [[1.1, 0.2], [-0.1, 0.9]])
+    }
+
+    #[test]
+    fn an_unstretched_plane_has_no_force() -> Result<(), AssertionError> {
+        let model = model();
+        model
+            .nodal_forces(&mapped(&model, [[1.0, 0.0], [0.0, 1.0]]))
+            .unwrap()
+            .iter()
+            .try_for_each(|force| {
+                (0..2).try_for_each(|i| {
+                    Assert {
+                        abs_tol: 1e-9,
+                        rel_tol: 0.0,
+                        ..Assert::default()
+                    }
+                    .eq_within_tols(force[i].value(), &0.0)
+                })
+            })
+    }
+
+    #[test]
+    fn the_forces_on_a_stretched_plane_sum_to_zero() -> Result<(), AssertionError> {
+        let model = model();
+        let forces = model.nodal_forces(&stretched(&model)).unwrap();
+        (0..2).try_for_each(|i| {
+            Assert {
+                abs_tol: 1e-9,
+                rel_tol: 0.0,
+                ..Assert::default()
+            }
+            .eq_within_tols(
+                forces.iter().map(|force| force[i].value()).sum::<f64>(),
+                &0.0,
+            )
+        })
+    }
+
+    #[test]
+    fn the_stiffnesses_of_a_plane_are_assembled_for_every_node() {
+        let model = model();
+        let stiffnesses = model.nodal_stiffnesses(&stretched(&model)).unwrap();
+        assert_eq!(stiffnesses.len(), SIDE * SIDE)
+    }
+}

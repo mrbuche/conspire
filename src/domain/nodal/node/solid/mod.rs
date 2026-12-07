@@ -8,6 +8,8 @@ pub mod hyperelastic_viscoplastic;
 pub mod hyperviscoelastic;
 pub mod mass;
 pub mod viscoelastic;
+
+mod plane;
 mod volume;
 
 use super::Node;

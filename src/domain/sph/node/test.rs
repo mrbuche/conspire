@@ -522,3 +522,138 @@ fn a_node_in_one_dimension_stands_for_its_length_times_the_cross_section()
         tolerance(1e-12).eq_within_tols(node.volume(), &Quantity::<Volume>::new(0.002))
     })
 }
+
+mod plane_strain {
+    use super::*;
+    use crate::{
+        constitutive::solid::{PlaneStrain, hyperelastic::NeoHookean},
+        domain::{
+            NodalCoordinates,
+            item::solid::{elastic::ElasticItem, hyperelastic::HyperelasticItem},
+        },
+        math::TensorRank1,
+        units::Stress,
+    };
+
+    const STEP: Scalar = 1e-6;
+
+    fn material() -> PlaneStrain<NeoHookean> {
+        PlaneStrain(NeoHookean {
+            bulk_modulus: Stress::pascals(13.0),
+            shear_modulus: Stress::pascals(3.0),
+        })
+    }
+
+    fn deformed() -> (Vec<Node<2>>, NodalCoordinates<2>) {
+        let (nodes, reference) = the_gradient_vectors_in_two_dimensions();
+        let current = reference
+            .iter()
+            .map(|x| {
+                let (a, b) = (x[0].value(), x[1].value());
+                TensorRank1::<2, Current, Length>::from([
+                    1.1 * a + 0.2 * b + 0.03 * (3.0 * b).sin(),
+                    -0.1 * a + 0.9 * b + 0.03 * (2.0 * a).cos(),
+                ])
+            })
+            .collect();
+        (nodes, current)
+    }
+
+    fn moved(
+        coordinates: &NodalCoordinates<2>,
+        node: usize,
+        axis: usize,
+        by: Scalar,
+    ) -> NodalCoordinates<2> {
+        let mut coordinates = coordinates.clone();
+        coordinates[node][axis] += Quantity::new(by);
+        coordinates
+    }
+
+    #[test]
+    fn the_forces_of_a_node_sum_to_zero() -> Result<(), AssertionError> {
+        let (nodes, coordinates) = deformed();
+        nodes.iter().try_for_each(|node| {
+            let forces = node.nodal_forces(&material(), &coordinates).unwrap();
+            (0..2).try_for_each(|i| {
+                tolerance(1e-9).eq_within_tols(
+                    forces.iter().map(|force| force[i].value()).sum::<Scalar>(),
+                    &0.0,
+                )
+            })
+        })
+    }
+
+    #[test]
+    fn the_forces_are_the_derivatives_of_the_energy() -> Result<(), AssertionError> {
+        let (nodes, coordinates) = deformed();
+        nodes.iter().step_by(37).try_for_each(|node| {
+            let forces = node.nodal_forces(&material(), &coordinates).unwrap();
+            node.neighbors()
+                .iter()
+                .enumerate()
+                .try_for_each(|(bond, &neighbor)| {
+                    (0..2).try_for_each(|axis| {
+                        let energy = |by: Scalar| {
+                            node.helmholtz_free_energy(
+                                &material(),
+                                &moved(&coordinates, neighbor, axis, by),
+                            )
+                            .unwrap()
+                            .value()
+                        };
+                        tolerance(1e-5).eq_within_tols(
+                            forces[bond][axis].value(),
+                            &((energy(STEP) - energy(-STEP)) / (2.0 * STEP)),
+                        )
+                    })
+                })
+        })
+    }
+
+    #[test]
+    fn the_stiffnesses_are_the_derivatives_of_the_forces() -> Result<(), AssertionError> {
+        let (nodes, coordinates) = deformed();
+        nodes.iter().step_by(53).try_for_each(|node| {
+            let stiffnesses = node.nodal_stiffnesses(&material(), &coordinates).unwrap();
+            node.neighbors()
+                .iter()
+                .enumerate()
+                .try_for_each(|(bond_b, &neighbor)| {
+                    (0..2).try_for_each(|axis| {
+                        let forces = |by: Scalar| {
+                            node.nodal_forces(&material(), &moved(&coordinates, neighbor, axis, by))
+                                .unwrap()
+                        };
+                        let (plus, minus) = (forces(STEP), forces(-STEP));
+                        (0..node.neighbors().len()).try_for_each(|bond_a| {
+                            (0..2).try_for_each(|i| {
+                                tolerance(1e-5).eq_within_tols(
+                                    stiffnesses[bond_a][bond_b][i][axis].value(),
+                                    &((plus[bond_a][i].value() - minus[bond_a][i].value())
+                                        / (2.0 * STEP)),
+                                )
+                            })
+                        })
+                    })
+                })
+        })
+    }
+
+    #[test]
+    fn an_unstretched_plane_has_no_force() -> Result<(), AssertionError> {
+        let (nodes, reference) = the_gradient_vectors_in_two_dimensions();
+        let current: NodalCoordinates<2> = reference
+            .iter()
+            .map(|x| TensorRank1::<2, Current, Length>::from([x[0].value(), x[1].value()]))
+            .collect();
+        nodes.iter().try_for_each(|node| {
+            node.nodal_forces(&material(), &current)
+                .unwrap()
+                .iter()
+                .try_for_each(|force| {
+                    (0..2).try_for_each(|i| tolerance(1e-9).eq_within_tols(force[i].value(), &0.0))
+                })
+        })
+    }
+}
