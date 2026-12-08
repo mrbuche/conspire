@@ -5,7 +5,7 @@ use crate::{
     constitutive::{
         ConstitutiveError,
         canonical::Canonical,
-        fluid::plastic::{PlasticWork, RateIndependentPlastic},
+        fluid::plastic::{PlasticWork, RateIndependentPlastic, Variational},
         solid::{
             elastic::Elastic, hyperelastic::Hyperelastic, hyperelastic_plastic::HyperelasticPlastic,
         },
@@ -42,4 +42,11 @@ where
     ) -> Result<Quantity<EnergyDensity>, ConstitutiveError> {
         self.1.plastic_work_density(equivalent_plastic_strain)
     }
+}
+
+impl<C1, C2> Variational for Canonical<C1, C2>
+where
+    C1: Elastic,
+    C2: Variational,
+{
 }

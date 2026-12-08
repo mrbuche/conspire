@@ -17,8 +17,8 @@ use crate::{
 /// $`\mathbf{F}_\mathrm{e}^T\mathbf{P}\mathbf{F}_\mathrm{p}^T`$ carries
 /// $`\det\mathbf{F}_\mathrm{e}`$; the two differ by $`\det\mathbf{F}_\mathrm{p}`$,
 /// which the last step of `mandel_derivative` accounts for.
-pub(super) struct Linearization {
-    pub(super) tangent: FirstPiolaKirchhoffTangentStiffness,
+pub(crate) struct Linearization {
+    pub(crate) tangent: FirstPiolaKirchhoffTangentStiffness,
     pub(super) stress: FirstPiolaKirchhoffStress,
     f_p: DeformationGradientPlastic,
     f_p_inverse: DeformationGradientGeneral<Reference, Intermediate>,
@@ -27,7 +27,7 @@ pub(super) struct Linearization {
 }
 
 impl Linearization {
-    pub(super) fn new<C: ElasticPlastic>(
+    pub(crate) fn new<C: ElasticPlastic>(
         model: &C,
         f: &DeformationGradient,
         f_p: &DeformationGradientPlastic,
@@ -46,7 +46,7 @@ impl Linearization {
         })
     }
 
-    pub(super) fn stress_derivative(
+    pub(crate) fn stress_derivative(
         &self,
         d_f: &DeformationGradient,
         d_f_p: &DeformationGradientPlastic,
@@ -57,7 +57,7 @@ impl Linearization {
         by_f - by_f_p - correction
     }
 
-    pub(super) fn mandel_derivative(
+    pub(crate) fn mandel_derivative(
         &self,
         d_f: &DeformationGradient,
         d_f_p: &DeformationGradientPlastic,

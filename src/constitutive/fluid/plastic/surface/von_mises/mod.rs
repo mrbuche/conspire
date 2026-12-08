@@ -1,4 +1,4 @@
-use super::YieldSurface;
+use super::{Variational, YieldSurface};
 use crate::{
     constitutive::ConstitutiveError,
     math::{ContractWith, Quantity, Tensor, TensorArray},
@@ -29,6 +29,8 @@ use crate::{
 /// [^1]: R. von Mises, Nachr. Ges. Wiss. Göttingen, Math.-Phys. Kl. **4**, 582 (1913).
 #[derive(Clone, Debug)]
 pub struct VonMises;
+
+impl Variational for VonMises {}
 
 impl YieldSurface for VonMises {
     fn equivalent_stress(

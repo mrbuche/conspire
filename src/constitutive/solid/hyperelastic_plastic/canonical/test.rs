@@ -2,11 +2,13 @@ use crate::math::EPSILON;
 use crate::{
     constitutive::{
         canonical::Canonical,
-        fluid::plastic::{Linear, PlasticFlow, PlasticWork, VonMises, YieldSurface},
+        fluid::plastic::{
+            Linear, PlasticFlow, PlasticStateVariablesHistory, PlasticWork, VonMises, YieldSurface,
+        },
         solid::{
-            elastic_plastic::{AppliedLoad, ElasticPlasticOrViscoplastic, FirstOrderRoot},
+            elastic_plastic::{AppliedLoad, ElasticPlasticOrViscoplastic, Root},
             hyperelastic::{Hencky, NeoHookean, SaintVenantKirchhoff},
-            hyperelastic_plastic::HyperelasticPlastic,
+            hyperelastic_plastic::{HyperelasticPlastic, Minimize},
         },
     },
     math::{
@@ -14,9 +16,11 @@ use crate::{
         assert::{Assert, AssertionError, perturbation},
         optimize::{NewtonRaphson, SolveStrategy},
     },
-    mechanics::{DeformationGradient, DeformationGradientPlastic},
+    mechanics::{DeformationGradient, DeformationGradientPlastic, DeformationGradients, Times},
     units::{Stress, Time},
 };
+
+const TOLERANCE: Quantity = Quantity::new(1e-3);
 
 macro_rules! test_canonical {
     ($elastic:ident) => {
@@ -102,11 +106,12 @@ macro_rules! test_canonical {
             let steps: Vec<Quantity<Time>> = (0..=400)
                 .map(|step| Quantity::new(0.5 * step as f64 / 400.0))
                 .collect();
-            let (_, fs, states) = FirstOrderRoot::root(
+            let (_, fs, states) = Root::root(
                 &model,
                 AppliedLoad::UniaxialStress(|t: Quantity<Time>| 1.0 + t.value(), &steps),
                 NewtonRaphson::default(),
                 SolveStrategy::Condensed(NewtonRaphson::default()),
+                TOLERANCE,
             )?;
             let (fs, states) = (fs.as_slice(), states.as_slice());
             let stresses = fs
@@ -135,6 +140,70 @@ macro_rules! test_canonical {
                 ..Default::default()
             }
             .eq_within_tols(work, &(energy + dissipation))
+        }
+        fn steps(final_time: f64, count: usize) -> Vec<Quantity<Time>> {
+            (0..=count)
+                .map(|step| Quantity::new(final_time * step as f64 / count as f64))
+                .collect()
+        }
+        fn ramp(t: Quantity<Time>) -> f64 {
+            1.0 + t.value()
+        }
+        fn assert_minimize_is_root(
+            minimized: (Times, DeformationGradients, PlasticStateVariablesHistory),
+            final_time: f64,
+            count: usize,
+            tol: f64,
+        ) -> Result<(), AssertionError> {
+            let model = model();
+            let times = steps(final_time, count);
+            let (_, fs, states) = Root::root(
+                &model,
+                AppliedLoad::UniaxialStress(ramp, &times),
+                NewtonRaphson::default(),
+                SolveStrategy::Condensed(NewtonRaphson::default()),
+                TOLERANCE,
+            )?;
+            let (_, minimized_fs, minimized_states) = minimized;
+            let assert = Assert {
+                abs_tol: tol,
+                rel_tol: tol,
+                ..Default::default()
+            };
+            assert.eq_within_tols(
+                minimized_fs.as_slice().last().unwrap(),
+                fs.as_slice().last().unwrap(),
+            )?;
+            let (minimized_state, state) = (
+                minimized_states.as_slice().last().unwrap(),
+                states.as_slice().last().unwrap(),
+            );
+            assert.eq_within_tols(&minimized_state.0, &state.0)?;
+            assert.eq_within_tols(minimized_state.1, &state.1)?;
+            assert!(state.1.value() > 0.0, "the load path must yield");
+            Ok(())
+        }
+        #[test]
+        fn second_order_minimize_is_the_root() -> Result<(), AssertionError> {
+            let times = steps(0.5, 40);
+            let minimized = Minimize::minimize(
+                &model(),
+                AppliedLoad::UniaxialStress(ramp, &times),
+                NewtonRaphson::default(),
+            )?;
+            assert_minimize_is_root(minimized, 0.5, 40, 1e-6)
+        }
+        #[test]
+        fn the_tangent_keeps_second_order_minimize_within_a_tight_step_cap()
+        -> Result<(), AssertionError> {
+            let times = steps(0.5, 6);
+            let capped: NewtonRaphson = NewtonRaphson {
+                max_steps: 6,
+                ..Default::default()
+            };
+            let minimized =
+                Minimize::minimize(&model(), AppliedLoad::UniaxialStress(ramp, &times), capped)?;
+            assert_minimize_is_root(minimized, 0.5, 6, 1e-6)
         }
     };
 }

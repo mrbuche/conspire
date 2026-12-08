@@ -63,3 +63,16 @@ where
         yield_stress: Quantity<Stress>,
     ) -> Result<Quantity<Dissipation>, ConstitutiveError>;
 }
+
+/// Yield surfaces whose flow has an incremental potential.
+///
+/// The equivalent plastic strain increment must be the Frobenius norm of the plastic
+/// increment, $`\Delta\varepsilon_\mathrm{p} = |\mathbf{E}|`$, so that the plastic
+/// update is the stationary point of $`a + w_\mathrm{p}`$ and the stress is the
+/// derivative of that potential. The Hill surface is associative but does not satisfy
+/// this, and a non-associative flow has no potential at all, so neither is marked.
+pub trait Variational
+where
+    Self: YieldSurface,
+{
+}

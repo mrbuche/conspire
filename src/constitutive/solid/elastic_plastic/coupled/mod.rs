@@ -7,6 +7,7 @@ mod monolithic;
 mod sensitivities;
 
 pub(crate) use condensed::{condensed, solve, updated_state};
+pub(crate) use linearization::Linearization;
 #[cfg(any(feature = "elements", feature = "fem"))]
 pub(crate) use monolithic::{Monolithic, monolithic_evaluate};
 pub(crate) use monolithic::{

@@ -7,7 +7,7 @@ pub mod hardening;
 pub mod surface;
 
 pub use hardening::{Linear, PlasticHardening, PlasticWork, Voce};
-pub use surface::{Hill, VonMises, YieldSurface};
+pub use surface::{Hill, Variational, VonMises, YieldSurface};
 
 use crate::{
     constitutive::ConstitutiveError,
@@ -94,6 +94,13 @@ where
     ) -> Result<Quantity<Stress>, ConstitutiveError> {
         self.hardening.hardening_modulus(equivalent_plastic_strain)
     }
+}
+
+impl<S, H> Variational for PlasticFlow<S, H>
+where
+    S: Variational,
+    H: PlasticHardening,
+{
 }
 
 impl<S, H> PlasticWork for PlasticFlow<S, H>
