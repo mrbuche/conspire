@@ -264,10 +264,37 @@ fn a_graded_tetrahedral_background_of_the_interfaces_is_labeled_into_a_box_and_a
     let solids = box_with_a_ball();
     let interfaces = Interfaces::new(&solids).unwrap();
     let (background, _) = interfaces
-        .octree_tet_background(Balancing::Strong(1), Pairing::Regular, 8.0, None)
+        .octree_tet_background(Balancing::Strong(1), Pairing::Regular, &[8.0; 2], None)
         .unwrap();
     let mesh = background
         .label_by_partition(&Partition::new(solids))
         .unwrap();
     assert_a_ball_in_a_box(&mesh);
+}
+
+#[test]
+fn each_solid_of_the_interfaces_sizes_the_background_with_its_own_scale() {
+    let interfaces = Interfaces::new(&box_with_a_ball()).unwrap();
+    let count = |scales: &[f64]| {
+        let (background, _) = interfaces
+            .octree_tet_background(Balancing::Strong(1), Pairing::Regular, scales, None)
+            .unwrap();
+        (
+            background.number_of_elements(),
+            background.number_of_nodes(),
+        )
+    };
+    let coarse = count(&[2.0, 2.0]);
+    let fine_ball = count(&[2.0, 8.0]);
+    let fine_box = count(&[8.0, 2.0]);
+    let fine = count(&[8.0, 8.0]);
+    assert!(coarse.0 < fine_ball.0);
+    assert!(fine_ball.0 < fine.0);
+    assert_eq!(fine_box, fine);
+    assert_eq!(
+        interfaces
+            .octree_tet_background(Balancing::Strong(1), Pairing::Regular, &[8.0], None)
+            .err(),
+        Some("there must be one scale for each solid")
+    );
 }

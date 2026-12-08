@@ -288,11 +288,14 @@ impl Interfaces {
     /// octree needs, but the surface between them is not one solid: a shell inside another is
     /// wound outward, and where three materials meet an edge has three faces. So it is sized from
     /// the combined surface without checking that again.
+    ///
+    /// `scales` holds a scale for each solid, in the order they are drawn. A triangle between two
+    /// materials takes the larger of their scales, so the finer material sets its size.
     pub fn octree_tet_background(
         &self,
         balancing: Balancing,
         pairing: Pairing,
-        scale: Scalar,
+        scales: &[Scalar],
         tolerance: Option<Quantity<Length>>,
     ) -> Result<(Mesh<D>, Vec<Class>), &'static str> {
         if !matches!(balancing, Balancing::Strong(1)) {
@@ -302,15 +305,25 @@ impl Interfaces {
             tolerance,
             ..Default::default()
         };
-        let sizing = Sizing::of(
-            self.surface(),
-            vec![scale; self.inside().len()],
-            curvature,
-            PADDING,
-        );
+        let sizing = Sizing::of(self.surface(), self.scales(scales)?, curvature, PADDING);
         let mesh = refined(&sizing, balancing, pairing, Cells::Tetrahedral)?;
         let classes = self.surface().classify(&mesh);
         Ok((mesh, classes))
+    }
+    fn scales(&self, scales: &[Scalar]) -> Result<Vec<Scalar>, &'static str> {
+        if scales.len() != self.solids() {
+            return Err("there must be one scale for each solid");
+        }
+        Ok(self
+            .inside()
+            .iter()
+            .zip(self.outside())
+            .map(|(&inside, outside)| {
+                outside
+                    .map(|outside| scales[inside].max(scales[outside]))
+                    .unwrap_or(scales[inside])
+            })
+            .collect())
     }
 }
 
