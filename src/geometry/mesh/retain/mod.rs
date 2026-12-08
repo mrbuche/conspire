@@ -11,6 +11,36 @@ use crate::{
 use core::array::from_fn;
 
 impl<const D: usize> Mesh<D> {
+    /// Removes the blocks with the given labels, and the nodes only they had.
+    ///
+    /// The blocks are labeled by their index where the mesh has no labels. The labels of the
+    /// blocks that remain are kept, and the node, side and element sets are dropped.
+    pub fn remove_blocks(&mut self, remove: &[usize]) {
+        let coordinates = self.coordinates();
+        let labels: Vec<usize> = self
+            .block_labels()
+            .map(<[usize]>::to_vec)
+            .unwrap_or_else(|| (0..self.number_of_element_blocks()).collect());
+        let mut remap = vec![usize::MAX; coordinates.len()];
+        let mut new_coordinates = Coordinates::new();
+        let mut id = |node: usize| {
+            if remap[node] == usize::MAX {
+                remap[node] = new_coordinates.len();
+                new_coordinates.push(coordinates[node].clone())
+            }
+            remap[node]
+        };
+        let mut blocks = Vec::new();
+        let mut kept_labels = Vec::new();
+        for (block, &label) in self.iter().zip(&labels) {
+            if !remove.contains(&label) {
+                let elements: Vec<&[usize]> = block.iter().collect();
+                blocks.push(subset(block, &elements, &mut id));
+                kept_labels.push(label);
+            }
+        }
+        *self = (Connectivities::from((blocks, kept_labels)), new_coordinates).into()
+    }
     pub(crate) fn retain_elements(
         &mut self,
         mut keep: impl FnMut(usize, &[usize], &Coordinates<D>) -> bool,

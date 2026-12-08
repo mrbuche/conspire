@@ -175,6 +175,21 @@ impl<const D: usize> Mesh<D> {
             }
             writeln!(file, "      </PointData>")?;
         }
+        if let Some(labels) = self.block_labels() {
+            let mut materials = Vec::with_capacity(types.len() * 8);
+            for (block, &label) in self.iter().zip(labels) {
+                for _ in 0..block.number_of_elements() {
+                    materials.extend_from_slice(&(label as i64).to_le_bytes());
+                }
+            }
+            writeln!(file, "      <CellData Scalars=\"MaterialId\">")?;
+            writeln!(
+                file,
+                "        <DataArray type=\"Int64\" Name=\"MaterialId\" format=\"binary\">{}</DataArray>",
+                array(&materials)
+            )?;
+            writeln!(file, "      </CellData>")?;
+        }
         writeln!(file, "      <Points>")?;
         writeln!(
             file,
