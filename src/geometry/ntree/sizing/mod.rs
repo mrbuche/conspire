@@ -25,7 +25,7 @@ pub struct Sizing<'a> {
     pub(crate) elements: Vec<&'a [usize]>,
     pub(crate) levels: u32,
     pub(crate) min_length: Quantity<Length>,
-    pub(crate) scale: Scalar,
+    pub(crate) scales: Vec<Scalar>,
     pub(crate) targets: Vec<Quantity<Length>>,
 }
 
@@ -45,11 +45,21 @@ impl<'a> Sizing<'a> {
         curvature: CurvatureSizing,
         padding: u16,
     ) -> Self {
-        Self::of(watertight.tessellation(), scale, curvature, padding)
+        let tessellation = watertight.tessellation();
+        let scales = vec![
+            scale;
+            tessellation
+                .mesh()
+                .connectivities()
+                .iter()
+                .flatten()
+                .count()
+        ];
+        Self::of(tessellation, scales, curvature, padding)
     }
     pub(crate) fn of(
         tessellation: &'a Tessellation,
-        scale: Scalar,
+        scales: Vec<Scalar>,
         curvature: CurvatureSizing,
         padding: u16,
     ) -> Self {
@@ -73,7 +83,7 @@ impl<'a> Sizing<'a> {
                 elements: Vec::new(),
                 levels: 0,
                 min_length: Quantity::new(1.0),
-                scale,
+                scales: Vec::new(),
                 targets: Vec::new(),
             };
         }
@@ -88,17 +98,24 @@ impl<'a> Sizing<'a> {
         let max_extent = (0..D)
             .map(|ax| max_coord[ax] - min_coord[ax])
             .fold(Quantity::default(), Quantity::max);
-        let min_sdf = sdf
-            .iter()
-            .copied()
-            .filter(|&value| value > Quantity::default())
-            .fold(Quantity::new(Scalar::INFINITY), Quantity::min);
         let elements: Vec<&[usize]> = tessellation
             .mesh()
             .connectivities()
             .iter()
             .flatten()
             .collect();
+        let mut node_scales: Vec<Scalar> = vec![0.0; coordinates.len()];
+        elements.iter().zip(&scales).for_each(|(element, &scale)| {
+            element
+                .iter()
+                .for_each(|&node| node_scales[node] = node_scales[node].max(scale))
+        });
+        let thickness_length = sdf
+            .iter()
+            .zip(&node_scales)
+            .filter(|&(&value, _)| value > Quantity::default())
+            .map(|(&value, &scale)| value / scale)
+            .fold(Quantity::new(Scalar::INFINITY), Quantity::min);
         let triangles: Vec<[usize; 3]> = elements
             .iter()
             .map(|element| from_fn(|i| element[i]))
@@ -120,8 +137,8 @@ impl<'a> Sizing<'a> {
             .iter()
             .copied()
             .fold(Quantity::new(Scalar::INFINITY), Quantity::min);
-        let thickness_length = if min_sdf.value().is_finite() {
-            min_sdf / scale
+        let thickness_length = if thickness_length.value().is_finite() {
+            thickness_length
         } else {
             max_extent
         };
@@ -138,7 +155,8 @@ impl<'a> Sizing<'a> {
         };
         let targets: Vec<Quantity<Length>> = elements
             .iter()
-            .map(|element| {
+            .zip(&scales)
+            .map(|(element, &scale)| {
                 let thickness = sdf[element[0]].min(sdf[element[1]]).min(sdf[element[2]]);
                 let feature = curvature[element[0]]
                     .min(curvature[element[1]])
@@ -155,7 +173,7 @@ impl<'a> Sizing<'a> {
             elements,
             levels,
             min_length,
-            scale,
+            scales,
             targets,
         }
     }

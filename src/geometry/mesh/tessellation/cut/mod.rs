@@ -302,7 +302,12 @@ impl Interfaces {
             tolerance,
             ..Default::default()
         };
-        let sizing = Sizing::of(self.surface(), scale, curvature, PADDING);
+        let sizing = Sizing::of(
+            self.surface(),
+            vec![scale; self.inside().len()],
+            curvature,
+            PADDING,
+        );
         let mesh = refined(&sizing, balancing, pairing, Cells::Tetrahedral)?;
         let classes = self.surface().classify(&mesh);
         Ok((mesh, classes))
