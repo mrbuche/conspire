@@ -890,3 +890,143 @@ fn benchmark_clamped_face() {
         .unwrap_or_else(|error| panic!("{error}"));
     println!("solve {:.0} ms", clock.elapsed().as_secs_f64() * 1e3);
 }
+
+fn prescribed_stretch(
+    nel: [usize; 3],
+    stretch: f64,
+) -> (
+    Model<HexBlock, 3>,
+    EqualityConstraint,
+    NodalCoordinates<3>,
+    conspire::feti::BoundaryConditions,
+) {
+    let (connectivities, coordinates): (Connectivities, Coordinates<3>) = mesh(nel).into();
+    let length = nel[0] as f64;
+    let reference: Vec<[f64; 3]> = coordinates
+        .iter()
+        .map(|c| [c[0].value(), c[1].value(), c[2].value()])
+        .collect();
+    let start: Vec<[f64; 3]> = reference
+        .iter()
+        .map(|&point| perturbed(point, length))
+        .collect();
+    let mut rows: Vec<(usize, usize, f64)> = Vec::new();
+    reference.iter().enumerate().for_each(|(node, point)| {
+        if point[0].abs() < 1e-9 {
+            (0..3).for_each(|component| rows.push((node, component, point[component])))
+        } else if (point[0] - length).abs() < 1e-9 {
+            rows.push((node, 0, stretch * length))
+        }
+    });
+    let mut matrix = Matrix::zero(rows.len(), 3 * reference.len());
+    let mut vector = Vector::zero(rows.len());
+    rows.iter()
+        .enumerate()
+        .for_each(|(row, &(node, component, value))| {
+            matrix[row][3 * node + component] = 1.0;
+            vector[row] = value;
+        });
+    (
+        Model::from((
+            block(connectivities, &coordinates, 1.0),
+            NodalReferenceCoordinates::from(start.clone()),
+        )),
+        EqualityConstraint::Linear(matrix, vector),
+        NodalCoordinates::from(start),
+        rows.iter().fold(
+            conspire::feti::BoundaryConditions::none(),
+            |conditions, &(node, component, value)| conditions.prescribed(node, component, value),
+        ),
+    )
+}
+
+fn nonlinear_with_multipliers(
+    nel: [usize; 3],
+    divisions: [usize; 3],
+    stretch: f64,
+    trust_region: conspire::math::optimize::TrustRegion,
+) -> Result<(NodalCoordinates<3>, conspire::feti::NonlinearReport), String> {
+    let (model, _, start, conditions) = prescribed_stretch(nel, stretch);
+    conspire::feti::NonlinearFeti {
+        partition: mesh(nel).partition_box(divisions),
+        trust_region,
+        inner_max_steps: 300,
+        outer_max_steps: 100,
+        ..Default::default()
+    }
+    .solve_reported(&model, &start, &conditions)
+    .map_err(|error| error.to_string().replace('\n', " | "))
+}
+
+fn direct_with_multipliers(nel: [usize; 3], stretch: f64) -> Result<NodalCoordinates<3>, String> {
+    let (model, constraint, ..) = prescribed_stretch(nel, stretch);
+    model
+        .minimize(
+            constraint,
+            NewtonRaphson {
+                abs_tol: TOLERANCES,
+                linear_solver: Direct,
+                ..Default::default()
+            },
+        )
+        .map_err(|error| error.to_string().lines().next().unwrap_or("").to_string())
+}
+
+#[test]
+fn nonlinear_feti_with_prescribed_displacements_by_multipliers_matches_newton() {
+    let (decomposed, report) = nonlinear_with_multipliers([4; 3], [2; 3], 1.05, Default::default())
+        .unwrap_or_else(|error| panic!("{error}"));
+    println!(
+        "outer {}, inner {:?}",
+        report.outer_steps, report.inner_steps
+    );
+    let difference =
+        largest_difference(&direct_with_multipliers([4; 3], 1.05).unwrap(), &decomposed);
+    assert!(difference < 1e-7, "coordinates differ by {difference:e}");
+}
+
+#[test]
+#[ignore]
+fn nonlinear_feti_with_multipliers_stretch_sweep() {
+    use conspire::math::{Norm, optimize::TrustRegion};
+    [1.05, 1.1, 1.2, 1.3, 1.5, 2.0, 3.0]
+        .into_iter()
+        .for_each(|stretch| {
+            let direct = direct_with_multipliers([6; 3], stretch);
+            [
+                TrustRegion::None,
+                TrustRegion::Fixed {
+                    radius: 0.3,
+                    norm: Norm::Chebyshev,
+                },
+            ]
+            .into_iter()
+            .for_each(|trust_region| {
+                let label = match trust_region {
+                    TrustRegion::None => "none".to_string(),
+                    TrustRegion::Fixed { radius, .. } => format!("{radius}"),
+                };
+                let nonlinear = nonlinear_with_multipliers([6; 3], [2; 3], stretch, trust_region);
+                let summary = match (&nonlinear, &direct) {
+                    (Ok((decomposed, report)), Ok(direct)) => format!(
+                        "converged, outer {}, inner {:?}, differs from direct by {:e}",
+                        report.outer_steps,
+                        report.inner_steps,
+                        largest_difference(direct, decomposed)
+                    ),
+                    (Ok((_, report)), Err(_)) => format!(
+                        "converged, outer {}, inner {:?}",
+                        report.outer_steps, report.inner_steps
+                    ),
+                    (Err(error), _) => error.clone(),
+                };
+                println!(
+                    "MSWEEP {stretch} radius {label}: direct {}; nonlinear {summary}",
+                    match &direct {
+                        Ok(_) => "converged",
+                        Err(error) => error,
+                    }
+                )
+            })
+        });
+}

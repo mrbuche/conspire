@@ -1,12 +1,14 @@
 use super::{
+    GMRES,
     block::{
         element::{LocalElements, positions},
         solve::SolveError,
     },
     dual_primal::{
-        BoundaryConditions, CornerDofs, CornerSelection, DualPrimalSplit, build_splits,
+        BoundaryConditions, CornerDofs, DualPrimalSplit, Row, build_splits,
         coarse::{Coarse, CoarseSystem},
         condense::Condensed,
+        select::select_corners,
     },
     interface::{Interface, build_interfaces},
     pcg::{Preconditioner, primal_recovery, projected_pcg_with},
@@ -31,8 +33,11 @@ use std::collections::HashMap;
 /// `B x(lambda)`. Newton's method on `lambda` drives the jump to zero, its
 /// tangent being the dual operator of FETI-DP at the states that were reached.
 ///
-/// Only pinned degrees of freedom are supported, each held at the value it
-/// has in the initial guess.
+/// Pinned degrees of freedom are held at the value they have in the initial
+/// guess. A displacement prescribed through the boundary conditions is held by
+/// a multiplier of its own instead, as a row of the interface operator, so the
+/// initial guess need not satisfy it. Constraints between several degrees of
+/// freedom are not supported.
 pub struct NonlinearFeti {
     pub partition: Partition,
     pub preconditioner: Preconditioner,
@@ -82,7 +87,10 @@ struct Layout<'a> {
     local: Vec<HashMap<usize, usize>>,
     element_nodes: Vec<Vec<usize>>,
     interfaces: Vec<Interface>,
+    num_interface_multipliers: usize,
     num_multipliers: usize,
+    prescribed: Vec<Scalar>,
+    corner_values: Vec<(usize, usize, Scalar)>,
     splits: Vec<DualPrimalSplit>,
     corner_dofs: CornerDofs,
 }
@@ -118,12 +126,30 @@ impl NonlinearFeti {
         B: LocalElements,
     {
         let initial = positions(initial_guess);
-        let layout = self.layout(block, initial.len(), boundary_conditions)?;
+        let layout = self.layout(block, &initial, boundary_conditions)?;
         let mut states: Vec<Vec<[f64; 3]>> = layout
             .nodes
             .iter()
             .map(|nodes| nodes.iter().map(|&node| initial[node]).collect())
             .collect();
+        layout
+            .corner_values
+            .iter()
+            .for_each(|&(node, component, value)| {
+                states.iter_mut().enumerate().for_each(|(part, state)| {
+                    if let Some(&local) = layout.local[part].get(&node) {
+                        state[local][component] = value
+                    }
+                })
+            });
+        let method = match self.method {
+            KrylovMethod::ConjugateGradients
+                if layout.num_multipliers > layout.num_interface_multipliers =>
+            {
+                GMRES
+            }
+            method => method,
+        };
         let mut lambda = Vector::zero(layout.num_multipliers);
         let mut report = NonlinearReport::default();
         report
@@ -149,7 +175,7 @@ impl NonlinearFeti {
                 &jump,
                 self.preconditioner,
                 self.rel_tol,
-                self.method,
+                method,
             )?;
             let saved = states.clone();
             let mut size = 1.0;
@@ -190,7 +216,7 @@ impl NonlinearFeti {
     fn layout<'a, B>(
         &'a self,
         block: &B,
-        number_of_nodes: usize,
+        initial: &[[f64; 3]],
         boundary_conditions: &BoundaryConditions,
     ) -> Result<Layout<'a>, SolveError>
     where
@@ -201,11 +227,67 @@ impl NonlinearFeti {
                 "The partition must assign every element to a subdomain.".to_string(),
             ));
         }
-        let corners = CornerSelection::from_partition(&self.partition);
-        let (interfaces, num_multipliers) = build_interfaces(&self.partition, &corners, 3);
-        let (splits, corner_dofs) = build_splits(&self.partition, &corners, boundary_conditions, 3);
+        let rows = boundary_conditions.rows();
+        if let Some(&(node, component, _)) = rows
+            .iter()
+            .flat_map(|row| row.entries.iter())
+            .find(|&&(node, component, _)| node >= initial.len() || component >= 3)
+        {
+            return Err(SolveError::Partition(format!(
+                "constraint on node {node}, component {component}, which the model does not have"
+            )));
+        }
+        if rows.iter().any(|row| row.single().is_none()) {
+            return Err(SolveError::Partition(
+                "Nonlinear FETI takes prescribed displacements, not constraints between several."
+                    .to_string(),
+            ));
+        }
+        let corners = select_corners(&self.partition, initial, boundary_conditions, &rows);
+        let (mut interfaces, num_interface_multipliers) =
+            build_interfaces(&self.partition, &corners, 3);
         let nodes = self.partition.parts_nodes();
-        debug_assert!(nodes.iter().flatten().all(|&node| node < number_of_nodes));
+        let mut home = HashMap::<usize, (usize, usize)>::new();
+        nodes.iter().enumerate().for_each(|(part, nodes)| {
+            nodes.iter().enumerate().for_each(|(local, &node)| {
+                home.entry(node).or_insert((part, local));
+            })
+        });
+        let (corner_rows, dual_rows): (Vec<&Row>, Vec<&Row>) = rows.iter().partition(|row| {
+            row.single()
+                .is_some_and(|(node, _, _)| corners.contains(node))
+        });
+        let corner_values: Vec<(usize, usize, Scalar)> = corner_rows
+            .iter()
+            .filter_map(|row| {
+                row.single()
+                    .map(|(node, component, _)| (node, component, row.value))
+            })
+            .collect();
+        let pinned = BoundaryConditions::new(
+            boundary_conditions
+                .fixed()
+                .chain(
+                    corner_values
+                        .iter()
+                        .map(|&(node, component, _)| (node, component)),
+                )
+                .collect(),
+        );
+        let (splits, corner_dofs) = build_splits(&self.partition, &corners, &pinned, 3);
+        let mut num_multipliers = num_interface_multipliers;
+        let mut prescribed = Vec::with_capacity(dual_rows.len());
+        dual_rows.iter().for_each(|row| {
+            let (node, component, coefficient) = row.single().expect("a row of one entry");
+            let (part, local) = home
+                .get(&node)
+                .copied()
+                .expect("a constrained node is in no subdomain");
+            interfaces[part].push(num_multipliers, 3 * local + component, coefficient);
+            prescribed.push(row.value);
+            num_multipliers += 1;
+        });
+        debug_assert!(nodes.iter().flatten().all(|&node| node < initial.len()));
         Ok(Layout {
             partition: &self.partition,
             nodes,
@@ -223,7 +305,10 @@ impl NonlinearFeti {
                 .map(|element| block.element_nodes(element))
                 .collect(),
             interfaces,
+            num_interface_multipliers,
             num_multipliers,
+            prescribed,
+            corner_values,
             splits,
             corner_dofs,
         })
@@ -430,12 +515,18 @@ impl NonlinearFeti {
     }
     /// How far the copies of a node on the interface are from agreeing.
     fn jump(&self, layout: &Layout, states: &[Vec<[f64; 3]>]) -> Vector {
-        layout.interfaces.iter().zip(states).fold(
+        let mut jump = layout.interfaces.iter().zip(states).fold(
             Vector::zero(layout.num_multipliers),
             |sum, (interface, state)| {
                 let flat: Vector = state.iter().flatten().copied().collect();
                 sum + interface.apply(&flat, layout.num_multipliers)
             },
-        )
+        );
+        layout
+            .prescribed
+            .iter()
+            .enumerate()
+            .for_each(|(k, value)| jump[layout.num_interface_multipliers + k] -= value);
+        jump
     }
 }
