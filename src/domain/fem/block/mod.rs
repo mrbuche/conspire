@@ -7,6 +7,7 @@ mod device;
 pub(crate) mod diffusion;
 pub mod electrical;
 pub mod multiphysics;
+pub mod planar;
 pub mod solid;
 pub mod surface;
 pub mod thermal;

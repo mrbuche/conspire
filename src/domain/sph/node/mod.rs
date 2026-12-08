@@ -4,7 +4,7 @@ mod test;
 use crate::{
     domain::{
         nodal::node::{BondGradientVector, Node},
-        sph::{Kernel, ParticleError, search::neighbors},
+        sph::{Extruded, Kernel, ParticleError, Particles, search::neighbors},
     },
     math::{Quantity, Reference, Scalar, Tensor, TensorArray, TensorRank1, TensorRank2},
     mechanics::ReferenceCoordinate,
@@ -17,24 +17,28 @@ type Offset<const D: usize> = TensorRank1<D, Reference, Dimensionless>;
 type Correction<const D: usize> = TensorRank2<D, Reference, Reference, Dimensionless>;
 
 impl<const D: usize> Node<D> {
-    pub(crate) fn vec_from_particles(
+    pub(crate) fn vec_from_particles<P>(
         reference_coordinates: &[ReferenceCoordinate<D>],
-        volumes: &[Quantity<Volume>],
+        particles: &P,
         radius: Quantity<Length>,
         kernel: Kernel,
-    ) -> Result<Vec<Self>, ParticleError> {
-        if reference_coordinates.len() != volumes.len() {
+    ) -> Result<Vec<Self>, ParticleError>
+    where
+        P: Particles<D> + ?Sized,
+    {
+        let Extruded { contents, volumes } = particles.extrude(radius)?;
+        if reference_coordinates.len() != contents.len() {
             return Err(ParticleError::Lengths {
                 coordinates: reference_coordinates.len(),
-                volumes: volumes.len(),
+                volumes: contents.len(),
             });
         }
         if radius.is_nan() || radius <= Quantity::zero() {
             return Err(ParticleError::Radius);
         }
-        if let Some(particle) = volumes
+        if let Some(particle) = contents
             .iter()
-            .position(|&volume| volume.is_nan() || volume <= Quantity::zero())
+            .position(|content| content.is_nan() || *content <= Quantity::zero())
         {
             return Err(ParticleError::Volume(particle));
         }
@@ -46,7 +50,8 @@ impl<const D: usize> Node<D> {
                     particle,
                     others,
                     reference_coordinates,
-                    volumes,
+                    &contents,
+                    &volumes,
                     radius,
                     kernel,
                 )
@@ -57,6 +62,7 @@ impl<const D: usize> Node<D> {
         particle: usize,
         others: Vec<usize>,
         reference_coordinates: &[ReferenceCoordinate<D>],
+        contents: &[Quantity],
         volumes: &[Quantity<Volume>],
         radius: Quantity<Length>,
         kernel: Kernel,
@@ -67,9 +73,8 @@ impl<const D: usize> Node<D> {
                 let offset: Offset<D> =
                     (&reference_coordinates[other] - &reference_coordinates[particle]) / radius;
                 let distance = offset.norm().value();
-                let weight: Quantity = if distance > 0.0 {
-                    Quantity::new(volumes[other].value() / radius.value().powi(D as i32))
-                        * (kernel.derivative(distance) / distance)
+                let weight = if distance > 0.0 {
+                    contents[other] * (kernel.derivative(distance) / distance)
                 } else {
                     Quantity::zero()
                 };

@@ -74,6 +74,99 @@ mod consistent {
             .sum::<Quantity<Mass>>();
         Assert::default().eq_within_tols(total, &mass)
     }
+    mod quadrilateral {
+        use super::*;
+        use crate::{
+            fem::element::planar::{PlanarElementNodalReferenceCoordinates, Quadrilateral},
+            units::Length,
+        };
+        const THICKNESS: f64 = 0.5;
+        fn quadrilateral(coordinates: [[f64; 2]; 4]) -> Quadrilateral {
+            (
+                PlanarElementNodalReferenceCoordinates::<4>::from(coordinates),
+                Quantity::<Length>::new(THICKNESS),
+            )
+                .into()
+        }
+        fn distorted() -> [[f64; 2]; 4] {
+            [[0.1, 0.0], [1.7, 0.3], [1.4, 1.2], [-0.2, 0.9]]
+        }
+        #[test]
+        fn matches_the_closed_form_on_a_rectangle() -> Result<(), AssertionError> {
+            let element = quadrilateral([[0.0, 0.0], [2.0, 0.0], [2.0, 1.0], [0.0, 1.0]]);
+            let mass = DENSITY * Volume::cubic_meters(2.0 * THICKNESS);
+            let expected: ElementNodalMasses<4> = (0..4_usize)
+                .map(|a| {
+                    (0..4_usize)
+                        .map(|b| {
+                            mass * match a.abs_diff(b) {
+                                0 => 4.0 / 36.0,
+                                2 => 1.0 / 36.0,
+                                _ => 2.0 / 36.0,
+                            }
+                        })
+                        .collect()
+                })
+                .collect();
+            Assert::default().eq_within_tols(element.nodal_masses(&uniform()), &expected)
+        }
+        #[test]
+        fn is_symmetric_and_totals_the_mass_on_a_distorted_quadrilateral()
+        -> Result<(), AssertionError> {
+            let element = quadrilateral(distorted());
+            let masses = element.nodal_masses(&varying());
+            (0..4).try_for_each(|a| {
+                (0..4)
+                    .try_for_each(|b| Assert::default().eq_within_tols(masses[a][b], &masses[b][a]))
+            })?;
+            let expected = varying()
+                .iter()
+                .zip(element.integration_weights())
+                .map(|(density, integration_weight)| density * integration_weight)
+                .sum::<Quantity<Mass>>();
+            Assert::default().eq_within_tols(
+                masses
+                    .iter()
+                    .flat_map(|row| row.iter().copied())
+                    .sum::<Quantity<Mass>>(),
+                &expected,
+            )
+        }
+        #[test]
+        fn its_row_sums_are_the_lumped_masses() -> Result<(), AssertionError> {
+            let element = quadrilateral(distorted());
+            let row_sums: ElementNodalLumpedMasses<4> = element
+                .nodal_masses(&varying())
+                .iter()
+                .map(|row| row.iter().copied().sum::<Quantity<Mass>>())
+                .collect();
+            Assert::default().eq_within_tols(
+                LumpedItem::<Density>::nodal_lumped(
+                    &element,
+                    &varying(),
+                    &PlanarElementNodalReferenceCoordinates::<4>::from(distorted()),
+                ),
+                &row_sums,
+            )
+        }
+        #[test]
+        fn is_positive_definite_on_a_distorted_quadrilateral() {
+            let masses = quadrilateral(distorted()).nodal_masses(&varying());
+            let mut lower = [[0.0_f64; 4]; 4];
+            (0..4).for_each(|i| {
+                (0..=i).for_each(|j| {
+                    let sum = masses[i][j].value()
+                        - (0..j).map(|k| lower[i][k] * lower[j][k]).sum::<f64>();
+                    if i == j {
+                        assert!(sum > 0.0, "pivot {i} is {sum}");
+                        lower[i][i] = sum.sqrt()
+                    } else {
+                        lower[i][j] = sum / lower[j][j]
+                    }
+                })
+            })
+        }
+    }
 }
 
 mod lumped {

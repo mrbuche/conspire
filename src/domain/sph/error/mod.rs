@@ -19,7 +19,9 @@ pub enum ParticleError {
     },
     /// The support radius is not a positive number.
     Radius,
-    /// The volume of the particle is not a positive number.
+    /// The thickness the regions of the particles are extruded by is not a positive number.
+    Thickness,
+    /// The content of the particle, its length, area, or volume, is not a positive number.
     Volume(usize),
     /// The particle has too few neighbors, or they lie in a plane or on a line, so the kernel
     /// sums around it cannot be corrected to reproduce a linear field.
@@ -37,6 +39,10 @@ impl Display for ParticleError {
                 "There are {coordinates} coordinates but {volumes} volumes."
             ),
             Self::Radius => write!(f, "The support radius is not a positive number."),
+            Self::Thickness => write!(
+                f,
+                "The thickness the particles are extruded by is not a positive number."
+            ),
             Self::Volume(particle) => {
                 write!(
                     f,

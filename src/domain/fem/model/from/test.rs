@@ -3,7 +3,7 @@ use crate::{
     constitutive::{
         fluid::viscoplastic::ViscoplasticFlow,
         hybrid::ElasticMultiplicativeViscoplastic,
-        solid::{elastic::AlmansiHamelEulerian, hyperelastic::NeoHookean},
+        solid::{PlaneStrain, elastic::AlmansiHamelEulerian, hyperelastic::NeoHookean},
     },
     fem::{
         Blocks, ElasticViscoplasticAndElastic, Minimize, Model, NodalCoordinates, Root,
@@ -33,9 +33,9 @@ use crate::{
 const D: usize = 14;
 
 type Tet = Block<AlmansiHamelEulerian, Tetrahedron<1>, 1, 3, 4, 4>;
-type Tri = Block<AlmansiHamelEulerian, Triangle, 1, 2, 3, 3>;
-type Quad = Block<AlmansiHamelEulerian, Quadrilateral, 4, 2, 4, 4>;
-type TriNeoHookean = Block<NeoHookean, Triangle, 1, 2, 3, 3>;
+type Tri = Block<PlaneStrain<AlmansiHamelEulerian>, Triangle, 1, 2, 3, 3>;
+type Quad = Block<PlaneStrain<AlmansiHamelEulerian>, Quadrilateral, 4, 2, 4, 4>;
+type TriNeoHookean = Block<PlaneStrain<NeoHookean>, Triangle, 1, 2, 3, 3>;
 type Hex = Block<AlmansiHamelEulerian, Hexahedron, 8, 3, 8, 8>;
 type TetNeoHookean = Block<NeoHookean, Tetrahedron<1>, 1, 3, 4, 4>;
 type TetViscoplastic = Block<
@@ -678,12 +678,16 @@ fn connectivity_2d() -> Vec<[usize; 3]> {
         .collect()
 }
 
+fn thickness() -> Quantity<Length> {
+    Quantity::new(0.25)
+}
+
 fn planar_model() -> Result<Model<Tri, 2>, AssertionError> {
     let mesh = Mesh::from((
         vec![Connectivity::Triangular(connectivity_2d().into())],
         coordinates_2d(),
     ));
-    (mesh, constitutive_model())
+    (mesh, (PlaneStrain(constitutive_model()), thickness()))
         .try_into()
         .map_err(|error: String| AssertionError { message: error })
 }
@@ -828,8 +832,9 @@ fn planar_quad_patch_root() -> Result<(), AssertionError> {
         vec![Connectivity::Quadrilateral(quad_connectivity_2d().into())],
         coordinates_2d(),
     ));
-    let model = Model::<Quad, 2>::try_from((mesh, constitutive_model()))
-        .map_err(|error: String| AssertionError { message: error })?;
+    let model =
+        Model::<Quad, 2>::try_from((mesh, (PlaneStrain(constitutive_model()), thickness())))
+            .map_err(|error: String| AssertionError { message: error })?;
     let deformation = [[1.1, 0.1], [0.0, 0.9]];
     let coordinates = coordinates_2d();
     let boundary = [0, 1, 2, 3, 5, 6, 7, 8];
@@ -890,8 +895,11 @@ fn planar_minimize_vs_root() -> Result<(), AssertionError> {
         vec![Connectivity::Triangular(connectivity_2d().into())],
         coordinates_2d(),
     ));
-    let model = Model::<TriNeoHookean, 2>::try_from((mesh, neo_hookean_model()))
-        .map_err(|error: String| AssertionError { message: error })?;
+    let model = Model::<TriNeoHookean, 2>::try_from((
+        mesh,
+        (PlaneStrain(neo_hookean_model()), thickness()),
+    ))
+    .map_err(|error: String| AssertionError { message: error })?;
     let (a, b) = planar_constraint();
     let solution_root = model.root(
         &displacement_conditions_2(&a, &b, |node, component| {

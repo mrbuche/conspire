@@ -5,6 +5,16 @@
 //! configuration. The neighbors are found once, when the particles are set up, and stay what they
 //! are as the particles move.
 //!
+//! **Dimension of space**
+//!
+//! In three dimensions a particle stands for a volume. In two dimensions it stands for an area,
+//! and in one dimension for a length, and the region is extruded to a volume by a thickness (a
+//! length, or a cross-sectional area) that is given with the regions and has no default: the
+//! constitutive laws, the densities, and the loads are written for three-dimensional bodies, so
+//! the mass of a particle is its density times its extruded volume. The thickness scales the
+//! mass, the heat capacity, and the forces, and does not change the gradient vectors. See
+//! [`Particles`].
+//!
 //! **Gradient vectors**
 //!
 //! The gradient vector of the bond from particle $`i`$ to its neighbor $`j`$ is
@@ -20,16 +30,18 @@
 //! constant field has no gradient. The correction cannot be made, and setting up the particles
 //! fails with a [`ParticleError`], when the neighbors of a particle do not span space.
 
+#[cfg(test)]
+pub(crate) mod test;
+
 mod block;
 mod error;
 mod kernel;
 mod model;
 mod node;
+mod particles;
 mod search;
-
-#[cfg(test)]
-pub(crate) mod test;
 
 pub use error::ParticleError;
 pub use kernel::Kernel;
 pub use model::*;
+pub use particles::{Extruded, Particles};

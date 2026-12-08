@@ -6,30 +6,25 @@ use crate::{
         NodalReferenceCoordinates,
         density::DensityField,
         nodal::block::{Block, solid::density::NodalDensities},
-        sph::{Kernel, ParticleError},
+        sph::{Kernel, ParticleError, Particles},
     },
     math::{Quantity, Tensor},
-    units::{Length, Volume},
+    units::Length,
 };
 
-impl<C, F, const D: usize>
-    TryFrom<(
-        C,
-        F,
-        &NodalReferenceCoordinates<D>,
-        Vec<Quantity<Volume>>,
-        Quantity<Length>,
-    )> for Block<C, <F as DensityField<D>>::Resolved<NodalDensities>, D>
+impl<C, F, P, const D: usize> TryFrom<(C, F, &NodalReferenceCoordinates<D>, P, Quantity<Length>)>
+    for Block<C, <F as DensityField<D>>::Resolved<NodalDensities>, D>
 where
     F: DensityField<D>,
+    P: Particles<D>,
 {
     type Error = ParticleError;
     fn try_from(
-        (constitutive_model, density_field, reference_coordinates, volumes, radius): (
+        (constitutive_model, density_field, reference_coordinates, particles, radius): (
             C,
             F,
             &NodalReferenceCoordinates<D>,
-            Vec<Quantity<Volume>>,
+            P,
             Quantity<Length>,
         ),
     ) -> Result<Self, Self::Error> {
@@ -37,7 +32,7 @@ where
             constitutive_model,
             density_field,
             reference_coordinates,
-            volumes,
+            particles,
             radius,
             Kernel::default(),
         )
@@ -45,25 +40,26 @@ where
     }
 }
 
-impl<C, F, const D: usize>
+impl<C, F, P, const D: usize>
     TryFrom<(
         C,
         F,
         &NodalReferenceCoordinates<D>,
-        Vec<Quantity<Volume>>,
+        P,
         Quantity<Length>,
         Kernel,
     )> for Block<C, <F as DensityField<D>>::Resolved<NodalDensities>, D>
 where
     F: DensityField<D>,
+    P: Particles<D>,
 {
     type Error = ParticleError;
     fn try_from(
-        (constitutive_model, density_field, reference_coordinates, volumes, radius, kernel): (
+        (constitutive_model, density_field, reference_coordinates, particles, radius, kernel): (
             C,
             F,
             &NodalReferenceCoordinates<D>,
-            Vec<Quantity<Volume>>,
+            P,
             Quantity<Length>,
             Kernel,
         ),
@@ -77,7 +73,7 @@ where
         Ok(Block::try_from((
             constitutive_model,
             reference_coordinates,
-            volumes,
+            particles,
             radius,
             kernel,
         ))?

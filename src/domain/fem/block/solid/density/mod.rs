@@ -49,9 +49,9 @@ impl<C, F, const G: usize, const M: usize, const N: usize, const P: usize, R, H>
     }
 }
 
-impl<C, F, R, H, const G: usize, const N: usize> Block<C, F, G, 3, N, N, R, H>
+impl<C, F, R, H, const G: usize, const M: usize, const N: usize> Block<C, F, G, M, N, N, R, H>
 where
-    F: FiniteElement<G, 3, N, N>,
+    F: FiniteElement<G, M, N, N>,
     R: Densities<G>,
 {
     pub fn mass(&self) -> Quantity<Mass> {

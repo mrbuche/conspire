@@ -25,14 +25,14 @@ use crate::{
 /// where $`a`$ and $`b`$ are the components, which is close to it, and does not grow with the
 /// number of neighbors of a node as the rate squared of the patch of a node does, since that has
 /// to share the mass of each neighbor among the patches that it is in.
-impl<C, R> ElasticRateItems<3> for Block<C, R>
+impl<C, R, const D: usize> ElasticRateItems<D> for Block<C, R, D>
 where
-    Self: ElasticItems<3> + LumpedItems<Density, 3, Lump = Quantity<Mass>>,
+    Self: ElasticItems<D> + LumpedItems<Density, D, Lump = Quantity<Mass>>,
 {
     fn largest_squared_rate(
         &self,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
-        nodal_coordinates: &NodalCoordinates<3>,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
+        nodal_coordinates: &NodalCoordinates<D>,
     ) -> Result<Quantity<RateSquared>, ElementModelError> {
         let stiffnesses = ElasticElements::nodal_stiffnesses(self, nodal_coordinates)?;
         Ok(stiffnesses
@@ -40,11 +40,11 @@ where
             .enumerate()
             .map(|(node, row)| {
                 let mass = self.own_lump(node, reference_coordinates);
-                (0..3)
+                (0..D)
                     .map(|component| {
                         row.entries()
                             .map(|(_, block)| {
-                                (0..3)
+                                (0..D)
                                     .map(|other| block[component][other].abs())
                                     .sum::<Quantity<_>>()
                             })
