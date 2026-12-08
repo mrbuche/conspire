@@ -7,6 +7,7 @@ use crate::{
         ParametricReference, ShapeFunctions, ShapeFunctionsGradients,
         quadratic::{Hexahedron as QuadraticHexahedron, QuadraticElement, QuadraticFiniteElement},
         serendipity::M,
+        solid::mass::ConsistentMass,
     },
     math::ScalarList,
     units::Volume,
@@ -238,3 +239,5 @@ impl FiniteElement<G, M, N, P> for Hexahedron {
 }
 
 impl QuadraticFiniteElement<G, N> for Hexahedron {}
+
+impl ConsistentMass for Hexahedron {}

@@ -169,6 +169,218 @@ mod consistent {
     }
 }
 
+mod consistent_three_dimensions {
+    use super::*;
+    use crate::{
+        fem::element::{
+            linear::Wedge, quadratic::Hexahedron as QuadraticHexahedron,
+            serendipity::Hexahedron as SerendipityHexahedron,
+        },
+        math::Scalar,
+    };
+    use core::array::from_fn;
+
+    const BOX: [Scalar; 3] = [2.0, 1.0, 3.0];
+
+    fn boxed<F, const G: usize, const N: usize>() -> [[Scalar; 3]; N]
+    where
+        F: FiniteElement<G, 3, N, N>,
+    {
+        let reference = F::parametric_reference();
+        from_fn(|node| {
+            let xi: [Scalar; 3] = reference[node].clone().into();
+            from_fn(|i| 0.5 * (xi[i] + 1.0) * BOX[i])
+        })
+    }
+
+    fn prism<const N: usize>(reference: [[Scalar; 3]; N]) -> [[Scalar; 3]; N] {
+        reference
+            .map(|[xi_1, xi_2, xi_3]| [BOX[0] * xi_1, BOX[1] * xi_2, 0.5 * (xi_3 + 1.0) * BOX[2]])
+    }
+
+    fn masses<F, const G: usize, const N: usize>(
+        coordinates: [[Scalar; 3]; N],
+    ) -> ElementNodalMasses<N>
+    where
+        F: MassFiniteElement<G, 3, N, N> + From<ElementNodalReferenceCoordinates<N>>,
+    {
+        F::from(ElementNodalReferenceCoordinates::from(coordinates)).nodal_masses(&uniform())
+    }
+
+    fn check<const N: usize>(
+        masses: &ElementNodalMasses<N>,
+        coordinates: &[[Scalar; 3]; N],
+        volume: Scalar,
+        f: impl Fn([Scalar; 3]) -> Scalar,
+        integral_of_f_squared: Scalar,
+    ) -> Result<(), AssertionError> {
+        (0..N).try_for_each(|a| {
+            (0..N).try_for_each(|b| Assert::default().eq_within_tols(masses[a][b], &masses[b][a]))
+        })?;
+        let form = |values: [Scalar; N]| {
+            (0..N)
+                .flat_map(|a| (0..N).map(move |b| (a, b)))
+                .map(|(a, b)| values[a] * masses[a][b].value() * values[b])
+                .sum::<Scalar>()
+        };
+        let density = DENSITY.value();
+        Assert::default().eq_within_tols(form([1.0; N]), &(density * volume))?;
+        Assert::default().eq_within_tols(
+            form(coordinates.map(&f)),
+            &(density * integral_of_f_squared),
+        )?;
+        let mut lower = vec![vec![0.0_f64; N]; N];
+        (0..N).for_each(|i| {
+            (0..=i).for_each(|j| {
+                let sum = masses[i][j].value()
+                    - (0..j).map(|k| lower[i][k] * lower[j][k]).sum::<Scalar>();
+                if i == j {
+                    assert!(sum > 0.0, "pivot {i} is {sum}");
+                    lower[i][i] = sum.sqrt()
+                } else {
+                    lower[i][j] = sum / lower[j][j]
+                }
+            })
+        });
+        Ok(())
+    }
+
+    fn over_the_box([i, j, k]: [i32; 3]) -> Scalar {
+        BOX[0].powi(i + 1) / (i + 1) as Scalar * BOX[1].powi(j + 1) / (j + 1) as Scalar
+            * BOX[2].powi(k + 1)
+            / (k + 1) as Scalar
+    }
+
+    #[test]
+    fn a_linear_hexahedron() -> Result<(), AssertionError> {
+        let coordinates = boxed::<Hexahedron, 8, 8>();
+        check(
+            &masses::<Hexahedron, 8, 8>(coordinates),
+            &coordinates,
+            6.0,
+            |[x, y, z]| x * y * z,
+            over_the_box([2, 2, 2]),
+        )
+    }
+
+    #[test]
+    fn a_linear_hexahedron_matches_the_closed_form() -> Result<(), AssertionError> {
+        let element = Hexahedron::from(hexahedron_coordinates());
+        let mass = DENSITY * element.volume();
+        let reference = Hexahedron::parametric_reference();
+        let expected: ElementNodalMasses<8> = (0..8)
+            .map(|a| {
+                (0..8)
+                    .map(|b| {
+                        mass * (0..3)
+                            .map(|i| {
+                                if reference[a][i] == reference[b][i] {
+                                    1.0 / 3.0
+                                } else {
+                                    1.0 / 6.0
+                                }
+                            })
+                            .product::<Scalar>()
+                    })
+                    .collect()
+            })
+            .collect();
+        Assert::default().eq_within_tols(element.nodal_masses(&uniform()), &expected)
+    }
+
+    #[test]
+    fn a_linear_wedge() -> Result<(), AssertionError> {
+        let reference = Wedge::parametric_reference();
+        let coordinates = prism::<6>(from_fn(|node| reference[node].clone().into()));
+        check(
+            &masses::<Wedge, 6, 6>(coordinates),
+            &coordinates,
+            3.0,
+            |[x, _, z]| x * z,
+            8.0 / 12.0 * 9.0,
+        )
+    }
+
+    #[test]
+    fn a_linear_wedge_matches_the_closed_form() -> Result<(), AssertionError> {
+        let reference = Wedge::parametric_reference();
+        let element = Wedge::from(ElementNodalReferenceCoordinates::from(prism::<6>(from_fn(
+            |node| reference[node].clone().into(),
+        ))));
+        let mass = DENSITY * Volume::cubic_meters(3.0);
+        let expected: ElementNodalMasses<6> = (0..6)
+            .map(|a| {
+                (0..6)
+                    .map(|b| {
+                        let triangle = if a % 3 == b % 3 {
+                            2.0 / 12.0
+                        } else {
+                            1.0 / 12.0
+                        };
+                        let line = if a / 3 == b / 3 { 1.0 / 3.0 } else { 1.0 / 6.0 };
+                        mass * (triangle * line)
+                    })
+                    .collect()
+            })
+            .collect();
+        Assert::default().eq_within_tols(element.nodal_masses(&uniform()), &expected)
+    }
+
+    #[test]
+    fn a_quadratic_hexahedron() -> Result<(), AssertionError> {
+        let coordinates = boxed::<QuadraticHexahedron, 27, 27>();
+        check(
+            &masses::<QuadraticHexahedron, 27, 27>(coordinates),
+            &coordinates,
+            6.0,
+            |[x, y, z]| x * x * y * y * z * z,
+            over_the_box([4, 4, 4]),
+        )
+    }
+
+    #[test]
+    fn a_serendipity_hexahedron() -> Result<(), AssertionError> {
+        let coordinates = boxed::<SerendipityHexahedron, 27, 20>();
+        check(
+            &masses::<SerendipityHexahedron, 27, 20>(coordinates),
+            &coordinates,
+            6.0,
+            |[x, y, z]| x * x * y * z,
+            over_the_box([4, 2, 2]),
+        )
+    }
+
+    #[test]
+    fn the_row_sums_of_the_linear_elements_are_their_lumped_masses() -> Result<(), AssertionError> {
+        let row_sums = |masses: &ElementNodalMasses<8>| -> ElementNodalLumpedMasses<8> {
+            masses
+                .iter()
+                .map(|row| row.iter().copied().sum::<Quantity<Mass>>())
+                .collect()
+        };
+        let element = Hexahedron::from(hexahedron_coordinates());
+        Assert::default().eq_within_tols(
+            LumpedItem::<Density>::nodal_lumped(&element, &uniform(), &hexahedron_coordinates()),
+            &row_sums(&element.nodal_masses(&uniform())),
+        )?;
+        let reference = Wedge::parametric_reference();
+        let coordinates =
+            ElementNodalReferenceCoordinates::<6>::from(prism::<6>(from_fn(|node| {
+                reference[node].clone().into()
+            })));
+        let wedge = Wedge::from(coordinates.clone());
+        let wedge_row_sums: ElementNodalLumpedMasses<6> = wedge
+            .nodal_masses(&uniform())
+            .iter()
+            .map(|row| row.iter().copied().sum::<Quantity<Mass>>())
+            .collect();
+        Assert::default().eq_within_tols(
+            LumpedItem::<Density>::nodal_lumped(&wedge, &uniform(), &coordinates),
+            &wedge_row_sums,
+        )
+    }
+}
+
 mod lumped {
     use super::*;
     #[test]
