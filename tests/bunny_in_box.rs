@@ -185,6 +185,18 @@ fn scale_16() {
 }
 
 #[test]
+#[ignore = "reads BUNNY_STL and writes a mesh"]
+fn scale_32() {
+    bunny_in_box(32.0)
+}
+
+#[test]
+#[ignore = "reads BUNNY_STL and writes a mesh"]
+fn scale_64() {
+    bunny_in_box(64.0)
+}
+
+#[test]
 #[ignore = "reads BUNNY_STL and counts elements"]
 fn count_against_scale() {
     let solids = solids();
