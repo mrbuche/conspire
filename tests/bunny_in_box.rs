@@ -119,7 +119,7 @@ fn bunny_in_box(scale: f64) {
     println!("interfaces: {:.1} s", seconds(start));
     let start = Instant::now();
     let (background, _) = interfaces
-        .dual_background(Balancing::Strong(1), &[scale; 3], None)
+        .dual_background(Balancing::Strong(1), &[3.0, 3.0, scale], None)
         .unwrap();
     println!("dual background: {:.1} s", seconds(start));
     let start = Instant::now();
