@@ -197,7 +197,7 @@ fn a_ball_on_a_graded_tetrahedral_mesh_is_conformed_as_well_as_on_a_uniform_one(
     let solids = box_with_one_ball();
     let (background, _) = Interfaces::new(&solids)
         .unwrap()
-        .octree_tet_background(Balancing::Strong(1), Pairing::Regular, 4.0, None)
+        .octree_tet_background(Balancing::Strong(1), Pairing::Regular, &[4.0; 2], None)
         .unwrap();
     let mut mesh = background
         .label_by_partition(&Partition::new(solids))

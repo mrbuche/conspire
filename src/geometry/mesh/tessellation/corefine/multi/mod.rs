@@ -19,7 +19,7 @@ use crate::math::{FxHashMap, FxHashSet};
 use crate::{
     geometry::{
         Coordinate,
-        mesh::{Tessellation, Watertight},
+        mesh::{Constraint, Tessellation, Watertight},
         predicates::Cutter,
     },
     math::Tensor,
@@ -41,6 +41,8 @@ pub struct Interfaces {
     inside: Vec<usize>,
     /// The material on the outer side of each triangle, or `None` where there is none.
     outside: Vec<Option<usize>>,
+    /// The number of solids.
+    solids: usize,
 }
 
 impl Interfaces {
@@ -53,6 +55,10 @@ impl Interfaces {
     /// surfaces of two solids cannot be cut.
     pub fn new(solids: &[Watertight]) -> Result<Self, &'static str> {
         build(solids)
+    }
+    /// The number of solids, each a material.
+    pub fn solids(&self) -> usize {
+        self.solids
     }
     /// The triangles of every interface, as one surface.
     pub fn surface(&self) -> &Tessellation {
@@ -328,9 +334,7 @@ fn build(solids: &[Watertight]) -> Result<Interfaces, &'static str> {
             by_edge.entry(feature.clone()).or_default().push(point);
         }
     }
-    // The points inside a triangle that are on an edge of the other solid, in the plane of the
-    // triangle, that a segment of the edge crosses the triangle along, from its start to its end.
-    let on_constraint = |constraint: &crate::geometry::mesh::Constraint, sides: [&Offsets; 2]| {
+    let on_constraint = |constraint: &Constraint, sides: [&Offsets; 2]| {
         let (volume, cut, cutter_side) = match constraint.side {
             Side::First => (0, 0, 1),
             Side::Second => (1, 1, 0),
@@ -598,5 +602,6 @@ fn build(solids: &[Watertight]) -> Result<Interfaces, &'static str> {
         surface: surface(kept, &positions),
         inside,
         outside,
+        solids: solids.len(),
     })
 }
