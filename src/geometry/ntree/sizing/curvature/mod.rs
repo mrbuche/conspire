@@ -1,12 +1,13 @@
 use crate::{
+    geometry::mesh::Tolerance,
     math::{Quantity, Scalar},
     units::Length,
 };
 
 /// Parameters controlling curvature-driven octree refinement.
 pub struct CurvatureSizing {
-    /// Absolute Dunyach chord-error tolerance.
-    pub tolerance: Option<Quantity<Length>>,
+    /// Tolerance for curvature-driven refinement.
+    pub tolerance: Option<Tolerance>,
     /// Lipschitz grading rate for sizing fields.
     pub gradation: Scalar,
     /// Minimum cell size relative to bounding box.

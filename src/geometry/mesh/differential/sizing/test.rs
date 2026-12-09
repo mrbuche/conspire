@@ -1,7 +1,10 @@
-use super::{Creases, Unresolved, dunyach_length, graduate, sizing_field};
+use super::{Creases, Tolerance, Unresolved, dunyach_length, graduate, sizing_field};
 use crate::{
     geometry::Coordinates,
-    math::{Quantity, Tensor},
+    math::{
+        Quantity, Tensor,
+        assert::{Assert, AssertionError},
+    },
 };
 
 fn ladder() -> (Vec<[usize; 3]>, Coordinates<3>) {
@@ -122,7 +125,7 @@ fn sizing_field_is_uniform_on_flat_mesh() {
     let field = sizing_field(
         &connectivity,
         &coordinates,
-        Quantity::new(0.1),
+        Tolerance::Absolute(Quantity::new(0.1)),
         Quantity::new(0.1),
         Quantity::new(2.0),
         0.5,
@@ -170,10 +173,14 @@ fn folded() -> (Vec<[usize; 3]>, Coordinates<3>) {
     })
 }
 
-fn cylinder() -> (Vec<[usize; 3]>, Coordinates<3>) {
+fn cylinder(radius: f64) -> (Vec<[usize; 3]>, Coordinates<3>) {
     strip(9, 5, |column, row| {
         let angle = column as f64 * core::f64::consts::FRAC_PI_2 / 8.0;
-        [angle.cos(), row as f64 / 4.0, angle.sin()]
+        [
+            radius * angle.cos(),
+            radius * row as f64 / 4.0,
+            radius * angle.sin(),
+        ]
     })
 }
 
@@ -183,7 +190,7 @@ fn sizing_field_ignores_creases() {
     let field = sizing_field(
         &connectivity,
         &coordinates,
-        Quantity::new(1.0e-4),
+        Tolerance::Absolute(Quantity::new(1.0e-4)),
         Quantity::new(1.0e-3),
         Quantity::new(2.0),
         0.5,
@@ -205,7 +212,7 @@ fn including_creases_refines_the_fold() {
     let field = sizing_field(
         &connectivity,
         &coordinates,
-        Quantity::new(1.0e-4),
+        Tolerance::Absolute(Quantity::new(1.0e-4)),
         Quantity::new(1.0e-3),
         maximum,
         0.5,
@@ -237,7 +244,7 @@ fn a_crease_inherits_the_curvature_around_it() {
     let field = sizing_field(
         &connectivity,
         &coordinates,
-        Quantity::new(1.0e-3),
+        Tolerance::Absolute(Quantity::new(1.0e-3)),
         Quantity::new(1.0e-4),
         maximum,
         1.0e3,
@@ -254,7 +261,7 @@ fn a_crease_inherits_the_curvature_around_it() {
 
 #[test]
 fn sizing_field_still_follows_smooth_curvature() {
-    let (connectivity, coordinates) = cylinder();
+    let (connectivity, coordinates) = cylinder(1.0);
     let (tolerance, minimum, maximum) = (
         Quantity::new(1.0e-3),
         Quantity::new(1.0e-4),
@@ -263,7 +270,7 @@ fn sizing_field_still_follows_smooth_curvature() {
     let field = sizing_field(
         &connectivity,
         &coordinates,
-        tolerance,
+        Tolerance::Absolute(tolerance),
         minimum,
         maximum,
         0.5,
@@ -283,4 +290,40 @@ fn sizing_field_still_follows_smooth_curvature() {
         "interior size {interior} should follow the curvature to {expected}"
     );
     assert!(interior < maximum);
+}
+
+#[test]
+fn a_relative_tolerance_scales_with_the_surface() -> Result<(), AssertionError> {
+    let (fraction, minimum, maximum) = (1.0e-2, 1.0e-4, 2.0);
+    let field = |radius: f64| {
+        let (connectivity, coordinates) = cylinder(radius);
+        sizing_field(
+            &connectivity,
+            &coordinates,
+            Tolerance::Relative(fraction),
+            Quantity::new(minimum * radius),
+            Quantity::new(maximum * radius),
+            0.5,
+            Unresolved::Minimum,
+            Creases::Excluded,
+        )
+    };
+    let (small, large) = (field(1.0), field(10.0));
+    let expected = dunyach_length(
+        Quantity::new(1.0),
+        Quantity::new(fraction),
+        Quantity::new(minimum),
+        Quantity::new(maximum),
+        Unresolved::Minimum,
+    );
+    Assert {
+        abs_tol: 0.0,
+        rel_tol: 5.0e-2,
+        ..Default::default()
+    }
+    .eq_within_tols(small[2 * 9 + 4], &expected)?;
+    small
+        .iter()
+        .zip(large.iter())
+        .try_for_each(|(&small, &large)| Assert::default().eq_within_tols(small * 10.0, &large))
 }

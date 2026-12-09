@@ -6,7 +6,7 @@ mod triangles;
 mod uniform;
 
 use crate::{
-    geometry::mesh::Mesh,
+    geometry::mesh::{Mesh, Tolerance},
     math::{Quantity, Scalar},
     units::Length,
 };
@@ -33,9 +33,9 @@ pub enum RemeshingMetric {
 pub enum IsotropicSizing {
     /// Constant target edge length over the whole mesh ([`None`] = mean edge length).
     Uniform { length: Option<Quantity<Length>> },
-    /// Curvature-driven scalar size field (Dunyach).
+    /// Curvature-driven scalar size field.
     Adaptive {
-        tolerance: Quantity<Length>,
+        tolerance: Tolerance,
         minimum: Quantity<Length>,
         maximum: Quantity<Length>,
         gradation: Scalar,
