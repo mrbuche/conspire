@@ -29,7 +29,7 @@ pub use self::{
         primitive::PrimitiveConnectivity,
     },
     decomposition::{Bisection, Decomposition, DecompositionQuality},
-    differential::laplace::Weighting,
+    differential::{laplace::Weighting, sizing::Tolerance},
     error::MeshError,
     fit::Fitting,
     quality::metrics::Verdict,

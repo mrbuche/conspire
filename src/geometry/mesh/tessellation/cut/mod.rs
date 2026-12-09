@@ -17,7 +17,7 @@ use crate::{
     geometry::{
         Coordinate,
         mesh::{
-            Dualization, Interfaces, Mesh, Watertight,
+            Dualization, Interfaces, Mesh, Tolerance, Watertight,
             tessellation::{D, Tessellation, cut::geometry::contained},
         },
         ntree::{Balance, Balancing, CurvatureSizing, Octree, Pairing, Sizing},
@@ -183,13 +183,13 @@ impl Watertight {
     /// The background for [`cut`](Tessellation::cut). `balancing` must be `Strong(1)`
     /// or `Weak(1)`, which is what dualization requires.
     ///
-    /// `tolerance` is the Dunyach chord-error tolerance for curvature-driven
+    /// `tolerance` is the tolerance for curvature-driven
     /// refinement; `None` disables it.
     pub fn dual_background(
         &self,
         balancing: Balancing,
         scale: Scalar,
-        tolerance: Option<Quantity<Length>>,
+        tolerance: Option<Tolerance>,
     ) -> Result<(Mesh<D>, Vec<Class>), &'static str> {
         let curvature = CurvatureSizing {
             tolerance,
@@ -209,13 +209,13 @@ impl Watertight {
     /// `Strong(n)` for `n > 1` are therefore available here, permitting
     /// coarser trees than dualization allows.
     ///
-    /// `tolerance` is the Dunyach chord-error tolerance for curvature-driven
+    /// `tolerance` is the tolerance for curvature-driven
     /// refinement; `None` disables it.
     pub fn octree_background(
         &self,
         balancing: Balancing,
         scale: Scalar,
-        tolerance: Option<Quantity<Length>>,
+        tolerance: Option<Tolerance>,
     ) -> Result<(Mesh<D>, Vec<Class>), &'static str> {
         let curvature = CurvatureSizing {
             tolerance,
@@ -242,14 +242,14 @@ impl Watertight {
     /// `pairing` need not be `Regular`; the tetrahedra conform under any
     /// pairing, and `None` yields a smaller background.
     ///
-    /// `tolerance` is the Dunyach chord-error tolerance for curvature-driven
+    /// `tolerance` is the tolerance for curvature-driven
     /// refinement; `None` disables it.
     pub fn octree_tet_background(
         &self,
         balancing: Balancing,
         pairing: Pairing,
         scale: Scalar,
-        tolerance: Option<Quantity<Length>>,
+        tolerance: Option<Tolerance>,
     ) -> Result<(Mesh<D>, Vec<Class>), &'static str> {
         if !matches!(balancing, Balancing::Strong(1)) {
             return Err("tetrahedra require Strong(1) balancing");
@@ -296,7 +296,7 @@ impl Interfaces {
         balancing: Balancing,
         pairing: Pairing,
         scales: &[Scalar],
-        tolerance: Option<Quantity<Length>>,
+        tolerance: Option<Tolerance>,
     ) -> Result<(Mesh<D>, Vec<Class>), &'static str> {
         if !matches!(balancing, Balancing::Strong(1)) {
             return Err("tetrahedra require Strong(1) balancing");
