@@ -20,7 +20,10 @@ use crate::{
             Dualization, Interfaces, Mesh, Watertight,
             tessellation::{D, Tessellation, cut::geometry::contained},
         },
-        ntree::{Balance, Balancing, CurvatureSizing, Octree, Pairing, Sizing},
+        ntree::{
+            Balance, Balancing, CurvatureSizing, Octree, Pairing, Sizing,
+            sizing::{CUT_MARGIN, ROOT_MARGIN},
+        },
     },
     math::{FxHashMap, Quantity, Scalar},
     units::Length,
@@ -31,7 +34,6 @@ const COLLAPSE_FRACTION: Scalar = 0.2;
 const CROSSING_FLOOR: Scalar = 1.0e-12;
 const CROSSING_MARGIN: Scalar = 1.0e-4;
 const GRAZING_TOLERANCE: Scalar = 1.0e-4;
-const PADDING: u16 = 2;
 const SLIVER_FRACTION: Scalar = 0.1;
 const SNAP_FEATURE: Scalar = 0.5;
 const SNAP_HARD: Scalar = 0.05;
@@ -270,12 +272,12 @@ impl Watertight {
         curvature: CurvatureSizing,
         cells: Cells,
     ) -> Result<Mesh<D>, &'static str> {
-        refined(
-            &Sizing::new(self, scale, curvature, PADDING),
-            balancing,
-            pairing,
-            cells,
-        )
+        let margin = match cells {
+            Cells::Dual | Cells::Polyhedral => CUT_MARGIN,
+            Cells::Tetrahedral => ROOT_MARGIN,
+        };
+        let sizing = Sizing::of(self.tessellation(), scale, curvature, margin);
+        refined(&sizing, balancing, pairing, cells)
     }
 }
 
@@ -302,7 +304,7 @@ impl Interfaces {
             tolerance,
             ..Default::default()
         };
-        let sizing = Sizing::of(self.surface(), scale, curvature, PADDING);
+        let sizing = Sizing::of(self.surface(), scale, curvature, ROOT_MARGIN);
         let mesh = refined(&sizing, balancing, pairing, Cells::Tetrahedral)?;
         let classes = self.surface().classify(&mesh);
         Ok((mesh, classes))

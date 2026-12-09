@@ -82,7 +82,7 @@ fn torus(major: Scalar, minor: Scalar, around: usize, tube: usize) -> Watertight
 fn dualized_slender_torus_is_not_inverted() {
     let tessellation = torus(1.0, 0.15, 64, 24);
     let mut octree =
-        Octree::<u16, usize>::from_features(&tessellation, 3.0, CurvatureSizing::default(), 0)
+        Octree::<u16, usize>::from_features(&tessellation, 3.0, CurvatureSizing::default())
             .unwrap();
     octree
         .equilibrate(Balancing::Strong(1), Pairing::Regular)
@@ -105,7 +105,7 @@ fn trim_keeps_the_same_cells_at_any_scale() {
     let trimmed = |scale: Scalar| {
         let tessellation = torus(scale, 0.15 * scale, 64, 24);
         let mut octree =
-            Octree::<u16, usize>::from_features(&tessellation, 3.0, CurvatureSizing::default(), 0)
+            Octree::<u16, usize>::from_features(&tessellation, 3.0, CurvatureSizing::default())
                 .unwrap();
         octree
             .equilibrate(Balancing::Strong(1), Pairing::Regular)

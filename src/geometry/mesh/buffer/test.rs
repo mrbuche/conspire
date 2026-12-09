@@ -280,7 +280,6 @@ fn buffer_preserves_mirror_symmetry() {
             tolerance: None,
             ..Default::default()
         },
-        0,
     )
     .unwrap();
     octree

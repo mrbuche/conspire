@@ -33,7 +33,7 @@ where
     /// `scale` controls cells-per-thickness; `curvature` controls
     /// curvature-driven refinement independent of thickness (e.g. a sphere
     /// has ~constant thickness everywhere but can still demand refinement
-    /// from curvature alone). The root is `(1 + padding)` times the largest extent
+    /// from curvature alone). The root is a quarter larger than the largest extent
     /// of the tessellation, independent of `scale`, so that the cell sizes
     /// available to the tree do not move with it and the boundary does not
     /// overlap the primordial primal node.
@@ -41,9 +41,8 @@ where
         watertight: &Watertight,
         scale: Scalar,
         curvature: CurvatureSizing,
-        padding: u16,
     ) -> Result<Self, &'static str> {
-        Self::refine(&Sizing::new(watertight, scale, curvature, padding))
+        Self::refine(&Sizing::new(watertight, scale, curvature))
     }
     /// Refines an octree to a given size field.
     pub fn refine(sizing: &Sizing) -> Result<Self, &'static str> {

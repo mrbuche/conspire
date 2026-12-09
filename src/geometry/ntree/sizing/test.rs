@@ -12,11 +12,11 @@ use crate::{
 #[test]
 fn a_size_field_knows_the_depth_it_asks_for() {
     let tessellation = watertight(sphere(4, 8, 2.0));
-    let ordinary = Sizing::new(&tessellation, 4.0, CurvatureSizing::default(), 0);
+    let ordinary = Sizing::new(&tessellation, 4.0, CurvatureSizing::default());
     assert!(ordinary.levels() <= 15);
     assert!(ordinary.fits::<u16>());
     assert!(Octree::<u16, usize>::refine(&ordinary).is_ok());
-    let deep = Sizing::new(&tessellation, 1.0e6, CurvatureSizing::default(), 0);
+    let deep = Sizing::new(&tessellation, 1.0e6, CurvatureSizing::default());
     assert!(deep.levels() > 15);
     assert!(!deep.fits::<u16>());
     assert!(deep.fits::<u32>());
@@ -29,7 +29,7 @@ fn a_size_field_knows_the_depth_it_asks_for() {
 #[test]
 fn a_thickness_floor_limits_the_depth_it_asks_for() {
     let tessellation = watertight(sphere(4, 8, 2.0));
-    let free = Sizing::new(&tessellation, 4.0, CurvatureSizing::default(), 0);
+    let free = Sizing::new(&tessellation, 4.0, CurvatureSizing::default());
     let below = Sizing::new(
         &tessellation,
         4.0,
@@ -37,7 +37,6 @@ fn a_thickness_floor_limits_the_depth_it_asks_for() {
             thickness_floor: Some(Quantity::new(1.0e-6)),
             ..Default::default()
         },
-        0,
     );
     assert_eq!(below.levels(), free.levels());
     assert_eq!(below.targets, free.targets);
@@ -48,7 +47,6 @@ fn a_thickness_floor_limits_the_depth_it_asks_for() {
             thickness_floor: Some(Quantity::new(16.0)),
             ..Default::default()
         },
-        0,
     );
     assert!(above.levels() < free.levels());
 }
@@ -71,7 +69,7 @@ fn a_thickness_floor_leaves_unmeasured_nodes_alone() {
         .collect::<Vec<_>>();
     points.push([4.0, 0.0, 0.0]);
     let tessellation = watertight(Tessellation::from((faces, points)));
-    let free = Sizing::new(&tessellation, 4.0, CurvatureSizing::default(), 0);
+    let free = Sizing::new(&tessellation, 4.0, CurvatureSizing::default());
     let below = Sizing::new(
         &tessellation,
         4.0,
@@ -79,7 +77,6 @@ fn a_thickness_floor_leaves_unmeasured_nodes_alone() {
             thickness_floor: Some(Quantity::new(1.0e-6)),
             ..Default::default()
         },
-        0,
     );
     assert_eq!(below.levels(), free.levels());
     assert_eq!(below.targets, free.targets);
@@ -89,7 +86,7 @@ fn a_thickness_floor_leaves_unmeasured_nodes_alone() {
 fn the_cell_sizes_on_offer_do_not_move_with_the_scale() {
     let tessellation = watertight(sphere(4, 8, 2.0));
     let root = |scale: f64| {
-        let sizing = Sizing::new(&tessellation, scale, CurvatureSizing::default(), 0);
+        let sizing = Sizing::new(&tessellation, scale, CurvatureSizing::default());
         let cells = (1_u64 << sizing.levels()) as f64;
         (sizing.min_length * cells).value()
     };
@@ -108,7 +105,7 @@ fn the_cell_sizes_on_offer_do_not_move_with_the_scale() {
 fn the_finest_cell_is_no_larger_than_the_finest_size_asked_for() {
     let tessellation = watertight(sphere(4, 8, 2.0));
     [1.0, 2.5, 4.0, 7.3, 16.0].into_iter().for_each(|scale| {
-        let sizing = Sizing::new(&tessellation, scale, CurvatureSizing::default(), 0);
+        let sizing = Sizing::new(&tessellation, scale, CurvatureSizing::default());
         let asked = sizing
             .targets
             .iter()

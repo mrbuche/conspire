@@ -70,7 +70,7 @@ fn assemble_generic_matches_assemble_hexahedron() {
 fn assemble_generic_on_octree_polyhedron() {
     let tessellation = sphere(3);
     let mut octree =
-        Octree::<u16, usize>::from_features(&tessellation, 4.0, CurvatureSizing::default(), 2)
+        Octree::<u16, usize>::from_features(&tessellation, 12.0, CurvatureSizing::default())
             .unwrap();
     octree
         .equilibrate(Balancing::Weak(2), Pairing::Regular)
@@ -136,7 +136,7 @@ fn tessellation_volume(tessellation: &Tessellation) -> f64 {
 
 fn generic_cut(tessellation: &Watertight, scale: f64) -> f64 {
     let mut octree =
-        Octree::<u16, usize>::from_features(tessellation, scale, CurvatureSizing::default(), 2)
+        Octree::<u16, usize>::from_features(tessellation, scale, CurvatureSizing::default())
             .unwrap();
     octree
         .equilibrate(Balancing::Weak(2), Pairing::Regular)

@@ -115,7 +115,7 @@ pub(super) fn signed_volumes(
 
 pub(super) fn dual(tessellation: &Watertight, scale: f64) -> Mesh<3> {
     let mut octree =
-        Octree::<u16, usize>::from_features(tessellation, scale, CurvatureSizing::default(), 2)
+        Octree::<u16, usize>::from_features(tessellation, scale, CurvatureSizing::default())
             .unwrap();
     octree
         .equilibrate(Balancing::Strong(1), Pairing::Regular)
@@ -614,10 +614,12 @@ fn check_octree_tet_background(tessellation: &Watertight, graded: bool) {
         "{} vs {root}",
         volume_of(&mesh)
     );
-    let (polyhedra, _) = tessellation
-        .octree_background(Balancing::Strong(1), 1.0, None)
+    let mut octree =
+        Octree::<u16, usize>::from_features(tessellation, 1.0, CurvatureSizing::default()).unwrap();
+    octree
+        .equilibrate(Balancing::Strong(1), Pairing::Regular)
         .unwrap();
-    let leaves = polyhedra.number_of_elements();
+    let leaves = Mesh::<3>::from(octree).number_of_elements();
     if graded {
         assert!(
             (6 * leaves..=14 * leaves).contains(&mesh.number_of_elements()),

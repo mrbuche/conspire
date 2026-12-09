@@ -19,7 +19,8 @@ use core::{array::from_fn, f64::consts::FRAC_PI_4};
 
 const D: usize = 3;
 
-const ROOT_MARGIN: Scalar = 0.25;
+pub(crate) const ROOT_MARGIN: Scalar = 0.25;
+pub(crate) const CUT_MARGIN: Scalar = 1.25;
 
 pub struct Sizing<'a> {
     pub(crate) center: Coordinate<D>,
@@ -41,19 +42,14 @@ impl<'a> Sizing<'a> {
     pub fn levels(&self) -> u32 {
         self.levels
     }
-    pub fn new(
-        watertight: &'a Watertight,
-        scale: Scalar,
-        curvature: CurvatureSizing,
-        padding: u16,
-    ) -> Self {
-        Self::of(watertight.tessellation(), scale, curvature, padding)
+    pub fn new(watertight: &'a Watertight, scale: Scalar, curvature: CurvatureSizing) -> Self {
+        Self::of(watertight.tessellation(), scale, curvature, ROOT_MARGIN)
     }
     pub(crate) fn of(
         tessellation: &'a Tessellation,
         scale: Scalar,
         curvature: CurvatureSizing,
-        padding: u16,
+        margin: Scalar,
     ) -> Self {
         let CurvatureSizing {
             tolerance,
@@ -129,7 +125,7 @@ impl<'a> Sizing<'a> {
         };
         let finest = thickness_length.min(min_curvature);
         let zero = Quantity::default();
-        let root = max_extent * (1.0 + ROOT_MARGIN + padding as Scalar);
+        let root = max_extent * (1.0 + margin);
         let (levels, min_length) = if max_extent <= zero || finest <= zero {
             (0u32, finest)
         } else {

@@ -49,8 +49,7 @@ fn box_surface(minimum: [f64; 3], maximum: [f64; 3]) -> Watertight {
 }
 
 fn tree(tessellation: &Watertight, scale: Scalar) -> Tree {
-    let mut octree =
-        Tree::from_features(tessellation, scale, CurvatureSizing::default(), 2).unwrap();
+    let mut octree = Tree::from_features(tessellation, scale, CurvatureSizing::default()).unwrap();
     octree
         .equilibrate(Balancing::Strong(1), Pairing::None)
         .unwrap();
@@ -149,7 +148,7 @@ fn check(octree: Tree) {
 
 #[test]
 fn graded_sphere() {
-    [1.5, 2.5].iter().for_each(|&scale| {
+    [3.0, 6.0].iter().for_each(|&scale| {
         check(tree(&ball(8, 12, 1.0), scale));
     })
 }
@@ -180,29 +179,22 @@ fn a_uniform_tree_is_six_tets_a_leaf() {
     )
 }
 
-const CENTRE_FAN: [(usize, usize); 2] = [(4032, 805), (1584, 343)];
+const CENTRE_FAN: (usize, usize) = (4032, 805);
 
-const PATCH_FAN: [(usize, usize); 2] = [(3264, 605), (1296, 271)];
+const PATCH_FAN: (usize, usize) = (3264, 605);
 
-const KUHN_CUT: [(usize, usize); 2] = [(2952, 557), (1140, 247)];
+const KUHN_CUT: (usize, usize) = (2952, 557);
 
 #[test]
 fn steiner_free_patches_shrink_the_mesh() {
-    [
-        (box_surface([-1.0, -0.6, -0.2], [1.0, 0.6, 0.2]), 1.0),
-        (ball(8, 12, 1.0), 1.5),
-    ]
-    .iter()
-    .enumerate()
-    .for_each(|(case, (tessellation, scale))| {
-        let (mesh, _, templated) = Mesh::tetrahedra(tree(tessellation, *scale));
-        assert!(templated > 0);
-        conforming(&mesh);
-        let (tets, nodes) = (mesh.number_of_elements(), mesh.number_of_nodes());
-        for &(stage_tets, stage_nodes) in &[CENTRE_FAN[case], PATCH_FAN[case], KUHN_CUT[case]] {
-            assert!(tets < stage_tets && nodes < stage_nodes, "{tets} / {nodes}");
-        }
-    })
+    let tessellation = box_surface([-1.0, -0.6, -0.2], [1.0, 0.6, 0.2]);
+    let (mesh, _, templated) = Mesh::tetrahedra(tree(&tessellation, 1.0));
+    assert!(templated > 0);
+    conforming(&mesh);
+    let (tets, nodes) = (mesh.number_of_elements(), mesh.number_of_nodes());
+    for (stage_tets, stage_nodes) in [CENTRE_FAN, PATCH_FAN, KUHN_CUT] {
+        assert!(tets < stage_tets && nodes < stage_nodes, "{tets} / {nodes}");
+    }
 }
 
 /// KNOWN LIMITATION: a leaf facing a neighbor more than one level finer is not

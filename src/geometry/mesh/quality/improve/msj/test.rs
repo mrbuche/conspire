@@ -311,7 +311,7 @@ fn improves_a_buffered_torus() {
     let scale = 1.0;
     let tessellation = torus(scale, 0.15 * scale, 64, 24);
     let mut octree =
-        Octree::<u16, usize>::from_features(&tessellation, 3.0, CurvatureSizing::default(), 0)
+        Octree::<u16, usize>::from_features(&tessellation, 3.0, CurvatureSizing::default())
             .unwrap();
     octree
         .equilibrate(Balancing::Strong(1), Pairing::Regular)
