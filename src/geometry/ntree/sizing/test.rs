@@ -10,7 +10,7 @@ use crate::{
 };
 
 pub const ROOT_MARGIN: Scalar = 0.25;
-pub const CUT_MARGIN: Scalar = 1.25;
+pub const CUT_MARGIN: Scalar = 2.25;
 
 #[test]
 fn a_size_field_knows_the_depth_it_asks_for() {

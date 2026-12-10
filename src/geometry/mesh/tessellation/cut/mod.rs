@@ -188,7 +188,7 @@ impl Watertight {
     /// refinement; `None` disables it.
     ///
     /// The root of the octree is `1 + margin` times the largest extent of the
-    /// tessellation. `margin` must be positive, and 1.25 is a good value. Too
+    /// tessellation. `margin` must be positive, and 2.25 is a good value. Too
     /// small a margin leaves the surface on the faces of the root, which cutting rejects.
     pub fn dual_background(
         &self,
