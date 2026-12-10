@@ -373,7 +373,7 @@ fn the_outer_layer_of_one_block_of_hexahedra_is_the_buffer() {
         mesh.restrict().unwrap();
         mesh
     };
-    assert_peel_is_the_buffer(&target, background, Mesh::buffer);
+    assert_peel_is_the_buffer(&target, background, Mesh::buffer_hexes);
 }
 
 #[test]

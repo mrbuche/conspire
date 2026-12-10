@@ -102,7 +102,7 @@ fn dualized_slender_torus_is_not_inverted() {
     let background = mesh.number_of_elements();
     tessellation.trim(&mut mesh).unwrap();
     assert!(mesh.number_of_elements() < background);
-    let mesh = mesh.buffer(&tessellation, Fitting::Snap).unwrap();
+    let mesh = mesh.buffer_hexes(&tessellation, Fitting::Snap).unwrap();
     let worst = mesh
         .minimum_scaled_jacobians()
         .into_iter()

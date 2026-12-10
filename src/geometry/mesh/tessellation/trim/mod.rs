@@ -21,7 +21,7 @@ impl Watertight {
     ///
     /// A cell survives when the signed distances at its nodes satisfy
     /// `minimum + 0.1 * maximum >= 0`, so the cells straddling the surface
-    /// are kept for [`buffer`](Mesh::buffer) to fit onto it.
+    /// are kept for [`buffer_hexes`](Mesh::buffer_hexes) to fit onto it.
     pub fn trim(&self, mesh: &mut Mesh<D>) -> Result<(), &'static str> {
         let bvh = self.bvh();
         let surface = self.mesh();

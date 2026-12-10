@@ -121,7 +121,7 @@ impl Tessellation {
     /// The lattice spans the cells the surface passes through, those its
     /// interior encloses, and a single shell of cells beyond them, so it is a
     /// background to be [cut](Self::cut), or [trimmed](Watertight::trim) and
-    /// [buffered](Mesh::buffer), rather than a finished mesh.
+    /// [buffered](Mesh::buffer_hexes), rather than a finished mesh.
     ///
     /// Unlike [`dual_background`](Watertight::dual_background) the cells are all
     /// axis-aligned cubes, at the cost of the grading a tree provides, and

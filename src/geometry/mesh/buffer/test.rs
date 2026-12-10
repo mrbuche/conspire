@@ -36,7 +36,7 @@ fn core() -> Mesh<3> {
 
 #[test]
 fn buffer_captures_corners() -> Result<(), AssertionError> {
-    let mesh = core().buffer(&watertight(tessellation()), Fitting::Soft)?;
+    let mesh = core().buffer_hexes(&watertight(tessellation()), Fitting::Soft)?;
     assert_eq!(mesh.coordinates().len(), 16);
     assert_eq!(mesh.number_of_element_blocks(), 1);
     assert_eq!(mesh.iter().flatten().count(), 7);
@@ -70,7 +70,7 @@ fn buffer_captures_corners() -> Result<(), AssertionError> {
 #[test]
 fn buffer_snaps_to_surface() -> Result<(), AssertionError> {
     let target = watertight(tessellation());
-    let mesh = core().buffer(&target, Fitting::Snap)?;
+    let mesh = core().buffer_hexes(&target, Fitting::Snap)?;
     let surface = target.mesh();
     let elements: Vec<&[usize]> = surface.connectivities().iter().flatten().collect();
     let bvh = target.bvh();
@@ -184,7 +184,7 @@ fn buffer_tets_rejects_a_hexahedral_mesh() {
         core()
             .buffer_tets(&watertight(tessellation()), Fitting::Soft)
             .err(),
-        Some("non-triangular boundary face")
+        Some("buffer_tets requires a single tetrahedral block")
     );
 }
 
@@ -288,7 +288,7 @@ fn buffer_preserves_mirror_symmetry() {
         .unwrap();
     let mut mesh = octree.dualize();
     target.trim(&mut mesh).unwrap();
-    let mesh = mesh.buffer(&target, Fitting::Soft).unwrap();
+    let mesh = mesh.buffer_hexes(&target, Fitting::Soft).unwrap();
     (0..3).for_each(|axis| {
         let mismatch = mirror_mismatch(&mesh, axis);
         assert!(mismatch < 1.0e-6, "axis {axis} mirror mismatch: {mismatch}");

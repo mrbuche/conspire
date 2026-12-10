@@ -323,7 +323,7 @@ fn improves_a_buffered_torus() {
         .unwrap();
     let mut mesh = octree.dualize();
     tessellation.trim(&mut mesh).unwrap();
-    let mut mesh = mesh.buffer(&tessellation, Fitting::Snap).unwrap();
+    let mut mesh = mesh.buffer_hexes(&tessellation, Fitting::Snap).unwrap();
     let (before, before_gap) = (worst(&mesh), gap(&mesh, &tessellation));
     let start = Instant::now();
     improve(&mut mesh, &tessellation, SWEEPS);

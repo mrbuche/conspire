@@ -16,14 +16,14 @@ const TOLERANCE: Scalar = 1.0e-6;
 
 impl Mesh<3> {
     /// Removes hexahedra until every boundary node has a direction in which
-    /// it can move outward, as [`buffer`](Self::buffer) does before it adds the
+    /// it can move outward, as [`buffer_hexes`](Self::buffer_hexes) does before it adds the
     /// layer.
     ///
     /// The boundary is that of all the blocks together, so the faces between
     /// blocks are not part of it, and each block keeps its label and the
     /// hexahedra of its own that remain.
     ///
-    /// Calling it before `buffer` is safe: `buffer` calls it again, and the
+    /// Calling it before `buffer_hexes` is safe: `buffer_hexes` calls it again, and the
     /// second call removes nothing.
     pub fn restrict(&mut self) -> Result<(), &'static str> {
         for _ in 0..PASSES {

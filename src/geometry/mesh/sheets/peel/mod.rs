@@ -27,6 +27,24 @@ pub(super) struct PeeledSheets {
 }
 
 impl Mesh<3> {
+    /// Adds the layer of the buffers to a mesh of one block, which is a peel of its whole
+    /// boundary into one layer.
+    ///
+    /// Returns the mesh, without labels, and its nodes with those of the layer first, in the order
+    /// they are to be fitted.
+    pub(in crate::geometry::mesh) fn peel_boundary(
+        self,
+    ) -> Result<(Self, Vec<usize>), &'static str> {
+        let (connectivities, coordinates) = self.into();
+        let labeled: Self = (
+            Connectivities::from((connectivities.into_blocks(), vec![0])),
+            coordinates,
+        )
+            .into();
+        let PeeledSheets { mesh, free, .. } = labeled.peel(1, &[0])?;
+        let (connectivities, coordinates) = mesh.into();
+        Ok(((connectivities.into_blocks(), coordinates).into(), free))
+    }
     /// Peels the mesh along its sheets, the faces between two blocks, with `layers` layers of
     /// elements on each side.
     ///
@@ -46,7 +64,7 @@ impl Mesh<3> {
     /// middle nodes are the new boundary. These sheets are taken in the order of
     /// [`exterior_faces`](Self::exterior_faces), after those between blocks, so that with one
     /// block and one layer the nodes, elements and free nodes are those of
-    /// [`buffer`](Self::buffer) and [`buffer_tets`](Self::buffer_tets) before their fit.
+    /// [`buffer_hexes`](Self::buffer_hexes) and [`buffer_tets`](Self::buffer_tets) before their fit.
     ///
     /// The hexahedra must not have an edge pinched, see [`Mesh::resolve_pinches`]. It fails where
     /// `layers` is zero, the blocks are not all hexahedral or all tetrahedral, the labels of the
@@ -102,6 +120,7 @@ impl Mesh<3> {
         let mut owners = FxHashMap::<[usize; F], Vec<(usize, [usize; F])>>::default();
         let mut blocks_of = vec![Vec::<usize>::new(); self.number_of_nodes()];
         let mut blocks = Vec::<Vec<[usize; N]>>::new();
+        let alone = labels.len() == 1 && exposed.contains(&labels[0]);
         for (block, connectivity) in self.iter().enumerate() {
             if !of_kind(connectivity) {
                 return Err("every block must be of the one kind peeled");
@@ -114,7 +133,11 @@ impl Mesh<3> {
                         blocks_of[node].push(block)
                     }
                 });
-                for face in connectivity.element_faces(element) {
+                for face in connectivity
+                    .element_faces(element)
+                    .into_iter()
+                    .filter(|_| !alone)
+                {
                     let face: [usize; F] = from_fn(|node| face[node]);
                     let mut key = face;
                     key.sort_unstable();
@@ -148,7 +171,7 @@ impl Mesh<3> {
                 let face: [usize; F] = from_fn(|node| face[node]);
                 let mut key = face;
                 key.sort_unstable();
-                let (block, _) = owners[&key][0];
+                let block = if alone { 0 } else { owners[&key][0].0 };
                 if exposed.contains(&labels[block]) {
                     sheets.push((block, None, face))
                 }

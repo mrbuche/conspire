@@ -99,13 +99,13 @@ pub(in crate::geometry::mesh::buffer) fn cylinder(
 }
 
 #[test]
-fn buffer_targeted_is_never_worse_than_buffer_under_soft_fitting() {
+fn buffer_hexes_targeted_is_never_worse_than_buffer_under_soft_fitting() {
     let target = cylinder(1.5, 2.0, 32);
     let plain = background(&target, 0.35)
-        .buffer(&target, Fitting::Soft)
+        .buffer_hexes(&target, Fitting::Soft)
         .unwrap();
     let targeted = background(&target, 0.35)
-        .buffer_targeted(&target, Fitting::Soft, THRESHOLD)
+        .buffer_hexes_targeted(&target, Fitting::Soft, THRESHOLD)
         .unwrap();
     assert!(
         worst(&targeted) >= worst(&plain),
@@ -116,13 +116,13 @@ fn buffer_targeted_is_never_worse_than_buffer_under_soft_fitting() {
 }
 
 #[test]
-fn buffer_targeted_fans_only_the_cells_snapping_ruined_on_a_cylinder() {
+fn buffer_hexes_targeted_fans_only_the_cells_snapping_ruined_on_a_cylinder() {
     let target = cylinder(1.5, 2.0, 32);
     let plain = background(&target, 0.35)
-        .buffer(&target, Fitting::Snap)
+        .buffer_hexes(&target, Fitting::Snap)
         .unwrap();
     let targeted = background(&target, 0.35)
-        .buffer_targeted(&target, Fitting::Snap, THRESHOLD)
+        .buffer_hexes_targeted(&target, Fitting::Snap, THRESHOLD)
         .unwrap();
     assert!(
         worst(&plain) < 0.1,
@@ -148,13 +148,13 @@ fn buffer_targeted_fans_only_the_cells_snapping_ruined_on_a_cylinder() {
 }
 
 #[test]
-fn buffer_targeted_is_never_worse_than_buffer() {
+fn buffer_hexes_targeted_is_never_worse_than_buffer() {
     let target = oblique_ridge(40.0_f64.to_radians());
     let plain = background(&target, 0.35)
-        .buffer(&target, Fitting::Snap)
+        .buffer_hexes(&target, Fitting::Snap)
         .unwrap();
     let targeted = background(&target, 0.35)
-        .buffer_targeted(&target, Fitting::Snap, 0.2)
+        .buffer_hexes_targeted(&target, Fitting::Snap, 0.2)
         .unwrap();
     assert!(
         worst(&targeted) >= worst(&plain),

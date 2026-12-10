@@ -130,12 +130,12 @@ fn assert_same(
 fn hexahedra(name: &str, target: &Watertight, background: impl Fn() -> Mesh<3>) {
     FITTINGS.into_iter().for_each(|fitting| {
         assert_same(
-            background().buffer(target, fitting),
+            background().buffer_hexes(target, fitting),
             background().frozen_buffer(target, fitting),
             &format!("{name} {fitting:?}"),
         );
         assert_same(
-            background().buffer_targeted(target, fitting, 0.2),
+            background().buffer_hexes_targeted(target, fitting, 0.2),
             background().frozen_buffer_targeted(target, fitting, 0.2),
             &format!("{name} targeted {fitting:?}"),
         );
@@ -203,7 +203,7 @@ fn the_buffer_is_unchanged_where_pyramids_replace_hexahedra() {
         .unwrap();
     assert_eq!(fans.number_of_element_blocks(), 2);
     assert_same(
-        lattice(&target, 0.35).buffer_targeted(&target, Fitting::Snap, 0.1),
+        lattice(&target, 0.35).buffer_hexes_targeted(&target, Fitting::Snap, 0.1),
         Ok(fans),
         "cylinder",
     );
@@ -228,8 +228,8 @@ fn anchor(mesh: Mesh<3>) -> (usize, usize, Scalar, Scalar) {
 fn the_buffer_gives_the_recorded_counts_quality_and_volume() -> Result<(), AssertionError> {
     let (ball, ridge, bar) = (ball(), ridge(), bar());
     let found = [
-        anchor(dual(&ball, 10.0).buffer(&ball, Fitting::Soft)?),
-        anchor(lattice(&ridge, 0.2).buffer(&ridge, Fitting::Snap)?),
+        anchor(dual(&ball, 10.0).buffer_hexes(&ball, Fitting::Soft)?),
+        anchor(lattice(&ridge, 0.2).buffer_hexes(&ridge, Fitting::Snap)?),
         anchor(lattice_tets(&bar, 0.1).buffer_tets(&bar, Fitting::Soft)?),
     ];
     let recorded: [(usize, usize, Scalar, Scalar); 3] = [

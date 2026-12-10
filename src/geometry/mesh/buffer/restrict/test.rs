@@ -128,10 +128,33 @@ fn the_buffers_reject_two_blocks() {
         target.trim(&mut mesh).unwrap();
         in_two_blocks(mesh, 1)
     };
-    let rejected = Some("buffer requires a single hexahedral block");
-    assert_eq!(two().buffer(&target, Fitting::Soft).err(), rejected);
+    let rejected = Some("buffer_hexes requires a single hexahedral block");
+    assert_eq!(two().buffer_hexes(&target, Fitting::Soft).err(), rejected);
     assert_eq!(
-        two().buffer_targeted(&target, Fitting::Soft, 0.1).err(),
+        two()
+            .buffer_hexes_targeted(&target, Fitting::Soft, 0.1)
+            .err(),
         rejected
+    );
+}
+
+#[test]
+fn buffer_tets_rejects_two_blocks() {
+    let target = oblique_ridge(40.0_f64.to_radians());
+    let (mesh, _) = target.lattice_tet_background(Quantity::new(0.2)).unwrap();
+    let tets: Vec<[usize; 4]> = mesh
+        .iter()
+        .flatten()
+        .map(|tet| from_fn(|i| tet[i]))
+        .collect();
+    let (_, coordinates) = mesh.into();
+    let blocks = vec![
+        Connectivity::Tetrahedral(tets[..1].to_vec().into()),
+        Connectivity::Tetrahedral(tets[1..].to_vec().into()),
+    ];
+    let two: Mesh<3> = (blocks, coordinates).into();
+    assert_eq!(
+        two.buffer_tets(&target, Fitting::Soft).err(),
+        Some("buffer_tets requires a single tetrahedral block")
     );
 }
