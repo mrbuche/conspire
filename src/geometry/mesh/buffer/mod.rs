@@ -87,7 +87,7 @@ where
 /// Drops tetrahedra until the mesh boundary is edge-manifold: every boundary
 /// edge carried by exactly two boundary faces.
 ///
-/// [`trim`](Tessellation::trim) keeps or discards a background cell by the
+/// [`trim`](Watertight::trim) keeps or discards a background cell by the
 /// signed distances at its nodes alone, with no topological guard, so a
 /// tetrahedral background can be left pinched along an edge or hanging by one.
 /// Such a boundary cannot be [duplicated](Mesh::duplicate_boundary), so each tetrahedron that

@@ -6,7 +6,7 @@ use crate::{
         mesh::{
             Connectivity, Dualization, Fitting, Mesh, Tessellation, Verdict, Watertight,
             tessellation::from::test::tessellation,
-            test::{octahedron, sphere},
+            test::{octahedron, sphere, watertight},
         },
         ntree::{Balance, Balancing, CurvatureSizing, Octree, Pairing},
     },
@@ -93,8 +93,8 @@ fn buffer_snaps_to_surface() -> Result<(), AssertionError> {
     Ok(())
 }
 
-fn trimmed_tets(spacing: Scalar) -> (Tessellation, Mesh<3>) {
-    let tessellation = sphere(12, 16, 1.0);
+fn trimmed_tets(spacing: Scalar) -> (Watertight, Mesh<3>) {
+    let tessellation = watertight(sphere(12, 16, 1.0));
     let (mut mesh, _) = tessellation
         .lattice_tet_background(Quantity::new(spacing))
         .unwrap();
@@ -186,7 +186,7 @@ fn buffer_tets_rejects_a_hexahedral_mesh() {
     );
 }
 
-pub(super) fn bar() -> Tessellation {
+pub(super) fn bar() -> Watertight {
     let min = [0.0, 0.0, 0.0];
     let max = [3.0, 0.3, 0.3];
     let [x0, y0, z0] = min;
@@ -213,10 +213,7 @@ pub(super) fn bar() -> Tessellation {
         .iter()
         .flat_map(|&[a, b, c, d]| [[a, b, c], [a, c, d]])
         .collect();
-    Tessellation::from(Mesh::from((
-        vec![Connectivity::Triangular(faces.into())],
-        coordinates,
-    )))
+    watertight(Mesh::from((vec![Connectivity::Triangular(faces.into())], coordinates)).into())
 }
 
 fn assert_manifold_boundary(mesh: &Mesh<3>) {
@@ -273,9 +270,9 @@ fn mirror_mismatch(mesh: &Mesh<3>, axis: usize) -> Scalar {
 
 #[test]
 fn buffer_preserves_mirror_symmetry() {
-    let target = octahedron(2);
+    let target = watertight(octahedron(2));
     let mut octree = Octree::<u16, usize>::from_features(
-        &Watertight::new(octahedron(2)).unwrap(),
+        &target,
         5.0,
         CurvatureSizing {
             tolerance: None,

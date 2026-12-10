@@ -120,7 +120,7 @@ impl Tessellation {
     ///
     /// The lattice spans the cells the surface passes through, those its
     /// interior encloses, and a single shell of cells beyond them, so it is a
-    /// background to be [cut](Self::cut), or [trimmed](Self::trim) and
+    /// background to be [cut](Self::cut), or [trimmed](Watertight::trim) and
     /// [buffered](Mesh::buffer), rather than a finished mesh.
     ///
     /// Unlike [`dual_background`](Watertight::dual_background) the cells are all
@@ -253,7 +253,7 @@ impl Watertight {
     ///
     /// The tetrahedral counterpart of
     /// [`octree_background`](Self::octree_background), to be
-    /// [trimmed](Tessellation::trim). `balancing` must be `Strong(1)`: the templates
+    /// [trimmed](Watertight::trim). `balancing` must be `Strong(1)`: the templates
     /// filling a graded cell only span a one-level difference, and only a
     /// balance over edges and vertices as well as faces holds them to it.
     /// `pairing` need not be `Regular`; the tetrahedra conform under any

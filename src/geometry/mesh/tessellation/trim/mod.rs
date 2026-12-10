@@ -5,10 +5,7 @@ use super::NORMALIZED_DIRECTIONS;
 use crate::{
     geometry::{
         DirectionsRef,
-        mesh::{
-            Mesh,
-            tessellation::{D, Tessellation},
-        },
+        mesh::{Mesh, Watertight, tessellation::D},
     },
     math::{Quantity, Scalar, Tensor},
     units::Length,
@@ -18,9 +15,9 @@ use std::thread::{available_parallelism, scope};
 const GRAZING_TOLERANCE: Scalar = 1.0e-4;
 const TRIM_RATIO: Scalar = 0.1;
 
-impl Tessellation {
+impl Watertight {
     /// Discards the cells of a background mesh lying outside this
-    /// tessellation, leaving a mesh that covers the volume it encloses.
+    /// surface, leaving a mesh that covers the volume it encloses.
     ///
     /// A cell survives when the signed distances at its nodes satisfy
     /// `minimum + 0.1 * maximum >= 0`, so the cells straddling the surface

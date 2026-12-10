@@ -6,8 +6,8 @@ use super::manifold_boundary;
 use crate::{
     geometry::{
         mesh::{
-            Connectivity, Dualization, Fitting, Mesh, Tessellation, Verdict, Watertight,
-            test::{cuboid, sphere},
+            Connectivity, Dualization, Fitting, Mesh, Verdict, Watertight,
+            test::{solid, sphere, watertight},
         },
         ntree::{Balance, Balancing, CurvatureSizing, Octree, Pairing, sizing::test::ROOT_MARGIN},
     },
@@ -20,36 +20,35 @@ use core::mem::discriminant;
 
 const FITTINGS: [Fitting; 2] = [Fitting::Soft, Fitting::Snap];
 
-fn ball() -> Tessellation {
-    sphere(24, 48, 0.25)
+fn ball() -> Watertight {
+    watertight(sphere(24, 48, 0.25))
 }
 
-fn cube() -> Tessellation {
-    cuboid([-0.5; 3], [0.5; 3])
+fn cube() -> Watertight {
+    solid([-0.5; 3], [0.5; 3])
 }
 
-fn ridge() -> Tessellation {
+fn ridge() -> Watertight {
     oblique_ridge(40.0_f64.to_radians())
 }
 
-fn lattice(target: &Tessellation, spacing: Scalar) -> Mesh<3> {
+fn lattice(target: &Watertight, spacing: Scalar) -> Mesh<3> {
     let (mut mesh, _) = target.lattice_background(Quantity::new(spacing)).unwrap();
     target.trim(&mut mesh).unwrap();
     mesh
 }
 
-fn dual(target: &Tessellation, scale: Scalar) -> Mesh<3> {
-    let (mut mesh, _) = Watertight::new(target.clone_surface())
-        .unwrap()
+fn dual(target: &Watertight, scale: Scalar) -> Mesh<3> {
+    let (mut mesh, _) = target
         .dual_background(Balancing::Strong(1), scale, None, ROOT_MARGIN)
         .unwrap();
     target.trim(&mut mesh).unwrap();
     mesh
 }
 
-fn octree(target: &Tessellation, balancing: Balancing, scale: Scalar) -> Mesh<3> {
+fn octree(target: &Watertight, balancing: Balancing, scale: Scalar) -> Mesh<3> {
     let mut octree = Octree::<u16, usize>::from_features(
-        &Watertight::new(target.clone_surface()).unwrap(),
+        target,
         scale,
         CurvatureSizing {
             tolerance: None,
@@ -64,7 +63,7 @@ fn octree(target: &Tessellation, balancing: Balancing, scale: Scalar) -> Mesh<3>
     mesh
 }
 
-fn lattice_tets(target: &Tessellation, spacing: Scalar) -> Mesh<3> {
+fn lattice_tets(target: &Watertight, spacing: Scalar) -> Mesh<3> {
     let (mut mesh, _) = target
         .lattice_tet_background(Quantity::new(spacing))
         .unwrap();
@@ -72,9 +71,8 @@ fn lattice_tets(target: &Tessellation, spacing: Scalar) -> Mesh<3> {
     mesh
 }
 
-fn octree_tets(target: &Tessellation, scale: Scalar) -> Mesh<3> {
-    let (mut mesh, _) = Watertight::new(target.clone_surface())
-        .unwrap()
+fn octree_tets(target: &Watertight, scale: Scalar) -> Mesh<3> {
+    let (mut mesh, _) = target
         .octree_tet_background(
             Balancing::Strong(1),
             Pairing::Regular,
@@ -85,24 +83,6 @@ fn octree_tets(target: &Tessellation, scale: Scalar) -> Mesh<3> {
         .unwrap();
     target.trim(&mut mesh).unwrap();
     mesh
-}
-
-trait CloneSurface {
-    fn clone_surface(&self) -> Tessellation;
-}
-
-impl CloneSurface for Tessellation {
-    fn clone_surface(&self) -> Tessellation {
-        let mesh = self.mesh();
-        let faces: Vec<[usize; 3]> = mesh
-            .connectivities()
-            .iter()
-            .flatten()
-            .map(|nodes| [nodes[0], nodes[1], nodes[2]])
-            .collect();
-        let points: Vec<_> = mesh.coordinates().iter().cloned().collect();
-        (faces, points).into()
-    }
 }
 
 /// The meshes are the same to the last bit: blocks, labels, connectivity and coordinates.
@@ -147,7 +127,7 @@ fn assert_same(
         });
 }
 
-fn hexahedra(name: &str, target: &Tessellation, background: impl Fn() -> Mesh<3>) {
+fn hexahedra(name: &str, target: &Watertight, background: impl Fn() -> Mesh<3>) {
     FITTINGS.into_iter().for_each(|fitting| {
         assert_same(
             background().buffer(target, fitting),
@@ -162,7 +142,7 @@ fn hexahedra(name: &str, target: &Tessellation, background: impl Fn() -> Mesh<3>
     })
 }
 
-fn tetrahedra(name: &str, target: &Tessellation, background: impl Fn() -> Mesh<3>) {
+fn tetrahedra(name: &str, target: &Watertight, background: impl Fn() -> Mesh<3>) {
     FITTINGS.into_iter().for_each(|fitting| {
         assert_same(
             background().buffer_tets(target, fitting),

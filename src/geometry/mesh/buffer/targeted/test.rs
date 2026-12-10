@@ -1,7 +1,7 @@
 use crate::{
     geometry::{
         Coordinates,
-        mesh::{Connectivity, Fitting, Mesh, Tessellation, Verdict},
+        mesh::{Connectivity, Fitting, Mesh, Verdict, Watertight, test::watertight},
     },
     math::{Quantity, Scalar},
 };
@@ -9,7 +9,7 @@ use core::f64::consts::TAU;
 
 const THRESHOLD: Scalar = 0.1;
 
-pub(in crate::geometry::mesh::buffer) fn oblique_ridge(angle: Scalar) -> Tessellation {
+pub(in crate::geometry::mesh::buffer) fn oblique_ridge(angle: Scalar) -> Watertight {
     let (s, c) = angle.sin_cos();
     let coordinates = Coordinates::from(
         [
@@ -33,10 +33,13 @@ pub(in crate::geometry::mesh::buffer) fn oblique_ridge(angle: Scalar) -> Tessell
         [0, 4, 3],
         [1, 2, 5],
     ];
-    Tessellation::from(Mesh::from((
-        vec![Connectivity::Triangular(triangles.into())],
-        coordinates,
-    )))
+    watertight(
+        Mesh::from((
+            vec![Connectivity::Triangular(triangles.into())],
+            coordinates,
+        ))
+        .into(),
+    )
 }
 
 fn worst(mesh: &Mesh<3>) -> Scalar {
@@ -54,7 +57,7 @@ fn pyramids(mesh: &Mesh<3>) -> usize {
         .count()
 }
 
-fn background(target: &Tessellation, size: Scalar) -> Mesh<3> {
+fn background(target: &Watertight, size: Scalar) -> Mesh<3> {
     let (mut background, _) = target.lattice_background(Quantity::new(size)).unwrap();
     target.trim(&mut background).unwrap();
     background
@@ -64,7 +67,7 @@ pub(in crate::geometry::mesh::buffer) fn cylinder(
     radius: Scalar,
     height: Scalar,
     segments: usize,
-) -> Tessellation {
+) -> Watertight {
     let mut points: Vec<[Scalar; 3]> = (0..segments)
         .map(|i| {
             let a = TAU * i as f64 / segments as f64;
@@ -86,10 +89,13 @@ pub(in crate::geometry::mesh::buffer) fn cylinder(
         triangles.push([bottom, j, i]);
         triangles.push([top, segments + i, segments + j]);
     }
-    Tessellation::from(Mesh::from((
-        vec![Connectivity::Triangular(triangles.into())],
-        Coordinates::from(points),
-    )))
+    watertight(
+        Mesh::from((
+            vec![Connectivity::Triangular(triangles.into())],
+            Coordinates::from(points),
+        ))
+        .into(),
+    )
 }
 
 #[test]
