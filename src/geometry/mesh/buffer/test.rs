@@ -1,4 +1,7 @@
-use super::prism_tets;
+use super::{
+    prism_tets,
+    targeted::test::{cylinder, oblique_ridge},
+};
 use crate::geometry::ntree::sizing::test::ROOT_MARGIN;
 use crate::{
     geometry::{
@@ -188,7 +191,7 @@ fn buffer_tets_rejects_a_hexahedral_mesh() {
     );
 }
 
-pub(super) fn bar() -> Watertight {
+fn bar() -> Watertight {
     let min = [0.0, 0.0, 0.0];
     let max = [3.0, 0.3, 0.3];
     let [x0, y0, z0] = min;
@@ -373,4 +376,61 @@ fn a_prism_cuts_each_lateral_quadrilateral_through_its_lowest_node() {
             assert!(!joined(other[0], other[1]), "{numbering:?}");
         }
     }
+}
+
+fn trimmed(target: &Watertight, spacing: Scalar) -> Mesh<3> {
+    let (mut mesh, _) = target.lattice_background(Quantity::new(spacing)).unwrap();
+    target.trim(&mut mesh).unwrap();
+    mesh
+}
+
+fn trimmed_dual(target: &Watertight, scale: Scalar) -> Mesh<3> {
+    let (mut mesh, _) = target
+        .dual_background(Balancing::Strong(1), scale, None, ROOT_MARGIN)
+        .unwrap();
+    target.trim(&mut mesh).unwrap();
+    mesh
+}
+
+fn trimmed_bar(target: &Watertight) -> Mesh<3> {
+    let (mut mesh, _) = target.lattice_tet_background(Quantity::new(0.1)).unwrap();
+    target.trim(&mut mesh).unwrap();
+    mesh
+}
+
+fn anchor(mesh: Mesh<3>) -> (usize, usize, Scalar, Scalar) {
+    (
+        mesh.number_of_elements(),
+        mesh.number_of_nodes(),
+        worst_scaled_jacobian(&mesh),
+        mesh.volumes().iter().flatten().sum(),
+    )
+}
+
+#[test]
+fn the_buffers_give_the_recorded_counts_quality_and_volume() -> Result<(), AssertionError> {
+    let ball = watertight(sphere(24, 48, 0.25));
+    let ridge = oblique_ridge(40.0_f64.to_radians());
+    let bar = bar();
+    let cylinder = cylinder(1.5, 2.0, 32);
+    let found = [
+        anchor(trimmed_dual(&ball, 10.0).buffer_hexes(&ball, Fitting::Soft)?),
+        anchor(trimmed(&ridge, 0.2).buffer_hexes(&ridge, Fitting::Snap)?),
+        anchor(trimmed_bar(&bar).buffer_tets(&bar, Fitting::Soft)?),
+        anchor(trimmed_bar(&bar).buffer_tets(&bar, Fitting::Snap)?),
+        anchor(trimmed(&cylinder, 0.35).buffer_hexes_targeted(&cylinder, Fitting::Snap, 0.1)?),
+    ];
+    let recorded: [(usize, usize, Scalar, Scalar); 5] = [
+        (1357, 1696, 0.5677, 0.06524),
+        (573, 778, 0.0912, 2.9803),
+        (3413, 774, 0.0955, 0.2716),
+        (3413, 774, 0.0828, 0.2693),
+        (499, 630, 0.1571, 13.9121),
+    ];
+    for ((elements, nodes, quality, volume), expected) in found.into_iter().zip(recorded) {
+        assert_eq!((elements, nodes), (expected.0, expected.1));
+        Assert::within(1.0e-3).eq_within_tols(quality, expected.2)?;
+        Assert::within(1.0e-3).eq_within_tols(volume, expected.3)?;
+    }
+    Ok(())
 }
