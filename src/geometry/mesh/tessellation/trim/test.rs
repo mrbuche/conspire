@@ -2,14 +2,15 @@ use crate::geometry::ntree::sizing::test::ROOT_MARGIN;
 use crate::{
     geometry::{
         mesh::{
-            Connectivity, Dualization, Fitting, Mesh, Verdict, Watertight, tessellation::D,
-            test::watertight,
+            Connectivity, Dualization, Fitting, Interfaces, Mesh, Verdict, Watertight,
+            tessellation::D,
+            test::{solid, sphere, watertight},
         },
         ntree::{Balance, Balancing, CurvatureSizing, Octree, Pairing},
     },
     math::{Quantity, Scalar},
 };
-use core::f64::consts::TAU;
+use core::{array::from_fn, f64::consts::TAU};
 
 fn worst_scaled_jacobian(mesh: &Mesh<D>) -> Scalar {
     mesh.minimum_scaled_jacobians()
@@ -132,4 +133,121 @@ fn trim_keeps_the_same_cells_at_any_scale() {
     };
     let (background, kept) = trimmed(1.0);
     assert_eq!(trimmed(1.0e-4), (background, kept));
+}
+
+fn background(interfaces: &Interfaces, spacing: Scalar) -> Mesh<D> {
+    interfaces
+        .exterior()
+        .unwrap()
+        .lattice_background(Quantity::new(spacing))
+        .unwrap()
+        .0
+}
+
+fn cells(mesh: &Mesh<D>) -> Vec<Vec<[u64; D]>> {
+    mesh.iter()
+        .flatten()
+        .map(|element| {
+            element
+                .iter()
+                .map(|&node| from_fn(|i| mesh.coordinates()[node][i].value().to_bits()))
+                .collect()
+        })
+        .collect()
+}
+
+#[test]
+fn trimming_by_the_interfaces_of_one_solid_is_trimming_by_it_with_a_label() {
+    let given = watertight(sphere(12, 16, 1.0));
+    let interfaces = Interfaces::new(vec![watertight(sphere(12, 16, 1.0))]).unwrap();
+    let mut expected = background(&interfaces, 0.3);
+    let mut mesh = background(&interfaces, 0.3);
+    given.trim(&mut expected).unwrap();
+    interfaces.trim(&mut mesh).unwrap();
+    assert_eq!(mesh.block_labels(), Some([0].as_slice()));
+    assert_eq!(mesh.number_of_nodes(), expected.number_of_nodes());
+    assert_eq!(cells(&mesh), cells(&expected));
+}
+
+fn two_solids() -> Interfaces {
+    Interfaces::new(vec![
+        solid([-0.5; 3], [0.5; 3]),
+        watertight(sphere(24, 48, 0.55)),
+    ])
+    .unwrap()
+}
+
+#[test]
+fn trimming_by_two_solids_keeps_every_cell_of_the_outside_and_gives_it_a_material() {
+    let interfaces = two_solids();
+    let mut outer = background(&interfaces, 0.08);
+    let mut mesh = background(&interfaces, 0.08);
+    interfaces.exterior().unwrap().trim(&mut outer).unwrap();
+    interfaces.trim(&mut mesh).unwrap();
+    assert_eq!(mesh.block_labels(), Some([0, 1].as_slice()));
+    let sorted = |mesh: &Mesh<D>| {
+        let mut cells = cells(mesh);
+        cells.sort_unstable();
+        cells
+    };
+    assert_eq!(sorted(&mesh), sorted(&outer));
+    mesh.iter().enumerate().for_each(|(material, block)| {
+        block.iter().for_each(|element| {
+            let centroid: [Scalar; D] = from_fn(|axis| {
+                element
+                    .iter()
+                    .map(|&node| mesh.coordinates()[node][axis].value())
+                    .sum::<Scalar>()
+                    / element.len() as Scalar
+            });
+            if let Some(owner) = interfaces.owner(&centroid.into()) {
+                assert_eq!(material, owner);
+            }
+        })
+    });
+}
+
+#[test]
+fn a_cell_centred_outside_every_material_has_the_nearest() {
+    let corners = |[x, y, z]: [Scalar; D]| {
+        [
+            [x, y, z],
+            [x + 0.02, y, z],
+            [x, y + 0.02, z],
+            [x, y, z + 0.02],
+        ]
+    };
+    let coordinates: Vec<[Scalar; D]> = [
+        [0.57, 0.0, 0.0],
+        [0.53, 0.45, 0.45],
+        [0.0, 0.0, 0.0],
+        [0.45, 0.45, 0.45],
+    ]
+    .into_iter()
+    .flat_map(corners)
+    .collect();
+    let tets: Vec<[usize; 4]> = (0..4)
+        .map(|tet| from_fn(|corner| 4 * tet + corner))
+        .collect();
+    let mesh = Mesh::from((
+        vec![Connectivity::Tetrahedral(tets.into())],
+        coordinates.into(),
+    ));
+    assert_eq!(two_solids().owners_of(&mesh), [1, 0, 1, 0]);
+}
+
+#[test]
+fn trimming_by_the_interfaces_needs_a_single_block() {
+    let interfaces = Interfaces::new(vec![watertight(sphere(12, 16, 1.0))]).unwrap();
+    let mut mesh = background(&interfaces, 0.3);
+    interfaces.trim(&mut mesh).unwrap();
+    interfaces.trim(&mut mesh).unwrap();
+    let mut surface = Mesh::from((
+        vec![Connectivity::Triangular(vec![[0, 1, 2]].into())],
+        vec![[0.0; D]; D].into(),
+    ));
+    assert_eq!(
+        interfaces.trim(&mut surface),
+        Err("only a single block of hexahedra or tetrahedra can be trimmed")
+    );
 }
