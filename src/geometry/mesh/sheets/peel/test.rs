@@ -3,8 +3,8 @@ use crate::{
     geometry::{
         Coordinates,
         mesh::{
-            Connectivities, Connectivity, Fitting, Mesh, Verdict, Watertight,
-            test::{sphere, watertight},
+            Connectivities, Connectivity, Fitting, Mesh, Tessellation, Verdict, Watertight,
+            test::{solid, sphere, watertight},
         },
     },
     math::{FxHashMap, Quantity},
@@ -345,7 +345,7 @@ fn assert_peel_is_the_buffer(
             } = labeled(background()).peel(1, &[0]).unwrap();
             assert_eq!(sheets.len(), 1);
             let layer = &free[..mesh.number_of_nodes() - nodes];
-            mesh.fit_to(&free, layer, target, fitting).unwrap();
+            mesh.fit_to(&free, layer, target, &[], fitting).unwrap();
             let elements = |mesh: &Mesh<3>| -> Vec<Vec<usize>> {
                 mesh.iter()
                     .flatten()
@@ -385,4 +385,73 @@ fn the_outer_layer_of_one_block_of_tetrahedra_is_the_buffer() {
         mesh
     };
     assert_peel_is_the_buffer(&target, background, Mesh::buffer_tets);
+}
+
+fn fitted_halves(interface: bool, fitting: Fitting) -> (f64, f64) {
+    let target = solid([-0.2; 3], [4.2; 3]);
+    let between: Tessellation = (
+        vec![[0, 1, 2], [0, 2, 3]],
+        vec![
+            [2.4, -1.0, -1.0],
+            [2.4, 5.0, -1.0],
+            [2.4, 5.0, 5.0],
+            [2.4, -1.0, 5.0],
+        ],
+    )
+        .into();
+    let PeeledSheets {
+        mut mesh,
+        mut sheets,
+        free,
+    } = lattice([4; 3], |[i, ..]| usize::from(i > 1))
+        .peel(1, &[0, 1])
+        .unwrap();
+    let (pair, faces) = sheets.pop().unwrap();
+    assert_eq!(pair, (1, Some(0)));
+    let mut boundary: Vec<usize> = mesh.exterior_faces().into_iter().flatten().collect();
+    boundary.sort_unstable();
+    boundary.dedup();
+    let mut inner: Vec<usize> = faces
+        .iter()
+        .flatten()
+        .copied()
+        .filter(|node| boundary.binary_search(node).is_err())
+        .collect();
+    inner.sort_unstable();
+    inner.dedup();
+    let interfaces = [(&between, faces)];
+    let interfaces = &interfaces[..usize::from(interface)];
+    mesh.fit_to(&free, &boundary, &target, interfaces, fitting)
+        .unwrap();
+    let off = boundary
+        .iter()
+        .map(|&node| {
+            let point = &mesh.coordinates()[node];
+            (0..3)
+                .map(|axis| (point[axis].value() - 2.0).abs())
+                .fold(0.0, f64::max)
+                - 2.2
+        })
+        .fold(0.0, |off: f64, away| off.max(away.abs()));
+    let position = inner
+        .iter()
+        .map(|&node| mesh.coordinates()[node][0].value())
+        .sum::<f64>()
+        / inner.len() as f64;
+    (off, position)
+}
+
+#[test]
+fn the_outer_surface_and_the_surfaces_within_are_each_fitted_to_their_own() {
+    [Fitting::Soft, Fitting::Snap]
+        .into_iter()
+        .for_each(|fitting| {
+            let (off, with) = fitted_halves(true, fitting);
+            let (_, without) = fitted_halves(false, fitting);
+            assert!((with - 2.4).abs() < 0.05, "{fitting:?}: {with}");
+            assert!((without - 2.0).abs() < 0.05, "{fitting:?}: {without}");
+            if let Fitting::Snap = fitting {
+                assert!(off < 1.0e-9, "{off}");
+            }
+        })
 }

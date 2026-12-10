@@ -16,6 +16,9 @@ type Target = (Coordinate<3>, Direction<3>, Quantity<Area>);
 
 type CornerTable = [(usize, [usize; 3])];
 
+/// Faces, and the surface they alone are attracted to.
+type Patch<'a> = (&'a Tessellation, Vec<Vec<usize>>);
+
 const SNAP_SWEEPS: usize = 6;
 const STAGNATION: Scalar = 5.0e-4;
 pub(in crate::geometry::mesh) const SWEEPS: usize = 50;
@@ -33,18 +36,26 @@ pub enum Fitting {
 }
 
 impl Mesh<3> {
+    /// Fits the boundary of the mesh to the target, and the faces of each of
+    /// the interfaces within it to the surface of their own.
+    ///
+    /// Under [`Fitting::Snap`] only the `boundary` nodes are projected, onto
+    /// the target, and the interfaces keep attracting while the rest relax.
     pub(crate) fn fit_to(
         &mut self,
         free: &[usize],
         boundary: &[usize],
         target: &Tessellation,
+        interfaces: &[Patch],
         fitting: Fitting,
     ) -> Result<(), &'static str> {
         let sweeps = match fitting {
             Fitting::Soft => SWEEPS,
             Fitting::Snap => SNAP_SWEEPS,
         };
-        self.fit_patches(free, &[(target, self.exterior_faces())], sweeps)?;
+        let mut patches = vec![(target, self.exterior_faces())];
+        patches.extend_from_slice(interfaces);
+        self.fit_patches(free, &patches, sweeps)?;
         if let Fitting::Snap = fitting {
             self.project(target, boundary)?;
             let pinned: FxHashSet<usize> = boundary.iter().copied().collect();
@@ -53,7 +64,7 @@ impl Mesh<3> {
                 .copied()
                 .filter(|node| !pinned.contains(node))
                 .collect();
-            self.fit(&interior, target)?;
+            self.fit_patches(&interior, &patches, SWEEPS)?;
         }
         Ok(())
     }
@@ -74,12 +85,5 @@ impl Mesh<3> {
             coordinates[node] = point;
             Ok(())
         })
-    }
-    pub(crate) fn fit(
-        &mut self,
-        nodes: &[usize],
-        target: &Tessellation,
-    ) -> Result<(), &'static str> {
-        self.fit_patches(nodes, &[(target, self.exterior_faces())], SWEEPS)
     }
 }

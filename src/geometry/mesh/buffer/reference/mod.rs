@@ -555,7 +555,7 @@ impl Mesh<3> {
                 .copied()
                 .filter(|node| !pinned.contains(node))
                 .collect();
-            self.fit(&interior, target)?;
+            self.fit_patches(&interior, &[(target, self.exterior_faces())], SWEEPS)?;
         }
         Ok(())
     }

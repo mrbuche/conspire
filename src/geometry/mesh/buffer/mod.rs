@@ -193,7 +193,7 @@ impl Mesh<3> {
         )?;
         let mut mesh = Self::from((connectivities, coordinates));
         let nodes: Vec<usize> = layer.iter().copied().chain(0..count).collect();
-        mesh.fit_to(&nodes, &layer, target, fitting)?;
+        mesh.fit_to(&nodes, &layer, target, &[], fitting)?;
         Ok(mesh)
     }
     /// Adds a buffer layer of tetrahedra to a tetrahedral mesh and fits it to
@@ -229,7 +229,7 @@ impl Mesh<3> {
         )?;
         let mut mesh = Self::from((connectivities, coordinates));
         let nodes: Vec<usize> = layer.iter().copied().chain(0..count).collect();
-        mesh.fit_to(&nodes, &layer, target, fitting)?;
+        mesh.fit_to(&nodes, &layer, target, &[], fitting)?;
         Ok(mesh)
     }
     /// Checks the boundary is a manifold of `arity`-node faces and duplicates
