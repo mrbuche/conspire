@@ -1,5 +1,5 @@
 #[cfg(test)]
-mod test;
+pub(super) mod test;
 
 use super::{DuplicatedBoundary, merge};
 use crate::geometry::mesh::Fitting;

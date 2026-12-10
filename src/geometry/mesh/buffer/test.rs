@@ -185,7 +185,7 @@ fn buffer_tets_rejects_a_hexahedral_mesh() {
     );
 }
 
-fn bar() -> Tessellation {
+pub(super) fn bar() -> Tessellation {
     let min = [0.0, 0.0, 0.0];
     let max = [3.0, 0.3, 0.3];
     let [x0, y0, z0] = min;

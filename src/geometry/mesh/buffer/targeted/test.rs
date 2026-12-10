@@ -9,7 +9,7 @@ use core::f64::consts::TAU;
 
 const THRESHOLD: Scalar = 0.1;
 
-fn oblique_ridge(angle: Scalar) -> Tessellation {
+pub(in crate::geometry::mesh::buffer) fn oblique_ridge(angle: Scalar) -> Tessellation {
     let (s, c) = angle.sin_cos();
     let coordinates = Coordinates::from(
         [
@@ -60,7 +60,11 @@ fn background(target: &Tessellation, size: Scalar) -> Mesh<3> {
     background
 }
 
-fn cylinder(radius: Scalar, height: Scalar, segments: usize) -> Tessellation {
+pub(in crate::geometry::mesh::buffer) fn cylinder(
+    radius: Scalar,
+    height: Scalar,
+    segments: usize,
+) -> Tessellation {
     let mut points: Vec<[Scalar; 3]> = (0..segments)
         .map(|i| {
             let a = TAU * i as f64 / segments as f64;
