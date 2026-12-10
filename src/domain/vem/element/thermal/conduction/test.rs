@@ -1,3 +1,4 @@
+use crate::domain::item::diffusion::DiffusionItem;
 use crate::math::EPSILON;
 use crate::math::assert::{Assert, AssertionError};
 use crate::{
@@ -7,7 +8,6 @@ use crate::{
     units::{PowerPerLengthTemperature, Temperature},
     vem::element::{
         Element, ElementNodalReferenceCoordinates, VirtualElement,
-        diffusion::DiffusionVirtualElement,
         thermal::{ElementNodalTemperatures, ThermalVirtualElement},
     },
 };

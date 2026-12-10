@@ -1,10 +1,11 @@
+use crate::domain::electrical::NodalPotentials;
 use crate::math::assert::{Assert, AssertionError};
 use crate::{
     constitutive::electrical::conduction::Ohmic,
     domain::diffusion::DiffusionElements,
     fem::{
         Blocks, Minimize, Model, NodalReferenceCoordinates, Root,
-        block::{Block, electrical::NodalPotentials},
+        block::Block,
         electrical::conduction::{ElectricalConductionElements, NodalConductances, NodalCurrents},
         element::linear::Tetrahedron,
     },
@@ -138,7 +139,7 @@ fn solve<Bl>(
     >,
 ) -> NodalPotentials
 where
-    Bl: ElectricalConductionElements,
+    Bl: ElectricalConductionElements<3>,
 {
     <Model<Bl, 3> as Root<NodalCurrents, NodalConductances, NodalPotentials>>::root(
         model,

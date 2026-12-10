@@ -7,14 +7,10 @@ use crate::{
     fem::{
         ElementModelError, NodalCoordinates,
         block::Block,
-        element::{
-            FiniteElementError,
-            solid::{SolidFiniteElement, elastic_viscoplastic::ElasticViscoplasticFiniteElement},
+        element::solid::{
+            SolidFiniteElement, elastic_viscoplastic::ElasticViscoplasticFiniteElement,
         },
-        solid::{
-            NodalForcesSolid, NodalStiffnessesSolid,
-            elastic_viscoplastic::{ElasticViscoplasticDaeElements, ElasticViscoplasticElements},
-        },
+        solid::elastic_viscoplastic::ElasticViscoplasticDaeElements,
     },
     math::{
         Derivative, Differentiable, Quantity, Tensor, TensorVec, TensorVector,
@@ -24,101 +20,10 @@ use crate::{
     units::Time,
 };
 use core::any::type_name;
-use core::array::from_fn;
 
-pub use crate::domain::block::solid::viscoplastic::{
-    ViscoplasticEvolution, ViscoplasticStateVariables, ViscoplasticStateVariablesHistory,
+use crate::domain::block::solid::viscoplastic::{
+    ViscoplasticStateVariables, ViscoplasticStateVariablesHistory,
 };
-
-impl<C, F, const G: usize, const M: usize, const N: usize, const P: usize, Y, R, H>
-    ElasticViscoplasticElements<ViscoplasticStateVariables<G, Y>, 3>
-    for Block<C, F, G, M, N, P, R, H>
-where
-    C: ElasticViscoplastic<Y>,
-    F: ElasticViscoplasticFiniteElement<C, G, M, N, P, Y>,
-    Y: Differentiable + Tensor,
-{
-    fn initial_state(&self) -> ViscoplasticStateVariables<G, Y> {
-        self.elements()
-            .iter()
-            .map(|_| from_fn(|_| self.constitutive_model().initial_state()).into())
-            .collect()
-    }
-    fn nodal_forces_into(
-        &self,
-        nodal_coordinates: &NodalCoordinates<3>,
-        state_variables: &ViscoplasticStateVariables<G, Y>,
-        nodal_forces: &mut NodalForcesSolid<3>,
-    ) -> Result<(), ElementModelError> {
-        self.elements()
-            .iter()
-            .zip(self.connectivity())
-            .zip(state_variables)
-            .try_for_each(|((element, nodes), state_variables_element)| {
-                element
-                    .nodal_forces(
-                        self.constitutive_model(),
-                        &Self::element_coordinates(nodal_coordinates, nodes),
-                        state_variables_element,
-                    )?
-                    .into_iter()
-                    .zip(nodes)
-                    .for_each(|(nodal_force, &node)| nodal_forces[node] += nodal_force);
-                Ok::<(), FiniteElementError>(())
-            })
-            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
-    }
-    fn nodal_stiffnesses_into(
-        &self,
-        nodal_coordinates: &NodalCoordinates<3>,
-        state_variables: &ViscoplasticStateVariables<G, Y>,
-        nodal_stiffnesses: &mut NodalStiffnessesSolid<3>,
-    ) -> Result<(), ElementModelError> {
-        self.elements()
-            .iter()
-            .zip(self.connectivity())
-            .zip(state_variables)
-            .try_for_each(|((element, nodes), state_variables_element)| {
-                element
-                    .nodal_stiffnesses(
-                        self.constitutive_model(),
-                        &Self::element_coordinates(nodal_coordinates, nodes),
-                        state_variables_element,
-                    )?
-                    .into_iter()
-                    .zip(nodes)
-                    .for_each(|(object, &node_a)| {
-                        object
-                            .into_iter()
-                            .zip(nodes)
-                            .for_each(|(nodal_stiffness, &node_b)| {
-                                nodal_stiffnesses[node_a][node_b] += nodal_stiffness
-                            })
-                    });
-                Ok::<(), FiniteElementError>(())
-            })
-            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
-    }
-    fn state_variables_evolution(
-        &self,
-        nodal_coordinates: &NodalCoordinates<3>,
-        state_variables: &ViscoplasticStateVariables<G, Y>,
-    ) -> Result<ViscoplasticEvolution<G, Y>, ElementModelError> {
-        self.elements()
-            .iter()
-            .zip(self.connectivity())
-            .zip(state_variables)
-            .map(|((element, nodes), element_state_variables)| {
-                element.state_variables_evolution(
-                    self.constitutive_model(),
-                    &Self::element_coordinates(nodal_coordinates, nodes),
-                    element_state_variables,
-                )
-            })
-            .collect_at_items()
-            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
-    }
-}
 
 fn flatten_state<const G: usize, Y>(
     state: &ViscoplasticStateVariables<G, Y>,

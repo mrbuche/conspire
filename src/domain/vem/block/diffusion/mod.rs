@@ -1,17 +1,10 @@
-use crate::domain::AtItems;
 use crate::{
     constitutive::diffusion::{Diffusion, Diffusive},
     domain::{
-        ElementModelError,
-        diffusion::{DiffusionElements, NodalFields, NodalForces, NodalStiffnesses},
+        block::diffusion::DiffusionItems, diffusion::NodalFields, item::diffusion::DiffusionItem,
     },
-    math::{Quantity, Tensor},
-    vem::{
-        block::Block,
-        element::{VirtualElementError, diffusion::DiffusionVirtualElement},
-    },
+    vem::{block::Block, element::diffusion::DiffusionVirtualElement},
 };
-use core::any::type_name;
 
 impl<C, F, R> Block<C, F, R> {
     pub(crate) fn element_fields<L>(
@@ -25,74 +18,28 @@ impl<C, F, R> Block<C, F, R> {
     }
 }
 
-impl<L, C, F, R> DiffusionElements<L> for Block<C, F, R>
+impl<C, F, R> DiffusionItems<3> for Block<C, F, R>
 where
-    L: Diffusive,
-    C: Diffusion<Balance = L>,
+    C: Diffusion,
     F: DiffusionVirtualElement<C>,
 {
-    fn potential(
-        &self,
-        nodal_fields: &NodalFields<L>,
-    ) -> Result<Quantity<L::Energy>, ElementModelError> {
-        self.elements()
-            .iter()
-            .zip(self.elements_nodes())
-            .map(|(element, nodes)| {
-                element.potential(
-                    self.constitutive_model(),
-                    &Self::element_fields::<L>(nodes, nodal_fields),
-                )
-            })
-            .sum_at_items::<Quantity<L::Energy>>()
-            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
+    type Model = C;
+    type Item = F;
+    fn model(&self) -> &C {
+        self.constitutive_model()
     }
-    fn nodal_forces_into(
-        &self,
-        nodal_fields: &NodalFields<L>,
-        nodal_forces: &mut NodalForces<L>,
-    ) -> Result<(), ElementModelError> {
-        self.elements()
-            .iter()
-            .zip(self.elements_nodes())
-            .try_for_each(|(element, nodes)| {
-                element
-                    .nodal_forces(
-                        self.constitutive_model(),
-                        &Self::element_fields::<L>(nodes, nodal_fields),
-                    )?
-                    .iter()
-                    .zip(nodes)
-                    .for_each(|(&nodal_force, &node)| nodal_forces[node] += nodal_force);
-                Ok::<(), VirtualElementError>(())
-            })
-            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
+    fn item(&self, item: usize) -> &F {
+        &self.elements()[item]
     }
-    fn nodal_stiffnesses_into(
+    fn with_fields<T>(
         &self,
-        nodal_fields: &NodalFields<L>,
-        nodal_stiffnesses: &mut NodalStiffnesses<L>,
-    ) -> Result<(), ElementModelError> {
-        self.elements()
-            .iter()
-            .zip(self.elements_nodes())
-            .try_for_each(|(element, nodes)| {
-                element
-                    .nodal_stiffnesses(
-                        self.constitutive_model(),
-                        &Self::element_fields::<L>(nodes, nodal_fields),
-                    )?
-                    .iter()
-                    .zip(nodes)
-                    .for_each(|(row, &node_a)| {
-                        row.iter()
-                            .zip(nodes)
-                            .for_each(|(&nodal_stiffness, &node_b)| {
-                                nodal_stiffnesses[node_a][node_b] += nodal_stiffness
-                            })
-                    });
-                Ok::<(), VirtualElementError>(())
-            })
-            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
+        item: usize,
+        nodal_fields: &NodalFields<C::Balance>,
+        function: impl FnOnce(&<F as DiffusionItem<C, 3>>::Fields) -> T,
+    ) -> T {
+        function(&Self::element_fields::<C::Balance>(
+            &self.elements_nodes()[item],
+            nodal_fields,
+        ))
     }
 }

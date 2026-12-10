@@ -1,8 +1,8 @@
 use crate::{
     constitutive::diffusion::{Diffusion, Diffusive},
     domain::{
-        block::element::diffusion::projection::{forces, stiffnesses},
         diffusion::NodalFields,
+        item::diffusion::projection::{forces, stiffnesses},
     },
     math::{Quantity, Tensor, TensorArray, TensorRank1, TensorVector},
     units::{ReciprocalLength, UnitMul},
@@ -11,6 +11,8 @@ use crate::{
     },
 };
 
+use crate::domain::item::diffusion::DiffusionItem;
+
 pub type ElementNodalForces<L> = TensorVector<Quantity<L>>;
 pub type ElementNodalStiffnesses<L> =
     TensorVector<TensorVector<Quantity<<L as Diffusive>::Stiffness>>>;
@@ -18,31 +20,43 @@ pub type ElementNodalStiffnesses<L> =
 pub trait DiffusionVirtualElement<C>
 where
     C: Diffusion,
-    Self: DiffusiveVirtualElement<C::Balance>,
+    Self: DiffusiveVirtualElement<C::Balance>
+        + DiffusionItem<
+            C,
+            3,
+            Fields = NodalFields<C::Balance>,
+            Forces = ElementNodalForces<C::Balance>,
+            Stiffnesses = ElementNodalStiffnesses<C::Balance>,
+            Error = VirtualElementError,
+        >,
 {
-    fn potential(
-        &self,
-        constitutive_model: &C,
-        nodal_fields: &NodalFields<C::Balance>,
-    ) -> Result<Quantity<<C::Balance as Diffusive>::Energy>, VirtualElementError>;
-    fn nodal_forces(
-        &self,
-        constitutive_model: &C,
-        nodal_fields: &NodalFields<C::Balance>,
-    ) -> Result<ElementNodalForces<C::Balance>, VirtualElementError>;
-    fn nodal_stiffnesses(
-        &self,
-        constitutive_model: &C,
-        nodal_fields: &NodalFields<C::Balance>,
-    ) -> Result<ElementNodalStiffnesses<C::Balance>, VirtualElementError>;
 }
 
-impl<C> DiffusionVirtualElement<C> for Element
+impl<T, C> DiffusionVirtualElement<C> for T
+where
+    C: Diffusion,
+    T: DiffusiveVirtualElement<C::Balance>
+        + DiffusionItem<
+            C,
+            3,
+            Fields = NodalFields<C::Balance>,
+            Forces = ElementNodalForces<C::Balance>,
+            Stiffnesses = ElementNodalStiffnesses<C::Balance>,
+            Error = VirtualElementError,
+        >,
+{
+}
+
+impl<C> DiffusionItem<C, 3> for Element
 where
     C: Diffusion,
     ReciprocalLength:
         UnitMul<<C::Balance as Diffusive>::Field, Output = <C::Balance as Diffusive>::Gradient>,
 {
+    type Fields = NodalFields<C::Balance>;
+    type Forces = ElementNodalForces<C::Balance>;
+    type Stiffnesses = ElementNodalStiffnesses<C::Balance>;
+    type Error = VirtualElementError;
     fn potential(
         &self,
         constitutive_model: &C,
@@ -79,7 +93,7 @@ where
             .stabilization
             .adjoint(&self.stabilization.offsets(nodal_fields.iter()));
         let projected: ElementNodalForces<C::Balance> =
-            forces::<_, C::Balance, _>([&flux], [&self.gradient_vectors()[0]], &[self.volume()]);
+            forces::<_, C::Balance, _, 3>([&flux], [&self.gradient_vectors()[0]], &[self.volume()]);
         Ok(projected
             .into_iter()
             .zip(adjoint)
@@ -97,7 +111,7 @@ where
         let scale = self
             .stabilization
             .scalar_scale(self.field_tangent(constitutive_model)?);
-        let projected: ElementNodalStiffnesses<C::Balance> = stiffnesses::<_, _, C::Balance, _>(
+        let projected: ElementNodalStiffnesses<C::Balance> = stiffnesses::<_, _, C::Balance, _, 3>(
             [&tangent],
             [&self.gradient_vectors()[0]],
             &[self.volume()],

@@ -1,8 +1,6 @@
 use crate::{
     constitutive::solid::elastic_plastic::{ElasticPlastic, StepError},
-    domain::block::element::solid::{
-        elastic_plastic::ElasticPlasticElement, plastic::PlasticStateVariables,
-    },
+    domain::item::solid::{elastic_plastic::ElasticPlasticItem, plastic::PlasticStateVariables},
     math::{
         Tensor, TensorArray,
         optimize::{Direct, NewtonRaphson, ResidualMerit},
@@ -15,8 +13,8 @@ use crate::{
     vem::element::{
         Element, ElementNodalCoordinates, VirtualElement, VirtualElementError,
         solid::{
-            ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidElement,
-            SolidVirtualElement, forces, stiffnesses,
+            ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidItem, SolidVirtualElement,
+            forces, stiffnesses,
         },
     },
 };
@@ -25,7 +23,7 @@ pub trait ElasticPlasticVirtualElement<C>
 where
     C: ElasticPlastic,
     Self: SolidVirtualElement
-        + ElasticPlasticElement<
+        + ElasticPlasticItem<
             C,
             1,
             Forces = ElementNodalForcesSolid,
@@ -39,7 +37,7 @@ impl<T, C> ElasticPlasticVirtualElement<C> for T
 where
     C: ElasticPlastic,
     T: SolidVirtualElement
-        + ElasticPlasticElement<
+        + ElasticPlasticItem<
             C,
             1,
             Forces = ElementNodalForcesSolid,
@@ -64,7 +62,7 @@ impl Element {
     }
 }
 
-impl<C> ElasticPlasticElement<C, 1> for Element
+impl<C> ElasticPlasticItem<C, 1> for Element
 where
     C: ElasticPlastic,
 {

@@ -1,5 +1,9 @@
 use crate::{
-    domain::{Blocks, ElementModel, Model, NodalReferenceCoordinates, block::element::Elements},
+    domain::{
+        Blocks, ElementModel, Model, NodalReferenceCoordinates,
+        block::{Elements, lumped::VolumeItems},
+        item::lumped::VolumeItem,
+    },
     math::{Quantity, QuantityVector, Tensor},
     mechanics::ReferenceCoordinate,
     units::Volume,
@@ -9,7 +13,7 @@ use crate::{
 pub type NodalVolumes = QuantityVector<Volume>;
 
 /// Elements that share their volume among their nodes at the points where they sample it.
-pub trait NodalVolumeElements
+pub trait NodalVolumeElements<const D: usize>
 where
     Self: Elements,
 {
@@ -17,12 +21,12 @@ where
     /// volumes of the samples of a node add up to the volume of the node.
     fn for_each_sample(
         &self,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
-        sample: &mut impl FnMut(usize, &ReferenceCoordinate, Quantity<Volume>),
+        reference_coordinates: &NodalReferenceCoordinates<D>,
+        sample: &mut impl FnMut(usize, &ReferenceCoordinate<D>, Quantity<Volume>),
     );
     fn nodal_volumes_into(
         &self,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
         nodal_volumes: &mut NodalVolumes,
     ) {
         self.for_each_sample(reference_coordinates, &mut |node, _, volume| {
@@ -31,37 +35,58 @@ where
     }
 }
 
-impl<B1, B2> NodalVolumeElements for Blocks<B1, B2>
+impl<B, const D: usize> NodalVolumeElements<D> for B
 where
-    B1: NodalVolumeElements,
-    B2: NodalVolumeElements,
+    B: VolumeItems<D>,
 {
     fn for_each_sample(
         &self,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
-        sample: &mut impl FnMut(usize, &ReferenceCoordinate, Quantity<Volume>),
+        reference_coordinates: &NodalReferenceCoordinates<D>,
+        sample: &mut impl FnMut(usize, &ReferenceCoordinate<D>, Quantity<Volume>),
+    ) {
+        (0..self.number_of_items()).for_each(|item| {
+            let nodes = self.lumped_nodes_of(item);
+            self.with_reference_coordinates(item, reference_coordinates, |coordinates| {
+                self.item(item)
+                    .for_each_sample(coordinates, &mut |local, position, volume| {
+                        sample(nodes.as_ref()[local], position, volume)
+                    })
+            })
+        })
+    }
+}
+
+impl<B1, B2, const D: usize> NodalVolumeElements<D> for Blocks<B1, B2>
+where
+    B1: NodalVolumeElements<D>,
+    B2: NodalVolumeElements<D>,
+{
+    fn for_each_sample(
+        &self,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
+        sample: &mut impl FnMut(usize, &ReferenceCoordinate<D>, Quantity<Volume>),
     ) {
         self.0.for_each_sample(reference_coordinates, &mut *sample);
         self.1.for_each_sample(reference_coordinates, &mut *sample)
     }
 }
 
-impl<B, const D: usize> NodalVolumeElements for Model<B, D>
+impl<B, const D: usize> NodalVolumeElements<D> for Model<B, D>
 where
-    B: NodalVolumeElements,
+    B: NodalVolumeElements<D>,
 {
     fn for_each_sample(
         &self,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
-        sample: &mut impl FnMut(usize, &ReferenceCoordinate, Quantity<Volume>),
+        reference_coordinates: &NodalReferenceCoordinates<D>,
+        sample: &mut impl FnMut(usize, &ReferenceCoordinate<D>, Quantity<Volume>),
     ) {
         self.blocks.for_each_sample(reference_coordinates, sample)
     }
 }
 
-impl<B> Model<B, 3>
+impl<B, const D: usize> Model<B, D>
 where
-    B: NodalVolumeElements,
+    B: NodalVolumeElements<D>,
 {
     /// The volume that each node has of the elements around it, whose sum is the volume.
     pub fn nodal_volumes(&self) -> NodalVolumes {

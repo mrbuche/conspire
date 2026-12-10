@@ -7,7 +7,7 @@ use crate::{
             Connectivity, Dualization, Mesh, PolytopalConnectivity, Verdict, Watertight,
             tessellation::Tessellation, test::watertight,
         },
-        ntree::{Balance, Balancing, CurvatureSizing, Octree, Pairing},
+        ntree::{Balance, Balancing, CurvatureSizing, Octree, Pairing, Tolerance},
     },
     math::{CrossProduct, FxHashMap, Quantity, Tensor},
 };
@@ -43,7 +43,12 @@ fn a_tolerance_refines_the_dual_background() {
         .dual_background(balancing, 3.0, None, CUT_MARGIN)
         .unwrap();
     let (fine, _) = sphere
-        .dual_background(balancing, 3.0, Some(Quantity::new(1.0e-3)), CUT_MARGIN)
+        .dual_background(
+            balancing,
+            3.0,
+            Some(Tolerance::Absolute(Quantity::new(1.0e-3))),
+            CUT_MARGIN,
+        )
         .unwrap();
     assert!(
         fine.number_of_elements() > coarse.number_of_elements(),
@@ -61,7 +66,12 @@ fn a_tolerance_refines_the_octree_background() {
         .octree_background(balancing, 3.0, None, CUT_MARGIN)
         .unwrap();
     let (fine, _) = sphere
-        .octree_background(balancing, 3.0, Some(Quantity::new(1.0e-3)), CUT_MARGIN)
+        .octree_background(
+            balancing,
+            3.0,
+            Some(Tolerance::Absolute(Quantity::new(1.0e-3))),
+            CUT_MARGIN,
+        )
         .unwrap();
     assert!(
         fine.number_of_elements() > coarse.number_of_elements(),

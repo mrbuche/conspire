@@ -1,18 +1,21 @@
 use crate::{
+    domain::{
+        block::{diffusion::DiffusionItems, lumped::LumpedItems},
+        item::lumped::LumpedItem,
+        thermal::time_scale::ThermalRateItems,
+    },
     fem::{
-        NodalReferenceCoordinates,
         block::Block,
-        element::thermal::capacity::{
-            HeatCapacityFiniteElement, IntegrationHeatCapacities, LumpedHeatCapacityFiniteElement,
+        element::{
+            ElementNodalReferenceCoordinates, FiniteElement,
+            thermal::capacity::{HeatCapacityFiniteElement, IntegrationHeatCapacities},
         },
-        thermal::capacity::{
-            ConsistentHeatCapacityElements, LumpedHeatCapacityElements, NodalHeatCapacities,
-            NodalLumpedHeatCapacities,
-        },
+        thermal::capacity::{ConsistentHeatCapacityElements, NodalHeatCapacities},
     },
     math::{Quantity, TensorListVec},
-    units::VolumetricHeatCapacity,
+    units::{HeatCapacity, VolumetricHeatCapacity},
 };
+use core::ops::Index;
 
 pub type ElementHeatCapacities<const G: usize> = TensorListVec<Quantity<VolumetricHeatCapacity>, G>;
 
@@ -82,29 +85,30 @@ where
     }
 }
 
-impl<C, F, R, H, const G: usize, const M: usize, const N: usize, const P: usize>
-    LumpedHeatCapacityElements<M> for Block<C, F, G, M, N, P, R, H>
+impl<C, F, R, H, const D: usize, const G: usize, const M: usize, const N: usize, const P: usize>
+    LumpedItems<VolumetricHeatCapacity, D> for Block<C, F, G, M, N, P, R, H>
 where
-    F: LumpedHeatCapacityFiniteElement<G, M, N, P>,
+    F: LumpedItem<
+            VolumetricHeatCapacity,
+            Coordinates = ElementNodalReferenceCoordinates<N, D>,
+            Properties = IntegrationHeatCapacities<G>,
+            Lumped: Index<usize, Output = Quantity<HeatCapacity>>,
+        > + FiniteElement<G, M, N, P>,
     H: HeatCapacities<G>,
 {
-    fn nodal_lumped_heat_capacities_into(
-        &self,
-        _reference_coordinates: &NodalReferenceCoordinates<M>,
-        nodal_lumped_heat_capacities: &mut NodalLumpedHeatCapacities,
-    ) {
-        self.elements()
-            .iter()
-            .zip(self.connectivity())
-            .enumerate()
-            .for_each(|(element_index, (element, element_connectivity))| {
-                element
-                    .nodal_lumped_heat_capacities(&self.heat_capacity().at(element_index))
-                    .into_iter()
-                    .zip(element_connectivity)
-                    .for_each(|(nodal_heat_capacity, &node)| {
-                        nodal_lumped_heat_capacities[node] += nodal_heat_capacity
-                    })
-            })
+    type Lump = Quantity<HeatCapacity>;
+    type Item = F;
+    fn item(&self, item: usize) -> &F {
+        &self.elements()[item]
     }
+    fn properties_of(&self, item: usize) -> IntegrationHeatCapacities<G> {
+        self.heat_capacity().at(item)
+    }
+}
+
+impl<C, F, R, H, const G: usize, const M: usize, const N: usize, const P: usize, const D: usize>
+    ThermalRateItems<D> for Block<C, F, G, M, N, P, R, H>
+where
+    Self: DiffusionItems<D> + LumpedItems<VolumetricHeatCapacity, D, Lump = Quantity<HeatCapacity>>,
+{
 }

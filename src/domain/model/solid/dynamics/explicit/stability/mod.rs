@@ -3,9 +3,9 @@
 #[cfg(all(test, feature = "cbm"))]
 mod test;
 
-use super::{Lumped, MassChoice};
+use crate::domain::{lumping::Lumped, solid::mass::MassChoice};
 
-pub use crate::domain::stability::{Checked, Unchecked};
+use crate::domain::stability::{Checked, Unchecked};
 
 use crate::{
     domain::{
@@ -22,81 +22,81 @@ use crate::{
 
 /// Whether a run of explicit dynamics checks that its time step is stable, for a choice of
 /// masses, which a policy that checks may not support.
-pub trait Stability<M, C>
+pub trait Stability<M, C, const D: usize>
 where
-    C: MassChoice<M>,
+    C: MassChoice<M, D>,
 {
     /// Takes the steps, with the accelerations from `function`, and `held` gives the coordinates
     /// as the motion that holds some of them has them.
     fn integrate(
         self,
         model: &M,
-        held: impl Fn(Quantity<Time>, &NodalCoordinates<3>) -> NodalCoordinates<3>,
+        held: impl Fn(Quantity<Time>, &NodalCoordinates<D>) -> NodalCoordinates<D>,
         integrator: &impl ExplicitDynamics<
-            NodalCoordinates<3>,
-            NodalCoordinatesHistory<3>,
-            NodalVelocitiesHistory<3>,
-            NodalAccelerationsHistory<3>,
+            NodalCoordinates<D>,
+            NodalCoordinatesHistory<D>,
+            NodalVelocitiesHistory<D>,
+            NodalAccelerationsHistory<D>,
         >,
         function: impl FnMut(
             Quantity<Time>,
-            &NodalCoordinates<3>,
-            &NodalVelocities<3>,
-        ) -> Result<NodalAccelerations<3>, String>,
+            &NodalCoordinates<D>,
+            &NodalVelocities<D>,
+        ) -> Result<NodalAccelerations<D>, String>,
         time: &[Quantity<Time>],
-        initial_state: (NodalCoordinates<3>, NodalVelocities<3>),
-    ) -> Result<Solution, IntegrationError>;
+        initial_state: (NodalCoordinates<D>, NodalVelocities<D>),
+    ) -> Result<Solution<D>, IntegrationError>;
 }
 
-impl<M, C> Stability<M, C> for Unchecked
+impl<M, C, const D: usize> Stability<M, C, D> for Unchecked
 where
-    C: MassChoice<M>,
+    C: MassChoice<M, D>,
 {
     fn integrate(
         self,
         _: &M,
-        _: impl Fn(Quantity<Time>, &NodalCoordinates<3>) -> NodalCoordinates<3>,
+        _: impl Fn(Quantity<Time>, &NodalCoordinates<D>) -> NodalCoordinates<D>,
         integrator: &impl ExplicitDynamics<
-            NodalCoordinates<3>,
-            NodalCoordinatesHistory<3>,
-            NodalVelocitiesHistory<3>,
-            NodalAccelerationsHistory<3>,
+            NodalCoordinates<D>,
+            NodalCoordinatesHistory<D>,
+            NodalVelocitiesHistory<D>,
+            NodalAccelerationsHistory<D>,
         >,
         function: impl FnMut(
             Quantity<Time>,
-            &NodalCoordinates<3>,
-            &NodalVelocities<3>,
-        ) -> Result<NodalAccelerations<3>, String>,
+            &NodalCoordinates<D>,
+            &NodalVelocities<D>,
+        ) -> Result<NodalAccelerations<D>, String>,
         time: &[Quantity<Time>],
-        initial_state: (NodalCoordinates<3>, NodalVelocities<3>),
-    ) -> Result<Solution, IntegrationError> {
+        initial_state: (NodalCoordinates<D>, NodalVelocities<D>),
+    ) -> Result<Solution<D>, IntegrationError> {
         let (initial_coordinates, initial_velocities) = initial_state;
         integrator.integrate(function, time, initial_coordinates, initial_velocities)
     }
 }
 
-impl<B> Stability<Model<B, 3>, Lumped> for Checked
+impl<B, const D: usize> Stability<Model<B, D>, Lumped, D> for Checked
 where
-    B: LumpedMassElements<3> + TimeScaleElements<3>,
+    B: LumpedMassElements<D> + TimeScaleElements<D>,
 {
     fn integrate(
         self,
-        model: &Model<B, 3>,
-        held: impl Fn(Quantity<Time>, &NodalCoordinates<3>) -> NodalCoordinates<3>,
+        model: &Model<B, D>,
+        held: impl Fn(Quantity<Time>, &NodalCoordinates<D>) -> NodalCoordinates<D>,
         integrator: &impl ExplicitDynamics<
-            NodalCoordinates<3>,
-            NodalCoordinatesHistory<3>,
-            NodalVelocitiesHistory<3>,
-            NodalAccelerationsHistory<3>,
+            NodalCoordinates<D>,
+            NodalCoordinatesHistory<D>,
+            NodalVelocitiesHistory<D>,
+            NodalAccelerationsHistory<D>,
         >,
         function: impl FnMut(
             Quantity<Time>,
-            &NodalCoordinates<3>,
-            &NodalVelocities<3>,
-        ) -> Result<NodalAccelerations<3>, String>,
+            &NodalCoordinates<D>,
+            &NodalVelocities<D>,
+        ) -> Result<NodalAccelerations<D>, String>,
         time: &[Quantity<Time>],
-        initial_state: (NodalCoordinates<3>, NodalVelocities<3>),
-    ) -> Result<Solution, IntegrationError> {
+        initial_state: (NodalCoordinates<D>, NodalVelocities<D>),
+    ) -> Result<Solution<D>, IntegrationError> {
         let Self { safety, interval } = self;
         let (initial_coordinates, initial_velocities) = initial_state;
         if interval == 0 {
@@ -109,7 +109,7 @@ where
         let mut time_scale = Time::seconds(Scalar::INFINITY);
         integrator.integrate_bounded(
             function,
-            |time, coordinates: &NodalCoordinates<3>, _: &NodalVelocities<3>| {
+            |time, coordinates: &NodalCoordinates<D>, _: &NodalVelocities<D>| {
                 if evaluations % interval == 0 {
                     time_scale = model
                         .fastest_time_scale(&model.coordinates, &held(time, coordinates))

@@ -17,7 +17,7 @@ use crate::{
     geometry::{
         Coordinate,
         mesh::{
-            Dualization, Interfaces, Mesh, Watertight,
+            Dualization, Interfaces, Mesh, Tolerance, Watertight,
             tessellation::{D, Tessellation, cut::geometry::contained},
         },
         ntree::{
@@ -184,7 +184,7 @@ impl Watertight {
     /// The background for [`cut`](Tessellation::cut). `balancing` must be `Strong(1)`
     /// or `Weak(1)`, which is what dualization requires.
     ///
-    /// `tolerance` is the Dunyach chord-error tolerance for curvature-driven
+    /// `tolerance` is the tolerance for curvature-driven
     /// refinement; `None` disables it.
     ///
     /// The root of the octree is `1 + margin` times the largest extent of the
@@ -194,7 +194,7 @@ impl Watertight {
         &self,
         balancing: Balancing,
         scale: Scalar,
-        tolerance: Option<Quantity<Length>>,
+        tolerance: Option<Tolerance>,
         margin: Scalar,
     ) -> Result<(Mesh<D>, Vec<Class>), &'static str> {
         let curvature = CurvatureSizing {
@@ -222,7 +222,7 @@ impl Watertight {
     /// `Strong(n)` for `n > 1` are therefore available here, permitting
     /// coarser trees than dualization allows.
     ///
-    /// `tolerance` is the Dunyach chord-error tolerance for curvature-driven
+    /// `tolerance` is the tolerance for curvature-driven
     /// refinement; `None` disables it.
     ///
     /// `margin` is that of [`dual_background`](Self::dual_background).
@@ -230,7 +230,7 @@ impl Watertight {
         &self,
         balancing: Balancing,
         scale: Scalar,
-        tolerance: Option<Quantity<Length>>,
+        tolerance: Option<Tolerance>,
         margin: Scalar,
     ) -> Result<(Mesh<D>, Vec<Class>), &'static str> {
         let curvature = CurvatureSizing {
@@ -259,7 +259,7 @@ impl Watertight {
     /// `pairing` need not be `Regular`; the tetrahedra conform under any
     /// pairing, and `None` yields a smaller background.
     ///
-    /// `tolerance` is the Dunyach chord-error tolerance for curvature-driven
+    /// `tolerance` is the tolerance for curvature-driven
     /// refinement; `None` disables it.
     ///
     /// The root of the octree is `1 + margin` times the largest extent of the
@@ -269,7 +269,7 @@ impl Watertight {
         balancing: Balancing,
         pairing: Pairing,
         scale: Scalar,
-        tolerance: Option<Quantity<Length>>,
+        tolerance: Option<Tolerance>,
         margin: Scalar,
     ) -> Result<(Mesh<D>, Vec<Class>), &'static str> {
         if !matches!(balancing, Balancing::Strong(1)) {
@@ -299,7 +299,7 @@ impl Watertight {
         margin: Scalar,
         cells: Cells,
     ) -> Result<Mesh<D>, &'static str> {
-        let sizing = Sizing::of(self.tessellation(), scale, curvature, margin);
+        let sizing = Sizing::new(self, scale, curvature, margin);
         refined(&sizing, balancing, pairing, cells)
     }
 }
@@ -313,12 +313,15 @@ impl Interfaces {
     /// octree needs, but the surface between them is not one solid: a shell inside another is
     /// wound outward, and where three materials meet an edge has three faces. So it is sized from
     /// the combined surface without checking that again.
+    ///
+    /// `scales` holds a scale for each solid, in the order they are drawn. A triangle between two
+    /// materials takes the larger of their scales, so the finer material sets its size.
     pub fn octree_tet_background(
         &self,
         balancing: Balancing,
         pairing: Pairing,
-        scale: Scalar,
-        tolerance: Option<Quantity<Length>>,
+        scales: &[Scalar],
+        tolerance: Option<Tolerance>,
         margin: Scalar,
     ) -> Result<(Mesh<D>, Vec<Class>), &'static str> {
         if !matches!(balancing, Balancing::Strong(1)) {
@@ -329,10 +332,25 @@ impl Interfaces {
             ..Default::default()
         };
         let margin = root_margin(margin)?;
-        let sizing = Sizing::of(self.surface(), scale, curvature, margin);
+        let sizing = Sizing::of(self.surface(), self.scales(scales)?, curvature, margin);
         let mesh = refined(&sizing, balancing, pairing, Cells::Tetrahedral)?;
         let classes = self.surface().classify(&mesh);
         Ok((mesh, classes))
+    }
+    fn scales(&self, scales: &[Scalar]) -> Result<Vec<Scalar>, &'static str> {
+        if scales.len() != self.solids() {
+            return Err("there must be one scale for each solid");
+        }
+        Ok(self
+            .inside()
+            .iter()
+            .zip(self.outside())
+            .map(|(&inside, outside)| {
+                outside
+                    .map(|outside| scales[inside].max(scales[outside]))
+                    .unwrap_or(scales[inside])
+            })
+            .collect())
     }
 }
 

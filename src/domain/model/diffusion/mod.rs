@@ -1,23 +1,31 @@
 pub(crate) mod loads;
+#[cfg(all(
+    test,
+    any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem")
+))]
+mod test;
 
 use crate::{
-    constitutive::diffusion::Diffusive,
+    constitutive::diffusion::{Diffusion, Diffusive},
     domain::{
-        Blocks, ElementModel, ElementModelError, Minimize, Model, ProvidesTangent, Root, SolverFor,
-        block::element::Elements,
+        AtItems, Blocks, ElementModel, ElementModelError, ItemError, Locate, Minimize, Model,
+        ProvidesTangent, Root, SolverFor,
+        block::{Elements, diffusion::DiffusionItems},
         boundary::{Conservative, Constrain, Load, LoadStiffness, NodalState},
+        item::diffusion::DiffusionItem,
     },
     math::{
         Quantity, QuantitySparseVec2D, QuantityVector, Tensor,
         optimize::{Direct, NewtonRaphson, Optimization, OptimizationError, RootFinding},
     },
 };
+use core::{any::type_name, ops::Index};
 
 pub type NodalFields<L> = QuantityVector<<L as Diffusive>::Field>;
 pub type NodalForces<L> = QuantityVector<L>;
 pub type NodalStiffnesses<L> = QuantitySparseVec2D<<L as Diffusive>::Stiffness>;
 
-pub trait DiffusionElements<L>
+pub trait DiffusionElements<L, const D: usize>
 where
     L: Diffusive,
     Self: Elements,
@@ -54,10 +62,71 @@ where
     }
 }
 
-impl<L, B, const D: usize> DiffusionElements<L> for Model<B, D>
+impl<B, L, const D: usize> DiffusionElements<L, D> for B
 where
     L: Diffusive,
-    B: DiffusionElements<L>,
+    B: DiffusionItems<D>,
+    B::Model: Diffusion<D, Balance = L>,
+    <B::Item as DiffusionItem<B::Model, D>>::Forces: Index<usize, Output = Quantity<L>>,
+    <B::Item as DiffusionItem<B::Model, D>>::Stiffnesses:
+        Index<usize, Output: Index<usize, Output = Quantity<L::Stiffness>>>,
+    <B::Item as DiffusionItem<B::Model, D>>::Error: Locate,
+{
+    fn potential(
+        &self,
+        nodal_fields: &NodalFields<L>,
+    ) -> Result<Quantity<L::Energy>, ElementModelError> {
+        (0..self.number_of_items())
+            .map(|item| {
+                self.with_fields(item, nodal_fields, |fields| {
+                    self.item(item).potential(self.model(), fields)
+                })
+            })
+            .sum_at_items::<Quantity<L::Energy>>()
+            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
+    }
+    fn nodal_forces_into(
+        &self,
+        nodal_fields: &NodalFields<L>,
+        nodal_forces: &mut NodalForces<L>,
+    ) -> Result<(), ElementModelError> {
+        (0..self.number_of_items()).try_for_each(|item| {
+            let forces = self
+                .with_fields(item, nodal_fields, |fields| {
+                    self.item(item).nodal_forces(self.model(), fields)
+                })
+                .map_err(|error| {
+                    ElementModelError::new(type_name::<Self>(), ItemError::new(item, error))
+                })?;
+            self.nodes_of(item)
+                .iter()
+                .enumerate()
+                .for_each(|(local, &node)| nodal_forces[node] += forces[local]);
+            Ok(())
+        })
+    }
+    fn nodal_stiffnesses_into(
+        &self,
+        nodal_fields: &NodalFields<L>,
+        nodal_stiffnesses: &mut NodalStiffnesses<L>,
+    ) -> Result<(), ElementModelError> {
+        (0..self.number_of_items()).try_for_each(|item| {
+            let nodes = self.nodes_of(item);
+            let stiffnesses = self.stiffnesses_of(item, nodal_fields)?;
+            nodes.iter().enumerate().for_each(|(local_a, &node_a)| {
+                nodes.iter().enumerate().for_each(|(local_b, &node_b)| {
+                    nodal_stiffnesses[node_a][node_b] += stiffnesses[local_a][local_b]
+                })
+            });
+            Ok(())
+        })
+    }
+}
+
+impl<L, B, const D: usize> DiffusionElements<L, D> for Model<B, D>
+where
+    L: Diffusive,
+    B: DiffusionElements<L, D>,
 {
     fn potential(
         &self,
@@ -82,11 +151,11 @@ where
     }
 }
 
-impl<L, B1, B2> DiffusionElements<L> for Blocks<B1, B2>
+impl<L, B1, B2, const D: usize> DiffusionElements<L, D> for Blocks<B1, B2>
 where
     L: Diffusive,
-    B1: DiffusionElements<L>,
-    B2: DiffusionElements<L>,
+    B1: DiffusionElements<L, D>,
+    B2: DiffusionElements<L, D>,
 {
     fn potential(
         &self,
@@ -131,7 +200,7 @@ impl<L, B, const D: usize, S> SolverFor<Model<B, D>, NodalForces<L>, NodalStiffn
     for NewtonRaphson<Direct, S>
 where
     L: Diffusive,
-    B: DiffusionElements<L>,
+    B: DiffusionElements<L, D>,
 {
     type Tangent = NodalStiffnesses<L>;
     const SPARSE: bool = true;
@@ -140,7 +209,7 @@ where
 impl<L, B, const D: usize> Root<NodalForces<L>, NodalStiffnesses<L>, NodalFields<L>> for Model<B, D>
 where
     L: Diffusive,
-    B: DiffusionElements<L>,
+    B: DiffusionElements<L, D>,
 {
     fn root<S>(
         &self,
@@ -179,7 +248,7 @@ impl<L, B, const D: usize, S> SolverFor<Model<B, D>, Quantity<L::Energy>, NodalF
     for NewtonRaphson<Direct, S>
 where
     L: Diffusive,
-    B: DiffusionElements<L>,
+    B: DiffusionElements<L, D>,
 {
     type Tangent = NodalStiffnesses<L>;
     const SPARSE: bool = true;
@@ -189,7 +258,7 @@ impl<L, B, const D: usize> Minimize<Quantity<L::Energy>, NodalForces<L>, NodalFi
     for Model<B, D>
 where
     L: Diffusive,
-    B: DiffusionElements<L>,
+    B: DiffusionElements<L, D>,
 {
     fn minimize<S>(
         &self,

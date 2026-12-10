@@ -1,13 +1,9 @@
-pub mod diffusion;
-pub mod mass;
-pub mod solid;
 #[cfg(test)]
 mod test;
 mod tetrahedron;
-pub mod thermal;
 
 use crate::{
-    domain::NodalReferenceCoordinates,
+    domain::{NodalReferenceCoordinates, nodal::node::Node},
     geometry::mesh::PrimitiveConnectivity,
     math::{
         CrossProduct, FxHashMap, Quantity, Reference, Scalar, Tensor, TensorRank1, TensorRank1List,
@@ -55,26 +51,10 @@ fn solid_angle_weights(coordinates: &ElementNodalReferenceCoordinates) -> [Scala
     angles.map(|angle| (angle / sum).value())
 }
 
-pub(crate) type BondGradientVector = TensorRank1<3, Reference, ReciprocalLength>;
 type UnnormalizedBondGradientVector =
     TensorRank1<3, Reference, <ReciprocalLength as UnitMul<Volume>>::Output>;
 
-pub(crate) struct Node {
-    volume: Quantity<Volume>,
-    neighbors: Vec<usize>,
-    gradient_vectors: Vec<BondGradientVector>,
-}
-
 impl Node {
-    pub(crate) fn volume(&self) -> Quantity<Volume> {
-        self.volume
-    }
-    pub(crate) fn neighbors(&self) -> &[usize] {
-        &self.neighbors
-    }
-    pub(crate) fn gradient_vectors(&self) -> &[BondGradientVector] {
-        &self.gradient_vectors
-    }
     fn element_coordinates<const D: usize, I, U>(
         coordinates: &TensorRank1Vec<D, I, U>,
         nodes: &[usize; 4],
@@ -162,11 +142,7 @@ impl Node {
                     .into_iter()
                     .map(|(node, bond)| (node, bond / volume))
                     .unzip();
-                Node {
-                    volume,
-                    neighbors,
-                    gradient_vectors,
-                }
+                Node::new(volume, neighbors, gradient_vectors)
             })
             .collect()
     }

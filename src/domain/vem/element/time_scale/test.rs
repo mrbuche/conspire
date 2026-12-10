@@ -1,13 +1,14 @@
 use super::{fastest_time_scale, time_scale_exceeds};
 use crate::{
     constitutive::solid::hyperelastic::NeoHookean,
-    domain::block::element::solid::elastic::ElasticElement,
+    domain::item::lumped::LumpedItem,
+    domain::item::solid::elastic::ElasticItem,
     math::Quantity,
     mechanics::ReferenceCoordinate,
     units::{Density, Stress},
     vem::{
         NodalCoordinates,
-        element::{Element, ElementNodalReferenceCoordinates, mass::LumpedMassVirtualElement},
+        element::{Element, ElementNodalReferenceCoordinates},
     },
 };
 
@@ -42,7 +43,7 @@ fn certified_around_the_time_scale(nodes: &[[f64; 3]], faces: &[Vec<usize>]) {
     let stiffnesses = element
         .nodal_stiffnesses(&material(), &NodalCoordinates::from(nodes.to_vec()))
         .unwrap();
-    let masses = element.nodal_lumped_masses(DENSITY, &reference);
+    let masses = LumpedItem::<Density>::nodal_lumped(&element, &DENSITY, &reference);
     let scale = fastest_time_scale(&stiffnesses, &masses);
     assert!(
         time_scale_exceeds(&stiffnesses, &masses, scale * 0.99),

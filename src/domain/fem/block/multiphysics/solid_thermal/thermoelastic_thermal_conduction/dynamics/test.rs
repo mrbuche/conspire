@@ -1,37 +1,12 @@
 macro_rules! test_thermoelastic_thermal_conduction_time_scale_block {
     ($element: ident) => {
         mod thermoelastic_thermal_conduction_time_scale_block {
+            use $crate::domain::thermal::NodalTemperatures;
             use super::{
-                D, G, M, N, P, get_connectivity, get_coordinates_block,
-                get_reference_coordinates_block, $element,
+                $element, D, G, M, N, P, get_connectivity, get_coordinates_block,
+                get_reference_coordinates_block,
             };
-            use crate::{
-                constitutive::{
-                    multiphysics::Canonical,
-                    solid::{
-                        elastic::AlmansiHamelEulerian,
-                        thermoelastic::{
-                            AlmansiHamel,
-                            test::{
-                                BULK_MODULUS, COEFFICIENT_OF_THERMAL_EXPANSION,
-                                REFERENCE_TEMPERATURE, SHEAR_MODULUS,
-                            },
-                        },
-                    },
-                    thermal::conduction::{Fourier, test::THERMAL_CONDUCTIVITY},
-                },
-                fem::{
-                    block::{Block, thermal::NodalTemperatures},
-                    multiphysics::solid_thermal::thermoelastic_thermal_conduction::dynamics::time_scale::ThermoelasticThermalConductionTimeScaleElements,
-                    thermal::time_scale::ThermalTimeScaleElements,
-                    solid::time_scale::TimeScaleElements,
-                },
-                math::{
-                    Quantity,
-                    assert::{Assert, AssertionError},
-                },
-                units::{Density, VolumetricHeatCapacity},
-            };
+            use crate::{constitutive::{multiphysics::Canonical, solid::{elastic::AlmansiHamelEulerian, thermoelastic::{AlmansiHamel, test::{BULK_MODULUS, COEFFICIENT_OF_THERMAL_EXPANSION, REFERENCE_TEMPERATURE, SHEAR_MODULUS}}}, thermal::conduction::{Fourier, test::THERMAL_CONDUCTIVITY}}, fem::{block::{Block}, multiphysics::solid_thermal::thermoelastic_thermal_conduction::dynamics::time_scale::ThermoelasticThermalConductionTimeScaleElements, thermal::time_scale::ThermalTimeScaleElements, solid::time_scale::TimeScaleElements}, math::{Quantity, assert::{Assert, AssertionError}}, units::{Density, VolumetricHeatCapacity}};
             const DENSITY: Quantity<Density> = Density::kilograms_per_cubic_meter(7.8e3);
             const HEAT_CAPACITY: f64 = 3.0e6;
             fn heat_capacity() -> Quantity<VolumetricHeatCapacity> {

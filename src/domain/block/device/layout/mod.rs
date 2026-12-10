@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod test;
 
-use crate::domain::block::element::Items;
+use crate::domain::block::Items;
 
 /// The arrays of a block of elements that the kernels read, with the element last, so that the
 /// threads of a warp, which are consecutive elements, read consecutive addresses.

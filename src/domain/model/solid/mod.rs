@@ -17,7 +17,7 @@ pub(crate) mod hyperelastic_viscoplastic;
 pub(crate) mod hyperviscoelastic;
 pub(crate) mod loads;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
-pub(crate) mod mass;
+pub mod mass;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub(crate) mod modal;
 pub(crate) mod time_scale;
@@ -44,16 +44,16 @@ pub type NodalStiffnessesSolidSymmetric<const D: usize> =
     TensorRank2SparseVec2DSymmetric<D, Current, Current, ForcePerLength>;
 
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
-pub trait SolidElements {
+pub trait SolidElements<const D: usize = 3> {
     type DeformationGradients;
     type DeformationGradientRates;
     fn deformation_gradients(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
     ) -> Vec<Self::DeformationGradients>;
     fn deformation_gradient_rates(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
-        nodal_velocities: &NodalVelocities<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_velocities: &NodalVelocities<D>,
     ) -> Vec<Self::DeformationGradientRates>;
 }

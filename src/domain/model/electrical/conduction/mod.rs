@@ -10,17 +10,17 @@ use crate::{
 pub type NodalCurrents = NodalForces<Current>;
 pub type NodalConductances = NodalStiffnesses<Current>;
 
-pub trait ElectricalConductionElements
+pub trait ElectricalConductionElements<const D: usize>
 where
-    Self: DiffusionElements<Current>,
+    Self: DiffusionElements<Current, D>,
 {
 }
 
-impl<B> ElectricalConductionElements for B where B: DiffusionElements<Current> {}
+impl<B, const D: usize> ElectricalConductionElements<D> for B where B: DiffusionElements<Current, D> {}
 
 impl<B, const D: usize> ProvidesTangent<NodalPotentials, NodalConductances> for Model<B, D>
 where
-    B: ElectricalConductionElements,
+    B: ElectricalConductionElements<D>,
 {
     fn provide_tangent(
         &self,

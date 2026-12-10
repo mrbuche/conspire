@@ -41,13 +41,13 @@ pub mod thermal;
 pub use crate::domain::{
     Model, NodalAccelerations, NodalAccelerationsHistory, NodalCoordinatesHistory,
     NodalVelocitiesHistory,
+    lumping::{Consistent, Lumped},
     solid::{
         NodalForcesSolid,
-        dynamics::{
-            Checked, Consistent, ElasticExplicitDynamics, ElasticImplicitDynamics, Execution,
-            Lumped, MassChoice, Stability, Unchecked,
-        },
+        dynamics::{ElasticExplicitDynamics, ElasticImplicitDynamics, Execution, Stability},
+        mass::MassChoice,
     },
+    stability::{Checked, Unchecked},
 };
 
 pub type NodalCoordinates = crate::domain::NodalCoordinates<3>;

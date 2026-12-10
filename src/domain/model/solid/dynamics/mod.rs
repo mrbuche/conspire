@@ -5,10 +5,7 @@ mod explicit;
 mod implicit;
 pub(crate) mod motion;
 
-pub use explicit::{
-    Checked, Consistent, ElasticExplicitDynamics, Execution, Lumped, MassChoice, Stability,
-    Unchecked,
-};
+pub use explicit::{ElasticExplicitDynamics, Execution, Stability};
 pub use implicit::ElasticImplicitDynamics;
 
 use crate::{
@@ -16,9 +13,9 @@ use crate::{
     math::integrate::Times,
 };
 
-type Solution = (
+type Solution<const D: usize = 3> = (
     Times,
-    NodalCoordinatesHistory<3>,
-    NodalVelocitiesHistory<3>,
-    NodalAccelerationsHistory<3>,
+    NodalCoordinatesHistory<D>,
+    NodalVelocitiesHistory<D>,
+    NodalAccelerationsHistory<D>,
 );

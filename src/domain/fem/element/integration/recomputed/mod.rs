@@ -5,7 +5,7 @@ use super::IntegrationData;
 use crate::{
     fem::element::{FiniteElement, StandardGradientOperators},
     math::{Quantity, Reference, ScalarList, TensorRank1List},
-    units::{Length, ReciprocalLength, Volume},
+    units::{Area, Length, ReciprocalLength, Volume},
 };
 
 /// The integration data of one element of a block, recomputed as the integration points are gone
@@ -62,6 +62,14 @@ impl<'a, const D: usize, const G: usize, const N: usize> Recomputed<'a, D, G, N>
     }
     /// The weight of an integration point.
     pub fn integration_weight(&self, point: usize) -> Quantity<Volume> {
+        Quantity::new((&self.nodes * &self.derivatives[point]).determinant() * self.weights[point])
+    }
+}
+
+impl<const G: usize, const N: usize> Recomputed<'_, 2, G, N> {
+    /// The area that an integration point stands for, which is the weight of the point in two
+    /// dimensions of space, where a weight is a volume only when it is extruded by a thickness.
+    pub fn integration_area(&self, point: usize) -> Quantity<Area> {
         Quantity::new((&self.nodes * &self.derivatives[point]).determinant() * self.weights[point])
     }
 }

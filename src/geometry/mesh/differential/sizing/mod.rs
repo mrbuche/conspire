@@ -13,7 +13,16 @@ use crate::{
 const D: usize = 3;
 const N: usize = 3;
 
-/// Choices when a feature is sharper than the tolerance.
+/// Tolerances on the chord error for curvature-driven sizing.
+#[derive(Clone, Copy)]
+pub enum Tolerance {
+    /// The chord error as a length.
+    Absolute(Quantity<Length>),
+    /// The chord error as a fraction of the local radius of curvature.
+    Relative(Scalar),
+}
+
+/// Choices when a feature is sharper than an absolute tolerance.
 #[derive(Clone, Copy)]
 pub(crate) enum Unresolved {
     /// The smallest edge that is permissible.
@@ -35,7 +44,7 @@ pub(crate) enum Creases {
 pub(crate) fn sizing_field(
     connectivity: &[[usize; N]],
     coordinates: &Coordinates<D>,
-    tolerance: Quantity<Length>,
+    tolerance: Tolerance,
     minimum: Quantity<Length>,
     maximum: Quantity<Length>,
     gradation: Scalar,
@@ -50,13 +59,12 @@ pub(crate) fn sizing_field(
         .into_iter()
         .map(|jet| {
             jet.map_or(maximum, |jet| {
-                dunyach_length(
-                    jet.max_abs_curvature(),
-                    tolerance,
-                    minimum,
-                    maximum,
-                    unresolved,
-                )
+                let curvature = jet.max_abs_curvature();
+                let chord = match tolerance {
+                    Tolerance::Absolute(chord) => chord,
+                    Tolerance::Relative(fraction) => fraction / curvature,
+                };
+                dunyach_length(curvature, chord, minimum, maximum, unresolved)
             })
         })
         .collect();

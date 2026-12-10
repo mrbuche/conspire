@@ -5,9 +5,9 @@ macro_rules! test_thermal {
             use crate::math::EPSILON;
             use crate::{
                 constitutive::thermal::conduction::Fourier,
+                domain::item::diffusion::DiffusionItem,
                 fem::element::{
                     FiniteElementError,
-                    diffusion::DiffusionFiniteElement,
                     thermal::{
                         ElementNodalTemperatures,
                         conduction::{ElementNodalForcesThermal, ElementNodalStiffnessesThermal},

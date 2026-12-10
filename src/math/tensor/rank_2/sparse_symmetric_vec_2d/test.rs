@@ -11,9 +11,9 @@ fn block(value: f64) -> TensorRank2<2, Current, Current> {
 
 fn accumulator() -> TensorRank2SparseVec2DSymmetric<2, Current, Current> {
     let mut stiffnesses = TensorRank2SparseVec2DSymmetric::<2, Current, Current>::zero(3);
-    stiffnesses.accumulate(0, 2, block(1.0));
-    stiffnesses.accumulate(0, 0, block(2.0));
-    stiffnesses.accumulate(1, 1, block(5.0));
+    stiffnesses.accumulate(0, 2, &block(1.0));
+    stiffnesses.accumulate(0, 0, &block(2.0));
+    stiffnesses.accumulate(1, 1, &block(5.0));
     stiffnesses
 }
 
@@ -26,9 +26,9 @@ fn dense() -> SquareMatrix {
 #[test]
 fn accumulate_canonicalizes_out_of_order_pairs() {
     let mut out_of_order = TensorRank2SparseVec2DSymmetric::<2, Current, Current>::zero(3);
-    out_of_order.accumulate(2, 0, block(1.0));
+    out_of_order.accumulate(2, 0, &block(1.0));
     let mut in_order = TensorRank2SparseVec2DSymmetric::<2, Current, Current>::zero(3);
-    in_order.accumulate(0, 2, block(1.0).transpose());
+    in_order.accumulate(0, 2, &block(1.0).transpose());
     (0..6).for_each(|p| {
         (0..6).for_each(|q| {
             assert_eq!(out_of_order.entry(p, q), in_order.entry(p, q));
@@ -94,7 +94,7 @@ fn retain_from_filters_and_mirrors() {
 #[test]
 fn add_and_sub_operate_entrywise() {
     let mut other = TensorRank2SparseVec2DSymmetric::<2, Current, Current>::zero(3);
-    other.accumulate(0, 0, block(7.0));
+    other.accumulate(0, 0, &block(7.0));
     let sum = accumulator() + other.clone();
     assert_eq!(sum.entry(0, 0), 9.0);
     assert_eq!(sum.entry(2, 2), 5.0);

@@ -140,7 +140,7 @@ pub fn components(forces: &NodalForcesSolid<3>) -> Vec<f64> {
     flat(forces)
 }
 
-pub fn loads_on<B: NodalVolumeElements>(
+pub fn loads_on<B: NodalVolumeElements<3>>(
     model: &Model<B, 3>,
     coordinates: &[[f64; 3]],
 ) -> Result<impl LoadAt<NodalCoordinates<3>, NodalForcesSolid<3>> + DeviceLoads, AssertionError> {
@@ -218,7 +218,7 @@ pub fn time_at(row: usize, dt: f64) -> Quantity<Time> {
     Time::seconds(row as f64 * dt)
 }
 
-pub fn volume_loads_on<B: NodalVolumeElements>(
+pub fn volume_loads_on<B: NodalVolumeElements<3>>(
     work: &Work<B>,
 ) -> Result<impl LoadAt<NodalCoordinates<3>, NodalForcesSolid<3>> + DeviceLoads, AssertionError> {
     let reference = NodalReferenceCoordinates::from(work.coordinates.clone());

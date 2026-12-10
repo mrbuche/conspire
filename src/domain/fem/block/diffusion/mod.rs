@@ -1,40 +1,42 @@
-use crate::domain::AtItems;
 use crate::{
     constitutive::diffusion::{Diffusion, Diffusive},
-    domain::diffusion::{DiffusionElements, NodalFields, NodalForces, NodalStiffnesses},
+    domain::{
+        block::diffusion::DiffusionItems, diffusion::NodalFields, item::diffusion::DiffusionItem,
+    },
     fem::{
-        ElementModelError,
         block::Block,
-        element::{
-            FiniteElementError,
-            diffusion::{
-                DiffusionFiniteElement, DiffusiveFiniteElement, ElementGradients,
-                ElementNodalFields,
-            },
+        element::diffusion::{
+            DiffusionFiniteElement, DiffusiveFiniteElement, ElementGradients, ElementNodalFields,
         },
     },
-    math::Quantity,
 };
-use core::any::type_name;
 
-pub trait DiffusiveElements<L, C, F, const G: usize, const M: usize, const N: usize, const P: usize>
-where
+pub trait DiffusiveElements<
+    L,
+    C,
+    F,
+    const G: usize,
+    const M: usize,
+    const N: usize,
+    const P: usize,
+    const D: usize,
+> where
     L: Diffusive,
-    F: DiffusiveFiniteElement<L, G, M, N, P>,
+    F: DiffusiveFiniteElement<L, G, M, N, P, D>,
 {
     fn nodal_fields_element(
         &self,
         element_connectivity: &[usize; N],
         nodal_fields: &NodalFields<L>,
     ) -> ElementNodalFields<L, N>;
-    fn gradients(&self, nodal_fields: &NodalFields<L>) -> Vec<ElementGradients<L, G>>;
+    fn gradients(&self, nodal_fields: &NodalFields<L>) -> Vec<ElementGradients<L, G, D>>;
 }
 
-impl<L, C, F, const G: usize, const M: usize, const N: usize, const P: usize, R, H>
-    DiffusiveElements<L, C, F, G, M, N, P> for Block<C, F, G, M, N, P, R, H>
+impl<L, C, F, const G: usize, const M: usize, const N: usize, const P: usize, const D: usize, R, H>
+    DiffusiveElements<L, C, F, G, M, N, P, D> for Block<C, F, G, M, N, P, R, H>
 where
     L: Diffusive,
-    F: DiffusiveFiniteElement<L, G, M, N, P>,
+    F: DiffusiveFiniteElement<L, G, M, N, P, D>,
 {
     fn nodal_fields_element(
         &self,
@@ -46,7 +48,7 @@ where
             .map(|&node| nodal_fields[node])
             .collect()
     }
-    fn gradients(&self, nodal_fields: &NodalFields<L>) -> Vec<ElementGradients<L, G>> {
+    fn gradients(&self, nodal_fields: &NodalFields<L>) -> Vec<ElementGradients<L, G, D>> {
         self.elements()
             .iter()
             .zip(self.connectivity())
@@ -57,75 +59,28 @@ where
     }
 }
 
-impl<L, C, F, const G: usize, const M: usize, const N: usize, const P: usize, R, H>
-    DiffusionElements<L> for Block<C, F, G, M, N, P, R, H>
+impl<C, F, const G: usize, const M: usize, const N: usize, const P: usize, const D: usize, R, H>
+    DiffusionItems<D> for Block<C, F, G, M, N, P, R, H>
 where
-    L: Diffusive,
-    C: Diffusion<Balance = L>,
-    F: DiffusionFiniteElement<C, G, M, N, P>,
+    C: Diffusion<D>,
+    F: DiffusionFiniteElement<C, G, M, N, P, D>,
 {
-    fn potential(
-        &self,
-        nodal_fields: &NodalFields<L>,
-    ) -> Result<Quantity<L::Energy>, ElementModelError> {
-        self.elements()
-            .iter()
-            .zip(self.connectivity())
-            .map(|(element, element_connectivity)| {
-                element.potential(
-                    self.constitutive_model(),
-                    &self.nodal_fields_element(element_connectivity, nodal_fields),
-                )
-            })
-            .sum_at_items::<Quantity<L::Energy>>()
-            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
+    type Model = C;
+    type Item = F;
+    fn model(&self) -> &C {
+        self.constitutive_model()
     }
-    fn nodal_forces_into(
-        &self,
-        nodal_fields: &NodalFields<L>,
-        nodal_forces: &mut NodalForces<L>,
-    ) -> Result<(), ElementModelError> {
-        self.elements()
-            .iter()
-            .zip(self.connectivity())
-            .try_for_each(|(element, element_connectivity)| {
-                element
-                    .nodal_forces(
-                        self.constitutive_model(),
-                        &self.nodal_fields_element(element_connectivity, nodal_fields),
-                    )?
-                    .into_iter()
-                    .zip(element_connectivity)
-                    .for_each(|(nodal_force, &node)| nodal_forces[node] += nodal_force);
-                Ok::<(), FiniteElementError>(())
-            })
-            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
+    fn item(&self, item: usize) -> &F {
+        &self.elements()[item]
     }
-    fn nodal_stiffnesses_into(
+    fn with_fields<T>(
         &self,
-        nodal_fields: &NodalFields<L>,
-        nodal_stiffnesses: &mut NodalStiffnesses<L>,
-    ) -> Result<(), ElementModelError> {
-        self.elements()
-            .iter()
-            .zip(self.connectivity())
-            .try_for_each(|(element, element_connectivity)| {
-                element
-                    .nodal_stiffnesses(
-                        self.constitutive_model(),
-                        &self.nodal_fields_element(element_connectivity, nodal_fields),
-                    )?
-                    .into_iter()
-                    .zip(element_connectivity)
-                    .for_each(|(object, &node_a)| {
-                        object.into_iter().zip(element_connectivity).for_each(
-                            |(nodal_stiffness, &node_b)| {
-                                nodal_stiffnesses[node_a][node_b] += nodal_stiffness
-                            },
-                        )
-                    });
-                Ok::<(), FiniteElementError>(())
-            })
-            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
+        item: usize,
+        nodal_fields: &NodalFields<C::Balance>,
+        function: impl FnOnce(&<F as DiffusionItem<C, D>>::Fields) -> T,
+    ) -> T {
+        function(
+            &self.nodal_fields_element(&self.connectivity().iter().as_slice()[item], nodal_fields),
+        )
     }
 }

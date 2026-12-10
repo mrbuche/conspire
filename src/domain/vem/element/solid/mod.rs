@@ -6,7 +6,9 @@ pub mod hyperelastic;
 pub mod hyperelastic_plastic;
 pub mod hyperelastic_viscoplastic;
 pub mod hyperviscoelastic;
+pub mod mass;
 pub mod viscoelastic;
+mod volume;
 
 use crate::{
     math::Tensor,
@@ -17,8 +19,8 @@ use crate::{
     vem::element::{Element, ElementNodalCoordinates, ElementNodalVelocities, VirtualElement},
 };
 
-pub use crate::domain::block::element::solid::SolidElement;
-pub(super) use crate::domain::block::element::solid::projection::{dampings, forces, stiffnesses};
+use crate::domain::item::solid::SolidItem;
+pub(super) use crate::domain::item::solid::projection::{dampings, forces, stiffnesses};
 
 pub type ElementNodalDampingsSolid = Dampings;
 pub type ElementNodalForcesSolid = Forces;
@@ -27,7 +29,7 @@ pub type ElementNodalStiffnessesSolid = Stiffnesses;
 pub trait SolidVirtualElement
 where
     Self: VirtualElement
-        + SolidElement<
+        + SolidItem<
             Coordinates = ElementNodalCoordinates,
             Velocities = ElementNodalVelocities,
             DeformationGradients = DeformationGradients,
@@ -38,7 +40,7 @@ where
 
 impl<T> SolidVirtualElement for T where
     T: VirtualElement
-        + SolidElement<
+        + SolidItem<
             Coordinates = ElementNodalCoordinates,
             Velocities = ElementNodalVelocities,
             DeformationGradients = DeformationGradients,
@@ -47,7 +49,7 @@ impl<T> SolidVirtualElement for T where
 {
 }
 
-impl SolidElement for Element
+impl SolidItem for Element
 where
     Self: VirtualElement,
 {

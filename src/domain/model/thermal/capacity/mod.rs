@@ -1,13 +1,15 @@
 use crate::{
     domain::{
         Blocks, ElementModel, Model, NodalReferenceCoordinates,
-        block::element::Elements,
+        block::{Elements, lumped::LumpedItems},
         factor::FreeFactored,
+        item::lumped::LumpedItem,
         thermal::{NodalForcesThermal, NodalStiffnessesThermal},
     },
     math::{Quantity, QuantitySparseVec2D, QuantityVector, Tensor, sparse::SparseError},
-    units::{HeatCapacity, Rate, TemperatureRate},
+    units::{HeatCapacity, Rate, TemperatureRate, VolumetricHeatCapacity},
 };
+use core::ops::Index;
 
 mod choice;
 
@@ -32,6 +34,32 @@ where
         reference_coordinates: &NodalReferenceCoordinates<D>,
         nodal_lumped_heat_capacities: &mut NodalLumpedHeatCapacities,
     );
+}
+
+impl<B, const D: usize> LumpedHeatCapacityElements<D> for B
+where
+    B: LumpedItems<VolumetricHeatCapacity, D>,
+    <B::Item as LumpedItem<VolumetricHeatCapacity>>::Lumped:
+        Index<usize, Output = Quantity<HeatCapacity>>,
+{
+    fn nodal_lumped_heat_capacities_into(
+        &self,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
+        nodal_lumped_heat_capacities: &mut NodalLumpedHeatCapacities,
+    ) {
+        (0..self.number_of_items()).for_each(|item| {
+            let capacities =
+                self.with_reference_coordinates(item, reference_coordinates, |coordinates| {
+                    self.item(item)
+                        .nodal_lumped(&self.properties_of(item), coordinates)
+                });
+            self.lumped_nodes_of(item)
+                .as_ref()
+                .iter()
+                .enumerate()
+                .for_each(|(local, &node)| nodal_lumped_heat_capacities[node] += capacities[local])
+        })
+    }
 }
 
 impl<B1, B2> ConsistentHeatCapacityElements for Blocks<B1, B2>

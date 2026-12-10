@@ -75,7 +75,7 @@ where
         conditions: &impl ConstrainAt<SolidThermal<3>>,
     ) -> Result<Solution, IntegrationError>
     where
-        C: MassChoice<Self>,
+        C: MassChoice<Self, 3>,
         K: CapacityChoice<Self>;
 }
 
@@ -114,7 +114,7 @@ where
         conditions: &impl ConstrainAt<SolidThermal<3>>,
     ) -> Result<Solution, IntegrationError>
     where
-        C: MassChoice<Self>,
+        C: MassChoice<Self, 3>,
         K: CapacityChoice<Self>,
     {
         let initial_time = *time

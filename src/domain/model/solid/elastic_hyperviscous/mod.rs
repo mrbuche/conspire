@@ -1,8 +1,13 @@
 use crate::{
+    constitutive::solid::elastic_hyperviscous::ElasticHyperviscous,
     domain::{
-        Blocks, ElementModel, ElementModelError, Model, NodalCoordinates, NodalCoordinatesHistory,
-        NodalVelocities, NodalVelocitiesHistory,
+        AtItems, Blocks, ElementModel, ElementModelError, Locate, Model, NodalCoordinates,
+        NodalCoordinatesHistory, NodalVelocities, NodalVelocitiesHistory,
+        block::solid::SolidItems,
         boundary::{ConstrainAt, LoadAt, LoadStiffnessAt, NodalState, PowerAt},
+        item::solid::{
+            elastic_hyperviscous::ElasticHyperviscousItem, viscoelastic::ViscoelasticItem,
+        },
         solid::{NodalDampingsSolid, NodalForcesSolid, viscoelastic::ViscoelasticElements},
     },
     math::{
@@ -13,6 +18,7 @@ use crate::{
     mechanics::Times,
     units::{Power, Time},
 };
+use core::any::type_name;
 
 pub trait ElasticHyperviscousElements<const D: usize>
 where
@@ -28,6 +34,55 @@ where
         nodal_coordinates: &NodalCoordinates<D>,
         nodal_velocities: &NodalVelocities<D>,
     ) -> Result<Quantity<Power>, ElementModelError>;
+}
+
+impl<B, const D: usize> ElasticHyperviscousElements<D> for B
+where
+    B: SolidItems<D> + ViscoelasticElements<D>,
+    B::Model: ElasticHyperviscous,
+    B::Item: ElasticHyperviscousItem<B::Model>,
+    <B::Item as ViscoelasticItem<B::Model>>::Error: Locate,
+{
+    fn viscous_dissipation(
+        &self,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_velocities: &NodalVelocities<D>,
+    ) -> Result<Quantity<Power>, ElementModelError> {
+        (0..self.number_of_items())
+            .map(|item| {
+                self.with_coordinates_and_velocities(
+                    item,
+                    nodal_coordinates,
+                    nodal_velocities,
+                    |coordinates, velocities| {
+                        self.item(item)
+                            .viscous_dissipation(self.model(), coordinates, velocities)
+                    },
+                )
+            })
+            .sum_at_items()
+            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
+    }
+    fn dissipation_potential(
+        &self,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_velocities: &NodalVelocities<D>,
+    ) -> Result<Quantity<Power>, ElementModelError> {
+        (0..self.number_of_items())
+            .map(|item| {
+                self.with_coordinates_and_velocities(
+                    item,
+                    nodal_coordinates,
+                    nodal_velocities,
+                    |coordinates, velocities| {
+                        self.item(item)
+                            .dissipation_potential(self.model(), coordinates, velocities)
+                    },
+                )
+            })
+            .sum_at_items()
+            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
+    }
 }
 
 impl<B, const D: usize> ElasticHyperviscousElements<D> for Model<B, D>

@@ -72,14 +72,14 @@ where
     }
 }
 
-impl<B> Stability<Model<B, 3>, Lumped> for Checked
+impl<B, const D: usize> Stability<Model<B, D>, Lumped> for Checked
 where
-    B: LumpedHeatCapacityElements<3>,
-    Model<B, 3>: ThermalTimeScaleElements<3>,
+    B: LumpedHeatCapacityElements<D>,
+    Model<B, D>: ThermalTimeScaleElements<D>,
 {
     fn integrate(
         self,
-        model: &Model<B, 3>,
+        model: &Model<B, D>,
         held: impl Fn(Quantity<Time>, &NodalTemperatures) -> NodalTemperatures,
         integrator: &impl Explicit<
             NodalTemperatures,

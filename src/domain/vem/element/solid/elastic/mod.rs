@@ -1,6 +1,6 @@
 use crate::{
     constitutive::solid::elastic::Elastic,
-    domain::block::element::solid::elastic::ElasticElement,
+    domain::item::solid::elastic::ElasticItem,
     math::{Tensor, TensorArray},
     mechanics::{
         DeformationGradient, FirstPiolaKirchhoffStresses, FirstPiolaKirchhoffTangentStiffnesses,
@@ -9,8 +9,8 @@ use crate::{
     vem::element::{
         Element, ElementNodalCoordinates, VirtualElement, VirtualElementError,
         solid::{
-            ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidElement,
-            SolidVirtualElement, forces, stiffnesses,
+            ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidItem, SolidVirtualElement,
+            forces, stiffnesses,
         },
     },
 };
@@ -19,7 +19,7 @@ pub trait ElasticVirtualElement<C>
 where
     C: Elastic,
     Self: SolidVirtualElement
-        + ElasticElement<
+        + ElasticItem<
             C,
             Forces = ElementNodalForcesSolid,
             Stiffnesses = ElementNodalStiffnessesSolid,
@@ -32,7 +32,7 @@ impl<T, C> ElasticVirtualElement<C> for T
 where
     C: Elastic,
     T: SolidVirtualElement
-        + ElasticElement<
+        + ElasticItem<
             C,
             Forces = ElementNodalForcesSolid,
             Stiffnesses = ElementNodalStiffnessesSolid,
@@ -41,7 +41,7 @@ where
 {
 }
 
-impl<C> ElasticElement<C> for Element
+impl<C> ElasticItem<C> for Element
 where
     C: Elastic,
 {

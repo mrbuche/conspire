@@ -25,13 +25,13 @@ pub type ElementNodalStiffnessesSolidThermal<const N: usize> = (
 
 pub trait SolidThermalFiniteElement<const G: usize, const M: usize, const N: usize, const P: usize>
 where
-    Self: SolidFiniteElement<G, M, N, P> + ThermalFiniteElement<G, M, N, P>,
+    Self: SolidFiniteElement<G, M, N, P> + ThermalFiniteElement<G, M, N, P, 3>,
 {
 }
 
 impl<T, const G: usize, const M: usize, const N: usize, const P: usize>
     SolidThermalFiniteElement<G, M, N, P> for T
 where
-    T: SolidFiniteElement<G, M, N, P> + ThermalFiniteElement<G, M, N, P>,
+    T: SolidFiniteElement<G, M, N, P> + ThermalFiniteElement<G, M, N, P, 3>,
 {
 }

@@ -15,6 +15,24 @@ pub(super) enum Split {
     Cut(CutCell),
 }
 
+pub(super) fn cancel_spikes(adjacency: &mut FxHashMap<Vertex, Vec<Vertex>>) {
+    adjacency.values_mut().for_each(|partners| {
+        partners.sort_unstable();
+        let mut kept = Vec::with_capacity(partners.len());
+        let mut at = 0;
+        while at < partners.len() {
+            if at + 1 < partners.len() && partners[at] == partners[at + 1] {
+                at += 2
+            } else {
+                kept.push(partners[at]);
+                at += 1
+            }
+        }
+        *partners = kept;
+    });
+    adjacency.retain(|_, partners| !partners.is_empty());
+}
+
 #[expect(clippy::too_many_arguments)]
 pub(super) fn split_cell(
     faces: &[Vec<usize>],
@@ -77,6 +95,9 @@ pub(super) fn split_cell(
             }
         }
     });
+    if adjacency.values().any(|partners| partners.len() != 2) {
+        cancel_spikes(&mut adjacency);
+    }
     if adjacency.is_empty() {
         return Ok(if interior {
             Split::Unchanged
@@ -85,6 +106,13 @@ pub(super) fn split_cell(
         });
     }
     if adjacency.values().any(|partners| partners.len() != 2) {
+        if keyed_faces.iter().any(|(key, _)| face_cuts[key].flush) {
+            return if interior {
+                Err("refinement required at a face")
+            } else {
+                Ok(Split::Discarded)
+            };
+        }
         return Err("open cut chain within a cell");
     }
     let mut polygons = Vec::<Vec<usize>>::new();

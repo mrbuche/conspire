@@ -7,7 +7,7 @@ use crate::{
             test::{sphere, watertight},
         },
         ntree::node::{Node, cell::Cell},
-        ntree::{Balance, Balancing, CurvatureSizing, Octree, Pairing, Sizing},
+        ntree::{Balance, Balancing, CurvatureSizing, Octree, Pairing, Sizing, Tolerance},
     },
     math::{FxHashMap, Quantity, Scalar, Tensor},
     units::Length,
@@ -16,7 +16,7 @@ use core::array::from_fn;
 
 fn curvature(tolerance: Quantity<Length>) -> CurvatureSizing {
     CurvatureSizing {
-        tolerance: Some(tolerance),
+        tolerance: Some(Tolerance::Absolute(tolerance)),
         ..Default::default()
     }
 }
@@ -338,4 +338,50 @@ fn the_cell_that_set_the_size_field_is_not_a_failure() {
             "refused its own finest cell at scale {scale}"
         )
     })
+}
+
+fn enlarged(tessellation: &Tessellation, factor: f64) -> Tessellation {
+    tessellate(
+        tessellation
+            .mesh()
+            .coordinates()
+            .iter()
+            .map(|point| from_fn(|axis| factor * point[axis].value()))
+            .collect(),
+        tessellation
+            .mesh()
+            .connectivities()
+            .iter()
+            .flatten()
+            .map(|element| from_fn(|node| element[node]))
+            .collect(),
+    )
+}
+
+fn cells(tessellation: Tessellation, tolerance: Option<Tolerance>) -> usize {
+    let curvature = CurvatureSizing {
+        tolerance,
+        ..Default::default()
+    };
+    Octree::<u16, usize>::from_features(&watertight(tessellation), 4.0, curvature, ROOT_MARGIN)
+        .unwrap()
+        .len()
+}
+
+#[test]
+fn a_relative_tolerance_refines_spheres_alike_at_any_size() {
+    let (small, large) = (|| sphere(12, 24, 1.0), || sphere(12, 24, 10.0));
+    let relative = Some(Tolerance::Relative(1.0e-2));
+    assert!(cells(small(), relative) > cells(small(), None));
+    assert_eq!(cells(small(), relative), cells(large(), relative));
+    let absolute = Some(Tolerance::Absolute(Quantity::new(1.0e-2)));
+    assert!(cells(large(), absolute) > cells(small(), absolute));
+}
+
+#[test]
+fn a_relative_tolerance_refines_a_pored_cube_alike_at_any_size() {
+    let (small, large) = (|| pored_cube(0.1), || enlarged(&pored_cube(0.1), 10.0));
+    let relative = Some(Tolerance::Relative(1.0e-2));
+    assert!(cells(small(), relative) > cells(small(), None));
+    assert_eq!(cells(small(), relative), cells(large(), relative));
 }

@@ -9,7 +9,6 @@ pub mod electrical;
 mod error;
 mod integration;
 pub mod linear;
-pub mod mass;
 pub mod multiphysics;
 pub mod planar;
 pub mod quadratic;
@@ -24,7 +23,7 @@ use crate::{
         Projection, Quantity, Reference, Scalar, ScalarList, TensorList, TensorRank1,
         TensorRank1List, TensorRank1List2D,
     },
-    mechanics::{CoordinateList, CurrentCoordinates, CurrentVelocities, ReferenceCoordinates},
+    mechanics::{CoordinateList, CurrentCoordinates, CurrentVelocities},
     units::{Length, ReciprocalLength, Volume},
 };
 use core::fmt::{self, Debug, Formatter};
@@ -41,7 +40,8 @@ const FRAC_SQRT_3_5: Scalar = 0.774_596_669_241_483;
 pub type ElementNodalCoordinates<const N: usize> = CurrentCoordinates<N>;
 pub type ElementNodalVelocities<const N: usize> = CurrentVelocities<N>;
 pub type ElementNodalEitherCoordinates<I, const N: usize> = CoordinateList<I, N>;
-pub type ElementNodalReferenceCoordinates<const N: usize> = ReferenceCoordinates<N>;
+pub type ElementNodalReferenceCoordinates<const N: usize, const D: usize = 3> =
+    TensorRank1List<D, Reference, N, Length>;
 pub type GradientVectors<const D: usize, const G: usize, const N: usize> =
     TensorRank1List2D<D, Reference, N, G, ReciprocalLength>;
 pub type IntegrationWeights<const G: usize, U> = TensorList<Quantity<U>, G>;

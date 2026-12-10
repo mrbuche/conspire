@@ -103,35 +103,40 @@ impl Diffusive for Current {
 }
 
 /// The gradient of the field.
-pub type DiffusionGradient<C> =
-    TensorRank1<3, Reference, <<C as Diffusion>::Balance as Diffusive>::Gradient>;
+pub type DiffusionGradient<C, const D: usize = 3> =
+    TensorRank1<D, Reference, <<C as Diffusion<D>>::Balance as Diffusive>::Gradient>;
 
 /// A list of gradients of the field.
-pub type DiffusionGradients<C, const N: usize> =
-    TensorRank1List<3, Reference, N, <<C as Diffusion>::Balance as Diffusive>::Gradient>;
+pub type DiffusionGradients<C, const N: usize, const D: usize = 3> =
+    TensorRank1List<D, Reference, N, <<C as Diffusion<D>>::Balance as Diffusive>::Gradient>;
 
 /// The flux.
-pub type DiffusionFlux<C> =
-    TensorRank1<3, Reference, <<C as Diffusion>::Balance as Diffusive>::Flux>;
+pub type DiffusionFlux<C, const D: usize = 3> =
+    TensorRank1<D, Reference, <<C as Diffusion<D>>::Balance as Diffusive>::Flux>;
 
 /// A list of fluxes.
-pub type DiffusionFluxes<C, const N: usize> =
-    TensorRank1List<3, Reference, N, <<C as Diffusion>::Balance as Diffusive>::Flux>;
+pub type DiffusionFluxes<C, const N: usize, const D: usize = 3> =
+    TensorRank1List<D, Reference, N, <<C as Diffusion<D>>::Balance as Diffusive>::Flux>;
 
 /// The tangent to the flux.
-pub type DiffusionTangent<C> =
-    TensorRank2<3, Reference, Reference, <<C as Diffusion>::Balance as Diffusive>::Tangent>;
+pub type DiffusionTangent<C, const D: usize = 3> =
+    TensorRank2<D, Reference, Reference, <<C as Diffusion<D>>::Balance as Diffusive>::Tangent>;
 
 /// A list of tangents to the flux.
-pub type DiffusionTangents<C, const N: usize> =
-    TensorRank2List<3, Reference, Reference, N, <<C as Diffusion>::Balance as Diffusive>::Tangent>;
+pub type DiffusionTangents<C, const N: usize, const D: usize = 3> = TensorRank2List<
+    D,
+    Reference,
+    Reference,
+    N,
+    <<C as Diffusion<D>>::Balance as Diffusive>::Tangent,
+>;
 
 /// Required methods for diffusion constitutive models.
 ///
 /// The flux is $`-\kappa\nabla\phi`$ for a field $`\phi`$, so that the tangent
 /// is negative, and the potential is the energy density whose derivative with
 /// respect to the gradient is the negative flux.
-pub trait Diffusion
+pub trait Diffusion<const D: usize = 3>
 where
     Self: Clone + Debug,
 {
@@ -140,16 +145,16 @@ where
     /// Calculates and returns the potential.
     fn potential(
         &self,
-        gradient: &DiffusionGradient<Self>,
+        gradient: &DiffusionGradient<Self, D>,
     ) -> Result<Quantity<<Self::Balance as Diffusive>::EnergyDensity>, ConstitutiveError>;
     /// Calculates and returns the flux.
     fn flux(
         &self,
-        gradient: &DiffusionGradient<Self>,
-    ) -> Result<DiffusionFlux<Self>, ConstitutiveError>;
+        gradient: &DiffusionGradient<Self, D>,
+    ) -> Result<DiffusionFlux<Self, D>, ConstitutiveError>;
     /// Calculates and returns the tangent to the flux.
     fn tangent(
         &self,
-        gradient: &DiffusionGradient<Self>,
-    ) -> Result<DiffusionTangent<Self>, ConstitutiveError>;
+        gradient: &DiffusionGradient<Self, D>,
+    ) -> Result<DiffusionTangent<Self, D>, ConstitutiveError>;
 }

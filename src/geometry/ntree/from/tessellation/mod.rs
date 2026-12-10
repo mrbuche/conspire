@@ -55,10 +55,10 @@ where
             elements,
             levels,
             min_length,
-            scale,
+            scales,
             targets,
         } = sizing;
-        let (center, min_length, scale) = (center, *min_length, *scale);
+        let (center, min_length) = (center, *min_length);
         if elements.is_empty() {
             return Ok(Self {
                 balanced: Balancing::None,
@@ -110,11 +110,10 @@ where
         while let Some((index, overlapping)) = stack.pop() {
             let cells: usize = tree.nodes[index].length.cells();
             let extent: Scalar = tree.nodes[index].length.scalar();
-            let target = overlapping
+            if overlapping
                 .iter()
-                .map(|&triangle| targets[triangle])
-                .fold(Quantity::new(Scalar::INFINITY), Quantity::min);
-            if min_length * (extent * scale) <= target {
+                .all(|&triangle| min_length * (extent * scales[triangle]) <= targets[triangle])
+            {
                 continue;
             }
             if cells <= 1 {

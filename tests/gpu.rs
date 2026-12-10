@@ -14,6 +14,7 @@ use conspire::{
             hyperelastic::{NeoHookean, SaintVenantKirchhoff},
         },
     },
+    domain::item::solid::elastic::ElasticItem,
     fem::{
         Blocks, Model, NodalCoordinates, NodalReferenceCoordinates,
         block::Block,
@@ -22,10 +23,7 @@ use conspire::{
             Recomputed,
             linear::{Hexahedron, LinearElement, Tetrahedron},
             quadratic::Hexahedron as QuadraticHexahedron,
-            solid::{
-                ElementNodalForcesSolid,
-                elastic::{ElasticElement, ElasticFiniteElement},
-            },
+            solid::{ElementNodalForcesSolid, elastic::ElasticFiniteElement},
             stabilized::linear::Hexahedron as StabilizedHexahedron,
         },
         solid::{NodalForcesSolid, elastic::ElasticElements},
@@ -189,7 +187,7 @@ fn element_forces<M>(
 ) -> Result<Vec<f64>, AssertionError>
 where
     M: Elastic,
-    Hexahedron: ElasticElement<
+    Hexahedron: ElasticItem<
             M,
             Forces = ElementNodalForcesSolid<8>,
             Coordinates = ElementNodalCoordinates<8>,
@@ -744,7 +742,7 @@ fn a_stabilized_steel_model_has_the_forces_of_the_host_with_the_same_code_to_the
             StabilizedHexahedron::from(ElementNodalReferenceCoordinates::from(from_fn(|a| {
                 coordinates[nodes[a]]
             })));
-        let computed = ElasticElement::nodal_forces(
+        let computed = ElasticItem::nodal_forces(
             &element,
             &steel(),
             &from_fn(|a| from_fn(|i| current[nodes[a]][i].value())).into(),

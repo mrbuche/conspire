@@ -1,32 +1,32 @@
 use crate::{
     constitutive::{ConstitutiveError, solid::hyperelastic_plastic::HyperelasticPlastic},
-    domain::block::element::solid::{
-        hyperelastic_plastic::HyperelasticPlasticElement, plastic::PlasticStateVariables,
+    domain::item::solid::{
+        hyperelastic_plastic::HyperelasticPlasticItem, plastic::PlasticStateVariables,
     },
     math::{Quantity, Tensor, TensorArray},
     mechanics::{DeformationGradient, DeformationGradientPlastic},
     units::Energy,
     vem::element::{
         Element, ElementNodalCoordinates, VirtualElement, VirtualElementError,
-        solid::{SolidElement, elastic_plastic::ElasticPlasticVirtualElement},
+        solid::{SolidItem, elastic_plastic::ElasticPlasticVirtualElement},
     },
 };
 
 pub trait HyperelasticPlasticVirtualElement<C>
 where
     C: HyperelasticPlastic,
-    Self: ElasticPlasticVirtualElement<C> + HyperelasticPlasticElement<C, 1>,
+    Self: ElasticPlasticVirtualElement<C> + HyperelasticPlasticItem<C, 1>,
 {
 }
 
 impl<T, C> HyperelasticPlasticVirtualElement<C> for T
 where
     C: HyperelasticPlastic,
-    T: ElasticPlasticVirtualElement<C> + HyperelasticPlasticElement<C, 1>,
+    T: ElasticPlasticVirtualElement<C> + HyperelasticPlasticItem<C, 1>,
 {
 }
 
-impl<C> HyperelasticPlasticElement<C, 1> for Element
+impl<C> HyperelasticPlasticItem<C, 1> for Element
 where
     C: HyperelasticPlastic,
 {

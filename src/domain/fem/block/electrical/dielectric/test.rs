@@ -8,18 +8,12 @@ macro_rules! test_dielectric_block {
             use crate::{
                 constitutive::electrical::dielectric::Linear,
                 domain::diffusion::DiffusionElements,
-                fem::{
-                    ElementModelError,
-                    block::{
-                        Block,
-                        electrical::{
-                            NodalPotentials,
-                            dielectric::{NodalForcesElectrical, NodalStiffnessesElectrical},
-                        },
-                    },
-                },
+                fem::{ElementModelError, block::Block},
                 math::{Quantity, assert::AssertionError},
             };
+            use $crate::domain::electrical::NodalForcesElectrical;
+            use $crate::domain::electrical::NodalPotentials;
+            use $crate::domain::electrical::NodalStiffnessesElectrical;
             mod finite_difference {
                 use super::*;
                 use crate::units::{ElectricPotential, Permittivity};

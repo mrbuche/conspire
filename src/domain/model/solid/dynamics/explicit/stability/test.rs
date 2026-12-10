@@ -1,8 +1,9 @@
 use super::{Checked, Stability, Unchecked};
+use crate::domain::nodal::block::Block;
 use crate::{
     cbm::{
         ElasticExplicitDynamics, Execution, Lumped, Model, NodalCoordinates,
-        NodalReferenceCoordinates, NodalVelocities, block::Block,
+        NodalReferenceCoordinates, NodalVelocities,
     },
     constitutive::solid::hyperelastic::NeoHookean,
     domain::solid::{dynamics::test::fixed_dofs, time_scale::TimeScaleElements},
@@ -77,7 +78,7 @@ fn a_bounded_integration_runs_below_the_limit_and_errors_above_it() {
 
 fn rest(
     model: &Model<B, 3>,
-    stability: impl Stability<Model<B, 3>, Lumped>,
+    stability: impl Stability<Model<B, 3>, Lumped, 3>,
     dt: f64,
 ) -> Result<(), IntegrationError> {
     model

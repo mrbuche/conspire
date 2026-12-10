@@ -1,11 +1,10 @@
 use super::InverseHeatCapacity;
+use crate::domain::density::NoDensity;
+use crate::domain::thermal::NodalForcesThermal;
 use crate::{
     fem::{
         Model, NodalReferenceCoordinates,
-        block::{
-            Block, ElementDensities, NoDensity,
-            thermal::{capacity::ElementHeatCapacities, conduction::NodalForcesThermal},
-        },
+        block::{Block, ElementDensities, thermal::capacity::ElementHeatCapacities},
         element::linear::Tetrahedron,
     },
     math::{

@@ -31,6 +31,14 @@ use no_std::prelude::*;
 #[doc(hidden)]
 pub use domain::cbm;
 
+#[cfg(any(feature = "cbm", feature = "sph"))]
+#[doc(hidden)]
+pub use domain::nodal;
+
+#[cfg(feature = "sph")]
+#[doc(hidden)]
+pub use domain::sph;
+
 #[cfg(any(feature = "io", feature = "math"))]
 #[cfg_attr(not(feature = "math"), allow(dead_code))]
 mod hash;
@@ -42,6 +50,7 @@ pub mod constitutive;
     feature = "cbm",
     feature = "elements",
     feature = "fem",
+    feature = "sph",
     feature = "vem"
 ))]
 #[path = "domain/mod.rs"]

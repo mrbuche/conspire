@@ -1,35 +1,14 @@
-pub mod density;
-mod diffusion;
-#[cfg(test)]
-mod electrical;
-pub mod mass;
-pub mod solid;
-#[cfg(test)]
-mod test;
-pub mod thermal;
-pub mod time_scale;
-mod volume;
+mod density;
 
-use crate::cbm::node::{Node, Weighting};
 use crate::{
-    domain::{NodalReferenceCoordinates, block::element::Items},
+    cbm::Weighting,
+    domain::{
+        NodalReferenceCoordinates,
+        density::NoDensity,
+        nodal::{block::Block, node::Node},
+    },
     geometry::mesh::PrimitiveConnectivity,
 };
-use core::fmt::{self, Debug, Formatter};
-use density::NoDensity;
-
-pub struct Block<C, R = NoDensity> {
-    constitutive_model: C,
-    connectivity: PrimitiveConnectivity<3, 4>,
-    nodes: Vec<Node>,
-    density: R,
-}
-
-impl<C, R> Debug for Block<C, R> {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        write!(f, "Block {{ {} particles }}", self.nodes.len())
-    }
-}
 
 impl<C>
     From<(
@@ -72,20 +51,6 @@ impl<C>
         ),
     ) -> Self {
         let nodes = Node::vec_from(&connectivity, reference_coordinates, weighting);
-        Self {
-            constitutive_model,
-            connectivity,
-            nodes,
-            density: NoDensity,
-        }
-    }
-}
-
-impl<C, R> Items for Block<C, R> {
-    fn number_of_items(&self) -> usize {
-        self.nodes.len()
-    }
-    fn nodes_of(&self, item: usize) -> &[usize] {
-        self.nodes[item].neighbors()
+        Block::new(constitutive_model, nodes, NoDensity)
     }
 }

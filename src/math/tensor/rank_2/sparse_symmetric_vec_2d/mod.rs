@@ -191,7 +191,7 @@ impl<const D: usize, I, J, U> Sum for TensorRank2SparseVec2DSymmetric<D, I, J, U
 impl<const D: usize, I, U> HessianAccumulate<D, I, U>
     for TensorRank2SparseVec2DSymmetric<D, I, I, U>
 {
-    fn accumulate(&mut self, a: usize, b: usize, block: TensorRank2<D, I, I, U>) {
+    fn accumulate(&mut self, a: usize, b: usize, block: &TensorRank2<D, I, I, U>) {
         if a <= b {
             self.0[a][b] += block;
         } else {

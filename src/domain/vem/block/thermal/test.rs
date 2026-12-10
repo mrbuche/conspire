@@ -1,10 +1,11 @@
+use crate::domain::thermal::NodalTemperatures;
 use crate::{
     constitutive::thermal::conduction::Fourier,
     math::{Quantity, Scalar},
     units::{PowerPerLengthTemperature, Temperature},
     vem::{
         Checked, Lumped, NodalReferenceCoordinates, Unchecked,
-        block::{Block, thermal::NodalTemperatures},
+        block::Block,
         element::{DEFAULT_STABILIZATION, Element},
     },
 };
@@ -163,6 +164,47 @@ mod heat {
                 .iter()
                 .all(|capacity| capacity.value() > 0.0)
         )
+    }
+    #[test]
+    fn the_capacities_are_those_of_each_element_at_its_own_nodes() {
+        use crate::domain::item::lumped::LumpedItem;
+        use crate::vem::block::thermal::capacity::ElementHeatCapacities;
+        let reference = NodalReferenceCoordinates::from(coordinates());
+        let block = block();
+        let capacities: ElementHeatCapacities = (0..block.elements().len())
+            .map(|element| capacity() * (1.0 + element as Scalar))
+            .collect();
+        let model: Model<Block<Fourier, Element, ElementHeatCapacities>, 3> = (
+            block.with_heat_capacity(capacities.clone()),
+            reference.clone(),
+        )
+            .into();
+        let mut expected = vec![0.0; NODES];
+        model
+            .blocks
+            .elements()
+            .iter()
+            .zip(model.blocks.elements_nodes())
+            .zip(&capacities)
+            .for_each(|((element, nodes), &capacity)| {
+                LumpedItem::<VolumetricHeatCapacity>::nodal_lumped(
+                    element,
+                    &capacity,
+                    &Block::<Fourier, Element>::element_coordinates(&reference, nodes),
+                )
+                .iter()
+                .zip(nodes)
+                .for_each(|(lumped, &node)| expected[node] += lumped.value())
+            });
+        let found = model.nodal_lumped_heat_capacities();
+        (0..NODES).for_each(|node| {
+            assert!(
+                (found[node].value() / expected[node] - 1.0).abs() < 1e-12,
+                "node {node}: {} != {}",
+                found[node].value(),
+                expected[node]
+            )
+        })
     }
     #[test]
     fn the_time_scale_bounds_the_global_one_from_above_and_is_not_loose() {

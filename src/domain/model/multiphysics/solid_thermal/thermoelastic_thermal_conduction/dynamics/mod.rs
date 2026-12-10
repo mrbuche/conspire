@@ -2,8 +2,6 @@ pub mod implicit;
 mod stability;
 pub mod time_scale;
 
-#[cfg_attr(not(feature = "fem"), allow(unused_imports))]
-pub use crate::domain::stability::{Checked, Unchecked};
 pub use stability::Stability;
 
 use super::{motion::Motion, rates::ThermoelasticThermalConductionRateElements};
@@ -99,7 +97,7 @@ where
     /// The masses are those of `mass` ([`Lumped`](crate::domain::lumping::Lumped) or
     /// [`Consistent`](crate::domain::lumping::Consistent)) that the blocks of the model make,
     /// and the heat capacities those of `capacity`, in the same way.
-    /// `stability` ([`Unchecked`] or [`Checked`]) says whether the time step is checked against
+    /// `stability` ([`Unchecked`](crate::domain::stability::Unchecked) or [`Checked`](crate::domain::stability::Checked)) says whether the time step is checked against
     /// the stability limit, which a policy may only do for some choices of masses and heat
     /// capacities. Fixed degrees of freedom, whose indices are `4 * node + component` with the temperature as the last component, are
     /// held by giving them no velocity or rate of change, so that their initial values are the
@@ -126,7 +124,7 @@ where
         conditions: &impl ConstrainAt<SolidThermal<3>>,
     ) -> Result<Solution, IntegrationError>
     where
-        C: MassChoice<Self>,
+        C: MassChoice<Self, 3>,
         K: CapacityChoice<Self>;
 }
 
@@ -181,7 +179,7 @@ where
         conditions: &impl ConstrainAt<SolidThermal<3>>,
     ) -> Result<Solution, IntegrationError>
     where
-        C: MassChoice<Self>,
+        C: MassChoice<Self, 3>,
         K: CapacityChoice<Self>,
     {
         let initial_time = *time

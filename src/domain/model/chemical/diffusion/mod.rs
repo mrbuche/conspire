@@ -10,18 +10,21 @@ pub type NodalConcentrations = NodalFields<MolarFlowRate>;
 pub type NodalMolarFlowRates = NodalForces<MolarFlowRate>;
 pub type NodalVolumetricFlowRates = NodalStiffnesses<MolarFlowRate>;
 
-pub trait ChemicalDiffusionElements
+pub trait ChemicalDiffusionElements<const D: usize>
 where
-    Self: DiffusionElements<MolarFlowRate>,
+    Self: DiffusionElements<MolarFlowRate, D>,
 {
 }
 
-impl<B> ChemicalDiffusionElements for B where B: DiffusionElements<MolarFlowRate> {}
+impl<B, const D: usize> ChemicalDiffusionElements<D> for B where
+    B: DiffusionElements<MolarFlowRate, D>
+{
+}
 
 impl<B, const D: usize> ProvidesTangent<NodalConcentrations, NodalVolumetricFlowRates>
     for Model<B, D>
 where
-    B: ChemicalDiffusionElements,
+    B: ChemicalDiffusionElements<D>,
 {
     fn provide_tangent(
         &self,

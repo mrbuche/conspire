@@ -1,8 +1,14 @@
 use crate::{
+    constitutive::solid::hyperelastic_viscoplastic::HyperelasticViscoplastic,
     domain::{
-        Blocks, ElasticViscoplasticAndElastic, ElementModel, ElementModelError, Model,
-        NodalCoordinates, NodalCoordinatesHistory,
+        AtItems, Blocks, ElasticViscoplasticAndElastic, ElementModel, ElementModelError, Locate,
+        Model, NodalCoordinates, NodalCoordinatesHistory,
+        block::solid::{SolidItems, viscoplastic::ViscoplasticStateVariables},
         boundary::{ConservativeAt, ConstrainAt, LoadAt, NodalState},
+        item::solid::{
+            elastic_viscoplastic::ElasticViscoplasticItem,
+            hyperelastic_viscoplastic::HyperelasticViscoplasticItem,
+        },
         solid::{
             NodalForcesSolid, NodalStiffnessesSolid,
             elastic_viscoplastic::{ElasticViscoplasticDaeElements, ElasticViscoplasticElements},
@@ -20,7 +26,7 @@ use crate::{
     mechanics::Times,
     units::{Energy, Time},
 };
-use core::ops::Mul;
+use core::{any::type_name, ops::Mul};
 
 pub trait HyperelasticViscoplasticElements<S, const D: usize>
 where
@@ -32,6 +38,35 @@ where
         nodal_coordinates: &NodalCoordinates<D>,
         state_variables: &S,
     ) -> Result<Quantity<Energy>, ElementModelError>;
+}
+
+impl<B, const G: usize, const D: usize, Y>
+    HyperelasticViscoplasticElements<ViscoplasticStateVariables<G, Y>, D> for B
+where
+    B: SolidItems<D> + ElasticViscoplasticElements<ViscoplasticStateVariables<G, Y>, D>,
+    B::Model: HyperelasticViscoplastic<Y>,
+    B::Item: HyperelasticViscoplasticItem<B::Model, G, Y>,
+    Y: Differentiable + Tensor,
+    <B::Item as ElasticViscoplasticItem<B::Model, G, Y>>::Error: Locate,
+{
+    fn helmholtz_free_energy(
+        &self,
+        nodal_coordinates: &NodalCoordinates<D>,
+        state_variables: &ViscoplasticStateVariables<G, Y>,
+    ) -> Result<Quantity<Energy>, ElementModelError> {
+        (0..self.number_of_items())
+            .map(|item| {
+                self.with_coordinates(item, nodal_coordinates, |coordinates| {
+                    self.item(item).helmholtz_free_energy(
+                        self.model(),
+                        coordinates,
+                        &state_variables[item],
+                    )
+                })
+            })
+            .sum_at_items()
+            .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
+    }
 }
 
 impl<B, S, const D: usize> HyperelasticViscoplasticElements<S, D> for Model<B, D>
@@ -157,9 +192,9 @@ pub trait RootRkmkDaeMinimize<const D: usize, Y = Quantity> {
     ) -> Result<(Times, NodalCoordinatesHistory<D>, Self::History), IntegrationError>;
 }
 
-impl<B, Y> RootRkmkDaeMinimize<3, Y> for Model<B, 3>
+impl<B, Y, const D: usize> RootRkmkDaeMinimize<D, Y> for Model<B, D>
 where
-    B: ElasticViscoplasticDaeElements<Y, 3> + HyperelasticViscoplasticElements<B::State, 3>,
+    B: ElasticViscoplasticDaeElements<Y, D> + HyperelasticViscoplasticElements<B::State, D>,
     <B::Field as Integrable>::Point: Clone,
     <B::Field as Integrable>::Increment: Clone + Differentiable<Time>,
     for<'a> &'a Derivative<<B::Field as Integrable>::Increment, Time>:
@@ -175,26 +210,26 @@ where
         &self,
         solver: impl Optimization<
             Quantity<Energy>,
-            NodalForcesSolid<3>,
-            NodalStiffnessesSolid<3>,
-            NodalCoordinates<3>,
+            NodalForcesSolid<D>,
+            NodalStiffnessesSolid<D>,
+            NodalCoordinates<D>,
         >,
         time: &[Quantity<Time>],
-        bcs: &impl ConstrainAt<<NodalCoordinates<3> as NodalState>::Layout>,
+        bcs: &impl ConstrainAt<<NodalCoordinates<D> as NodalState>::Layout>,
         applied_loads: &(
-             impl LoadAt<NodalCoordinates<3>, NodalForcesSolid<3>>
-             + ConservativeAt<NodalCoordinates<3>, Quantity<Energy>>
+             impl LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>>
+             + ConservativeAt<NodalCoordinates<D>, Quantity<Energy>>
          ),
-    ) -> Result<(Times, NodalCoordinatesHistory<3>, Self::History), IntegrationError> {
+    ) -> Result<(Times, NodalCoordinatesHistory<D>, Self::History), IntegrationError> {
         let blocks = self.blocks();
-        let reference: NodalCoordinates<3> = self.coordinates().clone().into();
+        let reference: NodalCoordinates<D> = self.coordinates().clone().into();
         let at = |t: Quantity<Time>| {
             EqualityConstraint::from_reference(bcs.constraint_at(t), &reference)
         };
-        let sparse = self.sparse_solver(&at(time[0]), 3, true);
+        let sparse = self.sparse_solver(&at(time[0]), D, true);
         let function = |time: Quantity<Time>,
                         state: &<B::Field as Integrable>::Point,
-                        nodal_coordinates: &NodalCoordinates<3>|
+                        nodal_coordinates: &NodalCoordinates<D>|
          -> Result<Quantity<Energy>, String> {
             Ok(
                 blocks.helmholtz_free_energy(nodal_coordinates, &B::unflatten(state))?
@@ -203,33 +238,33 @@ where
         };
         let jacobian = |time: Quantity<Time>,
                         state: &<B::Field as Integrable>::Point,
-                        nodal_coordinates: &NodalCoordinates<3>|
-         -> Result<NodalForcesSolid<3>, String> {
+                        nodal_coordinates: &NodalCoordinates<D>|
+         -> Result<NodalForcesSolid<D>, String> {
             let mut nodal_forces = blocks.nodal_forces(nodal_coordinates, &B::unflatten(state))?;
             applied_loads.subtract_at(time, nodal_coordinates, &mut nodal_forces)?;
             Ok(nodal_forces)
         };
         let hessian = |_: Quantity<Time>,
                        state: &<B::Field as Integrable>::Point,
-                       nodal_coordinates: &NodalCoordinates<3>|
-         -> Result<NodalStiffnessesSolid<3>, String> {
+                       nodal_coordinates: &NodalCoordinates<D>|
+         -> Result<NodalStiffnessesSolid<D>, String> {
             Ok(blocks.nodal_stiffnesses(nodal_coordinates, &B::unflatten(state))?)
         };
         let rate =
             |t: Quantity<Time>,
              state: &<B::Field as Integrable>::Point,
-             nodal_coordinates: &NodalCoordinates<3>|
+             nodal_coordinates: &NodalCoordinates<D>|
              -> Result<Derivative<<B::Field as Integrable>::Increment, Time>, String> {
                 Ok(blocks.dae_rate(t, nodal_coordinates, state)?)
             };
         let equality_constraint = at;
         let mut state = B::flatten(&ElasticViscoplasticElements::initial_state(blocks));
-        let guess: NodalCoordinates<3> = self.coordinates().clone().into();
+        let guess: NodalCoordinates<D> = self.coordinates().clone().into();
         let mut nodal_coordinates = solver
             .minimize(
-                |x: &NodalCoordinates<3>| function(time[0], &state, x),
-                |x: &NodalCoordinates<3>| jacobian(time[0], &state, x),
-                |x: &NodalCoordinates<3>| hessian(time[0], &state, x),
+                |x: &NodalCoordinates<D>| function(time[0], &state, x),
+                |x: &NodalCoordinates<D>| jacobian(time[0], &state, x),
+                |x: &NodalCoordinates<D>| hessian(time[0], &state, x),
                 guess,
                 equality_constraint(time[0]),
                 Some(sparse.clone()),
@@ -248,9 +283,9 @@ where
                 B::Field,
                 Tab,
                 Quantity<Energy>,
-                NodalForcesSolid<3>,
-                NodalStiffnessesSolid<3>,
-                NodalCoordinates<3>,
+                NodalForcesSolid<D>,
+                NodalStiffnessesSolid<D>,
+                NodalCoordinates<D>,
                 Time,
             >(
                 &mut |t, state, nodal_coordinates| rate(t, state, nodal_coordinates),
@@ -282,28 +317,28 @@ where
         &self,
         solver: impl Optimization<
             Quantity<Energy>,
-            NodalForcesSolid<3>,
-            NodalStiffnessesSolid<3>,
-            NodalCoordinates<3>,
+            NodalForcesSolid<D>,
+            NodalStiffnessesSolid<D>,
+            NodalCoordinates<D>,
         >,
         time: &[Quantity<Time>],
-        bcs: &impl ConstrainAt<<NodalCoordinates<3> as NodalState>::Layout>,
+        bcs: &impl ConstrainAt<<NodalCoordinates<D> as NodalState>::Layout>,
         applied_loads: &(
-             impl LoadAt<NodalCoordinates<3>, NodalForcesSolid<3>>
-             + ConservativeAt<NodalCoordinates<3>, Quantity<Energy>>
+             impl LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>>
+             + ConservativeAt<NodalCoordinates<D>, Quantity<Energy>>
          ),
         abs_tol: Scalar,
         rel_tol: Scalar,
-    ) -> Result<(Times, NodalCoordinatesHistory<3>, Self::History), IntegrationError> {
+    ) -> Result<(Times, NodalCoordinatesHistory<D>, Self::History), IntegrationError> {
         let blocks = self.blocks();
-        let reference: NodalCoordinates<3> = self.coordinates().clone().into();
+        let reference: NodalCoordinates<D> = self.coordinates().clone().into();
         let at = |t: Quantity<Time>| {
             EqualityConstraint::from_reference(bcs.constraint_at(t), &reference)
         };
-        let sparse = self.sparse_solver(&at(time[0]), 3, true);
+        let sparse = self.sparse_solver(&at(time[0]), D, true);
         let function = |time: Quantity<Time>,
                         state: &<B::Field as Integrable>::Point,
-                        nodal_coordinates: &NodalCoordinates<3>|
+                        nodal_coordinates: &NodalCoordinates<D>|
          -> Result<Quantity<Energy>, String> {
             Ok(
                 blocks.helmholtz_free_energy(nodal_coordinates, &B::unflatten(state))?
@@ -312,33 +347,33 @@ where
         };
         let jacobian = |time: Quantity<Time>,
                         state: &<B::Field as Integrable>::Point,
-                        nodal_coordinates: &NodalCoordinates<3>|
-         -> Result<NodalForcesSolid<3>, String> {
+                        nodal_coordinates: &NodalCoordinates<D>|
+         -> Result<NodalForcesSolid<D>, String> {
             let mut nodal_forces = blocks.nodal_forces(nodal_coordinates, &B::unflatten(state))?;
             applied_loads.subtract_at(time, nodal_coordinates, &mut nodal_forces)?;
             Ok(nodal_forces)
         };
         let hessian = |_: Quantity<Time>,
                        state: &<B::Field as Integrable>::Point,
-                       nodal_coordinates: &NodalCoordinates<3>|
-         -> Result<NodalStiffnessesSolid<3>, String> {
+                       nodal_coordinates: &NodalCoordinates<D>|
+         -> Result<NodalStiffnessesSolid<D>, String> {
             Ok(blocks.nodal_stiffnesses(nodal_coordinates, &B::unflatten(state))?)
         };
         let rate =
             |t: Quantity<Time>,
              state: &<B::Field as Integrable>::Point,
-             nodal_coordinates: &NodalCoordinates<3>|
+             nodal_coordinates: &NodalCoordinates<D>|
              -> Result<Derivative<<B::Field as Integrable>::Increment, Time>, String> {
                 Ok(blocks.dae_rate(t, nodal_coordinates, state)?)
             };
         let equality_constraint = at;
         let state = B::flatten(&ElasticViscoplasticElements::initial_state(blocks));
-        let guess: NodalCoordinates<3> = self.coordinates().clone().into();
+        let guess: NodalCoordinates<D> = self.coordinates().clone().into();
         let nodal_coordinates = solver
             .minimize(
-                |x: &NodalCoordinates<3>| function(time[0], &state, x),
-                |x: &NodalCoordinates<3>| jacobian(time[0], &state, x),
-                |x: &NodalCoordinates<3>| hessian(time[0], &state, x),
+                |x: &NodalCoordinates<D>| function(time[0], &state, x),
+                |x: &NodalCoordinates<D>| jacobian(time[0], &state, x),
+                |x: &NodalCoordinates<D>| hessian(time[0], &state, x),
                 guess,
                 equality_constraint(time[0]),
                 Some(sparse.clone()),
@@ -349,11 +384,11 @@ where
                 B::Field,
                 Tab,
                 Quantity<Energy>,
-                NodalForcesSolid<3>,
-                NodalStiffnessesSolid<3>,
-                NodalCoordinates<3>,
+                NodalForcesSolid<D>,
+                NodalStiffnessesSolid<D>,
+                NodalCoordinates<D>,
                 TensorVector<<B::Field as Integrable>::Point>,
-                NodalCoordinatesHistory<3>,
+                NodalCoordinatesHistory<D>,
                 Time,
             >(
                 |t, state, nodal_coordinates| rate(t, state, nodal_coordinates),

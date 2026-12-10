@@ -1,9 +1,11 @@
 use crate::{
+    constitutive::solid::elastic::Elastic,
     domain::{
-        Blocks, ElementModel, ElementModelError, Model, NodalCoordinates, ProvidesTangent, Root,
-        SolverFor,
-        block::element::{Elements, Items},
+        Blocks, ElementModel, ElementModelError, ItemError, Locate, Model, NodalCoordinates,
+        ProvidesTangent, Root, SolverFor,
+        block::{Elements, Items, solid::SolidItems},
         boundary::{Constrain, Load, LoadStiffness, NodalState},
+        item::solid::elastic::ElasticItem,
         parallel::ItemIndex,
         solid::{NodalForcesSolid, NodalStiffnessesSolid},
     },
@@ -13,7 +15,7 @@ use crate::{
     },
     units::{Force, ForcePerLength},
 };
-use core::ops::Index;
+use core::{any::type_name, ops::Index};
 
 const ITEMS_PER_CHUNK: usize = 64;
 
@@ -45,6 +47,40 @@ where
         item: usize,
         nodal_coordinates: &NodalCoordinates<D>,
     ) -> Result<Self::Stiffnesses, ElementModelError>;
+}
+
+impl<B, const D: usize> ElasticItems<D> for B
+where
+    B: SolidItems<D>,
+    B::Model: Elastic,
+    B::Item: ElasticItem<B::Model>,
+    <B::Item as ElasticItem<B::Model>>::Forces: Index<usize, Output = NodalForce<D>>,
+    <B::Item as ElasticItem<B::Model>>::Stiffnesses:
+        Index<usize, Output: Index<usize, Output = NodalStiffness<D>>>,
+    <B::Item as ElasticItem<B::Model>>::Error: Locate,
+{
+    type Forces = <B::Item as ElasticItem<B::Model>>::Forces;
+    type Stiffnesses = <B::Item as ElasticItem<B::Model>>::Stiffnesses;
+    fn forces_of(
+        &self,
+        item: usize,
+        nodal_coordinates: &NodalCoordinates<D>,
+    ) -> Result<Self::Forces, ElementModelError> {
+        self.with_coordinates(item, nodal_coordinates, |coordinates| {
+            self.item(item).nodal_forces(self.model(), coordinates)
+        })
+        .map_err(|error| ElementModelError::new(type_name::<Self>(), ItemError::new(item, error)))
+    }
+    fn stiffnesses_of(
+        &self,
+        item: usize,
+        nodal_coordinates: &NodalCoordinates<D>,
+    ) -> Result<Self::Stiffnesses, ElementModelError> {
+        self.with_coordinates(item, nodal_coordinates, |coordinates| {
+            self.item(item).nodal_stiffnesses(self.model(), coordinates)
+        })
+        .map_err(|error| ElementModelError::new(type_name::<Self>(), ItemError::new(item, error)))
+    }
 }
 
 impl<T, const D: usize> ElasticElements<D> for T

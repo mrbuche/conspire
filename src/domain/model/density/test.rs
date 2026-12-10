@@ -26,7 +26,7 @@ mod constant {
     }
     #[test]
     fn resolves_to_itself_without_building_anything() -> Result<(), AssertionError> {
-        let resolved = DENSITY.resolve(|_| -> () { unreachable!() });
+        let resolved = DensityField::<3>::resolve(&DENSITY, |_| -> () { unreachable!() });
         Assert::default().eq_within_tols(resolved, &DENSITY)
     }
 }

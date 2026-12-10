@@ -56,9 +56,9 @@ where
         C: CapacityChoice<Self>;
 }
 
-impl<B> ThermalConductionImplicitTransient for Model<B, 3>
+impl<B, const D: usize> ThermalConductionImplicitTransient for Model<B, D>
 where
-    B: ThermalConductionElements,
+    B: ThermalConductionElements<D>,
 {
     fn integrate<C>(
         &self,

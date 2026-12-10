@@ -1,9 +1,9 @@
 pub mod internal_variables;
 
-use crate::domain::block::element::AtPoints;
+use crate::domain::error::element::AtPoints;
 use crate::{
     constitutive::{ConstitutiveError, solid::hyperelastic::Hyperelastic},
-    domain::block::element::solid::hyperelastic::HyperelasticElement,
+    domain::item::solid::hyperelastic::HyperelasticItem,
     fem::element::{
         Element, ElementNodalCoordinates, FiniteElementError, solid::elastic::ElasticFiniteElement,
         stabilized::StabilizedElement, surface::SurfaceElement,
@@ -20,7 +20,7 @@ pub trait HyperelasticFiniteElement<
     const P: usize,
 > where
     C: Hyperelastic,
-    Self: ElasticFiniteElement<C, G, M, N, P> + HyperelasticElement<C>,
+    Self: ElasticFiniteElement<C, G, M, N, P> + HyperelasticItem<C>,
 {
 }
 
@@ -28,12 +28,11 @@ impl<T, C, const G: usize, const M: usize, const N: usize, const P: usize>
     HyperelasticFiniteElement<C, G, M, N, P> for T
 where
     C: Hyperelastic,
-    T: ElasticFiniteElement<C, G, M, N, P> + HyperelasticElement<C>,
+    T: ElasticFiniteElement<C, G, M, N, P> + HyperelasticItem<C>,
 {
 }
 
-impl<C, const G: usize, const N: usize, const O: usize> HyperelasticElement<C>
-    for Element<3, G, N, O>
+impl<C, const G: usize, const N: usize, const O: usize> HyperelasticItem<C> for Element<3, G, N, O>
 where
     C: Hyperelastic,
     Self: ElasticFiniteElement<C, G, 3, N, N>,
@@ -47,7 +46,7 @@ where
     }
 }
 
-impl<C, const N: usize> HyperelasticElement<C> for StabilizedElement<N>
+impl<C, const N: usize> HyperelasticItem<C> for StabilizedElement<N>
 where
     C: Hyperelastic,
     Self: ElasticFiniteElement<C, 1, 3, N, N>,
@@ -66,7 +65,7 @@ where
     }
 }
 
-impl<C, const G: usize, const N: usize, const O: usize> HyperelasticElement<C>
+impl<C, const G: usize, const N: usize, const O: usize> HyperelasticItem<C>
     for SurfaceElement<G, N, O>
 where
     C: Hyperelastic,

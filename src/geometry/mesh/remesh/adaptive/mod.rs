@@ -1,7 +1,7 @@
 use crate::{
     geometry::mesh::{
         Mesh,
-        differential::sizing::{Creases, Unresolved, sizing_field},
+        differential::sizing::{Creases, Tolerance, Unresolved, sizing_field},
     },
     math::{Quantity, Scalar},
     units::Length,
@@ -11,7 +11,7 @@ impl Mesh<3> {
     pub(crate) fn adaptive_remesh(
         self,
         iterations: usize,
-        tolerance: Quantity<Length>,
+        tolerance: Tolerance,
         minimum: Quantity<Length>,
         maximum: Quantity<Length>,
         gradation: Scalar,

@@ -201,7 +201,7 @@ fn a_ball_on_a_graded_tetrahedral_mesh_is_conformed_as_well_as_on_a_uniform_one(
         .octree_tet_background(
             Balancing::Strong(1),
             Pairing::Regular,
-            4.0,
+            &[4.0; 2],
             None,
             ROOT_MARGIN,
         )

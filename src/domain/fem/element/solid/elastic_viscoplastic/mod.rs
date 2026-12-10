@@ -1,17 +1,15 @@
-use crate::domain::block::element::{
-    AtPoints,
-    solid::projection::{forces, stiffnesses},
+use crate::domain::error::element::AtPoints;
+use crate::domain::item::solid::projection::{forces, stiffnesses};
+use crate::domain::item::solid::{
+    SolidItem,
+    viscoplastic::{ViscoplasticEvolution, ViscoplasticStateVariables},
 };
 use crate::{
     constitutive::solid::elastic_viscoplastic::ElasticViscoplastic,
-    domain::block::element::solid::elastic_viscoplastic::ElasticViscoplasticElement,
+    domain::item::solid::elastic_viscoplastic::ElasticViscoplasticItem,
     fem::element::{
         Element, ElementNodalCoordinates, FiniteElement, FiniteElementError,
-        solid::{
-            ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidElement,
-            SolidFiniteElement,
-            viscoplastic::{ViscoplasticEvolution, ViscoplasticStateVariables},
-        },
+        solid::{ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidFiniteElement},
     },
     math::{Differentiable, Tensor},
     mechanics::{FirstPiolaKirchhoffStressList, FirstPiolaKirchhoffTangentStiffnessList},
@@ -27,7 +25,7 @@ pub trait ElasticViscoplasticFiniteElement<
 > where
     C: ElasticViscoplastic<Y>,
     Self: SolidFiniteElement<G, M, N, P>
-        + ElasticViscoplasticElement<
+        + ElasticViscoplasticItem<
             C,
             G,
             Y,
@@ -44,7 +42,7 @@ impl<T, C, const G: usize, const M: usize, const N: usize, const P: usize, Y>
 where
     C: ElasticViscoplastic<Y>,
     T: SolidFiniteElement<G, M, N, P>
-        + ElasticViscoplasticElement<
+        + ElasticViscoplasticItem<
             C,
             G,
             Y,
@@ -56,7 +54,7 @@ where
 {
 }
 
-impl<C, const G: usize, const N: usize, const O: usize, Y> ElasticViscoplasticElement<C, G, Y>
+impl<C, const G: usize, const N: usize, const O: usize, Y> ElasticViscoplasticItem<C, G, Y>
     for Element<3, G, N, O>
 where
     C: ElasticViscoplastic<Y>,

@@ -1,6 +1,6 @@
 use crate::{
     constitutive::solid::viscoelastic::Viscoelastic,
-    domain::block::element::solid::viscoelastic::ViscoelasticElement,
+    domain::item::solid::viscoelastic::ViscoelasticItem,
     math::{Tensor, TensorArray},
     mechanics::{
         Dampings, DeformationGradient, DeformationGradientRate,
@@ -12,7 +12,7 @@ use crate::{
         VirtualElementError,
         solid::{
             ElementNodalDampingsSolid, ElementNodalForcesSolid, ElementNodalStiffnessesSolid,
-            SolidElement, SolidVirtualElement, dampings, forces, stiffnesses,
+            SolidItem, SolidVirtualElement, dampings, forces, stiffnesses,
         },
     },
 };
@@ -21,7 +21,7 @@ pub trait ViscoelasticVirtualElement<C>
 where
     C: Viscoelastic,
     Self: SolidVirtualElement
-        + ViscoelasticElement<
+        + ViscoelasticItem<
             C,
             Forces = ElementNodalForcesSolid,
             Stiffnesses = ElementNodalStiffnessesSolid,
@@ -35,7 +35,7 @@ impl<T, C> ViscoelasticVirtualElement<C> for T
 where
     C: Viscoelastic,
     T: SolidVirtualElement
-        + ViscoelasticElement<
+        + ViscoelasticItem<
             C,
             Forces = ElementNodalForcesSolid,
             Stiffnesses = ElementNodalStiffnessesSolid,
@@ -45,7 +45,7 @@ where
 {
 }
 
-impl<C> ViscoelasticElement<C> for Element
+impl<C> ViscoelasticItem<C> for Element
 where
     C: Viscoelastic,
 {

@@ -1,6 +1,7 @@
 //! Solid constitutive models.
 
 mod canonical;
+mod plane;
 
 pub mod elastic;
 pub mod elastic_hyperviscous;
@@ -13,6 +14,8 @@ pub mod hyperviscoelastic;
 pub mod thermoelastic;
 pub mod thermohyperelastic;
 pub mod viscoelastic;
+
+pub use plane::PlaneStrain;
 
 const TWO_THIRDS: Scalar = 2.0 / 3.0;
 const FIVE_THIRDS: Scalar = 5.0 / 3.0;

@@ -1,7 +1,8 @@
 use crate::{
+    domain::item::lumped::LumpedItem,
     fem::element::{
-        Element, FiniteElement,
-        mass::{ConsistentMass, RowSumLumping},
+        Element, ElementNodalReferenceCoordinates, FiniteElement,
+        solid::mass::{ConsistentMass, RowSumLumping},
     },
     math::{Quantity, Tensor, TensorList},
     units::{HeatCapacity, VolumetricHeatCapacity},
@@ -23,22 +24,8 @@ where
     ) -> ElementNodalHeatCapacities<P>;
 }
 
-pub trait LumpedHeatCapacityFiniteElement<
-    const G: usize,
-    const M: usize,
-    const N: usize,
-    const P: usize,
-> where
-    Self: FiniteElement<G, M, N, P> + RowSumLumping,
-{
-    fn nodal_lumped_heat_capacities(
-        &self,
-        capacities: &IntegrationHeatCapacities<G>,
-    ) -> ElementNodalLumpedHeatCapacities<P>;
-}
-
-impl<const G: usize, const M: usize, const N: usize, const O: usize, const P: usize>
-    HeatCapacityFiniteElement<G, M, N, P> for Element<3, G, N, O>
+impl<const G: usize, const M: usize, const N: usize, const O: usize, const P: usize, const D: usize>
+    HeatCapacityFiniteElement<G, M, N, P> for Element<D, G, N, O>
 where
     Self: FiniteElement<G, M, N, P> + ConsistentMass,
 {
@@ -68,15 +55,15 @@ where
     }
 }
 
-impl<const G: usize, const M: usize, const N: usize, const O: usize, const P: usize>
-    LumpedHeatCapacityFiniteElement<G, M, N, P> for Element<3, G, N, O>
+impl<const G: usize, const N: usize, const O: usize, const D: usize>
+    LumpedItem<VolumetricHeatCapacity> for Element<D, G, N, O>
 where
-    Self: FiniteElement<G, M, N, P> + RowSumLumping,
+    Self: FiniteElement<G, D, N, N> + RowSumLumping,
 {
-    fn nodal_lumped_heat_capacities(
-        &self,
-        capacities: &IntegrationHeatCapacities<G>,
-    ) -> ElementNodalLumpedHeatCapacities<P> {
+    type Coordinates = ElementNodalReferenceCoordinates<N, D>;
+    type Properties = IntegrationHeatCapacities<G>;
+    type Lumped = ElementNodalLumpedHeatCapacities<N>;
+    fn nodal_lumped(&self, capacities: &Self::Properties, _: &Self::Coordinates) -> Self::Lumped {
         Self::shape_functions_at_integration_points()
             .iter()
             .zip(capacities)
