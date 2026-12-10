@@ -1,3 +1,4 @@
+use crate::geometry::ntree::sizing::test::ROOT_MARGIN;
 use crate::geometry::{
     Coordinate,
     csg::Cuboid,
@@ -264,7 +265,13 @@ fn a_graded_tetrahedral_background_of_the_interfaces_is_labeled_into_a_box_and_a
     let solids = box_with_a_ball();
     let interfaces = Interfaces::new(&solids).unwrap();
     let (background, _) = interfaces
-        .octree_tet_background(Balancing::Strong(1), Pairing::Regular, &[8.0; 2], None)
+        .octree_tet_background(
+            Balancing::Strong(1),
+            Pairing::Regular,
+            &[8.0; 2],
+            None,
+            ROOT_MARGIN,
+        )
         .unwrap();
     let mesh = background
         .label_by_partition(&Partition::new(solids))
@@ -277,7 +284,13 @@ fn each_solid_of_the_interfaces_sizes_the_background_with_its_own_scale() {
     let interfaces = Interfaces::new(&box_with_a_ball()).unwrap();
     let count = |scales: &[f64]| {
         let (background, _) = interfaces
-            .octree_tet_background(Balancing::Strong(1), Pairing::Regular, scales, None)
+            .octree_tet_background(
+                Balancing::Strong(1),
+                Pairing::Regular,
+                scales,
+                None,
+                ROOT_MARGIN,
+            )
             .unwrap();
         (
             background.number_of_elements(),
@@ -293,7 +306,13 @@ fn each_solid_of_the_interfaces_sizes_the_background_with_its_own_scale() {
     assert_eq!(fine_box, fine);
     assert_eq!(
         interfaces
-            .octree_tet_background(Balancing::Strong(1), Pairing::Regular, &[8.0], None)
+            .octree_tet_background(
+                Balancing::Strong(1),
+                Pairing::Regular,
+                &[8.0],
+                None,
+                ROOT_MARGIN
+            )
             .err(),
         Some("there must be one scale for each solid")
     );

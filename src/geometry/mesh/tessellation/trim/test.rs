@@ -1,3 +1,4 @@
+use crate::geometry::ntree::sizing::test::ROOT_MARGIN;
 use crate::{
     geometry::{
         mesh::{
@@ -32,7 +33,13 @@ fn check_trimmed(background: usize, mesh: &Mesh<D>) {
 fn trims_an_octree_tet_background() {
     let tessellation = torus(1.0, 0.15, 64, 24);
     let (mut mesh, _) = tessellation
-        .octree_tet_background(Balancing::Strong(1), Pairing::Regular, 3.0, None)
+        .octree_tet_background(
+            Balancing::Strong(1),
+            Pairing::Regular,
+            3.0,
+            None,
+            ROOT_MARGIN,
+        )
         .unwrap();
     let background = mesh.number_of_elements();
     tessellation.trim(&mut mesh).unwrap();
@@ -81,9 +88,13 @@ fn torus(major: Scalar, minor: Scalar, around: usize, tube: usize) -> Watertight
 #[test]
 fn dualized_slender_torus_is_not_inverted() {
     let tessellation = torus(1.0, 0.15, 64, 24);
-    let mut octree =
-        Octree::<u16, usize>::from_features(&tessellation, 3.0, CurvatureSizing::default(), 0)
-            .unwrap();
+    let mut octree = Octree::<u16, usize>::from_features(
+        &tessellation,
+        3.0,
+        CurvatureSizing::default(),
+        ROOT_MARGIN,
+    )
+    .unwrap();
     octree
         .equilibrate(Balancing::Strong(1), Pairing::Regular)
         .unwrap();
@@ -104,9 +115,13 @@ fn dualized_slender_torus_is_not_inverted() {
 fn trim_keeps_the_same_cells_at_any_scale() {
     let trimmed = |scale: Scalar| {
         let tessellation = torus(scale, 0.15 * scale, 64, 24);
-        let mut octree =
-            Octree::<u16, usize>::from_features(&tessellation, 3.0, CurvatureSizing::default(), 0)
-                .unwrap();
+        let mut octree = Octree::<u16, usize>::from_features(
+            &tessellation,
+            3.0,
+            CurvatureSizing::default(),
+            ROOT_MARGIN,
+        )
+        .unwrap();
         octree
             .equilibrate(Balancing::Strong(1), Pairing::Regular)
             .unwrap();

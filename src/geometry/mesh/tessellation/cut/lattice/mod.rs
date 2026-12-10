@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod test;
 
-use super::{Class, PADDING};
+use super::Class;
 use crate::geometry::mesh::tessellation::NORMALIZED_DIRECTIONS;
 use crate::{
     geometry::{
@@ -18,6 +18,7 @@ use crate::{
 use alloc::vec::IntoIter;
 use core::{array::from_fn, iter::repeat_n};
 
+const PADDING: usize = 2;
 const TETS_PER_CELL: usize = 6;
 
 type Mesher =
@@ -114,7 +115,7 @@ impl Tessellation {
             ((bounds.maximum()[d] - bounds.minimum()[d]) / spacing)
                 .ceil()
                 .value() as usize
-                + 2 * PADDING as usize
+                + 2 * PADDING
         });
         let mut lattice = Lattice {
             cells: FxHashMap::default(),

@@ -12,7 +12,7 @@ use crate::{
             node::{Kind, Node, cell::Cell, slot::Slot},
             pair::Pairing,
             rescale::Rescaling,
-            sizing::{Sizing, curvature::CurvatureSizing},
+            sizing::{Sizing, curvature::CurvatureSizing, root_margin},
         },
     },
     math::{Quantity, Scalar},
@@ -33,15 +33,19 @@ where
     /// `scale` controls cells-per-thickness; `curvature` controls
     /// curvature-driven refinement independent of thickness (e.g. a sphere
     /// has ~constant thickness everywhere but can still demand refinement
-    /// from curvature alone). `padding` adds extra empty root levels in case
-    /// the tessellation's boundary overlaps the primordial primal node.
+    /// from curvature alone). The root is `1 + margin` times the largest extent
+    /// of the tessellation, independent of `scale`, so that the cell sizes
+    /// available to the tree do not move with it and the boundary does not
+    /// overlap the primordial primal node. `margin` must be positive, and
+    /// a quarter is a good value.
     pub fn from_features(
         watertight: &Watertight,
         scale: Scalar,
         curvature: CurvatureSizing,
-        padding: u16,
+        margin: Scalar,
     ) -> Result<Self, &'static str> {
-        Self::refine(&Sizing::new(watertight, scale, curvature, padding))
+        let margin = root_margin(margin)?;
+        Self::refine(&Sizing::new(watertight, scale, curvature, margin))
     }
     /// Refines an octree to a given size field.
     pub fn refine(sizing: &Sizing) -> Result<Self, &'static str> {

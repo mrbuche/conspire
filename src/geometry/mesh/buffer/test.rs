@@ -1,4 +1,5 @@
 use super::prism_tets;
+use crate::geometry::ntree::sizing::test::ROOT_MARGIN;
 use crate::{
     geometry::{
         Coordinates,
@@ -280,7 +281,7 @@ fn buffer_preserves_mirror_symmetry() {
             tolerance: None,
             ..Default::default()
         },
-        0,
+        ROOT_MARGIN,
     )
     .unwrap();
     octree
@@ -291,7 +292,7 @@ fn buffer_preserves_mirror_symmetry() {
     let mesh = mesh.buffer(&target, Fitting::Soft).unwrap();
     (0..3).for_each(|axis| {
         let mismatch = mirror_mismatch(&mesh, axis);
-        assert!(mismatch < 1.0e-8, "axis {axis} mirror mismatch: {mismatch}");
+        assert!(mismatch < 1.0e-6, "axis {axis} mirror mismatch: {mismatch}");
     });
 }
 

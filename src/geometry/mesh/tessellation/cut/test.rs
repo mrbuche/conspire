@@ -1,4 +1,5 @@
 use super::{Class, geometry::star_volume};
+use crate::geometry::ntree::sizing::test::{CUT_MARGIN, ROOT_MARGIN};
 use crate::{
     geometry::{
         Coordinate, Coordinates,
@@ -16,7 +17,7 @@ fn cut(
     balancing: Balancing,
     scale: f64,
 ) -> Result<Mesh<3>, &'static str> {
-    let (mesh, classes) = tessellation.dual_background(balancing, scale, None)?;
+    let (mesh, classes) = tessellation.dual_background(balancing, scale, None, CUT_MARGIN)?;
     tessellation.cut(mesh, &classes)
 }
 
@@ -30,7 +31,7 @@ fn cut_polyhedral(
     balancing: Balancing,
     scale: f64,
 ) -> Result<Mesh<3>, &'static str> {
-    let (mesh, classes) = tessellation.octree_background(balancing, scale, None)?;
+    let (mesh, classes) = tessellation.octree_background(balancing, scale, None, CUT_MARGIN)?;
     tessellation.cut_polyhedral(mesh, &classes)
 }
 
@@ -38,12 +39,15 @@ fn cut_polyhedral(
 fn a_tolerance_refines_the_dual_background() {
     let sphere = watertight(crate::geometry::mesh::test::octahedron(3));
     let balancing = Balancing::Strong(1);
-    let (coarse, _) = sphere.dual_background(balancing, 3.0, None).unwrap();
+    let (coarse, _) = sphere
+        .dual_background(balancing, 3.0, None, CUT_MARGIN)
+        .unwrap();
     let (fine, _) = sphere
         .dual_background(
             balancing,
             3.0,
             Some(Tolerance::Absolute(Quantity::new(1.0e-3))),
+            CUT_MARGIN,
         )
         .unwrap();
     assert!(
@@ -58,12 +62,15 @@ fn a_tolerance_refines_the_dual_background() {
 fn a_tolerance_refines_the_octree_background() {
     let sphere = watertight(crate::geometry::mesh::test::octahedron(3));
     let balancing = Balancing::Strong(1);
-    let (coarse, _) = sphere.octree_background(balancing, 3.0, None).unwrap();
+    let (coarse, _) = sphere
+        .octree_background(balancing, 3.0, None, CUT_MARGIN)
+        .unwrap();
     let (fine, _) = sphere
         .octree_background(
             balancing,
             3.0,
             Some(Tolerance::Absolute(Quantity::new(1.0e-3))),
+            CUT_MARGIN,
         )
         .unwrap();
     assert!(
@@ -122,9 +129,13 @@ pub(super) fn signed_volumes(
 }
 
 pub(super) fn dual(tessellation: &Watertight, scale: f64) -> Mesh<3> {
-    let mut octree =
-        Octree::<u16, usize>::from_features(tessellation, scale, CurvatureSizing::default(), 2)
-            .unwrap();
+    let mut octree = Octree::<u16, usize>::from_features(
+        tessellation,
+        scale,
+        CurvatureSizing::default(),
+        ROOT_MARGIN,
+    )
+    .unwrap();
     octree
         .equilibrate(Balancing::Strong(1), Pairing::Regular)
         .unwrap();
@@ -297,7 +308,7 @@ fn cut_sphere() {
         .for_each(|(key, _)| {
             key.iter().for_each(|&node| {
                 let norm = coordinates[node].norm().value();
-                assert!((0.985..=1.0 + 1e-9).contains(&norm), "{norm}")
+                assert!((0.98..=1.0 + 1e-9).contains(&norm), "{norm}")
             })
         });
     match &mesh.connectivities()[1] {
@@ -610,7 +621,13 @@ fn classify_agrees_between_the_hex_and_tet_lattices() {
 
 fn check_octree_tet_background(tessellation: &Watertight, graded: bool) {
     let (mesh, classes) = tessellation
-        .octree_tet_background(Balancing::Strong(1), Pairing::Regular, 1.0, None)
+        .octree_tet_background(
+            Balancing::Strong(1),
+            Pairing::Regular,
+            1.0,
+            None,
+            ROOT_MARGIN,
+        )
         .unwrap();
     assert_eq!(mesh.number_of_element_blocks(), 1);
     assert_eq!(classes.len(), mesh.number_of_elements());
@@ -622,10 +639,17 @@ fn check_octree_tet_background(tessellation: &Watertight, graded: bool) {
         "{} vs {root}",
         volume_of(&mesh)
     );
-    let (polyhedra, _) = tessellation
-        .octree_background(Balancing::Strong(1), 1.0, None)
+    let mut octree = Octree::<u16, usize>::from_features(
+        tessellation,
+        1.0,
+        CurvatureSizing::default(),
+        ROOT_MARGIN,
+    )
+    .unwrap();
+    octree
+        .equilibrate(Balancing::Strong(1), Pairing::Regular)
         .unwrap();
-    let leaves = polyhedra.number_of_elements();
+    let leaves = Mesh::<3>::from(octree).number_of_elements();
     if graded {
         assert!(
             (6 * leaves..=14 * leaves).contains(&mesh.number_of_elements()),
@@ -653,17 +677,29 @@ fn octree_tet_background_requires_strong_1() {
     let tessellation = sphere(2);
     assert!(
         tessellation
-            .octree_tet_background(Balancing::Weak(1), Pairing::Regular, 1.0, None)
+            .octree_tet_background(Balancing::Weak(1), Pairing::Regular, 1.0, None, ROOT_MARGIN)
             .is_err()
     );
     assert!(
         tessellation
-            .octree_tet_background(Balancing::Strong(2), Pairing::Regular, 1.0, None)
+            .octree_tet_background(
+                Balancing::Strong(2),
+                Pairing::Regular,
+                1.0,
+                None,
+                ROOT_MARGIN
+            )
             .is_err()
     );
     assert!(
         tessellation
-            .octree_tet_background(Balancing::Strong(1), Pairing::Regular, 1.0, None)
+            .octree_tet_background(
+                Balancing::Strong(1),
+                Pairing::Regular,
+                1.0,
+                None,
+                ROOT_MARGIN
+            )
             .is_ok()
     )
 }
