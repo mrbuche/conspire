@@ -38,6 +38,11 @@ impl Mesh<3> {
     /// not the label that best keeps the volumes of the blocks, only a repeatable one, and as each
     /// relabeling raises a label it cannot undo another forever.
     ///
+    /// An edge on the boundary with three hexahedra around it is pinched too, as the outside is a
+    /// fourth, where both of the two on the ends differ in label from the one between them. There
+    /// the end of the lower label than the middle takes that of the middle, or where neither is
+    /// lower the middle takes the higher label of the ends.
+    ///
     /// The nodes, the other hexahedra and the order of the blocks by label are kept, but the
     /// node, side and element sets are dropped when any hexahedron is relabeled. It fails where a
     /// block is not hexahedral or has no label.
@@ -66,6 +71,7 @@ impl Mesh<3> {
             }
         }
         let rings = rings(&hexahedra);
+        let corners = corners(&hexahedra);
         let mut relabeled = 0;
         loop {
             let before = relabeled;
@@ -80,6 +86,20 @@ impl Mesh<3> {
                         }
                     });
                     owners[ring[lowest]] = labels[(lowest + 1) % 4].max(labels[(lowest + 3) % 4]);
+                    relabeled += 1;
+                }
+            }
+            for &[first, middle, last] in &corners {
+                let between = owners[middle];
+                if owners[first] != between && owners[last] != between {
+                    match [first, last]
+                        .into_iter()
+                        .filter(|&end| owners[end] < between)
+                        .min_by_key(|&end| (owners[end], end))
+                    {
+                        Some(end) => owners[end] = between,
+                        None => owners[middle] = owners[first].max(owners[last]),
+                    }
                     relabeled += 1;
                 }
             }
@@ -107,7 +127,7 @@ impl Mesh<3> {
     }
 }
 
-fn rings(hexahedra: &[[usize; 8]]) -> Vec<[usize; 4]> {
+fn around_edges(hexahedra: &[[usize; 8]]) -> impl Iterator<Item = Vec<usize>> {
     let mut around = FxHashMap::<[usize; 2], Vec<usize>>::default();
     for (index, hexahedron) in hexahedra.iter().enumerate() {
         for edge in EDGES {
@@ -115,35 +135,54 @@ fn rings(hexahedra: &[[usize; 8]]) -> Vec<[usize; 4]> {
             around.entry([a.min(b), a.max(b)]).or_default().push(index);
         }
     }
-    let beside = |a: usize, b: usize| {
-        hexahedra[a]
-            .iter()
-            .filter(|node| hexahedra[b].contains(node))
-            .count()
-            >= 4
-    };
-    let mut rings: Vec<[usize; 4]> = around
-        .into_values()
-        .filter(|around| around.len() == 4)
+    around.into_values()
+}
+
+fn beside(hexahedra: &[[usize; 8]], a: usize, b: usize) -> bool {
+    hexahedra[a]
+        .iter()
+        .filter(|node| hexahedra[b].contains(node))
+        .count()
+        >= 4
+}
+
+fn corners(hexahedra: &[[usize; 8]]) -> Vec<[usize; 3]> {
+    let mut corners: Vec<[usize; 3]> = around_edges(hexahedra)
+        .filter(|around| around.len() == 3)
         .filter_map(|around| {
-            let first = around[0];
-            let neighbors: Vec<usize> = around[1..]
-                .iter()
-                .copied()
-                .filter(|&other| beside(first, other))
-                .collect();
-            let [second, last] = <[usize; 2]>::try_from(neighbors).ok()?;
-            let opposite = *around
-                .iter()
-                .find(|&&other| ![first, second, last].contains(&other))?;
-            (beside(second, opposite) && beside(opposite, last)).then_some([
-                first,
-                second.min(last),
-                opposite,
-                second.max(last),
-            ])
+            let &middle = around.iter().find(|&&middle| {
+                around
+                    .iter()
+                    .all(|&other| other == middle || beside(hexahedra, middle, other))
+            })?;
+            let mut ends = around.into_iter().filter(|&other| other != middle);
+            let [first, last] = [ends.next()?, ends.next()?];
+            (!beside(hexahedra, first, last)).then_some([first.min(last), middle, first.max(last)])
         })
         .collect();
+    corners.sort_unstable();
+    corners
+}
+
+fn rings(hexahedra: &[[usize; 8]]) -> Vec<[usize; 4]> {
+    let mut rings: Vec<[usize; 4]> =
+        around_edges(hexahedra)
+            .filter(|around| around.len() == 4)
+            .filter_map(|around| {
+                let first = around[0];
+                let neighbors: Vec<usize> = around[1..]
+                    .iter()
+                    .copied()
+                    .filter(|&other| beside(hexahedra, first, other))
+                    .collect();
+                let [second, last] = neighbors.try_into().ok()?;
+                let opposite = *around
+                    .iter()
+                    .find(|&&other| ![first, second, last].contains(&other))?;
+                (beside(hexahedra, second, opposite) && beside(hexahedra, opposite, last))
+                    .then_some([first, second.min(last), opposite, second.max(last)])
+            })
+            .collect();
     rings.sort_unstable();
     rings
 }
