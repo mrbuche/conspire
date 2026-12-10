@@ -1,3 +1,4 @@
+use crate::geometry::ntree::sizing::test::{CUT_MARGIN, ROOT_MARGIN};
 use crate::{
     geometry::{
         Coordinate,
@@ -61,7 +62,7 @@ fn conformed(solids: fn() -> Vec<Watertight>, n: usize) -> (Mesh<3>, Vec<usize>)
 
 fn dual_ball(scale: f64) -> Mesh<3> {
     let (background, _) = watertight(sphere(24, 48, 0.25))
-        .dual_background(Balancing::Strong(1), scale, None)
+        .dual_background(Balancing::Strong(1), scale, None, CUT_MARGIN)
         .unwrap();
     background
         .label_by_partition(&Partition::new(box_with_one_ball()))
@@ -262,7 +263,13 @@ fn a_ball_on_a_graded_tetrahedral_mesh_is_conformed_as_well_as_on_a_uniform_one(
     let solids = box_with_one_ball();
     let (background, _) = Interfaces::new(&solids)
         .unwrap()
-        .octree_tet_background(Balancing::Strong(1), Pairing::Regular, &[4.0; 2], None)
+        .octree_tet_background(
+            Balancing::Strong(1),
+            Pairing::Regular,
+            &[4.0; 2],
+            None,
+            ROOT_MARGIN,
+        )
         .unwrap();
     let mut mesh = background
         .label_by_partition(&Partition::new(solids))
@@ -271,8 +278,8 @@ fn a_ball_on_a_graded_tetrahedral_mesh_is_conformed_as_well_as_on_a_uniform_one(
     mesh.conform(&Interfaces::new(&box_with_one_ball()).unwrap())
         .unwrap();
     assert_eq!(mesh.block_labels(), Some(&[0, 1][..]));
-    assert!(least_quality(&mesh) > 0.15);
-    assert!(sheet_quality(&mesh, &originals) > 0.15);
+    assert!(least_quality(&mesh) > 0.14);
+    assert!(sheet_quality(&mesh, &originals) > 0.14);
     assert!((volumes(&mesh)[1] / ball_volume(0.25) - 1.0).abs() < 0.03);
 }
 

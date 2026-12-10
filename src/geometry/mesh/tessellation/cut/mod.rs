@@ -20,7 +20,9 @@ use crate::{
             Dualization, Interfaces, Mesh, Tolerance, Watertight,
             tessellation::{D, Tessellation, cut::geometry::contained},
         },
-        ntree::{Balance, Balancing, CurvatureSizing, Octree, Pairing, Sizing},
+        ntree::{
+            Balance, Balancing, CurvatureSizing, Octree, Pairing, Sizing, sizing::root_margin,
+        },
     },
     math::{FxHashMap, Quantity, Scalar},
     units::Length,
@@ -31,7 +33,6 @@ const COLLAPSE_FRACTION: Scalar = 0.2;
 const CROSSING_FLOOR: Scalar = 1.0e-12;
 const CROSSING_MARGIN: Scalar = 1.0e-4;
 const GRAZING_TOLERANCE: Scalar = 1.0e-4;
-const PADDING: u16 = 2;
 const SLIVER_FRACTION: Scalar = 0.1;
 const SNAP_FEATURE: Scalar = 0.5;
 const SNAP_HARD: Scalar = 0.05;
@@ -185,17 +186,29 @@ impl Watertight {
     ///
     /// `tolerance` is the tolerance for curvature-driven
     /// refinement; `None` disables it.
+    ///
+    /// The root of the octree is `1 + margin` times the largest extent of the
+    /// tessellation. `margin` must be positive, and 2.25 is a good value. Too
+    /// small a margin leaves the surface on the faces of the root, which cutting rejects.
     pub fn dual_background(
         &self,
         balancing: Balancing,
         scale: Scalar,
         tolerance: Option<Tolerance>,
+        margin: Scalar,
     ) -> Result<(Mesh<D>, Vec<Class>), &'static str> {
         let curvature = CurvatureSizing {
             tolerance,
             ..Default::default()
         };
-        let mesh = self.octree_mesh(balancing, Pairing::Regular, scale, curvature, Cells::Dual)?;
+        let mesh = self.octree_mesh(
+            balancing,
+            Pairing::Regular,
+            scale,
+            curvature,
+            root_margin(margin)?,
+            Cells::Dual,
+        )?;
         let classes = self.tessellation().classify(&mesh);
         Ok((mesh, classes))
     }
@@ -211,11 +224,14 @@ impl Watertight {
     ///
     /// `tolerance` is the tolerance for curvature-driven
     /// refinement; `None` disables it.
+    ///
+    /// `margin` is that of [`dual_background`](Self::dual_background).
     pub fn octree_background(
         &self,
         balancing: Balancing,
         scale: Scalar,
         tolerance: Option<Tolerance>,
+        margin: Scalar,
     ) -> Result<(Mesh<D>, Vec<Class>), &'static str> {
         let curvature = CurvatureSizing {
             tolerance,
@@ -226,6 +242,7 @@ impl Watertight {
             Pairing::Regular,
             scale,
             curvature,
+            root_margin(margin)?,
             Cells::Polyhedral,
         )?;
         let classes = self.tessellation().classify(&mesh);
@@ -244,12 +261,16 @@ impl Watertight {
     ///
     /// `tolerance` is the tolerance for curvature-driven
     /// refinement; `None` disables it.
+    ///
+    /// The root of the octree is `1 + margin` times the largest extent of the
+    /// tessellation. `margin` must be positive, and a quarter is a good value.
     pub fn octree_tet_background(
         &self,
         balancing: Balancing,
         pairing: Pairing,
         scale: Scalar,
         tolerance: Option<Tolerance>,
+        margin: Scalar,
     ) -> Result<(Mesh<D>, Vec<Class>), &'static str> {
         if !matches!(balancing, Balancing::Strong(1)) {
             return Err("tetrahedra require Strong(1) balancing");
@@ -258,7 +279,14 @@ impl Watertight {
             tolerance,
             ..Default::default()
         };
-        let mesh = self.octree_mesh(balancing, pairing, scale, curvature, Cells::Tetrahedral)?;
+        let mesh = self.octree_mesh(
+            balancing,
+            pairing,
+            scale,
+            curvature,
+            root_margin(margin)?,
+            Cells::Tetrahedral,
+        )?;
         let classes = self.tessellation().classify(&mesh);
         Ok((mesh, classes))
     }
@@ -268,18 +296,44 @@ impl Watertight {
         pairing: Pairing,
         scale: Scalar,
         curvature: CurvatureSizing,
+        margin: Scalar,
         cells: Cells,
     ) -> Result<Mesh<D>, &'static str> {
-        refined(
-            &Sizing::new(self, scale, curvature, PADDING),
-            balancing,
-            pairing,
-            cells,
-        )
+        let sizing = Sizing::new(self, scale, curvature, margin);
+        refined(&sizing, balancing, pairing, cells)
     }
 }
 
 impl Interfaces {
+    /// Builds the dual of an octree fitted to the surfaces between the solids, with each cell
+    /// classified against them.
+    ///
+    /// The counterpart of [`Watertight::dual_background`] for several materials, sized from the
+    /// combined surface, which includes the outer surface of the solids, so the background
+    /// covers all of them and not only the innermost.
+    ///
+    /// `scales` holds a scale for each solid, as in
+    /// [`octree_tet_background`](Self::octree_tet_background).
+    ///
+    /// The root of the octree is `1 + margin` times the largest extent of the
+    /// surfaces. `margin` must be positive, and a quarter is a good value.
+    pub fn dual_background(
+        &self,
+        balancing: Balancing,
+        scales: &[Scalar],
+        tolerance: Option<Tolerance>,
+        margin: Scalar,
+    ) -> Result<(Mesh<D>, Vec<Class>), &'static str> {
+        let curvature = CurvatureSizing {
+            tolerance,
+            ..Default::default()
+        };
+        let margin = root_margin(margin)?;
+        let sizing = Sizing::of(self.surface(), self.scales(scales)?, curvature, margin);
+        let mesh = refined(&sizing, balancing, Pairing::Regular, Cells::Dual)?;
+        let classes = self.surface().classify(&mesh);
+        Ok((mesh, classes))
+    }
     /// Builds an octree fitted to the surfaces between the solids and meshes it as tetrahedra,
     /// with each one classified against them.
     ///
@@ -297,6 +351,7 @@ impl Interfaces {
         pairing: Pairing,
         scales: &[Scalar],
         tolerance: Option<Tolerance>,
+        margin: Scalar,
     ) -> Result<(Mesh<D>, Vec<Class>), &'static str> {
         if !matches!(balancing, Balancing::Strong(1)) {
             return Err("tetrahedra require Strong(1) balancing");
@@ -305,7 +360,8 @@ impl Interfaces {
             tolerance,
             ..Default::default()
         };
-        let sizing = Sizing::of(self.surface(), self.scales(scales)?, curvature, PADDING);
+        let margin = root_margin(margin)?;
+        let sizing = Sizing::of(self.surface(), self.scales(scales)?, curvature, margin);
         let mesh = refined(&sizing, balancing, pairing, Cells::Tetrahedral)?;
         let classes = self.surface().classify(&mesh);
         Ok((mesh, classes))

@@ -1,5 +1,5 @@
 #[cfg(test)]
-mod test;
+pub(crate) mod test;
 
 pub mod curvature;
 
@@ -18,6 +18,14 @@ use crate::{
 use core::{array::from_fn, f64::consts::FRAC_PI_4};
 
 const D: usize = 3;
+
+pub(crate) fn root_margin(margin: Scalar) -> Result<Scalar, &'static str> {
+    if margin.is_nan() || margin <= 0.0 {
+        Err("the margin of the root must be positive")
+    } else {
+        Ok(margin)
+    }
+}
 
 pub struct Sizing<'a> {
     pub(crate) center: Coordinate<D>,
@@ -43,7 +51,7 @@ impl<'a> Sizing<'a> {
         watertight: &'a Watertight,
         scale: Scalar,
         curvature: CurvatureSizing,
-        padding: u16,
+        margin: Scalar,
     ) -> Self {
         let tessellation = watertight.tessellation();
         let scales = vec![
@@ -55,13 +63,13 @@ impl<'a> Sizing<'a> {
                 .flatten()
                 .count()
         ];
-        Self::of(tessellation, scales, curvature, padding)
+        Self::of(tessellation, scales, curvature, margin)
     }
     pub(crate) fn of(
         tessellation: &'a Tessellation,
         scales: Vec<Scalar>,
         curvature: CurvatureSizing,
-        padding: u16,
+        margin: Scalar,
     ) -> Self {
         let CurvatureSizing {
             tolerance,
@@ -142,16 +150,18 @@ impl<'a> Sizing<'a> {
         } else {
             max_extent
         };
-        let min_length = thickness_length.min(min_curvature);
+        let finest = thickness_length.min(min_curvature);
         let zero = Quantity::default();
-        let levels = if max_extent <= zero || min_length <= zero {
-            0u32
+        let root = max_extent * (1.0 + margin);
+        let (levels, min_length) = if max_extent <= zero || finest <= zero {
+            (0u32, finest)
         } else {
-            (max_extent / min_length + 2.0 * padding as Scalar)
+            let levels = (root / finest)
                 .log2()
                 .ceil()
                 .max(Quantity::default())
-                .value() as u32
+                .value() as u32;
+            (levels, root / (2.0 as Scalar).powi(levels as i32))
         };
         let targets: Vec<Quantity<Length>> = elements
             .iter()

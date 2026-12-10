@@ -1,3 +1,4 @@
+use crate::geometry::ntree::sizing::test::ROOT_MARGIN;
 use crate::{
     geometry::{
         Coordinates,
@@ -24,21 +25,25 @@ fn curvature(tolerance: Quantity<Length>) -> CurvatureSizing {
 fn tighter_curvature_tolerance_refines_more() {
     let tessellation = watertight(sphere(12, 24, 2.0));
     let scale = 4.0;
-    let loose =
-        Octree::<u16, usize>::from_features(&tessellation, scale, curvature(Quantity::new(1.0)), 0)
-            .unwrap();
+    let loose = Octree::<u16, usize>::from_features(
+        &tessellation,
+        scale,
+        curvature(Quantity::new(1.0)),
+        ROOT_MARGIN,
+    )
+    .unwrap();
     let medium = Octree::<u16, usize>::from_features(
         &tessellation,
         scale,
         curvature(Quantity::new(1.0e-2)),
-        0,
+        ROOT_MARGIN,
     )
     .unwrap();
     let tight = Octree::<u16, usize>::from_features(
         &tessellation,
         scale,
         curvature(Quantity::new(1.0e-3)),
-        0,
+        ROOT_MARGIN,
     )
     .unwrap();
     assert!(medium.len() > loose.len());
@@ -53,12 +58,16 @@ fn default_curvature_sizing_disables_curvature_refinement() {
         &tessellation,
         scale,
         curvature(Quantity::new(1.0e-3)),
-        0,
+        ROOT_MARGIN,
     )
     .unwrap();
-    let with_default =
-        Octree::<u16, usize>::from_features(&tessellation, scale, CurvatureSizing::default(), 0)
-            .unwrap();
+    let with_default = Octree::<u16, usize>::from_features(
+        &tessellation,
+        scale,
+        CurvatureSizing::default(),
+        ROOT_MARGIN,
+    )
+    .unwrap();
     assert!(with_default.len() <= without.len());
 }
 
@@ -130,7 +139,8 @@ fn pored_cube(radius: f64) -> Tessellation {
 }
 
 fn refinement(tessellation: &Watertight, curvature: CurvatureSizing) -> (f64, Vec<[f64; 3]>) {
-    let mut octree = Octree::<u16, usize>::from_features(tessellation, 5.0, curvature, 0).unwrap();
+    let mut octree =
+        Octree::<u16, usize>::from_features(tessellation, 5.0, curvature, ROOT_MARGIN).unwrap();
     octree
         .equilibrate(Balancing::Weak(1), Pairing::Regular)
         .unwrap();
@@ -207,25 +217,43 @@ fn a_tolerance_does_not_refine_a_polyhedron() {
 fn refuses_a_depth_no_cell_length_can_index() {
     let tessellation = watertight(sphere(4, 8, 2.0));
     assert_eq!(
-        Octree::<u16, usize>::from_features(&tessellation, 1.0e6, CurvatureSizing::default(), 0)
-            .err(),
+        Octree::<u16, usize>::from_features(
+            &tessellation,
+            1.0e6,
+            CurvatureSizing::default(),
+            ROOT_MARGIN
+        )
+        .err(),
         Some("sizing field exceeds maximum octree depth")
     );
     assert!(
-        Octree::<u16, usize>::from_features(&tessellation, 4.0, CurvatureSizing::default(), 0)
-            .is_ok()
+        Octree::<u16, usize>::from_features(
+            &tessellation,
+            4.0,
+            CurvatureSizing::default(),
+            ROOT_MARGIN
+        )
+        .is_ok()
     );
 }
 
 #[test]
 fn a_wider_cell_carries_the_whole_pipeline() {
     let tessellation = watertight(sphere(4, 8, 2.0));
-    let narrow =
-        Octree::<u16, usize>::from_features(&tessellation, 4.0, CurvatureSizing::default(), 0)
-            .unwrap();
-    let mut wide =
-        Octree::<u32, usize>::from_features(&tessellation, 4.0, CurvatureSizing::default(), 0)
-            .unwrap();
+    let narrow = Octree::<u16, usize>::from_features(
+        &tessellation,
+        4.0,
+        CurvatureSizing::default(),
+        ROOT_MARGIN,
+    )
+    .unwrap();
+    let mut wide = Octree::<u32, usize>::from_features(
+        &tessellation,
+        4.0,
+        CurvatureSizing::default(),
+        ROOT_MARGIN,
+    )
+    .unwrap();
     assert_eq!(narrow.len(), wide.len());
     wide.equilibrate(Balancing::Weak(1), Pairing::Regular)
         .unwrap();
@@ -242,8 +270,13 @@ fn a_wider_cell_carries_the_whole_pipeline() {
 fn a_wider_cell_indexes_a_depth_a_narrower_one_refuses() {
     let tessellation = watertight(sphere(4, 8, 2.0));
     assert_eq!(
-        Octree::<u16, usize>::from_features(&tessellation, 1.0e6, CurvatureSizing::default(), 0)
-            .err(),
+        Octree::<u16, usize>::from_features(
+            &tessellation,
+            1.0e6,
+            CurvatureSizing::default(),
+            ROOT_MARGIN
+        )
+        .err(),
         Some("sizing field exceeds maximum octree depth")
     );
     assert_eq!(u32::length(1 << 20), Some(1u32 << 20));
@@ -252,7 +285,7 @@ fn a_wider_cell_indexes_a_depth_a_narrower_one_refuses() {
 #[test]
 fn a_leaner_index_builds_the_same_tree() {
     let tessellation = watertight(sphere(4, 8, 2.0));
-    let sizing = Sizing::new(&tessellation, 4.0, CurvatureSizing::default(), 0);
+    let sizing = Sizing::new(&tessellation, 4.0, CurvatureSizing::default(), ROOT_MARGIN);
     let mut wide = Octree::<u16, usize>::refine(&sizing).unwrap();
     let mut lean = Octree::<u16, u32>::refine(&sizing).unwrap();
     assert_eq!(wide.len(), lean.len());
@@ -272,7 +305,7 @@ fn a_leaner_index_builds_the_same_tree() {
 fn a_niched_index_builds_the_same_tree() {
     use core::num::NonZeroU32;
     let tessellation = watertight(sphere(4, 8, 2.0));
-    let sizing = Sizing::new(&tessellation, 4.0, CurvatureSizing::default(), 0);
+    let sizing = Sizing::new(&tessellation, 4.0, CurvatureSizing::default(), ROOT_MARGIN);
     let mut wide = Octree::<u16, usize>::refine(&sizing).unwrap();
     let mut lean = Octree::<u16, NonZeroU32>::refine(&sizing).unwrap();
     assert_eq!(wide.len(), lean.len());
@@ -299,7 +332,7 @@ fn the_cell_that_set_the_size_field_is_not_a_failure() {
                 &tessellation,
                 scale,
                 CurvatureSizing::default(),
-                0
+                ROOT_MARGIN
             )
             .is_ok(),
             "refused its own finest cell at scale {scale}"
@@ -330,7 +363,7 @@ fn cells(tessellation: Tessellation, tolerance: Option<Tolerance>) -> usize {
         tolerance,
         ..Default::default()
     };
-    Octree::<u16, usize>::from_features(&watertight(tessellation), 4.0, curvature, 0)
+    Octree::<u16, usize>::from_features(&watertight(tessellation), 4.0, curvature, ROOT_MARGIN)
         .unwrap()
         .len()
 }

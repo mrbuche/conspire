@@ -1,5 +1,6 @@
 use super::super::geometry::signed_volume;
 use super::super::test::{box_surface, hexahedron, signed_volumes, sphere};
+use crate::geometry::ntree::sizing::test::ROOT_MARGIN;
 use crate::math::{FxHashMap, FxHashSet};
 use crate::{
     geometry::{
@@ -69,9 +70,13 @@ fn assemble_generic_matches_assemble_hexahedron() {
 #[test]
 fn assemble_generic_on_octree_polyhedron() {
     let tessellation = sphere(3);
-    let mut octree =
-        Octree::<u16, usize>::from_features(&tessellation, 4.0, CurvatureSizing::default(), 2)
-            .unwrap();
+    let mut octree = Octree::<u16, usize>::from_features(
+        &tessellation,
+        12.0,
+        CurvatureSizing::default(),
+        ROOT_MARGIN,
+    )
+    .unwrap();
     octree
         .equilibrate(Balancing::Weak(2), Pairing::Regular)
         .unwrap();
@@ -139,9 +144,13 @@ fn generic_cut(tessellation: &Watertight, scale: f64) -> f64 {
 }
 
 fn generic_cut_attempt(tessellation: &Watertight, scale: f64) -> Result<Mesh<3>, &'static str> {
-    let mut octree =
-        Octree::<u16, usize>::from_features(tessellation, scale, CurvatureSizing::default(), 2)
-            .unwrap();
+    let mut octree = Octree::<u16, usize>::from_features(
+        tessellation,
+        scale,
+        CurvatureSizing::default(),
+        ROOT_MARGIN,
+    )
+    .unwrap();
     octree
         .equilibrate(Balancing::Weak(2), Pairing::Regular)
         .unwrap();
@@ -215,6 +224,6 @@ fn generic_cut_octahedron() {
 fn generic_cut_box() {
     let tessellation = box_surface([-0.7, -0.55, -0.42], [0.63, 0.48, 0.71]);
     let exact = tessellation_volume(&tessellation);
-    let volume = generic_cut(&tessellation, 8.0);
+    let volume = generic_cut(&tessellation, 9.0);
     assert!((volume - exact).abs() / exact < 0.1, "{volume} vs {exact}");
 }

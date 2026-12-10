@@ -9,7 +9,7 @@ use crate::{
             Connectivity, Dualization, Fitting, Mesh, Tessellation, Verdict, Watertight,
             test::{cuboid, sphere},
         },
-        ntree::{Balance, Balancing, CurvatureSizing, Octree, Pairing},
+        ntree::{Balance, Balancing, CurvatureSizing, Octree, Pairing, sizing::test::ROOT_MARGIN},
     },
     math::{
         Quantity, Scalar, Tensor,
@@ -41,7 +41,7 @@ fn lattice(target: &Tessellation, spacing: Scalar) -> Mesh<3> {
 fn dual(target: &Tessellation, scale: Scalar) -> Mesh<3> {
     let (mut mesh, _) = Watertight::new(target.clone_surface())
         .unwrap()
-        .dual_background(Balancing::Strong(1), scale, None)
+        .dual_background(Balancing::Strong(1), scale, None, ROOT_MARGIN)
         .unwrap();
     target.trim(&mut mesh).unwrap();
     mesh
@@ -55,7 +55,7 @@ fn octree(target: &Tessellation, balancing: Balancing, scale: Scalar) -> Mesh<3>
             tolerance: None,
             ..Default::default()
         },
-        0,
+        ROOT_MARGIN,
     )
     .unwrap();
     octree.equilibrate(balancing, Pairing::Regular).unwrap();
@@ -75,7 +75,13 @@ fn lattice_tets(target: &Tessellation, spacing: Scalar) -> Mesh<3> {
 fn octree_tets(target: &Tessellation, scale: Scalar) -> Mesh<3> {
     let (mut mesh, _) = Watertight::new(target.clone_surface())
         .unwrap()
-        .octree_tet_background(Balancing::Strong(1), Pairing::Regular, scale, None)
+        .octree_tet_background(
+            Balancing::Strong(1),
+            Pairing::Regular,
+            scale,
+            None,
+            ROOT_MARGIN,
+        )
         .unwrap();
     target.trim(&mut mesh).unwrap();
     mesh
@@ -247,7 +253,7 @@ fn the_buffer_gives_the_recorded_counts_quality_and_volume() -> Result<(), Asser
         anchor(lattice_tets(&bar, 0.1).buffer_tets(&bar, Fitting::Soft)?),
     ];
     let recorded: [(usize, usize, Scalar, Scalar); 3] = [
-        (851, 1088, 0.6899, 0.06534),
+        (1357, 1696, 0.5677, 0.06524),
         (573, 778, 0.0912, 2.9803),
         (3413, 774, 0.0955, 0.2716),
     ];
