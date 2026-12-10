@@ -323,7 +323,7 @@ fn each_solid_of_the_interfaces_sizes_the_dual_background_with_its_own_scale() {
     let interfaces = Interfaces::new(&box_with_a_ball()).unwrap();
     let count = |scales: &[f64]| {
         let (background, _) = interfaces
-            .dual_background(Balancing::Strong(1), scales, None)
+            .dual_background(Balancing::Strong(1), scales, None, ROOT_MARGIN)
             .unwrap();
         (
             background.number_of_elements(),
@@ -339,7 +339,7 @@ fn each_solid_of_the_interfaces_sizes_the_dual_background_with_its_own_scale() {
     assert_eq!(fine_box, fine);
     assert_eq!(
         interfaces
-            .dual_background(Balancing::Strong(1), &[8.0], None)
+            .dual_background(Balancing::Strong(1), &[8.0], None, ROOT_MARGIN)
             .err(),
         Some("there must be one scale for each solid")
     );
