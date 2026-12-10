@@ -152,7 +152,15 @@ fn manifold_boundary(mut mesh: Mesh<3>) -> Result<Mesh<3>, &'static str> {
 }
 
 impl Mesh<3> {
+    /// The layer joins the one block, so with more of them it would take the
+    /// label of one of them wherever it lay.
+    fn one_hexahedral_block(&self) -> Result<(), &'static str> {
+        matches!(self.connectivities(), [Connectivity::Hexahedral(_)])
+            .then_some(())
+            .ok_or("buffer requires a single hexahedral block")
+    }
     pub fn buffer(mut self, target: &Watertight, fitting: Fitting) -> Result<Self, &'static str> {
+        self.one_hexahedral_block()?;
         self.restrict()?;
         let boundary = self.exterior_faces();
         let DuplicatedBoundary {

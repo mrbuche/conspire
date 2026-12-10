@@ -39,6 +39,7 @@ impl Mesh<3> {
         fitting: Fitting,
         threshold: Scalar,
     ) -> Result<Self, &'static str> {
+        self.one_hexahedral_block()?;
         self.restrict()?;
         let boundary = self.exterior_faces();
         let DuplicatedBoundary {
