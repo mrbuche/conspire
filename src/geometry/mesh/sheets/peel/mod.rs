@@ -8,13 +8,13 @@ use crate::{
     math::{FxHashMap, FxHashSet, Tensor, TensorVec},
 };
 use alloc::collections::BTreeMap;
-use core::{array::from_fn, cmp::Reverse};
+use core::{array::from_fn, cmp::Reverse, iter::once};
 
 /// The middle faces of the sheets between a pair of labels, the higher label first.
 type Sheet = ((usize, usize), Vec<Vec<usize>>);
 
 /// A mesh peeled along its sheets.
-pub(super) struct DoublePeeled {
+pub(super) struct PeeledSheets {
     pub(super) mesh: Mesh<3>,
     /// The sheets between each pair of labels.
     pub(super) sheets: Vec<Sheet>,
@@ -23,24 +23,31 @@ pub(super) struct DoublePeeled {
 }
 
 impl Mesh<3> {
-    /// Peels the mesh along its sheets, the faces between two blocks, into two layers each.
+    /// Peels the mesh along its sheets, the faces between two blocks, with `layers` layers of
+    /// elements on each side.
     ///
     /// Each block gets its own copy of the nodes on the sheets, except the block of the highest
     /// label, which keeps the originals. Each sheet gets one node for each of its own nodes in
-    /// between the copies, shared by every sheet that meets at that node, and each face of a sheet
-    /// gets two layers of elements, one in each block, between the copies of that block and the
-    /// middle ones, a hexahedron or, for a triangle, a prism of three tetrahedra, see
-    /// [`prism_tets`]. The mesh is as it was in shape, as the new elements have no volume yet and
-    /// the new nodes are at the old ones, but every element that touches a sheet has a face on it,
-    /// and when the middle nodes move to a surface the layers open around it.
+    /// between the copies, shared by every sheet that meets at that node. From its copy to that
+    /// middle node, each block gets a chain of `layers - 1` more nodes, shared by every sheet of
+    /// the block at that node, and each face of a sheet gets `layers` layers of elements in each
+    /// of its blocks, between consecutive nodes of the chains, a hexahedron or, for a triangle, a
+    /// prism of three tetrahedra, see [`prism_tets`]. The mesh is as it was in shape, as the new
+    /// elements have no volume yet and the new nodes are at the old ones, but every element that
+    /// touches a sheet has a face on it, and when the middle nodes move to a surface the layers
+    /// open around it.
     ///
     /// The hexahedra must not have an edge pinched, see [`Mesh::resolve_pinches`]. It fails where
-    /// the blocks are not all hexahedral or all tetrahedral, the labels of the blocks are missing
-    /// or not distinct, a face is shared by more than two elements, or a sheet reaches the
-    /// boundary of the mesh.
-    pub(super) fn double_peel(&self) -> Result<DoublePeeled, &'static str> {
+    /// `layers` is zero, the blocks are not all hexahedral or all tetrahedral, the labels of the
+    /// blocks are missing or not distinct, a face is shared by more than two elements, or a sheet
+    /// reaches the boundary of the mesh.
+    pub(super) fn peel(&self, layers: usize) -> Result<PeeledSheets, &'static str> {
+        if layers == 0 {
+            return Err("a sheet needs at least one layer on each side");
+        }
         match self.iter().next() {
             Some(Connectivity::Hexahedral(_)) => self.peel_sheets::<4, 8>(
+                layers,
                 |connectivity| matches!(connectivity, Connectivity::Hexahedral(_)),
                 |bottom, top| {
                     vec![from_fn(|node| {
@@ -54,6 +61,7 @@ impl Mesh<3> {
                 Connectivity::Hexahedral,
             ),
             Some(Connectivity::Tetrahedral(_)) => self.peel_sheets::<3, 4>(
+                layers,
                 |connectivity| matches!(connectivity, Connectivity::Tetrahedral(_)),
                 |bottom, top| prism_tets(*bottom, *top).to_vec(),
                 Connectivity::Tetrahedral,
@@ -63,10 +71,11 @@ impl Mesh<3> {
     }
     fn peel_sheets<const F: usize, const N: usize>(
         &self,
+        layers: usize,
         of_kind: fn(&Connectivity) -> bool,
         layer: impl Fn(&[usize; F], &[usize; F]) -> Vec<[usize; N]>,
         variant: fn(PrimitiveConnectivity<3, N>) -> Connectivity,
-    ) -> Result<DoublePeeled, &'static str> {
+    ) -> Result<PeeledSheets, &'static str> {
         let labels = self.block_labels().ok_or("every block needs a label")?;
         if labels.iter().collect::<FxHashSet<_>>().len() != labels.len() {
             return Err("the blocks need distinct labels");
@@ -157,6 +166,16 @@ impl Mesh<3> {
                     .or_insert_with(|| duplicate(node));
             }
         }
+        let mut between = FxHashMap::<(usize, usize), Vec<usize>>::default();
+        for &(higher, lower, face) in &sheets {
+            for node in face {
+                for block in [higher, lower] {
+                    between
+                        .entry((node, block))
+                        .or_insert_with(|| (1..layers).map(|_| duplicate(node)).collect());
+                }
+            }
+        }
         let copy_of = |node: usize, block: usize| copy.get(&(node, block)).copied().unwrap_or(node);
         blocks.iter_mut().enumerate().for_each(|(block, elements)| {
             elements
@@ -166,11 +185,22 @@ impl Mesh<3> {
         });
         let mut middles = BTreeMap::<(usize, usize), Vec<Vec<usize>>>::new();
         for &(higher, lower, face) in &sheets {
-            let low = face.map(|node| copy_of(node, higher));
             let mid = face.map(|node| middle[&shared(node, pair(higher, lower))]);
-            let high = face.map(|node| copy_of(node, lower));
-            blocks[higher].extend(layer(&low, &mid));
-            blocks[lower].extend(layer(&mid, &high));
+            let chain = |block: usize| -> Vec<[usize; F]> {
+                once(face.map(|node| copy_of(node, block)))
+                    .chain(
+                        (0..layers - 1)
+                            .map(|level| face.map(|node| between[&(node, block)][level])),
+                    )
+                    .chain(once(mid))
+                    .collect()
+            };
+            for levels in chain(higher).windows(2) {
+                blocks[higher].extend(layer(&levels[0], &levels[1]));
+            }
+            for levels in chain(lower).windows(2).rev() {
+                blocks[lower].extend(layer(&levels[1], &levels[0]));
+            }
             middles
                 .entry(pair(higher, lower))
                 .or_default()
@@ -183,7 +213,7 @@ impl Mesh<3> {
             .into_iter()
             .map(|elements| variant(elements.into()))
             .collect();
-        Ok(DoublePeeled {
+        Ok(PeeledSheets {
             mesh: (
                 Connectivities::from((connectivities, labels.to_vec())),
                 coordinates,

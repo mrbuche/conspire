@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod test;
 
-use super::peel::DoublePeeled;
+use super::peel::PeeledSheets;
 use crate::geometry::mesh::{Interfaces, Mesh, Tessellation, fit::SWEEPS};
 
 impl Mesh<3> {
@@ -21,11 +21,11 @@ impl Mesh<3> {
     /// [`Mesh::resolve_pinches`], or where two materials of a sheet have no surface between them.
     pub fn conform(&mut self, interfaces: &Interfaces) -> Result<(), &'static str> {
         self.resolve_pinches()?;
-        let DoublePeeled {
+        let PeeledSheets {
             mut mesh,
             sheets,
             free,
-        } = self.double_peel()?;
+        } = self.peel(1)?;
         let targets: Vec<Tessellation> = sheets
             .iter()
             .map(|&((higher, lower), _)| interfaces.between(higher, lower))

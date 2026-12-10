@@ -16,7 +16,7 @@ const TET_FACES: [[usize; 3]; 4] = [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]];
 
 /// A mesh peeled open along its boundary, with that boundary's nodes
 /// duplicated so a layer of elements can span the two copies.
-struct Peeled {
+struct DuplicatedBoundary {
     connectivities: Vec<Connectivity>,
     coordinates: Coordinates<3>,
     count: usize,
@@ -88,7 +88,7 @@ where
 /// [`trim`](Tessellation::trim) keeps or discards a background cell by the
 /// signed distances at its nodes alone, with no topological guard, so a
 /// tetrahedral background can be left pinched along an edge or hanging by one.
-/// Such a boundary cannot be [peeled](Mesh::peel), so each tetrahedron that
+/// Such a boundary cannot be [duplicated](Mesh::duplicate_boundary), so each tetrahedron that
 /// carries a boundary face on a non-manifold edge is removed, and the check
 /// repeated, until the boundary closes up. A hexahedral background trimmed the
 /// same way rarely pinches, and [`buffer`](Mesh::buffer) leaves it alone.
@@ -153,13 +153,13 @@ impl Mesh<3> {
     pub fn buffer(mut self, target: &Tessellation, fitting: Fitting) -> Result<Self, &'static str> {
         self.restrict()?;
         let boundary = self.exterior_faces();
-        let Peeled {
+        let DuplicatedBoundary {
             mut connectivities,
             coordinates,
             count,
             duplicates,
             layer,
-        } = self.peel(&boundary, 4, "non-quadrilateral boundary face")?;
+        } = self.duplicate_boundary(&boundary, 4, "non-quadrilateral boundary face")?;
         let cells = boundary
             .iter()
             .map(|face| {
@@ -204,13 +204,13 @@ impl Mesh<3> {
     ) -> Result<Self, &'static str> {
         let cleaned = manifold_boundary(self)?;
         let boundary = cleaned.exterior_faces();
-        let Peeled {
+        let DuplicatedBoundary {
             mut connectivities,
             coordinates,
             count,
             duplicates,
             layer,
-        } = cleaned.peel(&boundary, 3, "non-triangular boundary face")?;
+        } = cleaned.duplicate_boundary(&boundary, 3, "non-triangular boundary face")?;
         let cells: Vec<[usize; 4]> = boundary
             .iter()
             .flat_map(|face| prism(face, &duplicates))
@@ -228,12 +228,12 @@ impl Mesh<3> {
     }
     /// Checks the boundary is a manifold of `arity`-node faces and duplicates
     /// its nodes.
-    fn peel(
+    fn duplicate_boundary(
         self,
         boundary: &[Vec<usize>],
         arity: usize,
         misshapen: &'static str,
-    ) -> Result<Peeled, &'static str> {
+    ) -> Result<DuplicatedBoundary, &'static str> {
         let mut edges = FxHashMap::default();
         boundary.iter().try_for_each(|face| {
             if face.len() != arity {
@@ -262,7 +262,7 @@ impl Mesh<3> {
                 coordinates.push(point);
             }
         });
-        Ok(Peeled {
+        Ok(DuplicatedBoundary {
             connectivities,
             coordinates,
             count,

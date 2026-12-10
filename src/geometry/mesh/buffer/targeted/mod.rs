@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod test;
 
-use super::{Peeled, merge};
+use super::{DuplicatedBoundary, merge};
 use crate::geometry::mesh::Fitting;
 use crate::{
     geometry::{
@@ -41,13 +41,13 @@ impl Mesh<3> {
     ) -> Result<Self, &'static str> {
         self.restrict()?;
         let boundary = self.exterior_faces();
-        let Peeled {
+        let DuplicatedBoundary {
             mut connectivities,
             coordinates,
             count,
             duplicates,
             layer,
-        } = self.peel(&boundary, 4, "non-quadrilateral boundary face")?;
+        } = self.duplicate_boundary(&boundary, 4, "non-quadrilateral boundary face")?;
         let sizes: Vec<Quantity<Length>> = boundary
             .iter()
             .map(|face| face_size(face, &coordinates))
