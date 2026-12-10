@@ -1,12 +1,11 @@
 #[cfg(test)]
-mod test;
+pub(super) mod test;
 
-use super::{Peeled, merge};
 use crate::geometry::mesh::Fitting;
 use crate::{
     geometry::{
         Coordinate, Coordinates,
-        mesh::{Connectivity, Mesh, PrimitiveConnectivity, Tessellation, Verdict},
+        mesh::{Connectivity, Mesh, PrimitiveConnectivity, Verdict, Watertight},
     },
     math::{Quantity, Scalar, Tensor, TensorVec},
     units::Length,
@@ -23,7 +22,7 @@ fn worst(mesh: &Mesh<3>) -> Scalar {
 }
 
 impl Mesh<3> {
-    /// Adds a buffer layer as [`buffer`](Self::buffer) does, then replaces the
+    /// Adds a buffer layer as [`buffer_hexes`](Self::buffer_hexes) does, then replaces the
     /// shell hexahedra left badly shaped along a feature with pyramid fans.
     ///
     /// The fitting applies to both fits, the one that places the hexahedra and
@@ -33,24 +32,26 @@ impl Mesh<3> {
     /// Every candidate is converted and refitted, and a fan is kept only if it
     /// beats the hexahedron it replaces. The result is never worse, by
     /// minimum scaled Jacobian, than the all-hexahedral buffer.
-    pub fn buffer_targeted(
+    pub fn buffer_hexes_targeted(
         mut self,
-        target: &Tessellation,
+        target: &Watertight,
         fitting: Fitting,
         threshold: Scalar,
     ) -> Result<Self, &'static str> {
+        self.one_hexahedral_block()?;
         self.restrict()?;
-        let boundary = self.exterior_faces();
-        let Peeled {
-            mut connectivities,
-            coordinates,
-            count,
-            duplicates,
-            layer,
-        } = self.peel(&boundary, 4, "non-quadrilateral boundary face")?;
-        let sizes: Vec<Quantity<Length>> = boundary
+        let (count, elements) = (self.number_of_nodes(), self.number_of_elements());
+        let (mut mesh, nodes) = self.peel_boundary()?;
+        let layer = nodes[..mesh.number_of_nodes() - count].to_vec();
+        let shell: Vec<[usize; 8]> = mesh
             .iter()
-            .map(|face| face_size(face, &coordinates))
+            .flatten()
+            .skip(elements)
+            .map(|cell| from_fn(|i| cell[i]))
+            .collect();
+        let sizes: Vec<Quantity<Length>> = shell
+            .iter()
+            .map(|cell| face_size(&cell[..4], mesh.coordinates()))
             .collect();
         let index = target.features().index(
             sizes
@@ -58,23 +59,7 @@ impl Mesh<3> {
                 .copied()
                 .fold(Quantity::new(0.0), Quantity::max),
         );
-        let shell: Vec<[usize; 8]> = boundary
-            .iter()
-            .map(|face| {
-                let n: [usize; 4] = from_fn(|i| face[i]);
-                let m: [usize; 4] = n.map(|node| duplicates[&node]);
-                [n[0], n[1], n[2], n[3], m[0], m[1], m[2], m[3]]
-            })
-            .collect();
-        merge(
-            &mut connectivities,
-            shell.clone(),
-            |connectivity| matches!(connectivity, Connectivity::Hexahedral(_)),
-            Connectivity::Hexahedral,
-        )?;
-        let mut mesh = Self::from((connectivities, coordinates));
-        let nodes: Vec<usize> = layer.iter().copied().chain(0..count).collect();
-        mesh.fit_to(&nodes, &layer, target, fitting)?;
+        mesh.fit_to(&nodes, &layer, target, &[], fitting)?;
         if !mesh
             .connectivities()
             .iter()
@@ -173,7 +158,7 @@ impl Mesh<3> {
                 .into_iter()
                 .filter(|node| free.binary_search(node).is_ok())
                 .collect();
-            mesh.fit_to(&free, &layer, target, fitting)?;
+            mesh.fit_to(&free, &layer, target, &[], fitting)?;
             Ok(mesh)
         };
         let unchanged = || Self::from((hexahedra(blocks.clone()), fitted_coordinates.clone()));

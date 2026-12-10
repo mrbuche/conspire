@@ -1,7 +1,7 @@
 use crate::{
     geometry::{
         Coordinates,
-        mesh::{Connectivity, Fitting, Mesh, Tessellation, Verdict},
+        mesh::{Connectivity, Fitting, Mesh, Verdict, Watertight, test::watertight},
     },
     math::{Quantity, Scalar},
 };
@@ -9,7 +9,7 @@ use core::f64::consts::TAU;
 
 const THRESHOLD: Scalar = 0.1;
 
-fn oblique_ridge(angle: Scalar) -> Tessellation {
+pub(in crate::geometry::mesh::buffer) fn oblique_ridge(angle: Scalar) -> Watertight {
     let (s, c) = angle.sin_cos();
     let coordinates = Coordinates::from(
         [
@@ -33,10 +33,13 @@ fn oblique_ridge(angle: Scalar) -> Tessellation {
         [0, 4, 3],
         [1, 2, 5],
     ];
-    Tessellation::from(Mesh::from((
-        vec![Connectivity::Triangular(triangles.into())],
-        coordinates,
-    )))
+    watertight(
+        Mesh::from((
+            vec![Connectivity::Triangular(triangles.into())],
+            coordinates,
+        ))
+        .into(),
+    )
 }
 
 fn worst(mesh: &Mesh<3>) -> Scalar {
@@ -54,13 +57,17 @@ fn pyramids(mesh: &Mesh<3>) -> usize {
         .count()
 }
 
-fn background(target: &Tessellation, size: Scalar) -> Mesh<3> {
+fn background(target: &Watertight, size: Scalar) -> Mesh<3> {
     let (mut background, _) = target.lattice_background(Quantity::new(size)).unwrap();
     target.trim(&mut background).unwrap();
     background
 }
 
-fn cylinder(radius: Scalar, height: Scalar, segments: usize) -> Tessellation {
+pub(in crate::geometry::mesh::buffer) fn cylinder(
+    radius: Scalar,
+    height: Scalar,
+    segments: usize,
+) -> Watertight {
     let mut points: Vec<[Scalar; 3]> = (0..segments)
         .map(|i| {
             let a = TAU * i as f64 / segments as f64;
@@ -82,20 +89,23 @@ fn cylinder(radius: Scalar, height: Scalar, segments: usize) -> Tessellation {
         triangles.push([bottom, j, i]);
         triangles.push([top, segments + i, segments + j]);
     }
-    Tessellation::from(Mesh::from((
-        vec![Connectivity::Triangular(triangles.into())],
-        Coordinates::from(points),
-    )))
+    watertight(
+        Mesh::from((
+            vec![Connectivity::Triangular(triangles.into())],
+            Coordinates::from(points),
+        ))
+        .into(),
+    )
 }
 
 #[test]
-fn buffer_targeted_is_never_worse_than_buffer_under_soft_fitting() {
+fn buffer_hexes_targeted_is_never_worse_than_buffer_under_soft_fitting() {
     let target = cylinder(1.5, 2.0, 32);
     let plain = background(&target, 0.35)
-        .buffer(&target, Fitting::Soft)
+        .buffer_hexes(&target, Fitting::Soft)
         .unwrap();
     let targeted = background(&target, 0.35)
-        .buffer_targeted(&target, Fitting::Soft, THRESHOLD)
+        .buffer_hexes_targeted(&target, Fitting::Soft, THRESHOLD)
         .unwrap();
     assert!(
         worst(&targeted) >= worst(&plain),
@@ -106,13 +116,13 @@ fn buffer_targeted_is_never_worse_than_buffer_under_soft_fitting() {
 }
 
 #[test]
-fn buffer_targeted_fans_only_the_cells_snapping_ruined_on_a_cylinder() {
+fn buffer_hexes_targeted_fans_only_the_cells_snapping_ruined_on_a_cylinder() {
     let target = cylinder(1.5, 2.0, 32);
     let plain = background(&target, 0.35)
-        .buffer(&target, Fitting::Snap)
+        .buffer_hexes(&target, Fitting::Snap)
         .unwrap();
     let targeted = background(&target, 0.35)
-        .buffer_targeted(&target, Fitting::Snap, THRESHOLD)
+        .buffer_hexes_targeted(&target, Fitting::Snap, THRESHOLD)
         .unwrap();
     assert!(
         worst(&plain) < 0.1,
@@ -138,13 +148,13 @@ fn buffer_targeted_fans_only_the_cells_snapping_ruined_on_a_cylinder() {
 }
 
 #[test]
-fn buffer_targeted_is_never_worse_than_buffer() {
+fn buffer_hexes_targeted_is_never_worse_than_buffer() {
     let target = oblique_ridge(40.0_f64.to_radians());
     let plain = background(&target, 0.35)
-        .buffer(&target, Fitting::Snap)
+        .buffer_hexes(&target, Fitting::Snap)
         .unwrap();
     let targeted = background(&target, 0.35)
-        .buffer_targeted(&target, Fitting::Snap, 0.2)
+        .buffer_hexes_targeted(&target, Fitting::Snap, 0.2)
         .unwrap();
     assert!(
         worst(&targeted) >= worst(&plain),

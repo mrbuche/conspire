@@ -16,18 +16,31 @@ const TOLERANCE: Scalar = 1.0e-6;
 
 impl Mesh<3> {
     /// Removes hexahedra until every boundary node has a direction in which
-    /// it can move outward, as [`buffer`](Self::buffer) does before it adds the
+    /// it can move outward, as [`buffer_hexes`](Self::buffer_hexes) does before it adds the
     /// layer.
     ///
-    /// Calling it before `buffer` is safe: `buffer` calls it again, and the
+    /// The boundary is that of all the blocks together, so the faces between
+    /// blocks are not part of it, and each block keeps its label and the
+    /// hexahedra of its own that remain.
+    ///
+    /// Calling it before `buffer_hexes` is safe: `buffer_hexes` calls it again, and the
     /// second call removes nothing.
     pub fn restrict(&mut self) -> Result<(), &'static str> {
         for _ in 0..PASSES {
-            let [Connectivity::Hexahedral(block)] = self.connectivities() else {
-                return Err("restrict requires a single hexahedral block");
-            };
-            let local_faces = self.connectivities()[0].local_faces();
-            let hexes: Vec<[usize; 8]> = block.iter().copied().collect();
+            let blocks = self.connectivities();
+            if blocks.is_empty()
+                || !blocks
+                    .iter()
+                    .all(|block| matches!(block, Connectivity::Hexahedral(_)))
+            {
+                return Err("restrict requires hexahedral blocks");
+            }
+            let local_faces = blocks[0].local_faces();
+            let hexes: Vec<[usize; 8]> = blocks
+                .iter()
+                .flatten()
+                .map(|hex| from_fn(|i| hex[i]))
+                .collect();
             let coordinates = self.coordinates();
             let mut faces = FxHashMap::<[usize; 4], Vec<(usize, [usize; 4])>>::default();
             hexes.iter().enumerate().for_each(|(hex_index, hex)| {

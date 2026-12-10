@@ -140,7 +140,7 @@ fn a_margin_sets_the_size_of_the_root() {
 #[test]
 fn a_margin_that_is_not_positive_is_refused() {
     let tessellation = watertight(sphere(4, 8, 2.0));
-    let interfaces = Interfaces::new(&[watertight(sphere(4, 8, 2.0))]).unwrap();
+    let interfaces = Interfaces::new(vec![watertight(sphere(4, 8, 2.0))]).unwrap();
     let refused = Some("the margin of the root must be positive");
     let balancing = Balancing::Strong(1);
     [0.0, -1.0, f64::NAN].into_iter().for_each(|margin| {

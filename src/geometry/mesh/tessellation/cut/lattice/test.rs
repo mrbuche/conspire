@@ -152,7 +152,7 @@ fn lattice_trimmed_and_buffered_is_all_hexahedral_and_not_inverted() {
     let background = mesh.number_of_elements();
     tessellation.trim(&mut mesh).unwrap();
     assert!(mesh.number_of_elements() < background);
-    let mesh = mesh.buffer(&tessellation, Fitting::Snap).unwrap();
+    let mesh = mesh.buffer_hexes(&tessellation, Fitting::Snap).unwrap();
     assert!(
         mesh.connectivities()
             .iter()

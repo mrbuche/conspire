@@ -4,32 +4,11 @@ mod test;
 mod restrict;
 mod targeted;
 
-use super::{Connectivity, Fitting, Mesh, PrimitiveConnectivity, Tessellation};
-use crate::{
-    geometry::Coordinates,
-    math::{FxHashMap, FxHashSet, Tensor, TensorVec},
-};
+use super::{Connectivity, Fitting, Mesh, Watertight};
+use crate::math::{FxHashMap, FxHashSet};
 use core::array::from_fn;
-use std::collections::hash_map::Entry;
 
 const TET_FACES: [[usize; 3]; 4] = [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]];
-
-/// A mesh peeled open along its boundary, with that boundary's nodes
-/// duplicated so a layer of elements can span the two copies.
-struct Peeled {
-    connectivities: Vec<Connectivity>,
-    coordinates: Coordinates<3>,
-    count: usize,
-    duplicates: FxHashMap<usize, usize>,
-    layer: Vec<usize>,
-}
-
-/// Splits the prism standing on an outward boundary triangle into three
-/// tetrahedra, see [`prism_tets`].
-fn prism(face: &[usize], duplicates: &FxHashMap<usize, usize>) -> [[usize; 4]; 3] {
-    let base: [usize; 3] = from_fn(|i| face[i]);
-    prism_tets(base, base.map(|node| duplicates[&node]))
-}
 
 /// Splits the prism of a triangle `base` and the triangle `top` above it, node for node, into
 /// three positively oriented tetrahedra, where `base` is wound as seen from the outside, from
@@ -59,40 +38,17 @@ pub(crate) fn prism_tets(base: [usize; 3], top: [usize; 3]) -> [[usize; 4]; 3] {
     }
 }
 
-/// Adds `cells` to the last block of their own kind, or as a new one.
-fn merge<const N: usize>(
-    connectivities: &mut Vec<Connectivity>,
-    cells: Vec<[usize; N]>,
-    of_kind: fn(&Connectivity) -> bool,
-    variant: fn(PrimitiveConnectivity<3, N>) -> Connectivity,
-) -> Result<(), &'static str>
-where
-    PrimitiveConnectivity<3, N>: TryFrom<Connectivity, Error = &'static str>,
-{
-    match connectivities.iter().rposition(of_kind) {
-        Some(index) => {
-            let block = PrimitiveConnectivity::<3, N>::try_from(connectivities.remove(index))?;
-            connectivities.insert(
-                index,
-                variant(block.into_iter().chain(cells).collect::<Vec<_>>().into()),
-            )
-        }
-        None => connectivities.push(variant(cells.into())),
-    }
-    Ok(())
-}
-
 /// Drops tetrahedra until the mesh boundary is edge-manifold: every boundary
 /// edge carried by exactly two boundary faces.
 ///
-/// [`trim`](Tessellation::trim) keeps or discards a background cell by the
+/// [`trim`](Watertight::trim) keeps or discards a background cell by the
 /// signed distances at its nodes alone, with no topological guard, so a
 /// tetrahedral background can be left pinched along an edge or hanging by one.
-/// Such a boundary cannot be [peeled](Mesh::peel), so each tetrahedron that
+/// Such a boundary cannot be given a layer, so each tetrahedron that
 /// carries a boundary face on a non-manifold edge is removed, and the check
 /// repeated, until the boundary closes up. A hexahedral background trimmed the
-/// same way rarely pinches, and [`buffer`](Mesh::buffer) leaves it alone.
-fn manifold_boundary(mut mesh: Mesh<3>) -> Result<Mesh<3>, &'static str> {
+/// same way rarely pinches, and [`buffer_hexes`](Mesh::buffer_hexes) leaves it alone.
+pub(in crate::geometry::mesh) fn manifold_boundary(mesh: &mut Mesh<3>) -> Result<(), &'static str> {
     for _ in 0..64 {
         let tets: Vec<[usize; 4]> = mesh
             .iter()
@@ -122,7 +78,7 @@ fn manifold_boundary(mut mesh: Mesh<3>) -> Result<Mesh<3>, &'static str> {
             .filter_map(|(edge, count)| (count != 2).then_some(edge))
             .collect();
         if bad.is_empty() {
-            return Ok(mesh);
+            return Ok(());
         }
         let mut discard: FxHashSet<usize> = FxHashSet::default();
         for (face, owners) in &face_tets {
@@ -150,46 +106,30 @@ fn manifold_boundary(mut mesh: Mesh<3>) -> Result<Mesh<3>, &'static str> {
 }
 
 impl Mesh<3> {
-    pub fn buffer(mut self, target: &Tessellation, fitting: Fitting) -> Result<Self, &'static str> {
+    /// The layer is of the one material, and only the outer surface is there to fit it to, so
+    /// there is nothing to say where one block would meet another.
+    fn one_hexahedral_block(&self) -> Result<(), &'static str> {
+        matches!(self.connectivities(), [Connectivity::Hexahedral(_)])
+            .then_some(())
+            .ok_or("buffer_hexes requires a single hexahedral block")
+    }
+    pub fn buffer_hexes(
+        mut self,
+        target: &Watertight,
+        fitting: Fitting,
+    ) -> Result<Self, &'static str> {
+        self.one_hexahedral_block()?;
         self.restrict()?;
-        let boundary = self.exterior_faces();
-        let Peeled {
-            mut connectivities,
-            coordinates,
-            count,
-            duplicates,
-            layer,
-        } = self.peel(&boundary, 4, "non-quadrilateral boundary face")?;
-        let cells = boundary
-            .iter()
-            .map(|face| {
-                [
-                    face[0],
-                    face[1],
-                    face[2],
-                    face[3],
-                    duplicates[&face[0]],
-                    duplicates[&face[1]],
-                    duplicates[&face[2]],
-                    duplicates[&face[3]],
-                ]
-            })
-            .collect::<Vec<_>>();
-        merge(
-            &mut connectivities,
-            cells,
-            |connectivity| matches!(connectivity, Connectivity::Hexahedral(_)),
-            Connectivity::Hexahedral,
-        )?;
-        let mut mesh = Self::from((connectivities, coordinates));
-        let nodes: Vec<usize> = layer.iter().copied().chain(0..count).collect();
-        mesh.fit_to(&nodes, &layer, target, fitting)?;
+        let count = self.number_of_nodes();
+        let (mut mesh, nodes) = self.peel_boundary()?;
+        let layer = &nodes[..mesh.number_of_nodes() - count];
+        mesh.fit_to(&nodes, layer, target, &[], fitting)?;
         Ok(mesh)
     }
     /// Adds a buffer layer of tetrahedra to a tetrahedral mesh and fits it to
     /// the target.
     ///
-    /// The counterpart of [`buffer`](Self::buffer), differing in that each
+    /// The counterpart of [`buffer_hexes`](Self::buffer_hexes), differing in that each
     /// boundary triangle raises a prism split into three tetrahedra rather
     /// than one hexahedron, so the result stays a single tetrahedral block.
     ///
@@ -197,77 +137,16 @@ impl Mesh<3> {
     /// defined on hexahedral boundary quadrilaterals and has no tetrahedral
     /// analogue yet, so a boundary leaving some node no feasible direction is
     /// fitted here rather than pruned first.
-    pub fn buffer_tets(
-        self,
-        target: &Tessellation,
-        fitting: Fitting,
-    ) -> Result<Self, &'static str> {
-        let cleaned = manifold_boundary(self)?;
-        let boundary = cleaned.exterior_faces();
-        let Peeled {
-            mut connectivities,
-            coordinates,
-            count,
-            duplicates,
-            layer,
-        } = cleaned.peel(&boundary, 3, "non-triangular boundary face")?;
-        let cells: Vec<[usize; 4]> = boundary
-            .iter()
-            .flat_map(|face| prism(face, &duplicates))
-            .collect();
-        merge(
-            &mut connectivities,
-            cells,
-            |connectivity| matches!(connectivity, Connectivity::Tetrahedral(_)),
-            Connectivity::Tetrahedral,
-        )?;
-        let mut mesh = Self::from((connectivities, coordinates));
-        let nodes: Vec<usize> = layer.iter().copied().chain(0..count).collect();
-        mesh.fit_to(&nodes, &layer, target, fitting)?;
-        Ok(mesh)
-    }
-    /// Checks the boundary is a manifold of `arity`-node faces and duplicates
-    /// its nodes.
-    fn peel(
-        self,
-        boundary: &[Vec<usize>],
-        arity: usize,
-        misshapen: &'static str,
-    ) -> Result<Peeled, &'static str> {
-        let mut edges = FxHashMap::default();
-        boundary.iter().try_for_each(|face| {
-            if face.len() != arity {
-                return Err(misshapen);
-            }
-            (0..arity).for_each(|i| {
-                let mut edge = [face[i], face[(i + 1) % arity]];
-                edge.sort_unstable();
-                *edges.entry(edge).or_insert(0u8) += 1;
-            });
-            Ok(())
-        })?;
-        if edges.values().any(|&count| count != 2) {
-            return Err("non-manifold boundary");
+    pub fn buffer_tets(self, target: &Watertight, fitting: Fitting) -> Result<Self, &'static str> {
+        if !matches!(self.connectivities(), [Connectivity::Tetrahedral(_)]) {
+            return Err("buffer_tets requires a single tetrahedral block");
         }
-        let (connectivities, mut coordinates) = self.into();
-        let connectivities = connectivities.into_blocks();
-        let count = coordinates.len();
-        let mut duplicates = FxHashMap::default();
-        let mut layer = Vec::new();
-        boundary.iter().flatten().for_each(|&node| {
-            if let Entry::Vacant(slot) = duplicates.entry(node) {
-                slot.insert(coordinates.len());
-                layer.push(coordinates.len());
-                let point = coordinates[node].clone();
-                coordinates.push(point);
-            }
-        });
-        Ok(Peeled {
-            connectivities,
-            coordinates,
-            count,
-            duplicates,
-            layer,
-        })
+        let mut cleaned = self;
+        manifold_boundary(&mut cleaned)?;
+        let count = cleaned.number_of_nodes();
+        let (mut mesh, nodes) = cleaned.peel_boundary()?;
+        let layer = &nodes[..mesh.number_of_nodes() - count];
+        mesh.fit_to(&nodes, layer, target, &[], fitting)?;
+        Ok(mesh)
     }
 }

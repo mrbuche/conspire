@@ -1,4 +1,7 @@
-use super::prism_tets;
+use super::{
+    prism_tets,
+    targeted::test::{cylinder, oblique_ridge},
+};
 use crate::geometry::ntree::sizing::test::ROOT_MARGIN;
 use crate::{
     geometry::{
@@ -6,7 +9,7 @@ use crate::{
         mesh::{
             Connectivity, Dualization, Fitting, Mesh, Tessellation, Verdict, Watertight,
             tessellation::from::test::tessellation,
-            test::{octahedron, sphere},
+            test::{octahedron, sphere, watertight},
         },
         ntree::{Balance, Balancing, CurvatureSizing, Octree, Pairing},
     },
@@ -36,7 +39,7 @@ fn core() -> Mesh<3> {
 
 #[test]
 fn buffer_captures_corners() -> Result<(), AssertionError> {
-    let mesh = core().buffer(&tessellation(), Fitting::Soft)?;
+    let mesh = core().buffer_hexes(&watertight(tessellation()), Fitting::Soft)?;
     assert_eq!(mesh.coordinates().len(), 16);
     assert_eq!(mesh.number_of_element_blocks(), 1);
     assert_eq!(mesh.iter().flatten().count(), 7);
@@ -69,8 +72,8 @@ fn buffer_captures_corners() -> Result<(), AssertionError> {
 
 #[test]
 fn buffer_snaps_to_surface() -> Result<(), AssertionError> {
-    let target = tessellation();
-    let mesh = core().buffer(&target, Fitting::Snap)?;
+    let target = watertight(tessellation());
+    let mesh = core().buffer_hexes(&target, Fitting::Snap)?;
     let surface = target.mesh();
     let elements: Vec<&[usize]> = surface.connectivities().iter().flatten().collect();
     let bvh = target.bvh();
@@ -93,8 +96,8 @@ fn buffer_snaps_to_surface() -> Result<(), AssertionError> {
     Ok(())
 }
 
-fn trimmed_tets(spacing: Scalar) -> (Tessellation, Mesh<3>) {
-    let tessellation = sphere(12, 16, 1.0);
+fn trimmed_tets(spacing: Scalar) -> (Watertight, Mesh<3>) {
+    let tessellation = watertight(sphere(12, 16, 1.0));
     let (mut mesh, _) = tessellation
         .lattice_tet_background(Quantity::new(spacing))
         .unwrap();
@@ -181,12 +184,14 @@ fn buffer_tets_snaps_its_layer_onto_the_surface() {
 #[test]
 fn buffer_tets_rejects_a_hexahedral_mesh() {
     assert_eq!(
-        core().buffer_tets(&tessellation(), Fitting::Soft).err(),
-        Some("non-triangular boundary face")
+        core()
+            .buffer_tets(&watertight(tessellation()), Fitting::Soft)
+            .err(),
+        Some("buffer_tets requires a single tetrahedral block")
     );
 }
 
-fn bar() -> Tessellation {
+fn bar() -> Watertight {
     let min = [0.0, 0.0, 0.0];
     let max = [3.0, 0.3, 0.3];
     let [x0, y0, z0] = min;
@@ -213,10 +218,7 @@ fn bar() -> Tessellation {
         .iter()
         .flat_map(|&[a, b, c, d]| [[a, b, c], [a, c, d]])
         .collect();
-    Tessellation::from(Mesh::from((
-        vec![Connectivity::Triangular(faces.into())],
-        coordinates,
-    )))
+    watertight(Mesh::from((vec![Connectivity::Triangular(faces.into())], coordinates)).into())
 }
 
 fn assert_manifold_boundary(mesh: &Mesh<3>) {
@@ -273,9 +275,9 @@ fn mirror_mismatch(mesh: &Mesh<3>, axis: usize) -> Scalar {
 
 #[test]
 fn buffer_preserves_mirror_symmetry() {
-    let target = octahedron(2);
+    let target = watertight(octahedron(2));
     let mut octree = Octree::<u16, usize>::from_features(
-        &Watertight::new(octahedron(2)).unwrap(),
+        &target,
         5.0,
         CurvatureSizing {
             tolerance: None,
@@ -289,7 +291,7 @@ fn buffer_preserves_mirror_symmetry() {
         .unwrap();
     let mut mesh = octree.dualize();
     target.trim(&mut mesh).unwrap();
-    let mesh = mesh.buffer(&target, Fitting::Soft).unwrap();
+    let mesh = mesh.buffer_hexes(&target, Fitting::Soft).unwrap();
     (0..3).for_each(|axis| {
         let mismatch = mirror_mismatch(&mesh, axis);
         assert!(mismatch < 1.0e-6, "axis {axis} mirror mismatch: {mismatch}");
@@ -374,4 +376,61 @@ fn a_prism_cuts_each_lateral_quadrilateral_through_its_lowest_node() {
             assert!(!joined(other[0], other[1]), "{numbering:?}");
         }
     }
+}
+
+fn trimmed(target: &Watertight, spacing: Scalar) -> Mesh<3> {
+    let (mut mesh, _) = target.lattice_background(Quantity::new(spacing)).unwrap();
+    target.trim(&mut mesh).unwrap();
+    mesh
+}
+
+fn trimmed_dual(target: &Watertight, scale: Scalar) -> Mesh<3> {
+    let (mut mesh, _) = target
+        .dual_background(Balancing::Strong(1), scale, None, ROOT_MARGIN)
+        .unwrap();
+    target.trim(&mut mesh).unwrap();
+    mesh
+}
+
+fn trimmed_bar(target: &Watertight) -> Mesh<3> {
+    let (mut mesh, _) = target.lattice_tet_background(Quantity::new(0.1)).unwrap();
+    target.trim(&mut mesh).unwrap();
+    mesh
+}
+
+fn anchor(mesh: Mesh<3>) -> (usize, usize, Scalar, Scalar) {
+    (
+        mesh.number_of_elements(),
+        mesh.number_of_nodes(),
+        worst_scaled_jacobian(&mesh),
+        mesh.volumes().iter().flatten().sum(),
+    )
+}
+
+#[test]
+fn the_buffers_give_the_recorded_counts_quality_and_volume() -> Result<(), AssertionError> {
+    let ball = watertight(sphere(24, 48, 0.25));
+    let ridge = oblique_ridge(40.0_f64.to_radians());
+    let bar = bar();
+    let cylinder = cylinder(1.5, 2.0, 32);
+    let found = [
+        anchor(trimmed_dual(&ball, 10.0).buffer_hexes(&ball, Fitting::Soft)?),
+        anchor(trimmed(&ridge, 0.2).buffer_hexes(&ridge, Fitting::Snap)?),
+        anchor(trimmed_bar(&bar).buffer_tets(&bar, Fitting::Soft)?),
+        anchor(trimmed_bar(&bar).buffer_tets(&bar, Fitting::Snap)?),
+        anchor(trimmed(&cylinder, 0.35).buffer_hexes_targeted(&cylinder, Fitting::Snap, 0.1)?),
+    ];
+    let recorded: [(usize, usize, Scalar, Scalar); 5] = [
+        (1357, 1696, 0.5677, 0.06524),
+        (573, 778, 0.0912, 2.9803),
+        (3413, 774, 0.0955, 0.2716),
+        (3413, 774, 0.0828, 0.2693),
+        (499, 630, 0.1571, 13.9121),
+    ];
+    for ((elements, nodes, quality, volume), expected) in found.into_iter().zip(recorded) {
+        assert_eq!((elements, nodes), (expected.0, expected.1));
+        Assert::within(1.0e-3).eq_within_tols(quality, expected.2)?;
+        Assert::within(1.0e-3).eq_within_tols(volume, expected.3)?;
+    }
+    Ok(())
 }

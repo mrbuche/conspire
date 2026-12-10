@@ -4,7 +4,7 @@ use crate::{
         Coordinate,
         mesh::{
             Interfaces, Tessellation, Watertight,
-            test::{cuboid, solid},
+            test::{cuboid, solid, sphere, watertight},
         },
         solid::SolidOracle,
     },
@@ -43,7 +43,7 @@ fn owned(boxes: &[Box3], material: usize) -> f64 {
 }
 
 fn assert_materials(boxes: &[Box3], touching: bool) -> Result<(), AssertionError> {
-    let interfaces = Interfaces::new(&make(boxes))?;
+    let interfaces = Interfaces::new(make(boxes))?;
     assert_eq!(interfaces.inside().len(), interfaces.outside().len());
     for material in 0..boxes.len() {
         let expected = owned(boxes, material);
@@ -121,7 +121,7 @@ fn a_solid_drawn_over_another_replaces_it_where_they_overlap() -> Result<(), Ass
     assert_materials(&boxes, false)?;
     assert_eq!(owned(&boxes, 1), 1.0);
     assert!(owned(&boxes, 0) < 1.0);
-    let interfaces = Interfaces::new(&make(&boxes))?;
+    let interfaces = Interfaces::new(make(&boxes))?;
     assert!(interfaces.outside().contains(&Some(0)));
     assert!(interfaces.outside().iter().any(|&o| o.is_none()));
     Ok(())
@@ -213,7 +213,7 @@ fn random_boxes_on_a_coarse_grid_give_closed_materials_or_an_error() -> Result<(
                 (low, high)
             })
             .collect();
-        match Interfaces::new(&make(&boxes)) {
+        match Interfaces::new(make(&boxes)) {
             Ok(_) => {
                 assert_materials(&boxes, true)?;
                 done += 1;
@@ -255,8 +255,8 @@ fn tilted(low: [f64; 3], high: [f64; 3], angles: [f64; 3]) -> Watertight {
     Watertight::new((faces, vertices).into()).unwrap()
 }
 
-fn assert_sampled(solids: &[Watertight], samples: usize) {
-    let interfaces = Interfaces::new(solids).unwrap();
+fn assert_sampled(interfaces: &Interfaces, samples: usize) {
+    let solids = interfaces.volumes();
     let boundaries: Vec<Option<Tessellation>> = (0..solids.len())
         .map(|material| {
             interfaces.boundary(material).ok().inspect(|boundary| {
@@ -316,7 +316,7 @@ fn three_tilted_solids_meeting_at_points_give_the_materials_they_should() {
         tilted([2.0, 2.0, 0.0], [6.0, 6.0, 4.0], [0.13, 0.0, 0.0]),
         tilted([2.0, 0.0, 2.0], [6.0, 4.0, 6.0], [0.0, 0.17, 0.0]),
     ];
-    assert_sampled(&solids, 4000);
+    assert_sampled(&Interfaces::new(solids.into()).unwrap(), 4000);
 }
 
 #[test]
@@ -337,9 +337,9 @@ fn random_tilted_triples_give_the_materials_they_should_or_an_error() {
                 tilted(low, high, from_fn(|_| next(0.6) - 0.3))
             })
             .collect();
-        match Interfaces::new(&solids) {
-            Ok(_) => {
-                assert_sampled(&solids, 600);
+        match Interfaces::new(solids) {
+            Ok(interfaces) => {
+                assert_sampled(&interfaces, 600);
                 done += 1;
             }
             Err(message) => {
@@ -366,7 +366,7 @@ fn a_slab_across_the_curve_of_two_solids_makes_two_points_on_it() {
         tilted([1.5, 1.0, 0.0], [5.5, 5.0, 4.0], [0.04, 0.0, 0.0]),
         tilted([3.0, 0.0, 2.7], [6.0, 3.0, 3.7], [0.0, 0.03, 0.05]),
     ];
-    assert_sampled(&solids, 2000);
+    assert_sampled(&Interfaces::new(solids.into()).unwrap(), 2000);
 }
 
 #[test]
@@ -397,7 +397,7 @@ fn four_solids_with_a_face_through_one_point_meet_there() {
             [1.517, 1.463, 1.529],
         ]),
     ];
-    assert_sampled(&solids, 3000);
+    assert_sampled(&Interfaces::new(solids.into()).unwrap(), 3000);
 }
 
 fn faces_along(surface: &Tessellation, axis: usize, height: f64, direction: f64) {
@@ -423,7 +423,7 @@ fn the_surface_between_touching_boxes_is_their_shared_face() {
         ([4, 0, 0], [8, 4, 4]),
         ([12, 0, 0], [16, 4, 4]),
     ];
-    let interfaces = Interfaces::new(&make(&boxes)).unwrap();
+    let interfaces = Interfaces::new(make(&boxes)).unwrap();
     faces_along(&interfaces.between(0, 1).unwrap(), 0, 1.0, 1.0);
     faces_along(&interfaces.between(1, 0).unwrap(), 0, 1.0, -1.0);
     assert!(interfaces.between(0, 2).is_err());
@@ -433,9 +433,76 @@ fn the_surface_between_touching_boxes_is_their_shared_face() {
 #[test]
 fn the_surface_between_nested_boxes_encloses_the_inner_one() -> Result<(), AssertionError> {
     let boxes = [([0, 0, 0], [8, 8, 8]), ([2, 2, 2], [6, 6, 6])];
-    let interfaces = Interfaces::new(&make(&boxes))?;
+    let interfaces = Interfaces::new(make(&boxes))?;
     let inner = interfaces.between(1, 0)?;
     let outer = interfaces.between(0, 1)?;
     Assert::default().eq_within_tols(inner.enclosed_volume(), &Quantity::new(1.0))?;
     Assert::default().eq_within_tols(outer.enclosed_volume(), &Quantity::new(-1.0))
+}
+
+#[test]
+fn the_outside_of_one_solid_is_its_surface_as_it_was_given() {
+    let given = watertight(sphere(8, 12, 0.3));
+    let interfaces = Interfaces::new(vec![watertight(sphere(8, 12, 0.3))]).unwrap();
+    let exterior = interfaces.exterior().unwrap();
+    let faces = |surface: &Tessellation| -> Vec<Vec<usize>> {
+        surface
+            .mesh()
+            .iter()
+            .flatten()
+            .map(|face| face.to_vec())
+            .collect()
+    };
+    let points = |surface: &Tessellation| -> Vec<[u64; 3]> {
+        surface
+            .mesh()
+            .coordinates()
+            .into_iter()
+            .map(|point| from_fn(|axis| point[axis].value().to_bits()))
+            .collect()
+    };
+    assert_eq!(faces(exterior), faces(&given));
+    assert_eq!(points(exterior), points(&given));
+    assert_eq!(exterior.normals(), given.normals());
+    assert_eq!(interfaces.owner(&[0.0; 3].into()), Some(0));
+    assert_eq!(interfaces.owner(&[1.0; 3].into()), None);
+}
+
+#[test]
+fn a_ball_inside_a_box_leaves_the_box_outside_and_owns_its_own_points() {
+    let solids = vec![solid([-0.5; 3], [0.5; 3]), watertight(sphere(12, 16, 0.25))];
+    let interfaces = Interfaces::new(solids).unwrap();
+    let exterior = interfaces.exterior().unwrap();
+    assert!((exterior.enclosed_volume().value() - 1.0).abs() < 1.0e-12);
+    assert_eq!(interfaces.owner(&[0.0; 3].into()), Some(1));
+    assert_eq!(interfaces.owner(&[0.4; 3].into()), Some(0));
+    assert_eq!(interfaces.owner(&[0.6; 3].into()), None);
+}
+
+#[test]
+fn a_ball_through_the_faces_of_a_box_has_the_outside_of_the_two_together() {
+    let (cube, ball) = (solid([-0.5; 3], [0.5; 3]), watertight(sphere(24, 48, 0.6)));
+    let (inner, outer) = (
+        cube.enclosed_volume().value(),
+        ball.enclosed_volume().value(),
+    );
+    let interfaces = Interfaces::new(vec![cube, ball]).unwrap();
+    let volume = interfaces.exterior().unwrap().enclosed_volume().value();
+    assert!(
+        volume > inner.max(outer) && volume < inner + outer,
+        "{volume}"
+    );
+    (0..2).for_each(|material| {
+        let defects = interfaces.boundary(material).unwrap().defects();
+        assert!(defects.is_empty(), "{material}: {defects:?}");
+    });
+}
+
+#[test]
+fn solids_touching_only_along_an_edge_have_no_closed_outside() {
+    let interfaces = Interfaces::new(make(&[([0; 3], [4; 3]), ([4, 4, 0], [8, 8, 4])]));
+    assert_eq!(
+        interfaces.and_then(|interfaces| interfaces.exterior().map(|_| ())),
+        Err("the outside of the materials is not a closed surface")
+    );
 }

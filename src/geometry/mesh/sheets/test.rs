@@ -1,4 +1,7 @@
-use crate::geometry::mesh::{Connectivities, Connectivity, Mesh};
+use crate::geometry::{
+    Coordinates,
+    mesh::{Connectivities, Connectivity, Mesh},
+};
 
 pub(super) fn lattice(nel: [usize; 3], labels: impl Fn([usize; 3]) -> usize) -> Mesh<3> {
     let cells = (0..nel[2])
@@ -94,4 +97,44 @@ fn blocks_without_labels_or_hexahedra_are_refused() {
         vec![[0.0; 3]; 6].into(),
     ));
     assert!(wedges.resolve_pinches().is_err());
+}
+
+#[test]
+fn an_edge_on_the_boundary_is_pinched_where_both_ends_differ_from_the_middle() {
+    [(0, 1), (1, 0)].into_iter().for_each(|(end, middle)| {
+        let mut mesh = Mesh::from_lattice_cells(
+            [([0, 0, 0], end), ([1, 0, 0], middle), ([1, 1, 0], end)],
+            [2, 2, 1],
+            &[1.0; 3].into(),
+            &[0.0; 3].into(),
+        );
+        assert_eq!(mesh.resolve_pinches(), Ok(1));
+        assert_eq!(mesh.resolve_pinches(), Ok(0));
+    })
+}
+
+#[test]
+fn an_edge_inside_with_three_hexahedra_around_it_is_not_pinched() {
+    let around = [
+        [0.0, 0.0],
+        [1.0, 0.0],
+        [0.5, 0.9],
+        [-0.5, 0.9],
+        [-0.5, 0.0],
+        [-0.5, -0.9],
+        [0.5, -0.9],
+    ];
+    let coordinates = Coordinates::from(
+        [0.0, 1.0]
+            .into_iter()
+            .flat_map(|z| around.map(|[x, y]| [x, y, z]))
+            .collect::<Vec<[f64; 3]>>(),
+    );
+    let hexahedron = |[a, b, c, d]: [usize; 4]| [a, b, c, d, a + 7, b + 7, c + 7, d + 7];
+    let blocks = vec![
+        Connectivity::Hexahedral(vec![hexahedron([0, 1, 2, 3])].into()),
+        Connectivity::Hexahedral(vec![hexahedron([0, 3, 4, 5]), hexahedron([0, 5, 6, 1])].into()),
+    ];
+    let mut mesh = Mesh::from((Connectivities::from((blocks, vec![1, 0])), coordinates));
+    assert_eq!(mesh.resolve_pinches(), Ok(0));
 }
