@@ -36,7 +36,7 @@ fn core() -> Mesh<3> {
 
 #[test]
 fn buffer_captures_corners() -> Result<(), AssertionError> {
-    let mesh = core().buffer(&tessellation(), Fitting::Soft)?;
+    let mesh = core().buffer(&watertight(tessellation()), Fitting::Soft)?;
     assert_eq!(mesh.coordinates().len(), 16);
     assert_eq!(mesh.number_of_element_blocks(), 1);
     assert_eq!(mesh.iter().flatten().count(), 7);
@@ -69,7 +69,7 @@ fn buffer_captures_corners() -> Result<(), AssertionError> {
 
 #[test]
 fn buffer_snaps_to_surface() -> Result<(), AssertionError> {
-    let target = tessellation();
+    let target = watertight(tessellation());
     let mesh = core().buffer(&target, Fitting::Snap)?;
     let surface = target.mesh();
     let elements: Vec<&[usize]> = surface.connectivities().iter().flatten().collect();
@@ -181,7 +181,9 @@ fn buffer_tets_snaps_its_layer_onto_the_surface() {
 #[test]
 fn buffer_tets_rejects_a_hexahedral_mesh() {
     assert_eq!(
-        core().buffer_tets(&tessellation(), Fitting::Soft).err(),
+        core()
+            .buffer_tets(&watertight(tessellation()), Fitting::Soft)
+            .err(),
         Some("non-triangular boundary face")
     );
 }

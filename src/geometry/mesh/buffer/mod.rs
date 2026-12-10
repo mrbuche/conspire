@@ -6,7 +6,7 @@ mod test;
 mod restrict;
 mod targeted;
 
-use super::{Connectivity, Fitting, Mesh, PrimitiveConnectivity, Tessellation};
+use super::{Connectivity, Fitting, Mesh, PrimitiveConnectivity, Watertight};
 use crate::{
     geometry::Coordinates,
     math::{FxHashMap, FxHashSet, Tensor, TensorVec},
@@ -152,7 +152,7 @@ fn manifold_boundary(mut mesh: Mesh<3>) -> Result<Mesh<3>, &'static str> {
 }
 
 impl Mesh<3> {
-    pub fn buffer(mut self, target: &Tessellation, fitting: Fitting) -> Result<Self, &'static str> {
+    pub fn buffer(mut self, target: &Watertight, fitting: Fitting) -> Result<Self, &'static str> {
         self.restrict()?;
         let boundary = self.exterior_faces();
         let DuplicatedBoundary {
@@ -199,11 +199,7 @@ impl Mesh<3> {
     /// defined on hexahedral boundary quadrilaterals and has no tetrahedral
     /// analogue yet, so a boundary leaving some node no feasible direction is
     /// fitted here rather than pruned first.
-    pub fn buffer_tets(
-        self,
-        target: &Tessellation,
-        fitting: Fitting,
-    ) -> Result<Self, &'static str> {
+    pub fn buffer_tets(self, target: &Watertight, fitting: Fitting) -> Result<Self, &'static str> {
         let cleaned = manifold_boundary(self)?;
         let boundary = cleaned.exterior_faces();
         let DuplicatedBoundary {

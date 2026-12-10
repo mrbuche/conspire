@@ -6,7 +6,7 @@ use crate::geometry::mesh::Fitting;
 use crate::{
     geometry::{
         Coordinate, Coordinates,
-        mesh::{Connectivity, Mesh, PrimitiveConnectivity, Tessellation, Verdict},
+        mesh::{Connectivity, Mesh, PrimitiveConnectivity, Verdict, Watertight},
     },
     math::{Quantity, Scalar, Tensor, TensorVec},
     units::Length,
@@ -35,7 +35,7 @@ impl Mesh<3> {
     /// minimum scaled Jacobian, than the all-hexahedral buffer.
     pub fn buffer_targeted(
         mut self,
-        target: &Tessellation,
+        target: &Watertight,
         fitting: Fitting,
         threshold: Scalar,
     ) -> Result<Self, &'static str> {
