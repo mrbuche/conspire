@@ -314,17 +314,22 @@ impl Interfaces {
     ///
     /// `scales` holds a scale for each solid, as in
     /// [`octree_tet_background`](Self::octree_tet_background).
+    ///
+    /// The root of the octree is `1 + margin` times the largest extent of the
+    /// surfaces. `margin` must be positive, and a quarter is a good value.
     pub fn dual_background(
         &self,
         balancing: Balancing,
         scales: &[Scalar],
         tolerance: Option<Tolerance>,
+        margin: Scalar,
     ) -> Result<(Mesh<D>, Vec<Class>), &'static str> {
         let curvature = CurvatureSizing {
             tolerance,
             ..Default::default()
         };
-        let sizing = Sizing::of(self.surface(), self.scales(scales)?, curvature, PADDING);
+        let margin = root_margin(margin)?;
+        let sizing = Sizing::of(self.surface(), self.scales(scales)?, curvature, margin);
         let mesh = refined(&sizing, balancing, Pairing::Regular, Cells::Dual)?;
         let classes = self.surface().classify(&mesh);
         Ok((mesh, classes))
