@@ -50,7 +50,7 @@ pub(crate) fn prism_tets(base: [usize; 3], top: [usize; 3]) -> [[usize; 4]; 3] {
 /// carries a boundary face on a non-manifold edge is removed, and the check
 /// repeated, until the boundary closes up. A hexahedral background trimmed the
 /// same way rarely pinches, and [`buffer_hexes`](Mesh::buffer_hexes) leaves it alone.
-fn manifold_boundary(mut mesh: Mesh<3>) -> Result<Mesh<3>, &'static str> {
+pub(in crate::geometry::mesh) fn manifold_boundary(mesh: &mut Mesh<3>) -> Result<(), &'static str> {
     for _ in 0..64 {
         let tets: Vec<[usize; 4]> = mesh
             .iter()
@@ -80,7 +80,7 @@ fn manifold_boundary(mut mesh: Mesh<3>) -> Result<Mesh<3>, &'static str> {
             .filter_map(|(edge, count)| (count != 2).then_some(edge))
             .collect();
         if bad.is_empty() {
-            return Ok(mesh);
+            return Ok(());
         }
         let mut discard: FxHashSet<usize> = FxHashSet::default();
         for (face, owners) in &face_tets {
@@ -143,7 +143,8 @@ impl Mesh<3> {
         if !matches!(self.connectivities(), [Connectivity::Tetrahedral(_)]) {
             return Err("buffer_tets requires a single tetrahedral block");
         }
-        let cleaned = manifold_boundary(self)?;
+        let mut cleaned = self;
+        manifold_boundary(&mut cleaned)?;
         let count = cleaned.number_of_nodes();
         let (mut mesh, nodes) = cleaned.peel_boundary()?;
         let layer = &nodes[..mesh.number_of_nodes() - count];

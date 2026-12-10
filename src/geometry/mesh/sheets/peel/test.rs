@@ -342,9 +342,11 @@ fn assert_peel_is_the_buffer(
                 mut mesh,
                 sheets,
                 free,
+                boundary,
             } = labeled(background()).peel(1, &[0]).unwrap();
             assert_eq!(sheets.len(), 1);
-            let layer = &free[..mesh.number_of_nodes() - nodes];
+            assert_eq!(boundary, mesh.number_of_nodes() - nodes);
+            let layer = &free[..boundary];
             mesh.fit_to(&free, layer, target, &[], fitting).unwrap();
             let elements = |mesh: &Mesh<3>| -> Vec<Vec<usize>> {
                 mesh.iter()
@@ -403,6 +405,7 @@ fn fitted_halves(interface: bool, fitting: Fitting) -> (f64, f64) {
         mut mesh,
         mut sheets,
         free,
+        ..
     } = lattice([4; 3], |[i, ..]| usize::from(i > 1))
         .peel(1, &[0, 1])
         .unwrap();

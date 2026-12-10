@@ -24,6 +24,8 @@ pub(super) struct PeeledSheets {
     /// The nodes free to move: first the middle nodes of the boundary sheets, which are the new
     /// boundary, then every other node that is not on a boundary left as it was.
     pub(super) free: Vec<usize>,
+    /// How many of the free nodes, the first of them, are on the new boundary.
+    pub(super) boundary: usize,
 }
 
 impl Mesh<3> {
@@ -281,6 +283,7 @@ impl Mesh<3> {
                 }
             }
         }
+        let boundary = free.len();
         free.extend(
             (0..coordinates.len())
                 .filter(|node| !exterior.contains(node) && !listed.contains(node)),
@@ -297,6 +300,7 @@ impl Mesh<3> {
                 .into(),
             sheets: middles.into_iter().collect(),
             free,
+            boundary,
         })
     }
 }
