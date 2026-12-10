@@ -158,6 +158,71 @@ fn a_material_without_a_surface_between_it_and_its_neighbor_is_refused() {
     assert!(mesh.conform(&interfaces).is_err());
 }
 
+fn layered(mut mesh: Mesh<3>, solids: fn() -> Vec<Watertight>) -> Mesh<3> {
+    mesh.conform_layers(&Interfaces::new(&solids()).unwrap(), 3)
+        .unwrap();
+    mesh
+}
+
+fn partitioned(solids: fn() -> Vec<Watertight>, n: usize) -> Mesh<3> {
+    Mesh::from_partition(
+        &Partition::new(solids()),
+        &Coordinate::from([-0.5; 3]),
+        &Coordinate::from([0.5; 3]),
+        [n; 3],
+    )
+    .unwrap()
+}
+
+#[test]
+fn three_layers_on_each_side_of_a_ball_open_without_losing_quality_or_volume() {
+    let mesh = layered(partitioned(box_with_one_ball, 12), box_with_one_ball);
+    assert_eq!(mesh.number_of_elements(), 12_usize.pow(3) + 2 * 3 * 192);
+    assert!(least_quality(&mesh) > 0.3);
+    let volumes = volumes(&mesh);
+    assert!((volumes.iter().sum::<f64>() - 1.0).abs() < 1.0e-3);
+    assert!((volumes[1] / ball_volume(0.25) - 1.0).abs() < 0.02);
+}
+
+#[test]
+fn three_layers_open_along_the_triple_line_of_two_overlapping_balls() {
+    let mesh = layered(partitioned(box_with_two_balls, 24), box_with_two_balls);
+    assert!(least_quality(&mesh) > 0.05);
+    let volumes = volumes(&mesh);
+    assert!((volumes.iter().sum::<f64>() - 1.0).abs() < 1.0e-3);
+    assert!((volumes[2] / ball_volume(RADII[1]) - 1.0).abs() < 0.02);
+}
+
+#[test]
+fn three_layers_open_on_a_graded_dual_mesh() {
+    let mesh = layered(dual_ball(10.0), box_with_one_ball);
+    assert!(least_quality(&mesh) > 0.2);
+    assert!((volumes(&mesh)[1] / ball_volume(0.25) - 1.0).abs() < 0.02);
+}
+
+#[test]
+fn three_layers_of_tetrahedra_open_without_losing_volume() {
+    let mesh = Mesh::from_partition_tets(
+        &Partition::new(box_with_one_ball()),
+        &Coordinate::from([-0.5; 3]),
+        &Coordinate::from([0.5; 3]),
+        [12; 3],
+    )
+    .unwrap();
+    let mesh = layered(mesh, box_with_one_ball);
+    assert!(least_quality(&mesh) > 0.1);
+    let volumes = volumes(&mesh);
+    assert!((volumes.iter().sum::<f64>() - 1.0).abs() < 1.0e-3);
+    assert!((volumes[1] / ball_volume(0.25) - 1.0).abs() < 0.02);
+}
+
+#[test]
+fn conforming_with_no_layers_is_refused() {
+    let mut mesh = partitioned(box_with_one_ball, 12);
+    let interfaces = Interfaces::new(&box_with_one_ball()).unwrap();
+    assert!(mesh.conform_layers(&interfaces, 0).is_err());
+}
+
 fn conformed_tets(solids: fn() -> Vec<Watertight>, n: usize) -> (Mesh<3>, Vec<usize>) {
     let mut mesh = Mesh::from_partition_tets(
         &Partition::new(solids()),
