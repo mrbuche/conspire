@@ -56,7 +56,7 @@ fn conformed(solids: fn() -> Vec<Watertight>, n: usize) -> (Mesh<3>, Vec<usize>)
     )
     .unwrap();
     let originals = mesh.iter().map(Connectivity::number_of_elements).collect();
-    mesh.conform(&Interfaces::new(&solids()).unwrap()).unwrap();
+    mesh.conform(&Interfaces::new(solids()).unwrap()).unwrap();
     (mesh, originals)
 }
 
@@ -72,7 +72,7 @@ fn dual_ball(scale: f64) -> Mesh<3> {
 fn conformed_dual(scale: f64) -> (Mesh<3>, Vec<usize>) {
     let mut mesh = dual_ball(scale);
     let originals = mesh.iter().map(Connectivity::number_of_elements).collect();
-    mesh.conform(&Interfaces::new(&box_with_one_ball()).unwrap())
+    mesh.conform(&Interfaces::new(box_with_one_ball()).unwrap())
         .unwrap();
     (mesh, originals)
 }
@@ -155,12 +155,12 @@ fn a_material_without_a_surface_between_it_and_its_neighbor_is_refused() {
         [12; 3],
     )
     .unwrap();
-    let interfaces = Interfaces::new(&box_with_one_ball()[..1]).unwrap();
+    let interfaces = Interfaces::new(box_with_one_ball().into_iter().take(1).collect()).unwrap();
     assert!(mesh.conform(&interfaces).is_err());
 }
 
 fn layered(mut mesh: Mesh<3>, solids: fn() -> Vec<Watertight>) -> Mesh<3> {
-    mesh.conform_layers(&Interfaces::new(&solids()).unwrap(), 3)
+    mesh.conform_layers(&Interfaces::new(solids()).unwrap(), 3)
         .unwrap();
     mesh
 }
@@ -220,7 +220,7 @@ fn three_layers_of_tetrahedra_open_without_losing_volume() {
 #[test]
 fn conforming_with_no_layers_is_refused() {
     let mut mesh = partitioned(box_with_one_ball, 12);
-    let interfaces = Interfaces::new(&box_with_one_ball()).unwrap();
+    let interfaces = Interfaces::new(box_with_one_ball()).unwrap();
     assert!(mesh.conform_layers(&interfaces, 0).is_err());
 }
 
@@ -233,7 +233,7 @@ fn conformed_tets(solids: fn() -> Vec<Watertight>, n: usize) -> (Mesh<3>, Vec<us
     )
     .unwrap();
     let originals = mesh.iter().map(Connectivity::number_of_elements).collect();
-    mesh.conform(&Interfaces::new(&solids()).unwrap()).unwrap();
+    mesh.conform(&Interfaces::new(solids()).unwrap()).unwrap();
     (mesh, originals)
 }
 
@@ -260,8 +260,7 @@ fn two_overlapping_balls_in_a_box_of_tetrahedra_are_conformed_along_the_triple_l
 
 #[test]
 fn a_ball_on_a_graded_tetrahedral_mesh_is_conformed_as_well_as_on_a_uniform_one() {
-    let solids = box_with_one_ball();
-    let (background, _) = Interfaces::new(&solids)
+    let (background, _) = Interfaces::new(box_with_one_ball())
         .unwrap()
         .octree_tet_background(
             Balancing::Strong(1),
@@ -272,10 +271,10 @@ fn a_ball_on_a_graded_tetrahedral_mesh_is_conformed_as_well_as_on_a_uniform_one(
         )
         .unwrap();
     let mut mesh = background
-        .label_by_partition(&Partition::new(solids))
+        .label_by_partition(&Partition::new(box_with_one_ball()))
         .unwrap();
     let originals: Vec<usize> = mesh.iter().map(Connectivity::number_of_elements).collect();
-    mesh.conform(&Interfaces::new(&box_with_one_ball()).unwrap())
+    mesh.conform(&Interfaces::new(box_with_one_ball()).unwrap())
         .unwrap();
     assert_eq!(mesh.block_labels(), Some(&[0, 1][..]));
     assert!(least_quality(&mesh) > 0.14);
@@ -292,6 +291,6 @@ fn a_tetrahedral_material_without_a_surface_between_it_and_its_neighbor_is_refus
         [6; 3],
     )
     .unwrap();
-    let interfaces = Interfaces::new(&box_with_one_ball()[..1]).unwrap();
+    let interfaces = Interfaces::new(box_with_one_ball().into_iter().take(1).collect()).unwrap();
     assert!(mesh.conform(&interfaces).is_err());
 }

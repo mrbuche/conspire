@@ -248,22 +248,20 @@ fn assert_a_ball_in_a_box(mesh: &Mesh<3>) {
 
 #[test]
 fn a_uniform_tetrahedral_background_of_the_interfaces_is_labeled_into_a_box_and_a_ball() {
-    let solids = box_with_a_ball();
-    let interfaces = Interfaces::new(&solids).unwrap();
+    let interfaces = Interfaces::new(box_with_a_ball()).unwrap();
     let (background, _) = interfaces
         .surface()
         .lattice_tet_background(Quantity::new(0.1))
         .unwrap();
     let mesh = background
-        .label_by_partition(&Partition::new(solids))
+        .label_by_partition(&Partition::new(box_with_a_ball()))
         .unwrap();
     assert_a_ball_in_a_box(&mesh);
 }
 
 #[test]
 fn a_graded_tetrahedral_background_of_the_interfaces_is_labeled_into_a_box_and_a_ball() {
-    let solids = box_with_a_ball();
-    let interfaces = Interfaces::new(&solids).unwrap();
+    let interfaces = Interfaces::new(box_with_a_ball()).unwrap();
     let (background, _) = interfaces
         .octree_tet_background(
             Balancing::Strong(1),
@@ -274,14 +272,14 @@ fn a_graded_tetrahedral_background_of_the_interfaces_is_labeled_into_a_box_and_a
         )
         .unwrap();
     let mesh = background
-        .label_by_partition(&Partition::new(solids))
+        .label_by_partition(&Partition::new(box_with_a_ball()))
         .unwrap();
     assert_a_ball_in_a_box(&mesh);
 }
 
 #[test]
 fn each_solid_of_the_interfaces_sizes_the_background_with_its_own_scale() {
-    let interfaces = Interfaces::new(&box_with_a_ball()).unwrap();
+    let interfaces = Interfaces::new(box_with_a_ball()).unwrap();
     let count = |scales: &[f64]| {
         let (background, _) = interfaces
             .octree_tet_background(
@@ -320,7 +318,7 @@ fn each_solid_of_the_interfaces_sizes_the_background_with_its_own_scale() {
 
 #[test]
 fn each_solid_of_the_interfaces_sizes_the_dual_background_with_its_own_scale() {
-    let interfaces = Interfaces::new(&box_with_a_ball()).unwrap();
+    let interfaces = Interfaces::new(box_with_a_ball()).unwrap();
     let count = |scales: &[f64]| {
         let (background, _) = interfaces
             .dual_background(Balancing::Strong(1), scales, None, ROOT_MARGIN)

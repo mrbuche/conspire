@@ -1,9 +1,8 @@
-//! The surfaces between any number of solids, cut along each other at once.
+#[cfg(test)]
+mod test;
 
 mod junction;
 mod names;
-#[cfg(test)]
-mod test;
 
 use self::{
     junction::{Ends, Located, arrange, edge_junctions, junctions, planar_junctions},
@@ -21,11 +20,14 @@ use crate::{
         Coordinate,
         mesh::{Constraint, Tessellation, Watertight},
         predicates::Cutter,
+        solid::SolidOracle,
     },
-    math::Tensor,
+    math::{Quantity, Scalar, Tensor},
 };
 use alloc::collections::{BTreeMap, BTreeSet};
-use core::cmp::Ordering;
+use core::{cell::OnceCell, cmp::Ordering};
+
+const ROUNDING: Scalar = 1.0e-12;
 
 /// The surfaces that separate any number of solids, each triangle labelled with the solid on
 /// either side of it.
@@ -41,8 +43,10 @@ pub struct Interfaces {
     inside: Vec<usize>,
     /// The material on the outer side of each triangle, or `None` where there is none.
     outside: Vec<Option<usize>>,
-    /// The number of solids.
-    solids: usize,
+    /// The solids themselves, in the order they are drawn.
+    solids: Vec<Watertight>,
+    /// The surface around all of them, made when first asked for.
+    exterior: OnceCell<Result<Watertight, &'static str>>,
 }
 
 impl Interfaces {
@@ -53,12 +57,42 @@ impl Interfaces {
     /// a triangle of each, and any number of such points may be on one curve. It fails where they
     /// meet on an edge or a vertex of a triangle, which it cannot yet cut at, and wherever the
     /// surfaces of two solids cannot be cut.
-    pub fn new(solids: &[Watertight]) -> Result<Self, &'static str> {
+    pub fn new(solids: Vec<Watertight>) -> Result<Self, &'static str> {
         build(solids)
     }
     /// The number of solids, each a material.
     pub fn solids(&self) -> usize {
+        self.solids.len()
+    }
+    /// The surfaces of the solids as they were given, in the order they are drawn.
+    pub fn volumes(&self) -> &[Watertight] {
+        &self.solids
+    }
+    /// The closed surface around all the materials, with its normals pointing away from them.
+    ///
+    /// With one solid it is the surface of that solid as it was given. It fails where the
+    /// outside of the materials is not [`Watertight`], as where two of them touch only along an
+    /// edge or at a point.
+    pub fn exterior(&self) -> Result<&Watertight, &'static str> {
+        if let [solid] = &self.solids[..] {
+            return Ok(solid);
+        }
+        self.exterior
+            .get_or_init(|| {
+                let surface = self
+                    .pick(|_, outside| outside.is_none().then_some(false))
+                    .ok_or("the materials have no outside")?;
+                Watertight::new(surface)
+                    .map_err(|_| "the outside of the materials is not a closed surface")
+            })
+            .as_ref()
+            .map_err(|&error| error)
+    }
+    /// The material a point is in, the last solid to contain it, or `None` where none does.
+    pub fn owner(&self, point: &Coordinate<3>) -> Option<usize> {
         self.solids
+            .iter()
+            .rposition(|solid| solid.signed_distance(point) <= Quantity::default())
     }
     /// The triangles of every interface, as one surface.
     pub fn surface(&self) -> &Tessellation {
@@ -226,7 +260,59 @@ fn unify<'a>(
     Err("the points where surfaces meet cannot be named")
 }
 
-fn build(solids: &[Watertight]) -> Result<Interfaces, &'static str> {
+/// Merges the ends of the edges that are no longer than rounding, and drops the triangles that
+/// leaves with a corner twice.
+///
+/// The cut is exact, so points that all but coincide stay two points, and a triangle of both is
+/// flat once they are rounded. The first `given` points are the corners of the solids, and two
+/// corners of one solid are left apart, as they were given. A group of merged points is at the
+/// position of its lowest, so at a corner where it has one.
+fn weld(
+    faces: &mut Vec<[usize; 3]>,
+    inside: &mut Vec<usize>,
+    outside: &mut Vec<Option<usize>>,
+    positions: &[&Coordinate<3>],
+    offsets: &[Offsets],
+    given: usize,
+) {
+    let extent = (0..3)
+        .map(|axis| {
+            let (low, high) = positions.iter().map(|point| point[axis].value()).fold(
+                (Scalar::INFINITY, Scalar::NEG_INFINITY),
+                |(low, high), x| (low.min(x), high.max(x)),
+            );
+            high - low
+        })
+        .fold(0.0, Scalar::max);
+    let solid = |node: usize| offsets.partition_point(|offset| offset.node <= node);
+    let mut same = Groups::<usize>::default();
+    for face in faces.iter() {
+        for corner in 0..3 {
+            let [a, b] = [face[corner], face[(corner + 1) % 3]];
+            if (a >= given || b >= given || solid(a) != solid(b))
+                && (positions[a] - positions[b]).norm().value() <= ROUNDING * extent
+            {
+                same.join(&a, &b);
+            }
+        }
+    }
+    let roots = same.roots();
+    faces
+        .iter_mut()
+        .for_each(|face| *face = face.map(|node| roots.get(&node).copied().unwrap_or(node)));
+    let whole: Vec<bool> = faces
+        .iter()
+        .map(|&[a, b, c]| a != b && b != c && c != a)
+        .collect();
+    let mut next = whole.iter();
+    faces.retain(|_| next.next() == Some(&true));
+    let mut next = whole.iter();
+    inside.retain(|_| next.next() == Some(&true));
+    let mut next = whole.iter();
+    outside.retain(|_| next.next() == Some(&true));
+}
+
+fn build(solids: Vec<Watertight>) -> Result<Interfaces, &'static str> {
     let tessellations: Vec<&Tessellation> = solids.iter().map(Watertight::tessellation).collect();
     let mut offsets = Vec::<Offsets>::new();
     let mut coordinates = Vec::<Coordinate<3>>::new();
@@ -595,6 +681,14 @@ fn build(solids: &[Watertight]) -> Result<Interfaces, &'static str> {
             }
         }
     }
+    weld(
+        &mut kept,
+        &mut inside,
+        &mut outside,
+        &positions,
+        &offsets,
+        coordinates.len(),
+    );
     if kept.is_empty() {
         return Err("there is no surface between the solids");
     }
@@ -602,6 +696,7 @@ fn build(solids: &[Watertight]) -> Result<Interfaces, &'static str> {
         surface: surface(kept, &positions),
         inside,
         outside,
-        solids: solids.len(),
+        solids,
+        exterior: OnceCell::new(),
     })
 }
