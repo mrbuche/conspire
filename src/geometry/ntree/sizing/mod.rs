@@ -1,5 +1,5 @@
 #[cfg(test)]
-mod test;
+pub(crate) mod test;
 
 pub mod curvature;
 
@@ -19,8 +19,13 @@ use core::{array::from_fn, f64::consts::FRAC_PI_4};
 
 const D: usize = 3;
 
-pub(crate) const ROOT_MARGIN: Scalar = 0.25;
-pub(crate) const CUT_MARGIN: Scalar = 1.25;
+pub(crate) fn root_margin(margin: Scalar) -> Result<Scalar, &'static str> {
+    if margin.is_nan() || margin <= 0.0 {
+        Err("the margin of the root must be positive")
+    } else {
+        Ok(margin)
+    }
+}
 
 pub struct Sizing<'a> {
     pub(crate) center: Coordinate<D>,
@@ -42,8 +47,13 @@ impl<'a> Sizing<'a> {
     pub fn levels(&self) -> u32 {
         self.levels
     }
-    pub fn new(watertight: &'a Watertight, scale: Scalar, curvature: CurvatureSizing) -> Self {
-        Self::of(watertight.tessellation(), scale, curvature, ROOT_MARGIN)
+    pub fn new(
+        watertight: &'a Watertight,
+        scale: Scalar,
+        curvature: CurvatureSizing,
+        margin: Scalar,
+    ) -> Self {
+        Self::of(watertight.tessellation(), scale, curvature, margin)
     }
     pub(crate) fn of(
         tessellation: &'a Tessellation,

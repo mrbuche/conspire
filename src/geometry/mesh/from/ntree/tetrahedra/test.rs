@@ -1,3 +1,4 @@
+use crate::geometry::ntree::sizing::test::ROOT_MARGIN;
 use crate::{
     geometry::{
         Coordinates,
@@ -49,7 +50,8 @@ fn box_surface(minimum: [f64; 3], maximum: [f64; 3]) -> Watertight {
 }
 
 fn tree(tessellation: &Watertight, scale: Scalar) -> Tree {
-    let mut octree = Tree::from_features(tessellation, scale, CurvatureSizing::default()).unwrap();
+    let mut octree =
+        Tree::from_features(tessellation, scale, CurvatureSizing::default(), ROOT_MARGIN).unwrap();
     octree
         .equilibrate(Balancing::Strong(1), Pairing::None)
         .unwrap();

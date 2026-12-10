@@ -1,4 +1,5 @@
 use super::prism_tets;
+use crate::geometry::ntree::sizing::test::ROOT_MARGIN;
 use crate::{
     geometry::{
         Coordinates,
@@ -280,6 +281,7 @@ fn buffer_preserves_mirror_symmetry() {
             tolerance: None,
             ..Default::default()
         },
+        ROOT_MARGIN,
     )
     .unwrap();
     octree

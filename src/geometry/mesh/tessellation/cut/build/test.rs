@@ -1,5 +1,6 @@
 use super::super::geometry::signed_volume;
 use super::super::test::{box_surface, hexahedron, signed_volumes, sphere};
+use crate::geometry::ntree::sizing::test::ROOT_MARGIN;
 use crate::math::{FxHashMap, FxHashSet};
 use crate::{
     geometry::{
@@ -69,9 +70,13 @@ fn assemble_generic_matches_assemble_hexahedron() {
 #[test]
 fn assemble_generic_on_octree_polyhedron() {
     let tessellation = sphere(3);
-    let mut octree =
-        Octree::<u16, usize>::from_features(&tessellation, 12.0, CurvatureSizing::default())
-            .unwrap();
+    let mut octree = Octree::<u16, usize>::from_features(
+        &tessellation,
+        12.0,
+        CurvatureSizing::default(),
+        ROOT_MARGIN,
+    )
+    .unwrap();
     octree
         .equilibrate(Balancing::Weak(2), Pairing::Regular)
         .unwrap();
@@ -135,9 +140,13 @@ fn tessellation_volume(tessellation: &Tessellation) -> f64 {
 }
 
 fn generic_cut(tessellation: &Watertight, scale: f64) -> f64 {
-    let mut octree =
-        Octree::<u16, usize>::from_features(tessellation, scale, CurvatureSizing::default())
-            .unwrap();
+    let mut octree = Octree::<u16, usize>::from_features(
+        tessellation,
+        scale,
+        CurvatureSizing::default(),
+        ROOT_MARGIN,
+    )
+    .unwrap();
     octree
         .equilibrate(Balancing::Weak(2), Pairing::Regular)
         .unwrap();

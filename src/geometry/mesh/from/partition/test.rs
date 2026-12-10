@@ -1,3 +1,4 @@
+use crate::geometry::ntree::sizing::test::ROOT_MARGIN;
 use crate::geometry::{
     Coordinate,
     csg::Cuboid,
@@ -264,7 +265,13 @@ fn a_graded_tetrahedral_background_of_the_interfaces_is_labeled_into_a_box_and_a
     let solids = box_with_a_ball();
     let interfaces = Interfaces::new(&solids).unwrap();
     let (background, _) = interfaces
-        .octree_tet_background(Balancing::Strong(1), Pairing::Regular, 8.0, None)
+        .octree_tet_background(
+            Balancing::Strong(1),
+            Pairing::Regular,
+            8.0,
+            None,
+            ROOT_MARGIN,
+        )
         .unwrap();
     let mesh = background
         .label_by_partition(&Partition::new(solids))

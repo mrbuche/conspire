@@ -2,6 +2,7 @@ use super::{
     element::bounded,
     kind::{HEXAHEDRON, kind_of},
 };
+use crate::geometry::ntree::sizing::test::ROOT_MARGIN;
 use crate::{
     geometry::{
         Coordinate, CoordinateList,
@@ -310,9 +311,13 @@ fn gap(mesh: &Mesh<3>, target: &Tessellation) -> Scalar {
 fn improves_a_buffered_torus() {
     let scale = 1.0;
     let tessellation = torus(scale, 0.15 * scale, 64, 24);
-    let mut octree =
-        Octree::<u16, usize>::from_features(&tessellation, 3.0, CurvatureSizing::default())
-            .unwrap();
+    let mut octree = Octree::<u16, usize>::from_features(
+        &tessellation,
+        3.0,
+        CurvatureSizing::default(),
+        ROOT_MARGIN,
+    )
+    .unwrap();
     octree
         .equilibrate(Balancing::Strong(1), Pairing::Regular)
         .unwrap();
