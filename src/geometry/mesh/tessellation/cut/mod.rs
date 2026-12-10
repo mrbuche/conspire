@@ -280,6 +280,30 @@ impl Watertight {
 }
 
 impl Interfaces {
+    /// Builds the dual of an octree fitted to the surfaces between the solids, with each cell
+    /// classified against them.
+    ///
+    /// The counterpart of [`Watertight::dual_background`] for several materials, sized from the
+    /// combined surface, which includes the outer surface of the solids, so the background
+    /// covers all of them and not only the innermost.
+    ///
+    /// `scales` holds a scale for each solid, as in
+    /// [`octree_tet_background`](Self::octree_tet_background).
+    pub fn dual_background(
+        &self,
+        balancing: Balancing,
+        scales: &[Scalar],
+        tolerance: Option<Tolerance>,
+    ) -> Result<(Mesh<D>, Vec<Class>), &'static str> {
+        let curvature = CurvatureSizing {
+            tolerance,
+            ..Default::default()
+        };
+        let sizing = Sizing::of(self.surface(), self.scales(scales)?, curvature, PADDING);
+        let mesh = refined(&sizing, balancing, Pairing::Regular, Cells::Dual)?;
+        let classes = self.surface().classify(&mesh);
+        Ok((mesh, classes))
+    }
     /// Builds an octree fitted to the surfaces between the solids and meshes it as tetrahedra,
     /// with each one classified against them.
     ///
