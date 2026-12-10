@@ -40,10 +40,14 @@ impl Mesh<3> {
             mut mesh,
             sheets,
             free,
-        } = self.peel(layers)?;
+        } = self.peel(layers, &[])?;
         let targets: Vec<Tessellation> = sheets
             .iter()
-            .map(|&((higher, lower), _)| interfaces.between(higher, lower))
+            .map(|&((higher, lower), _)| {
+                lower
+                    .ok_or("a boundary sheet has no surface to fit")
+                    .and_then(|lower| interfaces.between(higher, lower))
+            })
             .collect::<Result<_, _>>()?;
         let patches: Vec<(&Tessellation, Vec<Vec<usize>>)> = targets
             .iter()

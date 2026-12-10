@@ -2,9 +2,12 @@ use super::{super::test::lattice, PeeledSheets};
 use crate::{
     geometry::{
         Coordinates,
-        mesh::{Connectivities, Connectivity, Mesh, Verdict},
+        mesh::{
+            Connectivities, Connectivity, Fitting, Mesh, Verdict, Watertight,
+            test::{sphere, watertight},
+        },
     },
-    math::FxHashMap,
+    math::{FxHashMap, Quantity},
 };
 use core::array::from_fn;
 
@@ -97,9 +100,9 @@ fn a_core_is_peeled_into_layers_on_each_side_of_its_surface_and_stays_conforming
         let mesh = lattice([N; 3], nested);
         let nodes = mesh.number_of_nodes();
         let before = volume(&mesh);
-        let peeled = mesh.peel(layers).unwrap();
+        let peeled = mesh.peel(layers, &[]).unwrap();
         assert_eq!(peeled.sheets.len(), 1);
-        assert_eq!(peeled.sheets[0].0, (1, 0));
+        assert_eq!(peeled.sheets[0].0, (1, Some(0)));
         assert_eq!(peeled.sheets[0].1.len(), 24);
         assert_eq!(peeled.mesh.block_labels(), Some(&[0, 1][..]));
         assert_eq!(peeled.mesh.number_of_elements(), N.pow(3) + 2 * layers * 24);
@@ -121,7 +124,7 @@ fn a_core_is_peeled_into_layers_on_each_side_of_its_surface_and_stays_conforming
 #[test]
 fn the_layers_open_into_positive_volumes_when_the_sheet_is_moved_out_of_the_core() {
     LAYERS.into_iter().for_each(|layers| {
-        let mut peeled = lattice([N; 3], nested).peel(layers).unwrap();
+        let mut peeled = lattice([N; 3], nested).peel(layers, &[]).unwrap();
         open(&mut peeled, layers, 1);
         assert!(positive_layers(&peeled, layers, 1), "{layers} layers");
     })
@@ -132,9 +135,10 @@ fn three_blocks_meeting_along_a_line_stay_closed_and_conforming_after_the_peel()
     LAYERS.into_iter().for_each(|layers| {
         let mesh = lattice([N; 3], triple_line);
         let before = volume(&mesh);
-        let peeled = mesh.peel(layers).unwrap();
-        let pairs: Vec<(usize, usize)> = peeled.sheets.iter().map(|&(pair, _)| pair).collect();
-        assert_eq!(pairs, [(1, 0), (2, 0), (2, 1)]);
+        let peeled = mesh.peel(layers, &[]).unwrap();
+        let pairs: Vec<(usize, Option<usize>)> =
+            peeled.sheets.iter().map(|&(pair, _)| pair).collect();
+        assert_eq!(pairs, [(1, Some(0)), (2, Some(0)), (2, Some(1))]);
         let faces: usize = peeled.sheets.iter().map(|(_, faces)| faces.len()).sum();
         assert_eq!(
             peeled.mesh.number_of_elements(),
@@ -152,12 +156,12 @@ fn three_blocks_meeting_along_a_line_stay_closed_and_conforming_after_the_peel()
 
 #[test]
 fn a_sheet_that_reaches_the_boundary_is_refused() {
-    assert!(lattice([2, 1, 1], |[i, ..]| i).peel(1).is_err());
+    assert!(lattice([2, 1, 1], |[i, ..]| i).peel(1, &[]).is_err());
 }
 
 #[test]
 fn no_layers_are_refused() {
-    assert!(lattice([N; 3], nested).peel(0).is_err());
+    assert!(lattice([N; 3], nested).peel(0, &[]).is_err());
 }
 
 #[test]
@@ -168,7 +172,7 @@ fn blocks_without_labels_are_refused() {
         )],
         vec![[0.0; 3]; 8].into(),
     ));
-    assert!(unlabeled.peel(1).is_err());
+    assert!(unlabeled.peel(1, &[]).is_err());
 }
 
 fn tet_lattice(nel: [usize; 3], labels: impl Fn([usize; 3]) -> usize) -> Mesh<3> {
@@ -202,10 +206,10 @@ fn a_tetrahedral_core_is_peeled_into_layers_on_each_side_of_its_surface_and_stay
         let mesh = tet_lattice([N; 3], nested);
         let nodes = mesh.number_of_nodes();
         let before = volume(&mesh);
-        let peeled = mesh.peel(layers).unwrap();
+        let peeled = mesh.peel(layers, &[]).unwrap();
         let triangles = 2 * 24;
         assert_eq!(peeled.sheets.len(), 1);
-        assert_eq!(peeled.sheets[0].0, (1, 0));
+        assert_eq!(peeled.sheets[0].0, (1, Some(0)));
         assert_eq!(peeled.sheets[0].1.len(), triangles);
         assert_eq!(peeled.mesh.block_labels(), Some(&[0, 1][..]));
         assert_eq!(
@@ -230,7 +234,7 @@ fn a_tetrahedral_core_is_peeled_into_layers_on_each_side_of_its_surface_and_stay
 #[test]
 fn the_tetrahedral_layers_open_into_positive_volumes_when_the_sheet_is_moved_out_of_the_core() {
     LAYERS.into_iter().for_each(|layers| {
-        let mut peeled = tet_lattice([N; 3], nested).peel(layers).unwrap();
+        let mut peeled = tet_lattice([N; 3], nested).peel(layers, &[]).unwrap();
         open(&mut peeled, layers, 3);
         assert!(positive_layers(&peeled, layers, 3), "{layers} layers");
     })
@@ -241,9 +245,10 @@ fn three_tetrahedral_blocks_meeting_along_a_line_stay_closed_and_conforming_afte
     LAYERS.into_iter().for_each(|layers| {
         let mesh = tet_lattice([N; 3], triple_line);
         let before = volume(&mesh);
-        let peeled = mesh.peel(layers).unwrap();
-        let pairs: Vec<(usize, usize)> = peeled.sheets.iter().map(|&(pair, _)| pair).collect();
-        assert_eq!(pairs, [(1, 0), (2, 0), (2, 1)]);
+        let peeled = mesh.peel(layers, &[]).unwrap();
+        let pairs: Vec<(usize, Option<usize>)> =
+            peeled.sheets.iter().map(|&(pair, _)| pair).collect();
+        assert_eq!(pairs, [(1, Some(0)), (2, Some(0)), (2, Some(1))]);
         let faces: usize = peeled.sheets.iter().map(|(_, faces)| faces.len()).sum();
         assert_eq!(
             peeled.mesh.number_of_elements(),
@@ -261,7 +266,7 @@ fn three_tetrahedral_blocks_meeting_along_a_line_stay_closed_and_conforming_afte
 
 #[test]
 fn a_tetrahedral_sheet_that_reaches_the_boundary_is_refused() {
-    assert!(tet_lattice([2, 1, 1], |[i, ..]| i).peel(1).is_err());
+    assert!(tet_lattice([2, 1, 1], |[i, ..]| i).peel(1, &[]).is_err());
 }
 
 #[test]
@@ -274,5 +279,110 @@ fn blocks_of_different_kinds_are_refused() {
     blocks.truncate(1);
     blocks.push(hex_blocks.into_blocks().remove(1));
     let mixed: Mesh<3> = (Connectivities::from((blocks, vec![0, 1])), coordinates).into();
-    assert!(mixed.peel(1).is_err());
+    assert!(mixed.peel(1, &[]).is_err());
+}
+
+#[test]
+fn an_exposed_boundary_gets_layers_inside_its_blocks_and_stays_conforming() {
+    LAYERS.into_iter().for_each(|layers| {
+        let mesh = lattice([2, 1, 1], |[i, ..]| i);
+        let before = volume(&mesh);
+        let peeled = mesh.peel(layers, &[0, 1]).unwrap();
+        let pairs: Vec<(usize, Option<usize>)> =
+            peeled.sheets.iter().map(|&(pair, _)| pair).collect();
+        assert_eq!(pairs, [(0, None), (1, None), (1, Some(0))]);
+        assert_eq!(peeled.mesh.number_of_elements(), 2 + layers * (5 + 5 + 2));
+        assert_eq!(peeled.free.len(), peeled.mesh.number_of_nodes());
+        let counts = face_counts(&peeled.mesh);
+        assert!(counts.values().all(|&count| count <= 2));
+        assert_eq!(counts.values().filter(|&&count| count == 1).count(), 10);
+        assert!((volume(&peeled.mesh) - before).abs() < 1.0e-12);
+    })
+}
+
+#[test]
+fn an_interface_reaching_a_boundary_that_is_not_exposed_is_refused() {
+    assert!(lattice([2, 1, 1], |[i, ..]| i).peel(1, &[1]).is_err());
+}
+
+#[test]
+fn an_exposed_boundary_that_is_not_a_manifold_is_refused() {
+    let mesh = Mesh::<3>::from_lattice_cells(
+        [([0, 0, 0], 0), ([1, 1, 0], 0)],
+        [2, 2, 1],
+        &[1.0; 3].into(),
+        &[0.0; 3].into(),
+    );
+    assert_eq!(
+        mesh.peel(1, &[0]).err(),
+        Some("the exposed boundary is not a manifold")
+    );
+}
+
+fn labeled(mesh: Mesh<3>) -> Mesh<3> {
+    let (blocks, coordinates) = mesh.into();
+    (
+        Connectivities::from((blocks.into_blocks(), vec![0])),
+        coordinates,
+    )
+        .into()
+}
+
+fn assert_peel_is_the_buffer(
+    target: &Watertight,
+    background: impl Fn() -> Mesh<3>,
+    buffer: fn(Mesh<3>, &Watertight, Fitting) -> Result<Mesh<3>, &'static str>,
+) {
+    [Fitting::Soft, Fitting::Snap]
+        .into_iter()
+        .for_each(|fitting| {
+            let expected = buffer(background(), target, fitting).unwrap();
+            let nodes = background().number_of_nodes();
+            let PeeledSheets {
+                mut mesh,
+                sheets,
+                free,
+            } = labeled(background()).peel(1, &[0]).unwrap();
+            assert_eq!(sheets.len(), 1);
+            let layer = &free[..mesh.number_of_nodes() - nodes];
+            mesh.fit_to(&free, layer, target, fitting).unwrap();
+            let elements = |mesh: &Mesh<3>| -> Vec<Vec<usize>> {
+                mesh.iter()
+                    .flatten()
+                    .map(|element| element.to_vec())
+                    .collect()
+            };
+            let points = |mesh: &Mesh<3>| -> Vec<[u64; 3]> {
+                mesh.coordinates()
+                    .into_iter()
+                    .map(|point| from_fn(|axis| point[axis].value().to_bits()))
+                    .collect()
+            };
+            assert_eq!(mesh.number_of_element_blocks(), 1);
+            assert_eq!(elements(&mesh), elements(&expected));
+            assert_eq!(points(&mesh), points(&expected));
+        })
+}
+
+#[test]
+fn the_outer_layer_of_one_block_of_hexahedra_is_the_buffer() {
+    let target = watertight(sphere(12, 16, 1.0));
+    let background = || {
+        let (mut mesh, _) = target.lattice_background(Quantity::new(0.35)).unwrap();
+        target.trim(&mut mesh).unwrap();
+        mesh.restrict().unwrap();
+        mesh
+    };
+    assert_peel_is_the_buffer(&target, background, Mesh::buffer);
+}
+
+#[test]
+fn the_outer_layer_of_one_block_of_tetrahedra_is_the_buffer() {
+    let target = watertight(sphere(12, 16, 1.0));
+    let background = || {
+        let (mut mesh, _) = target.lattice_tet_background(Quantity::new(0.35)).unwrap();
+        target.trim(&mut mesh).unwrap();
+        mesh
+    };
+    assert_peel_is_the_buffer(&target, background, Mesh::buffer_tets);
 }

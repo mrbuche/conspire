@@ -10,15 +10,19 @@ use crate::{
 use alloc::collections::BTreeMap;
 use core::{array::from_fn, cmp::Reverse, iter::once};
 
-/// The middle faces of the sheets between a pair of labels, the higher label first.
-type Sheet = ((usize, usize), Vec<Vec<usize>>);
+/// The labels either side of a sheet, the higher first, or the label of a boundary sheet.
+type Pair = (usize, Option<usize>);
+
+/// The middle faces of the sheets between a pair of labels.
+type Sheet = (Pair, Vec<Vec<usize>>);
 
 /// A mesh peeled along its sheets.
 pub(super) struct PeeledSheets {
     pub(super) mesh: Mesh<3>,
     /// The sheets between each pair of labels.
     pub(super) sheets: Vec<Sheet>,
-    /// The nodes that are not on the boundary of the mesh.
+    /// The nodes free to move: first the middle nodes of the boundary sheets, which are the new
+    /// boundary, then every other node that is not on a boundary left as it was.
     pub(super) free: Vec<usize>,
 }
 
@@ -37,17 +41,30 @@ impl Mesh<3> {
     /// touches a sheet has a face on it, and when the middle nodes move to a surface the layers
     /// open around it.
     ///
+    /// The faces on the boundary of the mesh of a block with its label among `exposed` are sheets
+    /// too, with the block on one side only, so that they get layers in that block alone and their
+    /// middle nodes are the new boundary. These sheets are taken in the order of
+    /// [`exterior_faces`](Self::exterior_faces), after those between blocks, so that with one
+    /// block and one layer the nodes, elements and free nodes are those of
+    /// [`buffer`](Self::buffer) and [`buffer_tets`](Self::buffer_tets) before their fit.
+    ///
     /// The hexahedra must not have an edge pinched, see [`Mesh::resolve_pinches`]. It fails where
     /// `layers` is zero, the blocks are not all hexahedral or all tetrahedral, the labels of the
-    /// blocks are missing or not distinct, a face is shared by more than two elements, or a sheet
-    /// reaches the boundary of the mesh.
-    pub(super) fn peel(&self, layers: usize) -> Result<PeeledSheets, &'static str> {
+    /// blocks are missing or not distinct, a face is shared by more than two elements, a sheet
+    /// reaches a part of the boundary that is not exposed, or the exposed boundary is not a
+    /// manifold.
+    pub(super) fn peel(
+        &self,
+        layers: usize,
+        exposed: &[usize],
+    ) -> Result<PeeledSheets, &'static str> {
         if layers == 0 {
             return Err("a sheet needs at least one layer on each side");
         }
         match self.iter().next() {
             Some(Connectivity::Hexahedral(_)) => self.peel_sheets::<4, 8>(
                 layers,
+                exposed,
                 |connectivity| matches!(connectivity, Connectivity::Hexahedral(_)),
                 |bottom, top| {
                     vec![from_fn(|node| {
@@ -62,6 +79,7 @@ impl Mesh<3> {
             ),
             Some(Connectivity::Tetrahedral(_)) => self.peel_sheets::<3, 4>(
                 layers,
+                exposed,
                 |connectivity| matches!(connectivity, Connectivity::Tetrahedral(_)),
                 |bottom, top| prism_tets(*bottom, *top).to_vec(),
                 Connectivity::Tetrahedral,
@@ -72,6 +90,7 @@ impl Mesh<3> {
     fn peel_sheets<const F: usize, const N: usize>(
         &self,
         layers: usize,
+        exposed: &[usize],
         of_kind: fn(&Connectivity) -> bool,
         layer: impl Fn(&[usize; F], &[usize; F]) -> Vec<[usize; N]>,
         variant: fn(PrimitiveConnectivity<3, N>) -> Connectivity,
@@ -108,28 +127,51 @@ impl Mesh<3> {
             .iter_mut()
             .for_each(|of| of.sort_unstable_by_key(|&block| Reverse(labels[block])));
         let mut exterior = FxHashSet::<usize>::default();
-        let mut sheets = Vec::<(usize, usize, [usize; F])>::new();
-        for entries in owners.into_values() {
+        let mut sheets = Vec::<(usize, Option<usize>, [usize; F])>::new();
+        for entries in owners.values() {
             match entries[..] {
+                [(a, _)] if exposed.contains(&labels[a]) => {}
                 [(_, face)] => exterior.extend(face),
                 [(a, first), (b, second)] if a != b => sheets.push(if labels[a] > labels[b] {
-                    (a, b, first)
+                    (a, Some(b), first)
                 } else {
-                    (b, a, second)
+                    (b, Some(a), second)
                 }),
                 [_, _] => {}
                 _ => return Err("a face is shared by more than two elements"),
             }
         }
         sheets.sort_unstable();
+        let between_blocks = sheets.len();
+        if !exposed.is_empty() {
+            for face in self.exterior_faces() {
+                let face: [usize; F] = from_fn(|node| face[node]);
+                let mut key = face;
+                key.sort_unstable();
+                let (block, _) = owners[&key][0];
+                if exposed.contains(&labels[block]) {
+                    sheets.push((block, None, face))
+                }
+            }
+        }
         if sheets
             .iter()
             .any(|(_, _, face)| face.iter().any(|node| exterior.contains(node)))
         {
             return Err("a sheet reaches the boundary of the mesh");
         }
-        let pair = |higher: usize, lower: usize| (labels[higher], labels[lower]);
-        let mut patches_of = vec![Vec::<(usize, usize)>::new(); self.number_of_nodes()];
+        let mut edges = FxHashMap::<[usize; 2], usize>::default();
+        for (_, _, face) in &sheets[between_blocks..] {
+            for corner in 0..F {
+                let [a, b] = [face[corner], face[(corner + 1) % F]];
+                *edges.entry([a.min(b), a.max(b)]).or_default() += 1;
+            }
+        }
+        if edges.values().any(|&count| count != 2) {
+            return Err("the exposed boundary is not a manifold");
+        }
+        let pair = |higher: usize, lower: Option<usize>| (labels[higher], lower.map(|b| labels[b]));
+        let mut patches_of = vec![Vec::<Pair>::new(); self.number_of_nodes()];
         for &(higher, lower, face) in &sheets {
             for node in face {
                 if !patches_of[node].contains(&pair(higher, lower)) {
@@ -137,9 +179,7 @@ impl Mesh<3> {
                 }
             }
         }
-        let shared = |node: usize, pair: (usize, usize)| {
-            (node, (patches_of[node].len() < 2).then_some(pair))
-        };
+        let shared = |node: usize, pair: Pair| (node, (patches_of[node].len() < 2).then_some(pair));
         let mut coordinates = self.coordinates().clone();
         let mut duplicate = |node: usize| {
             let point = coordinates[node].clone();
@@ -158,7 +198,7 @@ impl Mesh<3> {
                 copy.insert((node, block), duplicate(node));
             }
         }
-        let mut middle = FxHashMap::<(usize, Option<(usize, usize)>), usize>::default();
+        let mut middle = FxHashMap::<(usize, Option<Pair>), usize>::default();
         for &(higher, lower, face) in &sheets {
             for node in face {
                 middle
@@ -169,7 +209,7 @@ impl Mesh<3> {
         let mut between = FxHashMap::<(usize, usize), Vec<usize>>::default();
         for &(higher, lower, face) in &sheets {
             for node in face {
-                for block in [higher, lower] {
+                for block in once(higher).chain(lower) {
                     between
                         .entry((node, block))
                         .or_insert_with(|| (1..layers).map(|_| duplicate(node)).collect());
@@ -183,7 +223,7 @@ impl Mesh<3> {
                 .flatten()
                 .for_each(|node| *node = copy_of(*node, block))
         });
-        let mut middles = BTreeMap::<(usize, usize), Vec<Vec<usize>>>::new();
+        let mut middles = BTreeMap::<Pair, Vec<Vec<usize>>>::new();
         for &(higher, lower, face) in &sheets {
             let mid = face.map(|node| middle[&shared(node, pair(higher, lower))]);
             let chain = |block: usize| -> Vec<[usize; F]> {
@@ -198,17 +238,30 @@ impl Mesh<3> {
             for levels in chain(higher).windows(2) {
                 blocks[higher].extend(layer(&levels[0], &levels[1]));
             }
-            for levels in chain(lower).windows(2).rev() {
-                blocks[lower].extend(layer(&levels[1], &levels[0]));
+            if let Some(lower) = lower {
+                for levels in chain(lower).windows(2).rev() {
+                    blocks[lower].extend(layer(&levels[1], &levels[0]));
+                }
             }
             middles
                 .entry(pair(higher, lower))
                 .or_default()
                 .push(mid.to_vec());
         }
-        let free = (0..coordinates.len())
-            .filter(|node| !exterior.contains(node))
-            .collect();
+        let mut listed = FxHashSet::<usize>::default();
+        let mut free = Vec::with_capacity(coordinates.len());
+        for &(higher, lower, face) in &sheets[between_blocks..] {
+            for node in face {
+                let node = middle[&shared(node, pair(higher, lower))];
+                if listed.insert(node) {
+                    free.push(node)
+                }
+            }
+        }
+        free.extend(
+            (0..coordinates.len())
+                .filter(|node| !exterior.contains(node) && !listed.contains(node)),
+        );
         let connectivities: Vec<Connectivity> = blocks
             .into_iter()
             .map(|elements| variant(elements.into()))
