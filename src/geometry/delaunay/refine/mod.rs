@@ -2,12 +2,13 @@
 mod test;
 
 use super::{
-    Delaunay, Predicates, finite,
+    Delaunay, INFINITE, Predicates, finite,
     insert::Cavity,
     quality::{circumsphere, shortest_edge},
 };
 use crate::{
     geometry::Coordinate,
+    hash::FxHashSet,
     math::{Quantity, Tensor, TensorVec},
     units::Length,
 };
@@ -46,6 +47,14 @@ pub struct RefinementReport {
     pub skipped: usize,
     /// Whether it stopped for lack of anything more to refine, not at a limit.
     pub complete: bool,
+}
+
+/// The sorted nodes of a simplex, padded.
+fn key(nodes: &[usize]) -> [usize; 4] {
+    let mut key = [INFINITE; 4];
+    key[..nodes.len()].copy_from_slice(nodes);
+    key[..nodes.len()].sort_unstable();
+    key
 }
 
 enum Outcome {
@@ -101,21 +110,22 @@ where
                         0.0
                     };
                     let badness = (ratio / settings.ratio).max(large);
-                    (badness > 1.0 || ratio.is_nan()).then(|| {
-                        let mut nodes = self.nodes(element).to_vec();
-                        nodes.sort_unstable();
-                        (badness, nodes, center)
-                    })
+                    (badness > 1.0 || ratio.is_nan())
+                        .then(|| (badness, key(self.nodes(element)), center))
                 })
                 .collect();
             candidates.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
             let (mut added, mut skipped, mut hint, mut stopped) = (0, 0, 0, false);
+            let mut destroyed = FxHashSet::default();
             for (_, nodes, center) in candidates {
                 if report.added + added == settings.points {
                     stopped = true;
                     break;
                 }
-                match self.refine_one(&nodes, center, hint) {
+                if destroyed.contains(&nodes) {
+                    continue;
+                }
+                match self.refine_one(&nodes, center, hint, &mut destroyed) {
                     Outcome::Added(simplex) => {
                         added += 1;
                         hint = simplex
@@ -137,7 +147,15 @@ where
         }
         report
     }
-    fn refine_one(&mut self, nodes: &[usize], center: Coordinate<D>, hint: usize) -> Outcome {
+    /// Adds the center of the sphere of a simplex, unless it was destroyed by an insertion before,
+    /// which it is if it is in the set, and adds the simplices it replaces to the set.
+    fn refine_one(
+        &mut self,
+        nodes: &[usize; 4],
+        center: Coordinate<D>,
+        hint: usize,
+        destroyed: &mut FxHashSet<[usize; 4]>,
+    ) -> Outcome {
         if !finite(&center) {
             return Outcome::Skipped;
         }
@@ -145,9 +163,17 @@ where
         self.points.push(center.clone());
         let outcome = match self.cavity(node, hint) {
             Err(_) => Outcome::Skipped,
-            Ok(cavity) if !self.holds(&cavity, nodes) => Outcome::Stale,
+            Ok(cavity) if !self.holds(&cavity, &nodes[..=D]) => Outcome::Stale,
             Ok(cavity) if self.crowds(&cavity, &center) => Outcome::Skipped,
-            Ok(cavity) => Outcome::Added(self.fill(cavity)),
+            Ok(cavity) => {
+                destroyed.extend(
+                    cavity
+                        .simplices
+                        .iter()
+                        .map(|&simplex| key(self.nodes(simplex))),
+                );
+                Outcome::Added(self.fill(cavity))
+            }
         };
         if !matches!(outcome, Outcome::Added(_)) {
             self.points.swap_remove(node);

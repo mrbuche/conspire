@@ -12,7 +12,7 @@ use crate::{
     math::{Tensor, TensorVec},
     units::Length,
 };
-use core::array::from_fn;
+use core::{array::from_fn, f64::consts::PI};
 
 fn simplices<const D: usize>(delaunay: &Delaunay<D>) -> Vec<Vec<usize>>
 where
@@ -323,4 +323,31 @@ fn the_size_is_asked_for_at_the_center_of_the_circle_of_an_element() {
         }
     });
     assert!(refined > 10)
+}
+
+#[test]
+fn points_on_a_sphere_are_refined_as_they_were_before_destroyed_simplices_were_skipped() {
+    let golden = PI * (3.0 - 5f64.sqrt());
+    let points: Vec<[f64; 3]> = (0..600)
+        .map(|node| {
+            let z = 1.0 - 2.0 * (node as f64 + 0.5) / 600.0;
+            let radius = (1.0 - z * z).sqrt();
+            let angle = golden * node as f64;
+            [radius * angle.cos(), radius * angle.sin(), z]
+        })
+        .collect();
+    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let report = delaunay.refine(&Refinement::new(2.0, 100_000));
+    assert_eq!(
+        report,
+        RefinementReport {
+            added: 65,
+            rounds: 5,
+            skipped: 0,
+            complete: true
+        }
+    );
+    assert_eq!(delaunay.number_of_elements(), 1912);
+    check(&delaunay);
+    assert_eq!(above(&delaunay, 2.0), 0)
 }
