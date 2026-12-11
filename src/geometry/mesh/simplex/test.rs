@@ -56,7 +56,7 @@ fn triangle_embedded_in_space() {
         field(place(0.0, 3.0)),
     ];
     let gradient: [f64; 3] =
-        std::array::from_fn(|k| (0..3).map(|a| values[a] * simplex.gradients[a][k]).sum());
+        core::array::from_fn(|k| (0..3).map(|a| values[a] * simplex.gradients[a][k]).sum());
     let normal = [0.0, -s, c];
     let full = [2.0, -1.0, 0.5];
     let along = dot(&full, &normal);

@@ -12,12 +12,18 @@ mod error;
 #[cfg(any(feature = "elements", feature = "fem"))]
 pub mod fem;
 pub mod item;
+#[cfg(any(
+    feature = "cbm",
+    feature = "fem",
+    feature = "qmm",
+    feature = "sph",
+    feature = "vem"
+))]
+mod model;
+#[cfg(any(feature = "cbm", feature = "qmm", feature = "sph"))]
+pub mod nodal;
 #[cfg(feature = "qmm")]
 pub mod qmm;
-#[cfg(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem"))]
-mod model;
-#[cfg(any(feature = "cbm", feature = "sph"))]
-pub mod nodal;
 #[cfg(feature = "sph")]
 pub mod sph;
 pub(crate) mod time_scale;
@@ -25,5 +31,11 @@ pub(crate) mod time_scale;
 pub mod vem;
 
 pub use error::{AtItems, ElementModelError, ForEachAtItems, ItemError, Locate, Source};
-#[cfg(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem"))]
+#[cfg(any(
+    feature = "cbm",
+    feature = "fem",
+    feature = "qmm",
+    feature = "sph",
+    feature = "vem"
+))]
 pub use model::*;

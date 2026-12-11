@@ -6,10 +6,8 @@ use crate::{
     math::{Quantity, Tensor, random::Rng},
     units::Length,
 };
-use std::{
-    array::from_fn,
-    collections::{HashMap, HashSet},
-};
+use core::array::from_fn;
+use std::collections::{HashMap, HashSet};
 
 struct Packing<const D: usize> {
     spacing: f64,

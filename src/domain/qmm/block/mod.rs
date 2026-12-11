@@ -1,22 +1,20 @@
 pub mod mass;
-pub mod point;
 pub mod solid;
 #[cfg(test)]
 mod test;
 mod time_scale;
 
 use crate::{
-    domain::{block::element::Items, qmm::Discretization},
+    domain::{block::Items, nodal::node::Node, qmm::Discretization},
     geometry::mesh::InnerProducts,
     math::Quantity,
     units::{Density, Volume},
 };
-use point::Point;
-use std::fmt::{self, Debug, Formatter};
+use core::fmt::{self, Debug, Formatter};
 
 pub struct Block<C, R = ()> {
     constitutive_model: C,
-    points: Vec<Point>,
+    points: Vec<Node>,
     inner_products: InnerProducts<Volume>,
     density: R,
 }

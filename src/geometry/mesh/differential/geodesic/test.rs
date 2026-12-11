@@ -7,7 +7,8 @@ use crate::{
     math::Quantity,
     units::Length,
 };
-use std::{array::from_fn, collections::HashMap, f64::consts::PI};
+use core::{array::from_fn, f64::consts::PI};
+use std::collections::HashMap;
 
 const N: usize = 40;
 

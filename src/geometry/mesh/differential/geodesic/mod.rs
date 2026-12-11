@@ -12,7 +12,7 @@ use crate::{
     math::{FxHashMap, Quantity, Tensor, Vector, sparse::SparseSolver},
     units::Length,
 };
-use std::array::from_fn;
+use core::array::from_fn;
 
 type Entries = FxHashMap<(usize, usize), f64>;
 

@@ -1,6 +1,5 @@
 use super::Block;
 use crate::{
-    EPSILON,
     constitutive::solid::{elastic::Elastic, hyperelastic::NeoHookean},
     domain::{
         ElementModel, Minimize, NodalCoordinates, NodalReferenceCoordinates, Root,
@@ -13,14 +12,14 @@ use crate::{
     },
     geometry::mesh::{Mesh, test::tetrahedra},
     math::{
-        Quantity, Tensor,
+        EPSILON, Quantity, Tensor,
         assert::{Assert, AssertionError, perturbation},
         optimize::{NewtonRaphson, Prescription},
     },
     mechanics::{DeformationGradient, Displacement, Traction},
     units::{Length, Stress},
 };
-use std::array::from_fn;
+use core::array::from_fn;
 
 fn constitutive_model() -> NeoHookean {
     NeoHookean {

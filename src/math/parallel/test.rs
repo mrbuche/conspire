@@ -1,9 +1,9 @@
 use super::{parallel_map_init, thread_count};
-use std::{
+use core::{
     sync::atomic::{AtomicUsize, Ordering},
-    thread::{available_parallelism, sleep},
     time::Duration,
 };
+use std::thread::{available_parallelism, sleep};
 
 #[test]
 fn thread_count_is_at_least_one_and_at_most_the_parallelism() {

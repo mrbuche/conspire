@@ -9,7 +9,7 @@ use crate::{
     math::{FxHashSet, Quantity},
     units::Length,
 };
-use std::array::from_fn;
+use core::array::from_fn;
 
 const TOLERANCE: f64 = 1e-9;
 

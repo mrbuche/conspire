@@ -7,7 +7,8 @@ use crate::{
     math::{FxHashSet, Quantity},
     units::Length,
 };
-use std::{array::from_fn, collections::HashMap};
+use core::array::from_fn;
+use std::collections::HashMap;
 
 const TOLERANCE: f64 = 1e-9;
 

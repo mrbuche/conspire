@@ -1,8 +1,8 @@
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 mod test;
 
 use crate::math::{SquareMatrix, SquareMatrixError, Vector};
-use std::array::from_fn;
+use core::array::from_fn;
 
 fn extend<const D: usize>(
     axis: usize,

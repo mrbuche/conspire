@@ -1,6 +1,6 @@
 use super::{exponents, monomials, moving_least_squares, quartic_weight};
 use crate::math::{SquareMatrixError, random::Rng};
-use std::array::from_fn;
+use core::array::from_fn;
 
 const TOLERANCE: f64 = 1e-10;
 

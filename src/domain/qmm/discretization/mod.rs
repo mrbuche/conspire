@@ -1,7 +1,6 @@
 use crate::{
     domain::{
-        Model, NodalReferenceCoordinates, nodal_coordinates,
-        qmm::block::{Block, point::Point},
+        Model, NodalReferenceCoordinates, nodal::node::Node, nodal_coordinates, qmm::block::Block,
         solid::NodalForcesSolid,
     },
     geometry::{
@@ -25,7 +24,7 @@ pub struct Support {
 pub struct Discretization {
     coordinates: NodalReferenceCoordinates<3>,
     basis: Basis,
-    points: Vec<Point>,
+    points: Vec<Node>,
     inner_products: InnerProducts<Volume>,
 }
 
@@ -55,7 +54,7 @@ impl Discretization {
             .zip(gradients.values)
             .map(|(weight, entries)| {
                 let (neighbors, gradient_vectors) = entries.into_iter().unzip();
-                Point::new(weight, neighbors, gradient_vectors)
+                Node::new(weight, neighbors, gradient_vectors)
             })
             .collect();
         let coordinates: Coordinates<3> = seeds
@@ -88,7 +87,7 @@ impl Discretization {
         let coordinates = self.coordinates.clone();
         (Block::from((constitutive_model, self)), coordinates).into()
     }
-    pub(crate) fn into_parts(self) -> (Vec<Point>, InnerProducts<Volume>) {
+    pub(crate) fn into_parts(self) -> (Vec<Node>, InnerProducts<Volume>) {
         (self.points, self.inner_products)
     }
 }

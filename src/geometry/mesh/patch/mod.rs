@@ -6,7 +6,7 @@ use crate::{
     math::{Quantity, Tensor},
     units::Length,
 };
-use std::array::from_fn;
+use core::array::from_fn;
 
 /// The elements around a seed node, and the nodes they touch.
 #[derive(Clone, Debug, PartialEq)]
