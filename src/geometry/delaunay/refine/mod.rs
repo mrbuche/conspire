@@ -4,11 +4,12 @@ mod test;
 use super::{
     Delaunay, Predicates, finite,
     insert::Cavity,
-    quality::{circumsphere, radius_edge_ratio},
+    quality::{circumsphere, shortest_edge},
 };
 use crate::{
     geometry::Coordinate,
-    math::{Tensor, TensorVec},
+    math::{Quantity, Tensor, TensorVec},
+    units::Length,
 };
 use core::array::from_fn;
 
@@ -40,7 +41,7 @@ pub struct RefinementReport {
     pub added: usize,
     /// The number of rounds.
     pub rounds: usize,
-    /// The number of elements above the ratio at the end, which were left because the center of
+    /// The number of elements above the ratio or the size at the end, which were left because the center of
     /// their circle or sphere is not finite, outside the convex hull, or too near its boundary.
     pub skipped: usize,
     /// Whether it stopped for lack of anything more to refine, not at a limit.
@@ -68,6 +69,19 @@ where
     ///
     /// Elements are renumbered, and the new points follow the others.
     pub fn refine(&mut self, settings: &Refinement) -> RefinementReport {
+        self.refine_with_size(settings, |_| Quantity::new(f64::INFINITY))
+    }
+    /// [Refines](Self::refine) as well the elements whose circumradius is above the size at the
+    /// center of their circle or sphere, which is the largest circumradius wanted there.
+    ///
+    /// For a regular element the edges are about 1.7 times the circumradius in two dimensions,
+    /// and 1.6 times in three. A size that is not a number is no limit, and one that is not
+    /// positive cannot be met, so that the limit on points ends the refinement.
+    pub fn refine_with_size(
+        &mut self,
+        settings: &Refinement,
+        size: impl Fn(&Coordinate<D>) -> Quantity<Length>,
+    ) -> RefinementReport {
         let mut report = RefinementReport {
             added: 0,
             rounds: 0,
@@ -79,11 +93,18 @@ where
             let mut candidates: Vec<_> = (0..self.elements)
                 .filter_map(|element| {
                     let vertices = self.vertices(element);
-                    let ratio = radius_edge_ratio(&vertices);
-                    (ratio > settings.ratio || ratio.is_nan()).then(|| {
+                    let (center, radius) = circumsphere(&vertices);
+                    let ratio = radius.ratio(shortest_edge(&vertices)).value();
+                    let large = if finite(&center) {
+                        radius.ratio(size(&center)).value()
+                    } else {
+                        0.0
+                    };
+                    let badness = (ratio / settings.ratio).max(large);
+                    (badness > 1.0 || ratio.is_nan()).then(|| {
                         let mut nodes = self.nodes(element).to_vec();
                         nodes.sort_unstable();
-                        (ratio, nodes, circumsphere(&vertices).0)
+                        (badness, nodes, center)
                     })
                 })
                 .collect();

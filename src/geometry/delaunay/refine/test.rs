@@ -3,12 +3,15 @@ use crate::geometry::{
     Coordinates,
     delaunay::{
         Delaunay, DelaunayError,
-        quality::radius_edge_ratio,
+        quality::{circumsphere, radius_edge_ratio},
         test::{check, coordinates},
     },
     predicates::test::Lcg,
 };
-use crate::math::{Tensor, TensorVec};
+use crate::{
+    math::{Tensor, TensorVec},
+    units::Length,
+};
 use core::array::from_fn;
 
 fn simplices<const D: usize>(delaunay: &Delaunay<D>) -> Vec<Vec<usize>>
@@ -77,16 +80,13 @@ macro_rules! refinement {
             assert_eq!(delaunay.points().len(), points.len() + report.added);
             (points.len()..delaunay.points().len()).for_each(|node| {
                 (0..$dimension).for_each(|axis| {
-                    let x = delaunay.points()[node][axis].value();
-                    assert!(0.0 < x && x < lengths[axis])
+                    let x = delaunay.points()[node][axis];
+                    assert!(Length::meters(0.0) < x && x < Length::meters(lengths[axis]))
                 })
             });
             assert_eq!(above(&delaunay, $ratio), report.skipped);
             assert!(!$fewer || report.skipped < before);
-            let all: Vec<[f64; $dimension]> = (0..delaunay.points().len())
-                .map(|node| from_fn(|axis| delaunay.points()[node][axis].value()))
-                .collect();
-            let rebuilt = Delaunay::try_from(coordinates(&all)).unwrap();
+            let rebuilt = Delaunay::try_from(delaunay.points().clone()).unwrap();
             assert_eq!(simplices(&delaunay), simplices(&rebuilt));
         }
     };
@@ -216,4 +216,111 @@ fn a_simplex_is_held_by_the_cavity_of_a_point_only_where_the_point_is_near() {
             .iter()
             .all(|&simplex| delaunay.infinite(simplex).is_none())
     )
+}
+
+fn above_size<const D: usize>(delaunay: &Delaunay<D>, size: f64) -> usize
+where
+    Delaunay<D>: super::Predicates<D>,
+{
+    (0..delaunay.number_of_elements())
+        .filter(|&element| {
+            circumsphere(&delaunay.vertices(element)).1 > Length::meters(size * (1.0 + 1e-9))
+        })
+        .count()
+}
+
+#[test]
+fn a_size_that_is_no_limit_changes_nothing() {
+    let mut random = Lcg(3);
+    let mut points = corners([8.0, 1.0, 1.0]);
+    points.extend((0..60).map(|_| -> [f64; 3] {
+        from_fn(|axis| [8.0, 1.0, 1.0][axis] * (0.05 + 0.9 * random.unit()))
+    }));
+    let mut plain = Delaunay::try_from(coordinates(&points)).unwrap();
+    let expected = plain.refine(&Refinement::new(2.0, 100_000));
+    [f64::INFINITY, f64::NAN].into_iter().for_each(|size| {
+        let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+        let report =
+            delaunay.refine_with_size(&Refinement::new(2.0, 100_000), |_| Length::meters(size));
+        assert_eq!(report, expected);
+        assert_eq!(simplices(&delaunay), simplices(&plain));
+    })
+}
+
+fn square(spacing: f64) -> Vec<[f64; 2]> {
+    let count = (1.0 / spacing).round() as usize;
+    (0..4 * count)
+        .map(|step| {
+            let (side, at) = (step / count, (step % count) as f64 / count as f64);
+            [[at, 0.0], [1.0, at], [1.0 - at, 1.0], [0.0, 1.0 - at]][side]
+        })
+        .collect()
+}
+
+#[test]
+fn a_constant_size_bounds_the_circumradius_of_the_elements_that_are_not_left() {
+    let mut delaunay = Delaunay::try_from(coordinates(&square(0.1))).unwrap();
+    let report = delaunay.refine_with_size(&Refinement::new(f64::INFINITY, 100_000), |_| {
+        Length::meters(0.1)
+    });
+    check(&delaunay);
+    assert!(report.complete && report.added > 20);
+    assert_eq!(above_size(&delaunay, 0.1), report.skipped);
+    assert!(report.skipped < delaunay.number_of_elements() / 4);
+}
+
+#[test]
+fn a_size_that_grows_puts_more_points_where_it_is_small() {
+    let boundary = square(0.05);
+    let mut delaunay = Delaunay::try_from(coordinates(&boundary)).unwrap();
+    let report = delaunay.refine_with_size(&Refinement::new(f64::INFINITY, 100_000), |point| {
+        Length::meters(0.05) + point[0] * 0.3
+    });
+    assert!(report.complete);
+    let added = || (boundary.len()..delaunay.points().len()).map(|node| delaunay.points()[node][0]);
+    let (fine, coarse) = (
+        added().filter(|&x| x < Length::meters(0.5)).count(),
+        added().filter(|&x| x >= Length::meters(0.5)).count(),
+    );
+    assert!(
+        fine > 3 * coarse && coarse > 0,
+        "{fine} points where it is small, {coarse} elsewhere"
+    );
+    let rebuilt = Delaunay::try_from(delaunay.points().clone()).unwrap();
+    assert_eq!(simplices(&delaunay), simplices(&rebuilt));
+}
+
+#[test]
+fn a_size_that_cannot_be_met_is_ended_by_the_limit_on_points() {
+    let mut random = Lcg(4);
+    let mut points = square(0.25);
+    points.extend((0..30).map(|_| -> [f64; 2] { from_fn(|_| 0.1 + 0.8 * random.unit()) }));
+    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let report =
+        delaunay.refine_with_size(&Refinement::new(f64::INFINITY, 10), |_| Length::meters(0.0));
+    assert_eq!((report.added, report.complete), (10, false));
+    check(&delaunay);
+}
+
+#[test]
+fn the_size_is_asked_for_at_the_center_of_the_circle_of_an_element() {
+    let mut random = Lcg(6);
+    let mut points = square(0.25);
+    points.extend((0..30).map(|_| -> [f64; 2] { from_fn(|_| 0.1 + 0.8 * random.unit()) }));
+    let fresh = || Delaunay::try_from(coordinates(&points)).unwrap();
+    let mut refined = 0;
+    (0..fresh().number_of_elements()).for_each(|element| {
+        let mut delaunay = fresh();
+        let wanted = delaunay.circumcenter(element);
+        let report = delaunay.refine_with_size(&Refinement::new(f64::INFINITY, 1), |point| {
+            let near = (point - &wanted).norm() < Length::meters(1e-12);
+            Length::meters(if near { 0.0 } else { f64::INFINITY })
+        });
+        if report.added == 1 {
+            refined += 1;
+            let node = delaunay.points().len() - 1;
+            assert!((&delaunay.points()[node] - &wanted).norm() < Length::meters(1e-12))
+        }
+    });
+    assert!(refined > 10)
 }

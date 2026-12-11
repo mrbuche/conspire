@@ -5,6 +5,7 @@ use crate::{
         Tensor,
         assert::{Assert, AssertionError},
     },
+    units::Length,
 };
 
 #[test]
@@ -81,7 +82,7 @@ fn the_smallest_circle_through_two_points_has_them_as_a_diameter() -> Result<(),
     let (a, b): (Coordinate<2>, Coordinate<2>) = ([0.0, 0.0].into(), [4.0, 2.0].into());
     let (center, radius) = Delaunay::<2>::face_sphere([&a, &b]);
     Assert::default().eq_within_tols(center, &Coordinate::const_from([2.0, 1.0]))?;
-    Assert::default().eq_within_tols(radius.value(), &5f64.sqrt())
+    Assert::default().eq_within_tols(radius, &Length::meters(5f64.sqrt()))
 }
 
 #[test]
@@ -92,14 +93,14 @@ fn the_smallest_sphere_through_three_points_has_their_circle_on_it() -> Result<(
     };
     let (center, radius) = face([[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]]);
     Assert::default().eq_within_tols(center, &Coordinate::const_from([1.0, 1.0, 0.0]))?;
-    Assert::default().eq_within_tols(radius.value(), &2f64.sqrt())?;
+    Assert::default().eq_within_tols(radius, &Length::meters(2f64.sqrt()))?;
     let (center, radius) = face([[0.0, 0.0, 3.0], [4.0, 0.0, 3.0], [0.0, 3.0, 3.0]]);
     Assert::default().eq_within_tols(center, &Coordinate::const_from([2.0, 1.5, 3.0]))?;
-    Assert::default().eq_within_tols(radius.value(), &2.5)?;
+    Assert::default().eq_within_tols(radius, &Length::meters(2.5))?;
     let (center, radius) = face([[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [1.0, 0.1, 1.0]]);
     let distances = [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [1.0, 0.1, 1.0]]
-        .map(|point| (&Coordinate::<3>::from(point) - &center).norm().value());
+        .map(|point| (&Coordinate::<3>::from(point) - &center).norm());
     distances
         .iter()
-        .try_for_each(|distance| Assert::default().eq_within_tols(distance, &radius.value()))
+        .try_for_each(|distance| Assert::default().eq_within_tols(*distance, &radius))
 }

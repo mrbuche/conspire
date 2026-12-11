@@ -9,6 +9,7 @@ use crate::{
         Tensor,
         assert::{Assert, AssertionError},
     },
+    units::Length,
 };
 use core::array::from_fn;
 
@@ -20,7 +21,7 @@ fn points<const D: usize>(array: &[[f64; D]]) -> Vec<Coordinate<D>> {
 fn a_right_triangle_has_its_center_on_the_hypotenuse() -> Result<(), AssertionError> {
     let (center, radius) = circumsphere(&points(&[[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]]));
     Assert::default().eq_within_tols(center, &Coordinate::const_from([1.0, 1.0]))?;
-    Assert::default().eq_within_tols(radius.value(), &2f64.sqrt())
+    Assert::default().eq_within_tols(radius, &Length::meters(2f64.sqrt()))
 }
 
 #[test]
@@ -34,7 +35,7 @@ fn a_tetrahedron_with_corners_of_a_cube_has_its_center_in_the_middle() -> Result
     ]);
     let (center, radius) = circumsphere(&corners);
     Assert::default().eq_within_tols(center, &Coordinate::const_from([0.5; 3]))?;
-    Assert::default().eq_within_tols(radius.value(), &(3f64.sqrt() / 2.0))?;
+    Assert::default().eq_within_tols(radius, &Length::meters(3f64.sqrt() / 2.0))?;
     Assert::default().eq_within_tols(radius_edge_ratio(&corners), &(6f64.sqrt() / 4.0))
 }
 
@@ -42,7 +43,7 @@ fn a_tetrahedron_with_corners_of_a_cube_has_its_center_in_the_middle() -> Result
 fn the_ratio_is_over_the_shortest_edge() -> Result<(), AssertionError> {
     let triangle = points(&[[0.0, 0.0], [4.0, 0.0], [0.0, 3.0]]);
     let (_, radius) = circumsphere(&triangle);
-    Assert::default().eq_within_tols(radius.value(), &2.5)?;
+    Assert::default().eq_within_tols(radius, &Length::meters(2.5))?;
     Assert::default().eq_within_tols(radius_edge_ratio(&triangle), &(2.5 / 3.0))
 }
 
@@ -90,7 +91,7 @@ macro_rules! delaunay {
                 }
                 checked += 1;
                 let center: Coordinate<$dimension> = delaunay.circumcenter(element);
-                let distance = |node: usize| (&delaunay.points()[node] - &center).norm().value();
+                let distance = |node: usize| (&delaunay.points()[node] - &center).norm();
                 let nodes = delaunay.element(element);
                 let radius = distance(nodes[0]);
                 for &node in &nodes {

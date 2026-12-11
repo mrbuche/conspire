@@ -25,13 +25,20 @@ pub(super) fn circumsphere<const D: usize>(
 
 /// The radius of the circle or sphere through the points over the length of their shortest edge.
 pub(super) fn radius_edge_ratio<const D: usize>(vertices: &[Coordinate<D>]) -> f64 {
-    let shortest = vertices
+    circumsphere(vertices)
+        .1
+        .ratio(shortest_edge(vertices))
+        .value()
+}
+
+/// The length of the shortest edge between any two of the points.
+pub(super) fn shortest_edge<const D: usize>(vertices: &[Coordinate<D>]) -> Quantity<Length> {
+    vertices
         .iter()
         .enumerate()
         .flat_map(|(index, a)| vertices[index + 1..].iter().map(move |b| (a - b).norm()))
         .reduce(|shortest, edge| if edge < shortest { edge } else { shortest })
-        .expect("there are edges");
-    circumsphere(vertices).1.ratio(shortest).value()
+        .expect("there are edges")
 }
 
 impl<const D: usize> Delaunay<D>
