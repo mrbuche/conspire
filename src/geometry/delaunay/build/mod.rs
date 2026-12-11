@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod test;
 
-use super::{Delaunay, DelaunayError, INFINITE, Predicates, face, finite};
+use super::{Delaunay, DelaunayError, INFINITE, Predicates, face, finite, order::insertion_order};
 use crate::{geometry::Coordinates, hash::FxHashMap, math::Tensor};
 use core::cmp::Ordering;
 
@@ -10,7 +10,7 @@ where
     Self: Predicates<D>,
 {
     pub(super) fn new(points: Coordinates<D>) -> Result<Self, DelaunayError> {
-        let order = 0..points.len();
+        let order = insertion_order(&points);
         Self::build(points, order)
     }
     /// Starts from one simplex and inserts the other points in the order given, which changes

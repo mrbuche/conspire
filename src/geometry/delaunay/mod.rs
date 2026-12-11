@@ -7,6 +7,7 @@ mod insert;
 mod interface;
 mod kernel;
 mod locate;
+mod order;
 
 pub use error::DelaunayError;
 
