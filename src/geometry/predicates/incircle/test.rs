@@ -1,4 +1,8 @@
-use super::{exact, filtered, incircle, incircle_metric};
+use super::{exact, filtered, incircle, incircle_metric, value};
+use crate::geometry::predicates::{
+    arithmetic::{Arithmetic, Unrounded},
+    expansion::Expansion,
+};
 use crate::geometry::{Coordinate, predicates::test::Lcg};
 use core::{array::from_fn, cmp::Ordering, f64::consts::TAU};
 
@@ -201,4 +205,87 @@ fn the_filter_is_never_wrong_in_a_stretched_metric() {
         }
     });
     assert!(decided > 1000 && undecided > 1000);
+}
+
+#[test]
+fn small_whole_numbers_are_decided_without_expansions() {
+    let mut random = Lcg(21);
+    let mut zero = 0;
+    (0..5000).for_each(|_| {
+        let [a, b, c, d] = [0; 4].map(|_| [0; 2].map(|_| random.integer(2) as f64));
+        let found = value::<Unrounded>(a, b, c, d, [1.0, 0.0, 1.0]).certain_sign();
+        assert_eq!(
+            found,
+            Some(value::<Expansion>(a, b, c, d, [1.0, 0.0, 1.0]).sign())
+        );
+        zero += usize::from(found == Some(Ordering::Equal));
+    });
+    assert!(zero > 100);
+}
+
+#[test]
+fn numbers_too_long_to_stay_exact_are_left_to_expansions() {
+    let mut random = Lcg(22);
+    (0..1000).for_each(|_| {
+        let [a, b, c, d] = [0; 4].map(|_| [0; 2].map(|_| random.integer(40) as f64));
+        assert_eq!(
+            value::<Unrounded>(a, b, c, d, [1.0, 0.0, 1.0]).certain_sign(),
+            None
+        );
+    });
+}
+
+fn awkward(random: &mut Lcg) -> f64 {
+    [0.0, 0.1, 0.2, 0.3, 0.7, 1.0 / 3.0, 1e8 + 0.1, 1e-9][(random.bits() % 8) as usize]
+}
+
+#[test]
+fn corners_of_a_rectangle_are_cocircular_without_a_cross_term_whatever_their_coordinates_round_to()
+{
+    let mut random = Lcg(46);
+    (0..3000).for_each(|_| {
+        let [low, high]: [[f64; 2]; 2] = from_fn(|_| from_fn(|_| awkward(&mut random)));
+        let corners: [[f64; 2]; 4] = from_fn(|_| {
+            from_fn(|axis| {
+                if random.bits().is_multiple_of(2) {
+                    low[axis]
+                } else {
+                    high[axis]
+                }
+            })
+        });
+        let gram = [awkward(&mut random), 0.0, awkward(&mut random)];
+        let [a, b, c, d] = corners;
+        assert_eq!(exact(a, b, c, d, gram), Ordering::Equal);
+        assert_eq!(value::<Expansion>(a, b, c, d, gram).sign(), Ordering::Equal)
+    })
+}
+
+#[test]
+fn other_points_and_metrics_with_a_cross_term_are_decided_as_without_the_shortcut() {
+    let mut random = Lcg(47);
+    let (mut zero, mut other) = (0, 0);
+    (0..6000).for_each(|case| {
+        let choices: [[f64; 2]; 3] = from_fn(|_| from_fn(|_| awkward(&mut random)));
+        let points: [[f64; 2]; 4] = from_fn(|_| {
+            from_fn(|axis| {
+                choices[(random.bits() % if case % 2 == 0 { 3 } else { 2 }) as usize][axis]
+            })
+        });
+        let cross = if case % 2 == 0 {
+            0.0
+        } else {
+            awkward(&mut random)
+        };
+        let gram = [awkward(&mut random), cross, awkward(&mut random)];
+        let [a, b, c, d] = points;
+        let sign = exact(a, b, c, d, gram);
+        assert_eq!(sign, value::<Expansion>(a, b, c, d, gram).sign());
+        if sign == Ordering::Equal {
+            zero += 1
+        } else {
+            other += 1
+        }
+    });
+    assert!(zero > 100 && other > 100)
 }

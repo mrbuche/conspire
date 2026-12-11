@@ -13,7 +13,6 @@ use core::cmp::Ordering;
 /// The operations that predicates are built from, with the sign of the result when it is certain.
 pub(super) trait Arithmetic: Clone {
     /// A number that is known exactly.
-    #[cfg(test)]
     fn exactly(value: f64) -> Self;
     /// The difference of two floats, exactly if the arithmetic is.
     fn difference(a: f64, b: f64) -> Self;
@@ -31,7 +30,6 @@ pub(super) trait Arithmetic: Clone {
 }
 
 impl Arithmetic for Expansion {
-    #[cfg(test)]
     fn exactly(value: f64) -> Self {
         Self::new(value)
     }
@@ -55,6 +53,58 @@ impl Arithmetic for Expansion {
     }
     fn certain_sign(&self) -> Option<Ordering> {
         Some(self.sign())
+    }
+}
+
+/// A floating-point number that is the true one, or `None` once any operation has rounded.
+///
+/// This settles the signs of points with few digits, as on a lattice, which are the ones most
+/// often zero and so beyond an estimate, without the cost of an [`Expansion`]. As there, overflow
+/// and underflow are not handled.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Unrounded(Option<f64>);
+
+impl Unrounded {
+    /// `a + b`, if it needs no rounding.
+    fn add(a: f64, b: f64) -> Option<f64> {
+        let sum = a + b;
+        let virtual_b = sum - a;
+        let virtual_a = sum - virtual_b;
+        ((a - virtual_a) + (b - virtual_b) == 0.0).then_some(sum)
+    }
+}
+
+impl Arithmetic for Unrounded {
+    fn exactly(value: f64) -> Self {
+        Self(Some(value))
+    }
+    fn difference(a: f64, b: f64) -> Self {
+        Self(Self::add(a, -b))
+    }
+    fn sum(self, other: Self) -> Self {
+        Self(self.0.zip(other.0).and_then(|(a, b)| Self::add(a, b)))
+    }
+    fn minus(self, other: Self) -> Self {
+        self.sum(other.negated())
+    }
+    fn times(&self, other: &Self) -> Self {
+        Self(self.0.zip(other.0).and_then(|(a, b)| {
+            let product = a * b;
+            (a.mul_add(b, -product) == 0.0).then_some(product)
+        }))
+    }
+    fn negated(self) -> Self {
+        Self(self.0.map(|value| -value))
+    }
+    fn compact(self) -> Self {
+        self
+    }
+    fn certain_sign(&self) -> Option<Ordering> {
+        self.0.map(|value| {
+            value
+                .partial_cmp(&0.0)
+                .expect("a number that never rounded is not a NaN")
+        })
     }
 }
 
@@ -106,7 +156,6 @@ impl Estimate {
 }
 
 impl Arithmetic for Estimate {
-    #[cfg(test)]
     fn exactly(value: f64) -> Self {
         Self {
             value,

@@ -1,4 +1,4 @@
-use super::{Arithmetic, Estimate};
+use super::{Arithmetic, Estimate, Unrounded};
 use crate::geometry::predicates::{HALF_EPSILON, expansion::Expansion, test::Lcg};
 use core::cmp::Ordering;
 
@@ -129,4 +129,32 @@ fn compressing_an_expansion_that_cancels_gives_zero() {
     let zero = x.minus(y).compressed();
     assert_eq!(zero.sign(), Ordering::Equal);
     assert_eq!(zero.len(), 0);
+}
+
+#[test]
+fn what_never_rounded_is_the_exact_sign() {
+    let (mut answered, mut gave_up) = (0, 0);
+    for seed in 0..4000 {
+        let unrounded: Unrounded = formula(&mut Lcg(seed), 2);
+        let exact: Expansion = formula(&mut Lcg(seed), 2);
+        match unrounded.certain_sign() {
+            Some(sign) => {
+                assert_eq!(sign, exact.sign());
+                answered += 1;
+            }
+            None => gave_up += 1,
+        }
+    }
+    assert!(answered > 100 && gave_up > 100);
+}
+
+#[test]
+fn small_integers_never_round_and_a_lost_bit_is_noticed() {
+    let three = Unrounded::difference(5.0, 2.0);
+    let zero = three.times(&three).minus(Unrounded::exactly(9.0));
+    assert_eq!(zero.certain_sign(), Some(Ordering::Equal));
+    let sum = Unrounded::exactly(1e16).sum(Unrounded::exactly(1.0));
+    assert_eq!(sum.certain_sign(), None);
+    let a = Unrounded::exactly(1.0 + 2f64.powi(-30));
+    assert_eq!(a.times(&a).certain_sign(), None);
 }

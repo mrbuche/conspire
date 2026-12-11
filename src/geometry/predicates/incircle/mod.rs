@@ -1,7 +1,13 @@
 #[cfg(test)]
 mod test;
 
-use super::{HALF_EPSILON, expansion::Expansion, project};
+use super::{
+    HALF_EPSILON,
+    arithmetic::{Arithmetic, Unrounded},
+    at_most_two,
+    expansion::Expansion,
+    project,
+};
 use crate::geometry::Coordinate;
 use core::{array::from_fn, cmp::Ordering};
 
@@ -113,13 +119,26 @@ fn filtered(
     }
 }
 
-/// The sign from expansion arithmetic, which is exact.
+/// The sign, exactly: zero for corners of a rectangle in a metric with no cross term, from floating
+/// point if nothing rounds, and from expansions otherwise.
 fn exact(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2], gram: [f64; 3]) -> Ordering {
-    let [adx, ady] = from_fn(|axis| Expansion::difference(a[axis], d[axis]));
-    let [bdx, bdy] = from_fn(|axis| Expansion::difference(b[axis], d[axis]));
-    let [cdx, cdy] = from_fn(|axis| Expansion::difference(c[axis], d[axis]));
-    let [g0, g1, g2] = [gram[0], 2.0 * gram[1], gram[2]].map(Expansion::new);
-    let lift = |x: &Expansion, y: &Expansion| {
+    if gram[1] == 0.0
+        && (0..2).all(|axis| at_most_two([a, b, c, d].iter().map(|point| point[axis])))
+    {
+        return Ordering::Equal;
+    }
+    value::<Unrounded>(a, b, c, d, gram)
+        .certain_sign()
+        .unwrap_or_else(|| value::<Expansion>(a, b, c, d, gram).sign())
+}
+
+/// The determinant in any arithmetic.
+fn value<A: Arithmetic>(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2], gram: [f64; 3]) -> A {
+    let [adx, ady] = from_fn(|axis| A::difference(a[axis], d[axis]));
+    let [bdx, bdy] = from_fn(|axis| A::difference(b[axis], d[axis]));
+    let [cdx, cdy] = from_fn(|axis| A::difference(c[axis], d[axis]));
+    let [g0, g1, g2] = [gram[0], 2.0 * gram[1], gram[2]].map(A::exactly);
+    let lift = |x: &A, y: &A| {
         g0.times(&x.times(x))
             .sum(g1.times(&x.times(y)))
             .sum(g2.times(&y.times(y)))
@@ -131,5 +150,4 @@ fn exact(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2], gram: [f64; 3]) -> 
         .times(&minor_a)
         .sum(lift(&bdx, &bdy).times(&minor_b))
         .sum(lift(&cdx, &cdy).times(&minor_c))
-        .sign()
 }

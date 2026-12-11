@@ -1,5 +1,9 @@
-use super::{estimate, exact, filtered, orient2d};
+use super::{estimate, exact, filtered, orient2d, value};
 use crate::geometry::predicates::test::Lcg;
+use crate::geometry::predicates::{
+    arithmetic::{Arithmetic, Unrounded},
+    expansion::Expansion,
+};
 use core::{array::from_fn, cmp::Ordering};
 
 #[test]
@@ -112,4 +116,54 @@ fn nearly_collinear_large_integer_points_match_128_bit_arithmetic() {
         zero += (determinant == 0) as usize;
     });
     assert!(undecided > 1000 && zero > 1000);
+}
+
+#[test]
+fn small_whole_numbers_are_decided_without_expansions() {
+    let mut random = Lcg(21);
+    let mut zero = 0;
+    (0..5000).for_each(|_| {
+        let [a, b, c] = [0; 3].map(|_| [0; 2].map(|_| random.integer(2) as f64));
+        let found = value::<Unrounded>(a, b, c).certain_sign();
+        assert_eq!(found, Some(value::<Expansion>(a, b, c).sign()));
+        zero += usize::from(found == Some(Ordering::Equal));
+    });
+    assert!(zero > 100);
+}
+
+#[test]
+fn numbers_too_long_to_stay_exact_are_left_to_expansions() {
+    let mut random = Lcg(22);
+    (0..1000).for_each(|_| {
+        let [a, b, c] = [0; 3].map(|_| [0; 2].map(|_| random.integer(40) as f64));
+        assert_eq!(value::<Unrounded>(a, b, c).certain_sign(), None);
+    });
+}
+
+fn awkward(random: &mut Lcg) -> f64 {
+    [0.0, 0.1, 0.2, 0.3, 0.7, 1.0 / 3.0, 1e8 + 0.1, 1e-9][(random.bits() % 8) as usize]
+}
+
+#[test]
+fn points_sharing_a_coordinate_are_exactly_collinear_and_the_others_are_decided_without_the_shortcut()
+ {
+    let mut random = Lcg(45);
+    let (mut zero, mut other) = (0, 0);
+    (0..6000).for_each(|case| {
+        let mut points: [[f64; 2]; 3] = from_fn(|_| from_fn(|_| awkward(&mut random)));
+        if case % 3 == 0 {
+            let (axis, fixed) = ((random.bits() % 2) as usize, awkward(&mut random));
+            points.iter_mut().for_each(|point| point[axis] = fixed);
+            assert_eq!(exact(points[0], points[1], points[2]), Ordering::Equal);
+        }
+        let [a, b, c] = points;
+        let sign = exact(a, b, c);
+        assert_eq!(sign, value::<Expansion>(a, b, c).sign());
+        if sign == Ordering::Equal {
+            zero += 1
+        } else {
+            other += 1
+        }
+    });
+    assert!(zero > 100 && other > 100)
 }

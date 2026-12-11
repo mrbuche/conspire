@@ -55,22 +55,68 @@ impl Expansion {
     fn from_pair(small: f64, large: f64) -> Self {
         Self([small, large].into_iter().filter(|&x| x != 0.0).collect())
     }
+    /// The sum, in one pass over the components of both in order of magnitude.[^1]
+    ///
+    /// [^1]: J. R. Shewchuk, [Discrete Comput. Geom. **18**, 305 (1997)](https://doi.org/10.1007/PL00009321).
     pub fn sum(self, other: Self) -> Self {
-        other
-            .0
-            .into_iter()
-            .fold(self, |expansion, component| expansion.grown(component))
+        match (self.0.len(), other.0.len()) {
+            (_, 0) => self,
+            (0, _) => other,
+            (_, 1) => self.grown(other.0[0]),
+            (1, _) => other.grown(self.0[0]),
+            (first, second) => {
+                let (mut i, mut j) = (0, 0);
+                let mut merged = || {
+                    let from_self = j == second || i < first && self.0[i].abs() < other.0[j].abs();
+                    if from_self {
+                        i += 1;
+                        self.0[i - 1]
+                    } else {
+                        j += 1;
+                        other.0[j - 1]
+                    }
+                };
+                let mut components = Vec::with_capacity(first + second);
+                let smallest = merged();
+                let (mut sum, error) = fast_two_sum(merged(), smallest);
+                if error != 0.0 {
+                    components.push(error);
+                }
+                for _ in 2..first + second {
+                    let (next, error) = two_sum(sum, merged());
+                    if error != 0.0 {
+                        components.push(error);
+                    }
+                    sum = next;
+                }
+                if sum != 0.0 {
+                    components.push(sum);
+                }
+                Self(components)
+            }
+        }
     }
     pub fn minus(self, other: Self) -> Self {
         self.sum(other.negated())
     }
     pub fn times(&self, other: &Self) -> Self {
-        other
-            .0
-            .iter()
-            .fold(Self(Vec::new()), |expansion, &component| {
-                expansion.sum(self.scaled(component))
-            })
+        if self.0.len() < other.0.len() {
+            other.scaled_by_all(&self.0)
+        } else {
+            self.scaled_by_all(&other.0)
+        }
+    }
+    /// The product with the sum of `values`, adding the halves so that no sum is much longer than
+    /// the other.
+    fn scaled_by_all(&self, values: &[f64]) -> Self {
+        match values {
+            [] => Self(Vec::new()),
+            &[value] => self.scaled(value),
+            _ => {
+                let (low, high) = values.split_at(values.len() / 2);
+                self.scaled_by_all(low).sum(self.scaled_by_all(high))
+            }
+        }
     }
     pub fn negated(self) -> Self {
         Self(self.0.into_iter().map(|component| -component).collect())
