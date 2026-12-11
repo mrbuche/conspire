@@ -1,0 +1,39 @@
+#[cfg(test)]
+mod test;
+
+use super::{Delaunay, Predicates, finite};
+use crate::geometry::Coordinate;
+use core::cmp::Ordering;
+
+impl<const D: usize> Delaunay<D>
+where
+    Self: Predicates<D>,
+{
+    /// Walks from a simplex to the finite one containing the point, or if the point is outside the
+    /// convex hull, to an infinite one whose hull face the point is beyond.
+    ///
+    /// The walk ends because the triangulation is Delaunay.
+    pub(super) fn walk(&self, point: &Coordinate<D>, start: usize) -> usize {
+        let mut current = match self.infinite(start) {
+            Some(slot) => self.neighbors(start)[slot],
+            None => start,
+        };
+        loop {
+            if self.infinite(current).is_some() {
+                return current;
+            }
+            match (0..=D).find(|&slot| self.orientation(current, slot, point) == Ordering::Less) {
+                Some(slot) => current = self.neighbors(current)[slot],
+                None => return current,
+            }
+        }
+    }
+    /// The element containing the point, if it is in the convex hull.
+    pub(super) fn find_element(&self, point: &Coordinate<D>) -> Option<usize> {
+        if !finite(point) {
+            return None;
+        }
+        let found = self.walk(point, 0);
+        (found < self.elements).then_some(found)
+    }
+}
