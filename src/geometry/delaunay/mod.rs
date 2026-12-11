@@ -8,6 +8,7 @@ mod interface;
 mod kernel;
 mod locate;
 mod order;
+mod quality;
 
 pub use error::DelaunayError;
 
