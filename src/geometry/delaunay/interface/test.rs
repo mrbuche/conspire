@@ -1,6 +1,6 @@
 use super::super::{
-    Delaunay,
-    test::{CELLS, coordinates, determinant, floats, lattice},
+    Delaunay, DelaunayError,
+    test::{CELLS, check, coordinates, determinant, floats, lattice},
 };
 use crate::{
     geometry::{
@@ -69,3 +69,94 @@ public!(
     3,
     Tetrahedral
 );
+
+macro_rules! insertion {
+    ($name:ident, $dimension:literal) => {
+        #[test]
+        fn $name() {
+            let simplices = |delaunay: &Delaunay<$dimension>| {
+                let mut simplices: Vec<Vec<usize>> = (0..delaunay.number_of_elements())
+                    .map(|element| {
+                        let mut nodes = delaunay.element(element).to_vec();
+                        nodes.sort_unstable();
+                        nodes
+                    })
+                    .collect();
+                simplices.sort_unstable();
+                simplices
+            };
+            let mut random = Lcg(7);
+            let (lattice, _) = lattice::<$dimension>();
+            let mut scattered: Vec<[f64; $dimension]> = (0..300)
+                .map(|_| from_fn(|_| (random.bits() % 9) as f64 / 8.0))
+                .collect();
+            scattered.extend((0..300).map(|_| -> [f64; $dimension] { from_fn(|_| random.unit()) }));
+            let mut distinct: Vec<[f64; $dimension]> = Vec::new();
+            scattered.into_iter().for_each(|point| {
+                if !distinct.contains(&point) {
+                    distinct.push(point)
+                }
+            });
+            let scattered = distinct;
+            [floats(&lattice), scattered]
+                .into_iter()
+                .for_each(|points| {
+                    let all = Delaunay::try_from(coordinates(&points)).unwrap();
+                    let start = points.len() / 3;
+                    let mut delaunay = Delaunay::try_from(coordinates(&points[..start])).unwrap();
+                    (start..points.len()).for_each(|node| {
+                        assert_eq!(delaunay.insert(points[node].into()), Ok(node));
+                        assert_eq!(delaunay.points().len(), node + 1)
+                    });
+                    assert_eq!(simplices(&delaunay), simplices(&all));
+                    assert_eq!(delaunay.number_of_elements(), all.number_of_elements());
+                    check(&delaunay);
+                });
+        }
+    };
+}
+
+insertion!(
+    points_inserted_one_at_a_time_give_the_triangulation_of_them_all_in_the_plane,
+    2
+);
+insertion!(
+    points_inserted_one_at_a_time_give_the_triangulation_of_them_all_in_space,
+    3
+);
+
+#[test]
+fn an_inserted_point_outside_the_hull_enlarges_it_and_is_found() {
+    let mut delaunay = Delaunay::try_from(coordinates(&[
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, 0.0, 1.0],
+    ]))
+    .unwrap();
+    let outside = [1.0, 1.0, 1.0];
+    assert_eq!(delaunay.locate(&outside.into()), None);
+    assert_eq!(delaunay.insert(outside.into()), Ok(4));
+    assert!(delaunay.number_of_elements() > 1);
+    assert!(delaunay.locate(&outside.into()).is_some());
+    assert!(delaunay.locate(&[0.3, 0.3, 0.3].into()).is_some());
+}
+
+#[test]
+fn a_point_that_is_not_finite_or_equals_another_is_not_inserted() {
+    let mut delaunay =
+        Delaunay::try_from(coordinates(&[[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]])).unwrap();
+    assert_eq!(
+        delaunay.insert([f64::NAN, 0.0].into()),
+        Err(DelaunayError::NonFinite(3))
+    );
+    assert_eq!(
+        delaunay.insert([1.0, 0.0].into()),
+        Err(DelaunayError::Duplicate([1, 3]))
+    );
+    assert_eq!(
+        (delaunay.points().len(), delaunay.number_of_elements()),
+        (3, 1)
+    );
+    assert_eq!(delaunay.insert([1.0, 1.0].into()), Ok(3));
+}

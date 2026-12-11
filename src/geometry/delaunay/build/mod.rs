@@ -33,7 +33,7 @@ where
         let mut hint = 0;
         for node in order {
             if !first.contains(&node) {
-                hint = delaunay.insert(node, hint)?;
+                hint = delaunay.add(node, hint)?;
             }
         }
         delaunay.put_finite_first();
@@ -79,7 +79,7 @@ where
             elements,
         }
     }
-    fn put_finite_first(&mut self) {
+    pub(super) fn put_finite_first(&mut self) {
         let (mut order, infinite): (Vec<usize>, Vec<usize>) =
             (0..self.len()).partition(|&simplex| self.infinite(simplex).is_none());
         self.elements = order.len();

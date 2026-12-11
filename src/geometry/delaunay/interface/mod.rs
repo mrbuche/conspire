@@ -1,10 +1,13 @@
 #[cfg(test)]
 mod test;
 
-use super::{Delaunay, DelaunayError};
-use crate::geometry::{
-    Coordinate, Coordinates,
-    mesh::{Connectivity, Mesh},
+use super::{Delaunay, DelaunayError, finite};
+use crate::{
+    geometry::{
+        Coordinate, Coordinates,
+        mesh::{Connectivity, Mesh},
+    },
+    math::{Tensor, TensorVec},
 };
 use core::array::from_fn;
 
@@ -36,6 +39,31 @@ macro_rules! interface {
                     nodes.swap(1, 2)
                 }
                 nodes
+            }
+            /// Adds a point as the next node, returning its index, which is the number of points
+            /// before it. Elements are renumbered, so earlier indices of them are no longer valid.
+            ///
+            /// The triangulation is the one that building from all the points would give. A point
+            /// outside the convex hull enlarges it.
+            pub fn insert(
+                &mut self,
+                point: Coordinate<$dimension>,
+            ) -> Result<usize, DelaunayError> {
+                let node = self.points.len();
+                if !finite(&point) {
+                    return Err(DelaunayError::NonFinite(node));
+                }
+                self.points.push(point);
+                match self.add(node, 0) {
+                    Ok(_) => {
+                        self.put_finite_first();
+                        Ok(node)
+                    }
+                    Err(error) => {
+                        self.points.swap_remove(node);
+                        Err(error)
+                    }
+                }
             }
             /// The element containing the point, on its boundary or inside, or none if the point
             /// is outside the convex hull.

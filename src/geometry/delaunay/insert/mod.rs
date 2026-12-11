@@ -31,7 +31,7 @@ where
     ///
     /// [^1]: A. Bowyer, [Comput. J. **24**, 162 (1981)](https://doi.org/10.1093/comjnl/24.2.162).
     /// [^2]: D. F. Watson, [Comput. J. **24**, 167 (1981)](https://doi.org/10.1093/comjnl/24.2.167).
-    pub(super) fn insert(&mut self, node: usize, hint: usize) -> Result<usize, DelaunayError> {
+    pub(super) fn add(&mut self, node: usize, hint: usize) -> Result<usize, DelaunayError> {
         let point = self.points[node].clone();
         let start = self.walk(&point, hint);
         if let Some(&other) = self.nodes(start).iter().find(|&&other| {
