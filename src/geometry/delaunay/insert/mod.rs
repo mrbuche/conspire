@@ -5,6 +5,12 @@ use super::{Delaunay, DelaunayError, INFINITE, Predicates};
 use crate::{geometry::Coordinate, hash::FxHashMap};
 use core::cmp::Ordering;
 
+/// The simplices whose balls hold a point, with the faces that surround them.
+pub(super) struct Cavity {
+    pub(super) simplices: Vec<usize>,
+    boundary: Vec<([usize; 4], usize, usize, usize)>,
+}
+
 impl<const D: usize> Delaunay<D>
 where
     Self: Predicates<D>,
@@ -32,6 +38,12 @@ where
     /// [^1]: A. Bowyer, [Comput. J. **24**, 162 (1981)](https://doi.org/10.1093/comjnl/24.2.162).
     /// [^2]: D. F. Watson, [Comput. J. **24**, 167 (1981)](https://doi.org/10.1093/comjnl/24.2.167).
     pub(super) fn add(&mut self, node: usize, hint: usize) -> Result<usize, DelaunayError> {
+        let cavity = self.cavity(node, hint)?;
+        Ok(self.fill(cavity))
+    }
+    /// The simplices that adding a node would replace, found from the simplex near it that the
+    /// walk starts from.
+    pub(super) fn cavity(&self, node: usize, hint: usize) -> Result<Cavity, DelaunayError> {
         let point = self.points[node].clone();
         let start = self.walk(&point, hint);
         if let Some(&other) = self.nodes(start).iter().find(|&&other| {
@@ -68,6 +80,18 @@ where
                 }
             })
         }
+        Ok(Cavity {
+            simplices: cavity,
+            boundary,
+        })
+    }
+    /// Replaces the simplices of a cavity with ones joining the node to the faces around it,
+    /// returning one of those.
+    pub(super) fn fill(&mut self, cavity: Cavity) -> usize {
+        let Cavity {
+            simplices: mut cavity,
+            boundary,
+        } = cavity;
         let end = self.len();
         let indices: Vec<usize> = (0..boundary.len())
             .map(|new| {
@@ -107,7 +131,7 @@ where
                 created = hole
             }
         });
-        Ok(created)
+        created
     }
     /// Removes a simplex that is no longer anyone's neighbor by moving the last one into its
     /// place, returning where that one was.

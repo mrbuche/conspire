@@ -1,4 +1,11 @@
 use super::super::{Delaunay, DelaunayError, Predicates, test::coordinates};
+use crate::{
+    geometry::Coordinate,
+    math::{
+        Tensor,
+        assert::{Assert, AssertionError},
+    },
+};
 
 #[test]
 fn repeated_and_collinear_points_are_passed_over_for_the_first_triangle() {
@@ -67,4 +74,32 @@ fn points_in_one_plane_have_no_tetrahedralization() {
             Some(DelaunayError::Flat)
         )
     })
+}
+
+#[test]
+fn the_smallest_circle_through_two_points_has_them_as_a_diameter() -> Result<(), AssertionError> {
+    let (a, b): (Coordinate<2>, Coordinate<2>) = ([0.0, 0.0].into(), [4.0, 2.0].into());
+    let (center, radius) = Delaunay::<2>::face_sphere([&a, &b]);
+    Assert::default().eq_within_tols(center, &Coordinate::const_from([2.0, 1.0]))?;
+    Assert::default().eq_within_tols(radius.value(), &5f64.sqrt())
+}
+
+#[test]
+fn the_smallest_sphere_through_three_points_has_their_circle_on_it() -> Result<(), AssertionError> {
+    let face = |points: [[f64; 3]; 3]| {
+        let [a, b, c]: [Coordinate<3>; 3] = points.map(Into::into);
+        Delaunay::<3>::face_sphere([&a, &b, &c])
+    };
+    let (center, radius) = face([[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]]);
+    Assert::default().eq_within_tols(center, &Coordinate::const_from([1.0, 1.0, 0.0]))?;
+    Assert::default().eq_within_tols(radius.value(), &2f64.sqrt())?;
+    let (center, radius) = face([[0.0, 0.0, 3.0], [4.0, 0.0, 3.0], [0.0, 3.0, 3.0]]);
+    Assert::default().eq_within_tols(center, &Coordinate::const_from([2.0, 1.5, 3.0]))?;
+    Assert::default().eq_within_tols(radius.value(), &2.5)?;
+    let (center, radius) = face([[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [1.0, 0.1, 1.0]]);
+    let distances = [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [1.0, 0.1, 1.0]]
+        .map(|point| (&Coordinate::<3>::from(point) - &center).norm().value());
+    distances
+        .iter()
+        .try_for_each(|distance| Assert::default().eq_within_tols(distance, &radius.value()))
 }

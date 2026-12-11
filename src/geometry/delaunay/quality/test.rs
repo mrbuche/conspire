@@ -5,72 +5,73 @@ use crate::{
         delaunay::{Delaunay, test::coordinates},
         predicates::test::Lcg,
     },
-    math::assert::{Assert, AssertionError},
+    math::{
+        Tensor,
+        assert::{Assert, AssertionError},
+    },
 };
 use core::array::from_fn;
 
+fn points<const D: usize>(array: &[[f64; D]]) -> Vec<Coordinate<D>> {
+    array.iter().map(|&point| point.into()).collect()
+}
+
 #[test]
 fn a_right_triangle_has_its_center_on_the_hypotenuse() -> Result<(), AssertionError> {
-    let (center, radius) = circumsphere(&[[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]]);
-    Assert::default().eq_within_tols(
-        Coordinate::from(center),
-        &Coordinate::const_from([1.0, 1.0]),
-    )?;
-    Assert::default().eq_within_tols(radius, &2f64.sqrt())
+    let (center, radius) = circumsphere(&points(&[[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]]));
+    Assert::default().eq_within_tols(center, &Coordinate::const_from([1.0, 1.0]))?;
+    Assert::default().eq_within_tols(radius.value(), &2f64.sqrt())
 }
 
 #[test]
 fn a_tetrahedron_with_corners_of_a_cube_has_its_center_in_the_middle() -> Result<(), AssertionError>
 {
-    let corners = [
+    let corners = points(&[
         [0.0, 0.0, 0.0],
         [1.0, 1.0, 0.0],
         [1.0, 0.0, 1.0],
         [0.0, 1.0, 1.0],
-    ];
+    ]);
     let (center, radius) = circumsphere(&corners);
-    Assert::default()
-        .eq_within_tols(Coordinate::from(center), &Coordinate::const_from([0.5; 3]))?;
-    Assert::default().eq_within_tols(radius, &(3f64.sqrt() / 2.0))?;
+    Assert::default().eq_within_tols(center, &Coordinate::const_from([0.5; 3]))?;
+    Assert::default().eq_within_tols(radius.value(), &(3f64.sqrt() / 2.0))?;
     Assert::default().eq_within_tols(radius_edge_ratio(&corners), &(6f64.sqrt() / 4.0))
 }
 
 #[test]
 fn the_ratio_is_over_the_shortest_edge() -> Result<(), AssertionError> {
-    let (_, radius) = circumsphere(&[[0.0, 0.0], [4.0, 0.0], [0.0, 3.0]]);
-    Assert::default().eq_within_tols(radius, &2.5)?;
-    Assert::default().eq_within_tols(
-        radius_edge_ratio(&[[0.0, 0.0], [4.0, 0.0], [0.0, 3.0]]),
-        &(2.5 / 3.0),
-    )
+    let triangle = points(&[[0.0, 0.0], [4.0, 0.0], [0.0, 3.0]]);
+    let (_, radius) = circumsphere(&triangle);
+    Assert::default().eq_within_tols(radius.value(), &2.5)?;
+    Assert::default().eq_within_tols(radius_edge_ratio(&triangle), &(2.5 / 3.0))
 }
 
 #[test]
 fn a_regular_triangle_has_the_smallest_ratio_and_a_flat_one_a_large_one() {
-    let regular = radius_edge_ratio(&[[0.0, 0.0], [1.0, 0.0], [0.5, 3f64.sqrt() / 2.0]]);
+    let regular = radius_edge_ratio(&points(&[[0.0, 0.0], [1.0, 0.0], [0.5, 3f64.sqrt() / 2.0]]));
     assert!((regular - 1.0 / 3f64.sqrt()).abs() < 1e-14);
-    let flat = radius_edge_ratio(&[[0.0, 0.0], [1.0, 0.0], [0.5, 1e-3]]);
+    let flat = radius_edge_ratio(&points(&[[0.0, 0.0], [1.0, 0.0], [0.5, 1e-3]]));
     assert!(flat > 100.0 * regular);
-    let sliver = radius_edge_ratio(&[
+    let sliver = radius_edge_ratio(&points(&[
         [0.0, 0.0, 0.0],
         [1.0, 0.0, 0.0],
         [0.0, 1.0, 0.0],
         [0.5, 0.5, 1e-3],
-    ]);
+    ]));
     assert!(sliver > 100.0 * 6f64.sqrt() / 4.0)
 }
 
 #[test]
 fn points_on_a_line_or_plane_have_no_finite_circumsphere() {
-    let (_, radius) = circumsphere(&[[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]]);
-    assert!(!radius.is_finite());
-    let (_, radius) = circumsphere(&[
+    let (_, radius) = circumsphere(&points(&[[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]]));
+    assert!(!radius.value().is_finite());
+    let (_, radius) = circumsphere(&points(&[
         [0.0, 0.0, 0.0],
         [1.0, 0.0, 0.0],
         [0.0, 1.0, 0.0],
         [1.0, 1.0, 0.0],
-    ]);
-    assert!(!radius.is_finite())
+    ]));
+    assert!(!radius.value().is_finite())
 }
 
 macro_rules! delaunay {
@@ -89,12 +90,7 @@ macro_rules! delaunay {
                 }
                 checked += 1;
                 let center: Coordinate<$dimension> = delaunay.circumcenter(element);
-                let distance = |node: usize| {
-                    (0..$dimension)
-                        .map(|axis| (points[node][axis] - center[axis].value()).powi(2))
-                        .sum::<f64>()
-                        .sqrt()
-                };
+                let distance = |node: usize| (&delaunay.points()[node] - &center).norm().value();
                 let nodes = delaunay.element(element);
                 let radius = distance(nodes[0]);
                 for &node in &nodes {

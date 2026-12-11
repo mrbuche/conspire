@@ -9,8 +9,10 @@ mod kernel;
 mod locate;
 mod order;
 mod quality;
+mod refine;
 
 pub use error::DelaunayError;
+pub use refine::{Refinement, RefinementReport};
 
 use self::kernel::Predicates;
 use crate::{

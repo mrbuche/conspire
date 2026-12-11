@@ -9,7 +9,8 @@ use crate::{
             collinear, incircle_perturbed_planar, insphere_perturbed, orient2d_planar, orient3d,
         },
     },
-    math::Tensor,
+    math::{CrossProduct, Quantity, Tensor},
+    units::Length,
 };
 use core::{array::from_fn, cmp::Ordering};
 
@@ -25,6 +26,8 @@ pub trait Predicates<const D: usize> {
     ) -> Ordering;
     /// The nodes of a simplex of the points that is not flat.
     fn first(points: &Coordinates<D>) -> Result<Vec<usize>, DelaunayError>;
+    /// The center and radius of the smallest circle or sphere through the `D` points of a face.
+    fn face_sphere(face: [&Coordinate<D>; D]) -> (Coordinate<D>, Quantity<Length>);
 }
 
 impl Predicates<2> for Delaunay<2> {
@@ -46,6 +49,9 @@ impl Predicates<2> for Delaunay<2> {
             orient2d_planar(planar(a), planar(&points[b]), planar(point)) != Ordering::Equal
         })?;
         Ok(vec![0, b, c])
+    }
+    fn face_sphere([a, b]: [&Coordinate<2>; 2]) -> (Coordinate<2>, Quantity<Length>) {
+        ((a + b) * 0.5, (a - b).norm() * 0.5)
     }
 }
 
@@ -69,6 +75,13 @@ impl Predicates<3> for Delaunay<3> {
             orient3d(a, &points[b], &points[c], point) != Ordering::Equal
         })?;
         Ok(vec![0, b, c, d])
+    }
+    fn face_sphere([a, b, c]: [&Coordinate<3>; 3]) -> (Coordinate<3>, Quantity<Length>) {
+        let (b, c) = (b - a, c - a);
+        let normal = (&b).cross(&c);
+        let offset = (&c * b.norm_squared() - b * c.norm_squared()).cross(normal.normalized())
+            / (normal.norm() * 2.0);
+        (a + &offset, offset.norm())
     }
 }
 
