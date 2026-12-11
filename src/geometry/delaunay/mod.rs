@@ -2,6 +2,7 @@
 mod test;
 
 mod build;
+mod carve;
 mod error;
 mod insert;
 mod interface;
