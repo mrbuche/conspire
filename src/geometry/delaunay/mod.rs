@@ -4,7 +4,7 @@ mod test;
 use crate::{
     geometry::{
         Coordinate, Coordinates,
-        predicates::{collinear, orient3d},
+        predicates::{collinear, orient2d_planar, orient3d},
     },
     hash::FxHashMap,
     math::Tensor,
@@ -14,141 +14,193 @@ use core::{array::from_fn, cmp::Ordering};
 /// The node that closes the outside of the convex hull.
 const INFINITE: usize = usize::MAX;
 
-/// Why points have no tetrahedralization.
+/// Why points have no triangulation.
 #[derive(Debug, PartialEq)]
 pub enum DelaunayError {
-    /// All of the points lie in one plane.
-    Coplanar,
+    /// All of the points lie on one line in two dimensions, or in one plane in three.
+    Flat,
 }
 
-/// Four nodes, and across the face opposite each of them, the neighboring tetrahedron.
+/// Simplices covering all of space: finite ones within the convex hull, infinite ones outside.
 ///
-/// The orientation from [`orient3d`] is [`Ordering::Greater`] for a finite tetrahedron, and an
-/// infinite one is so too once a point beyond its hull face replaces [`INFINITE`].
-struct Tetrahedron {
-    nodes: [usize; 4],
-    neighbors: [usize; 4],
+/// Each has `D + 1` nodes, and across the face opposite each of them, a neighbor. The orientation
+/// of a finite simplex is [`Ordering::Greater`], and an infinite one is so too once a point beyond
+/// its hull face replaces [`INFINITE`].
+struct Delaunay<const D: usize> {
+    points: Coordinates<D>,
+    nodes: Vec<usize>,
+    neighbors: Vec<usize>,
 }
 
-impl Tetrahedron {
-    /// Where [`INFINITE`] is, if the tetrahedron is infinite.
-    fn infinite(&self) -> Option<usize> {
-        self.nodes.iter().position(|&node| node == INFINITE)
+/// What differs between dimensions.
+trait Predicates<const D: usize> {
+    /// The orientation of `D + 1` points.
+    fn orient<'a>(point: impl Fn(usize) -> &'a Coordinate<D>) -> Ordering;
+    /// The nodes of a simplex of the points that is not flat.
+    fn first(points: &Coordinates<D>) -> Result<Vec<usize>, DelaunayError>;
+}
+
+impl Predicates<2> for Delaunay<2> {
+    fn orient<'a>(point: impl Fn(usize) -> &'a Coordinate<2>) -> Ordering {
+        let [a, b, c] = from_fn(|slot| planar(point(slot)));
+        orient2d_planar(a, b, c)
+    }
+    fn first(points: &Coordinates<2>) -> Result<Vec<usize>, DelaunayError> {
+        let a = &points[0];
+        let b = find(points, |point| point[0] != a[0] || point[1] != a[1])?;
+        let c = find(points, |point| {
+            orient2d_planar(planar(a), planar(&points[b]), planar(point)) != Ordering::Equal
+        })?;
+        Ok(vec![0, b, c])
     }
 }
 
-/// Tetrahedra covering all of space: finite ones within the convex hull, infinite ones outside.
-struct Delaunay {
-    points: Coordinates<3>,
-    tetrahedra: Vec<Tetrahedron>,
-}
-
-impl Delaunay {
-    /// The first tetrahedron of the points that do not lie in one plane.
-    fn new(points: Coordinates<3>) -> Result<Self, DelaunayError> {
-        if points.len() < 4 {
-            return Err(DelaunayError::Coplanar);
-        }
+impl Predicates<3> for Delaunay<3> {
+    fn orient<'a>(point: impl Fn(usize) -> &'a Coordinate<3>) -> Ordering {
+        let [a, b, c, d] = from_fn(point);
+        orient3d(a, b, c, d)
+    }
+    fn first(points: &Coordinates<3>) -> Result<Vec<usize>, DelaunayError> {
         let a = &points[0];
-        let b = find(&points, |point| (0..3).any(|axis| point[axis] != a[axis]))?;
-        let c = find(&points, |point| !collinear(a, &points[b], point))?;
-        let d = find(&points, |point| {
+        let b = find(points, |point| (0..3).any(|axis| point[axis] != a[axis]))?;
+        let c = find(points, |point| !collinear(a, &points[b], point))?;
+        let d = find(points, |point| {
             orient3d(a, &points[b], &points[c], point) != Ordering::Equal
         })?;
-        let nodes = match orient3d(a, &points[b], &points[c], &points[d]) {
-            Ordering::Greater => [0, b, c, d],
-            _ => [0, c, b, d],
-        };
-        Ok(Self::from_tetrahedra(points, vec![nodes]))
+        Ok(vec![0, b, c, d])
     }
-    /// The triangulation with these finite tetrahedra, which must be positively oriented and fill
+}
+
+impl<const D: usize> Delaunay<D>
+where
+    Self: Predicates<D>,
+{
+    /// The first simplex of the points that are not flat.
+    fn new(points: Coordinates<D>) -> Result<Self, DelaunayError> {
+        if points.len() <= D {
+            return Err(DelaunayError::Flat);
+        }
+        let mut nodes = Self::first(&points)?;
+        if Self::orient(|slot| &points[nodes[slot]]) == Ordering::Less {
+            nodes.swap(1, 2);
+        }
+        Ok(Self::from_simplices(points, nodes))
+    }
+    /// The triangulation with these finite simplices, which must be positively oriented and fill
     /// their convex hull.
-    fn from_tetrahedra(points: Coordinates<3>, finite: Vec<[usize; 4]>) -> Self {
+    fn from_simplices(points: Coordinates<D>, mut nodes: Vec<usize>) -> Self {
         let mut open = FxHashMap::default();
-        finite.iter().for_each(|&nodes| {
-            (0..4).for_each(|slot| {
-                let key = face(nodes, slot);
+        nodes.chunks_exact(D + 1).for_each(|simplex| {
+            (0..=D).for_each(|slot| {
+                let key = face(simplex, slot);
                 if open.remove(&key).is_none() {
-                    open.insert(key, (nodes, slot));
+                    open.insert(key, (simplex, slot));
                 }
             })
         });
-        let infinite = open.into_values().map(|(mut nodes, slot)| {
-            nodes[slot] = INFINITE;
-            nodes.swap((slot + 1) % 4, (slot + 2) % 4);
-            nodes
-        });
-        let mut tetrahedra: Vec<Tetrahedron> = finite
-            .iter()
-            .copied()
-            .chain(infinite)
-            .map(|nodes| Tetrahedron {
-                nodes,
-                neighbors: [usize::MAX; 4],
+        let infinite: Vec<usize> = open
+            .into_values()
+            .flat_map(|(simplex, slot)| {
+                let mut simplex = simplex.to_vec();
+                simplex[slot] = INFINITE;
+                simplex.swap((slot + 1) % (D + 1), (slot + 2) % (D + 1));
+                simplex
             })
             .collect();
-        let mut unmatched = FxHashMap::<[usize; 3], (usize, usize)>::default();
-        (0..tetrahedra.len()).for_each(|index| {
-            (0..4).for_each(|slot| {
-                let key = face(tetrahedra[index].nodes, slot);
-                if let Some((other, opposite)) = unmatched.remove(&key) {
-                    tetrahedra[index].neighbors[slot] = other;
-                    tetrahedra[other].neighbors[opposite] = index;
-                } else {
-                    unmatched.insert(key, (index, slot));
-                }
-            })
-        });
-        Self { points, tetrahedra }
+        nodes.extend(infinite);
+        let mut neighbors = vec![usize::MAX; nodes.len()];
+        let mut unmatched = FxHashMap::<[usize; 3], usize>::default();
+        nodes
+            .chunks_exact(D + 1)
+            .enumerate()
+            .for_each(|(index, simplex)| {
+                (0..=D).for_each(|slot| {
+                    let here = index * (D + 1) + slot;
+                    let key = face(simplex, slot);
+                    if let Some(there) = unmatched.remove(&key) {
+                        neighbors[here] = there / (D + 1);
+                        neighbors[there] = index;
+                    } else {
+                        unmatched.insert(key, here);
+                    }
+                })
+            });
+        Self {
+            points,
+            nodes,
+            neighbors,
+        }
     }
-    /// The orientation of the nodes with the point in place of the one in the slot.
-    fn orientation(&self, nodes: [usize; 4], slot: usize, point: &Coordinate<3>) -> Ordering {
-        let [a, b, c, d] = from_fn(|other| {
+    fn len(&self) -> usize {
+        self.nodes.len() / (D + 1)
+    }
+    fn nodes(&self, simplex: usize) -> &[usize] {
+        &self.nodes[simplex * (D + 1)..][..D + 1]
+    }
+    fn neighbors(&self, simplex: usize) -> &[usize] {
+        &self.neighbors[simplex * (D + 1)..][..D + 1]
+    }
+    /// Where [`INFINITE`] is, if the simplex is infinite.
+    fn infinite(&self, simplex: usize) -> Option<usize> {
+        self.nodes(simplex)
+            .iter()
+            .position(|&node| node == INFINITE)
+    }
+    /// The orientation of a simplex with the point in place of the node in the slot.
+    fn orientation(&self, simplex: usize, slot: usize, point: &Coordinate<D>) -> Ordering {
+        let nodes = self.nodes(simplex);
+        Self::orient(|other| {
             if other == slot {
                 point
             } else {
                 &self.points[nodes[other]]
             }
-        });
-        orient3d(a, b, c, d)
+        })
     }
-    /// Walks from a tetrahedron to the finite one containing the point, or if the point is outside
-    /// the convex hull, to an infinite one whose hull face the point is beyond.
+    /// Walks from a simplex to the finite one containing the point, or if the point is outside the
+    /// convex hull, to an infinite one whose hull face the point is beyond.
     ///
     /// The walk ends because the triangulation is Delaunay.
-    fn locate(&self, point: &Coordinate<3>, start: usize) -> usize {
-        let mut current = match self.tetrahedra[start].infinite() {
-            Some(slot) => self.tetrahedra[start].neighbors[slot],
+    fn locate(&self, point: &Coordinate<D>, start: usize) -> usize {
+        let mut current = match self.infinite(start) {
+            Some(slot) => self.neighbors(start)[slot],
             None => start,
         };
         loop {
-            let tetrahedron = &self.tetrahedra[current];
-            if tetrahedron.infinite().is_some() {
+            if self.infinite(current).is_some() {
                 return current;
             }
-            match (0..4)
-                .find(|&slot| self.orientation(tetrahedron.nodes, slot, point) == Ordering::Less)
-            {
-                Some(slot) => current = tetrahedron.neighbors[slot],
+            match (0..=D).find(|&slot| self.orientation(current, slot, point) == Ordering::Less) {
+                Some(slot) => current = self.neighbors(current)[slot],
                 None => return current,
             }
         }
     }
 }
 
-/// The first node whose point is as wanted, without which the points all lie in one plane.
-fn find(
-    points: &Coordinates<3>,
-    wanted: impl Fn(&Coordinate<3>) -> bool,
+fn planar(point: &Coordinate<2>) -> [f64; 2] {
+    [point[0].value(), point[1].value()]
+}
+
+/// The first node whose point is as wanted, without which the points are flat.
+fn find<const D: usize>(
+    points: &Coordinates<D>,
+    wanted: impl Fn(&Coordinate<D>) -> bool,
 ) -> Result<usize, DelaunayError> {
     (1..points.len())
         .find(|&node| wanted(&points[node]))
-        .ok_or(DelaunayError::Coplanar)
+        .ok_or(DelaunayError::Flat)
 }
 
-/// The sorted nodes of the face opposite a slot.
-fn face(nodes: [usize; 4], slot: usize) -> [usize; 3] {
-    let mut face = from_fn(|other| nodes[other + usize::from(other >= slot)]);
+/// The sorted nodes of the face opposite a slot, padded in two dimensions.
+fn face(simplex: &[usize], slot: usize) -> [usize; 3] {
+    let mut face = [INFINITE; 3];
+    simplex
+        .iter()
+        .enumerate()
+        .filter(|&(other, _)| other != slot)
+        .zip(face.iter_mut())
+        .for_each(|((_, &node), entry)| *entry = node);
     face.sort_unstable();
     face
 }
