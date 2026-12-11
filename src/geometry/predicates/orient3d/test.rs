@@ -163,3 +163,57 @@ fn numbers_too_long_to_stay_exact_are_left_to_expansions() {
         assert_eq!(value::<Unrounded>(a, b, c, d).certain_sign(), None);
     });
 }
+
+fn awkward(random: &mut Lcg) -> f64 {
+    [0.0, 0.1, 0.2, 0.3, 0.7, 1.0 / 3.0, 1e8 + 0.1, 1e-9][(random.bits() % 8) as usize]
+}
+
+#[test]
+fn points_coplanar_by_inspection_are_exactly_coplanar_whatever_their_coordinates_round_to() {
+    let mut random = Lcg(43);
+    (0..3000).for_each(|case| {
+        let points: [[f64; 3]; 4] = if case % 2 == 0 {
+            let [low, high]: [[f64; 3]; 2] = from_fn(|_| from_fn(|_| awkward(&mut random)));
+            let axis = (random.bits() % 3) as usize;
+            let positions: [[f64; 2]; 2] = from_fn(|_| from_fn(|_| awkward(&mut random)));
+            from_fn(|_| {
+                let [i, j] = [(axis + 1) % 3, (axis + 2) % 3];
+                let mut point = [0.0; 3];
+                let position = positions[(random.bits() % 2) as usize];
+                (point[i], point[j]) = (position[0], position[1]);
+                point[axis] = [low[axis], high[axis]][(random.bits() % 2) as usize];
+                point
+            })
+        } else {
+            let axis = (random.bits() % 3) as usize;
+            let fixed = awkward(&mut random);
+            from_fn(|_| {
+                let mut point: [f64; 3] = from_fn(|_| awkward(&mut random));
+                point[axis] = fixed;
+                point
+            })
+        };
+        let [a, b, c, d] = points;
+        assert_eq!(exact(a, b, c, d), Ordering::Equal);
+        assert_eq!(value::<Expansion>(a, b, c, d).sign(), Ordering::Equal)
+    })
+}
+
+#[test]
+fn points_not_coplanar_by_inspection_are_decided_as_without_the_shortcut() {
+    let mut random = Lcg(44);
+    let (mut zero, mut other) = (0, 0);
+    (0..6000).for_each(|_| {
+        let values: [[f64; 3]; 3] = from_fn(|_| from_fn(|_| awkward(&mut random)));
+        let [a, b, c, d]: [[f64; 3]; 4] =
+            from_fn(|_| from_fn(|axis| values[(random.bits() % 3) as usize][axis]));
+        let sign = exact(a, b, c, d);
+        assert_eq!(sign, value::<Expansion>(a, b, c, d).sign());
+        if sign == Ordering::Equal {
+            zero += 1
+        } else {
+            other += 1
+        }
+    });
+    assert!(zero > 100 && other > 100)
+}

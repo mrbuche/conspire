@@ -67,8 +67,12 @@ fn filtered(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> Option<Ordering> {
     }
 }
 
-/// The sign, exactly: from floating point if nothing rounds, and from expansions otherwise.
+/// The sign, exactly: zero for points on a line of one coordinate, from floating point if nothing
+/// rounds, and from expansions otherwise.
 fn exact(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> Ordering {
+    if (0..2).any(|axis| a[axis] == b[axis] && b[axis] == c[axis]) {
+        return Ordering::Equal;
+    }
     value::<Unrounded>(a, b, c)
         .certain_sign()
         .unwrap_or_else(|| value::<Expansion>(a, b, c).sign())

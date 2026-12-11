@@ -5,6 +5,7 @@ mod perturbed;
 
 use super::{
     arithmetic::{Arithmetic, Estimate, Unrounded},
+    at_most_two,
     expansion::Expansion,
 };
 use crate::geometry::Coordinate;
@@ -36,8 +37,12 @@ fn filtered(points: [[f64; 3]; 5]) -> Option<Ordering> {
     value::<Estimate>(points).certain_sign()
 }
 
-/// The sign from expansion arithmetic, which is exact.
+/// The sign, exactly: zero for corners of a box, from floating point if nothing rounds, and from
+/// expansions otherwise.
 fn exact(points: [[f64; 3]; 5]) -> Ordering {
+    if (0..3).all(|axis| at_most_two(points.iter().map(|point| point[axis]))) {
+        return Ordering::Equal;
+    }
     value::<Unrounded>(points)
         .certain_sign()
         .unwrap_or_else(|| value::<Expansion>(points).sign())

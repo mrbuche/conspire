@@ -4,6 +4,7 @@ mod test;
 use super::{
     HALF_EPSILON,
     arithmetic::{Arithmetic, Unrounded},
+    at_most_two,
     expansion::Expansion,
 };
 use crate::geometry::Coordinate;
@@ -87,11 +88,26 @@ fn filtered(a: [f64; 3], b: [f64; 3], c: [f64; 3], d: [f64; 3]) -> Option<Orderi
     }
 }
 
-/// The sign, exactly: from floating point if nothing rounds, and from expansions otherwise.
+/// The sign, exactly: zero for points coplanar by inspection, from floating point if nothing
+/// rounds, and from expansions otherwise.
 fn exact(a: [f64; 3], b: [f64; 3], c: [f64; 3], d: [f64; 3]) -> Ordering {
+    if coplanar_by_inspection([a, b, c, d]) {
+        return Ordering::Equal;
+    }
     value::<Unrounded>(a, b, c, d)
         .certain_sign()
         .unwrap_or_else(|| value::<Expansion>(a, b, c, d).sign())
+}
+
+/// Whether the points are in a plane that can be seen from their coordinates: one coordinate is the
+/// same for all of them, or in two coordinates they take at most two distinct positions, which
+/// are then on a line, and the plane contains it and the direction of the third.
+fn coplanar_by_inspection(points: [[f64; 3]; 4]) -> bool {
+    (0..3).any(|axis| {
+        let [i, j] = [(axis + 1) % 3, (axis + 2) % 3];
+        points.iter().all(|point| point[axis] == points[0][axis])
+            || at_most_two(points.iter().map(|point| [point[i], point[j]]))
+    })
 }
 
 /// The determinant in any arithmetic: exactly as an expansion, or as an estimate with its error.

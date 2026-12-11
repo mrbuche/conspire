@@ -234,3 +234,58 @@ fn numbers_too_long_to_stay_exact_are_left_to_expansions() {
         );
     });
 }
+
+fn awkward(random: &mut Lcg) -> f64 {
+    [0.0, 0.1, 0.2, 0.3, 0.7, 1.0 / 3.0, 1e8 + 0.1, 1e-9][(random.bits() % 8) as usize]
+}
+
+#[test]
+fn corners_of_a_rectangle_are_cocircular_without_a_cross_term_whatever_their_coordinates_round_to()
+{
+    let mut random = Lcg(46);
+    (0..3000).for_each(|_| {
+        let [low, high]: [[f64; 2]; 2] = from_fn(|_| from_fn(|_| awkward(&mut random)));
+        let corners: [[f64; 2]; 4] = from_fn(|_| {
+            from_fn(|axis| {
+                if random.bits().is_multiple_of(2) {
+                    low[axis]
+                } else {
+                    high[axis]
+                }
+            })
+        });
+        let gram = [awkward(&mut random), 0.0, awkward(&mut random)];
+        let [a, b, c, d] = corners;
+        assert_eq!(exact(a, b, c, d, gram), Ordering::Equal);
+        assert_eq!(value::<Expansion>(a, b, c, d, gram).sign(), Ordering::Equal)
+    })
+}
+
+#[test]
+fn other_points_and_metrics_with_a_cross_term_are_decided_as_without_the_shortcut() {
+    let mut random = Lcg(47);
+    let (mut zero, mut other) = (0, 0);
+    (0..6000).for_each(|case| {
+        let choices: [[f64; 2]; 3] = from_fn(|_| from_fn(|_| awkward(&mut random)));
+        let points: [[f64; 2]; 4] = from_fn(|_| {
+            from_fn(|axis| {
+                choices[(random.bits() % if case % 2 == 0 { 3 } else { 2 }) as usize][axis]
+            })
+        });
+        let cross = if case % 2 == 0 {
+            0.0
+        } else {
+            awkward(&mut random)
+        };
+        let gram = [awkward(&mut random), cross, awkward(&mut random)];
+        let [a, b, c, d] = points;
+        let sign = exact(a, b, c, d, gram);
+        assert_eq!(sign, value::<Expansion>(a, b, c, d, gram).sign());
+        if sign == Ordering::Equal {
+            zero += 1
+        } else {
+            other += 1
+        }
+    });
+    assert!(zero > 100 && other > 100)
+}

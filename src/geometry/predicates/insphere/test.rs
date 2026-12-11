@@ -1,5 +1,5 @@
-use super::{exact, filtered, insphere};
-use crate::geometry::predicates::{orient3d, test::Lcg};
+use super::{exact, filtered, insphere, value};
+use crate::geometry::predicates::{expansion::Expansion, orient3d, test::Lcg};
 use core::{array::from_fn, cmp::Ordering};
 
 fn determinant(rows: &[Vec<i128>]) -> i128 {
@@ -197,4 +197,46 @@ fn large_integer_points_match_128_bit_arithmetic() {
         assert_eq!(exact(floats(points)), expected);
         assert_eq!(sign(floats(points)), expected);
     })
+}
+
+fn awkward(random: &mut Lcg) -> f64 {
+    [0.0, 0.1, 0.2, 0.3, 0.7, 1.0 / 3.0, 1e8 + 0.1, 1e-9][(random.bits() % 8) as usize]
+}
+
+#[test]
+fn corners_of_a_box_are_cospherical_whatever_their_coordinates_round_to() {
+    let mut random = Lcg(41);
+    (0..3000).for_each(|_| {
+        let [low, high]: [[f64; 3]; 2] = from_fn(|_| from_fn(|_| awkward(&mut random)));
+        let corners: [[f64; 3]; 5] = from_fn(|_| {
+            from_fn(|axis| {
+                if random.bits().is_multiple_of(2) {
+                    low[axis]
+                } else {
+                    high[axis]
+                }
+            })
+        });
+        assert_eq!(exact(corners), Ordering::Equal);
+        assert_eq!(value::<Expansion>(corners).sign(), Ordering::Equal)
+    })
+}
+
+#[test]
+fn points_with_three_values_in_a_coordinate_are_decided_as_without_the_shortcut() {
+    let mut random = Lcg(42);
+    let (mut zero, mut other) = (0, 0);
+    (0..6000).for_each(|_| {
+        let choices: [[f64; 3]; 3] = from_fn(|_| from_fn(|_| awkward(&mut random)));
+        let points: [[f64; 3]; 5] =
+            from_fn(|_| from_fn(|axis| choices[(random.bits() % 3) as usize][axis]));
+        let sign = exact(points);
+        assert_eq!(sign, value::<Expansion>(points).sign());
+        if sign == Ordering::Equal {
+            zero += 1
+        } else {
+            other += 1
+        }
+    });
+    assert!(zero > 100 && other > 100)
 }

@@ -18,3 +18,17 @@ impl Lcg {
         (self.bits() % (1u64 << (bits + 1))) as i64 - (1i64 << bits)
     }
 }
+
+#[test]
+fn at_most_two_distinct_items_are_found_among_any_number() {
+    assert!(super::at_most_two(core::iter::empty::<f64>()));
+    assert!(super::at_most_two([0.3, 0.3, 0.3].into_iter()));
+    assert!(super::at_most_two([0.3, 0.1, 0.3, 0.1, 0.1].into_iter()));
+    assert!(!super::at_most_two([0.3, 0.1, 0.3, 0.2].into_iter()));
+    assert!(!super::at_most_two(
+        [[0.0, 1.0], [0.0, 2.0], [1.0, 1.0]].into_iter()
+    ));
+    assert!(super::at_most_two(
+        [[0.0, 1.0], [0.0, 2.0], [0.0, 1.0]].into_iter()
+    ));
+}

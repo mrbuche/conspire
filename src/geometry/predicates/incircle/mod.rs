@@ -4,6 +4,7 @@ mod test;
 use super::{
     HALF_EPSILON,
     arithmetic::{Arithmetic, Unrounded},
+    at_most_two,
     expansion::Expansion,
     project,
 };
@@ -118,8 +119,14 @@ fn filtered(
     }
 }
 
-/// The sign, exactly: from floating point if nothing rounds, and from expansions otherwise.
+/// The sign, exactly: zero for corners of a rectangle in a metric with no cross term, from floating
+/// point if nothing rounds, and from expansions otherwise.
 fn exact(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2], gram: [f64; 3]) -> Ordering {
+    if gram[1] == 0.0
+        && (0..2).all(|axis| at_most_two([a, b, c, d].iter().map(|point| point[axis])))
+    {
+        return Ordering::Equal;
+    }
     value::<Unrounded>(a, b, c, d, gram)
         .certain_sign()
         .unwrap_or_else(|| value::<Expansion>(a, b, c, d, gram).sign())
