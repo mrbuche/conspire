@@ -5,7 +5,13 @@ use core::fmt::Debug;
 /// An item is an element, or whatever else contributes to a set of nodes. The traits that
 /// assemble over the items extend this one with their kernels.
 #[cfg_attr(
-    not(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem")),
+    not(any(
+        feature = "cbm",
+        feature = "fem",
+        feature = "qmm",
+        feature = "sph",
+        feature = "vem"
+    )),
     allow(dead_code)
 )]
 pub trait Items

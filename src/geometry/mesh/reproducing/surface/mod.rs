@@ -6,7 +6,7 @@ use crate::{
     math::{Quantity, Reference, Tensor, TensorRank1},
     units::{Area, Length},
 };
-use std::array::from_fn;
+use core::array::from_fn;
 
 const NOT_TRIANGULAR: &str = "surface integrals require triangular faces";
 const NOT_ON_THE_BOUNDARY: &str = "surface normals require faces on the boundary of the mesh";
@@ -16,7 +16,7 @@ type Point = [f64; 3];
 fn points(mesh: &Mesh<3>) -> Vec<Point> {
     mesh.coordinates()
         .iter()
-        .map(|x| std::array::from_fn(|k| x[k].value_as::<Length>()))
+        .map(|x| core::array::from_fn(|k| x[k].value_as::<Length>()))
         .collect()
 }
 
@@ -69,7 +69,7 @@ fn vector_shares(mesh: &Mesh<3>, faces: &[Vec<usize>]) -> Result<Vec<Point>, &'s
         };
         let mut vector = area_vector(&points, face);
         let outward: Point =
-            std::array::from_fn(|k| centroid(&points, &face)[k] - centroid(&points, owner)[k]);
+            core::array::from_fn(|k| centroid(&points, &face)[k] - centroid(&points, owner)[k]);
         if (0..3).map(|k| vector[k] * outward[k]).sum::<f64>() < 0.0 {
             vector = vector.map(|x| -x);
         }

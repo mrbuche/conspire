@@ -10,8 +10,8 @@ use crate::{
         },
         time_scale::{largest_eigenvalue_by_product, time_scale_from_eigenvalue},
     },
-    math::{Quantity, Scalar, Tensor},
-    units::{Density, Time},
+    math::{Quantity, Tensor},
+    units::{Density, Mass, Time},
 };
 
 impl<C> TimeScaleElements<3> for Block<C, Quantity<Density>>
@@ -26,10 +26,8 @@ where
         let stiffnesses = self.nodal_stiffnesses(nodal_coordinates)?;
         let mut lumped_masses = NodalLumpedMasses::zero(nodal_coordinates.len());
         self.nodal_lumped_masses_into(reference_coordinates, &mut lumped_masses);
-        let masses: Vec<Scalar> = lumped_masses
-            .iter()
-            .flat_map(|mass| [mass.value(); 3])
-            .collect();
+        let masses: Vec<Quantity<Mass>> =
+            lumped_masses.iter().flat_map(|&mass| [mass; 3]).collect();
         Ok(time_scale_from_eigenvalue(largest_eigenvalue_by_product(
             masses.len(),
             |vector| {

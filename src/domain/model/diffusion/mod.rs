@@ -1,7 +1,13 @@
 pub(crate) mod loads;
 #[cfg(all(
     test,
-    any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem")
+    any(
+        feature = "cbm",
+        feature = "fem",
+        feature = "qmm",
+        feature = "sph",
+        feature = "vem"
+    )
 ))]
 mod test;
 

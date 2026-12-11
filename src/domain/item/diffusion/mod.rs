@@ -11,7 +11,13 @@ use crate::{
 ///
 /// The fields of an element are those of its nodes, gathered as the element holds them.
 #[cfg_attr(
-    not(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem")),
+    not(any(
+        feature = "cbm",
+        feature = "fem",
+        feature = "qmm",
+        feature = "sph",
+        feature = "vem"
+    )),
     allow(dead_code)
 )]
 pub trait DiffusionItem<C, const D: usize>

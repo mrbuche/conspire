@@ -2,15 +2,14 @@ use crate::{
     constitutive::solid::hyperelastic::NeoHookean,
     domain::{
         Model, NodalCoordinates, NodalReferenceCoordinates, NodalVelocities,
+        lumping::{Consistent, Lumped},
         qmm::{Discretization, Support, block::Block},
         solid::{
             NodalForcesSolid,
-            dynamics::{
-                Checked, Consistent, ElasticExplicitDynamics, Execution, Lumped, Unchecked,
-                test::fixed_dofs,
-            },
+            dynamics::{ElasticExplicitDynamics, Execution, test::fixed_dofs},
             mass::{InverseMass, MassMatrix},
         },
+        stability::{Checked, Unchecked},
     },
     geometry::mesh::test::tetrahedra,
     math::{
@@ -249,10 +248,10 @@ mod time_scale {
     fn dense_time_scale(model: &Model<B, 3>) -> f64 {
         let coordinates = NodalCoordinates::from(reference());
         let stiffnesses = model.nodal_stiffnesses(&coordinates).unwrap();
-        let masses: Vec<f64> = model
+        let masses: Vec<_> = model
             .nodal_lumped_masses()
             .iter()
-            .flat_map(|mass| [mass.value(); 3])
+            .flat_map(|&mass| [mass; 3])
             .collect();
         time_scale_from_eigenvalue(largest_eigenvalue(
             masses.len(),
@@ -260,7 +259,7 @@ mod time_scale {
                 stiffnesses[row / 3]
                     .entries()
                     .find(|&(b, _)| b == column / 3)
-                    .map_or(0.0, |(_, block)| block[row % 3][column % 3].value())
+                    .map_or(Quantity::default(), |(_, block)| block[row % 3][column % 3])
             },
             &masses,
         ))

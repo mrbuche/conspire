@@ -1,2 +1,2 @@
-#[cfg(all(test, any(feature = "cbm", feature = "sph")))]
+#[cfg(all(test, any(feature = "cbm", feature = "qmm", feature = "sph")))]
 mod test;

@@ -5,7 +5,7 @@ use crate::{
     geometry::mesh::{Connectivity, Mesh},
     units::Length,
 };
-use std::array::from_fn;
+use core::array::from_fn;
 
 /// A simplex with N nodes embedded in D dimensions, with the constant
 /// gradients of its linear shape functions.

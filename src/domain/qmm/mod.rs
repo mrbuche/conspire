@@ -22,15 +22,15 @@ pub mod mass {
 pub use crate::domain::{
     ElementModelError, Minimize, Model, NodalCoordinates, NodalReferenceCoordinates,
     NodalVelocities, Root,
-    block::element::Elements,
+    block::Elements,
+    lumping::{Consistent, Lumped},
     solid::{
         NodalForcesSolid, NodalStiffnessesSolid, SolidElements,
-        dynamics::{
-            Checked, Consistent, ElasticExplicitDynamics, ElasticImplicitDynamics, Execution,
-            Lumped, MassChoice, Stability, Unchecked,
-        },
+        dynamics::{ElasticExplicitDynamics, ElasticImplicitDynamics, Execution, Stability},
         elastic::ElasticElements,
         hyperelastic::HyperelasticElements,
+        mass::MassChoice,
     },
+    stability::{Checked, Unchecked},
 };
 pub use discretization::{Discretization, Support};

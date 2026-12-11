@@ -7,7 +7,13 @@ use crate::{math::Quantity, mechanics::ReferenceCoordinate, units::Volume};
 /// capacity, named by `Q`: what the element does with it is the same, and so is what a block
 /// derives from it.
 #[cfg_attr(
-    not(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem")),
+    not(any(
+        feature = "cbm",
+        feature = "fem",
+        feature = "qmm",
+        feature = "sph",
+        feature = "vem"
+    )),
     allow(dead_code)
 )]
 pub trait LumpedItem<Q> {
@@ -28,7 +34,13 @@ pub trait LumpedItem<Q> {
 ///
 /// The volumes of the samples of a node add up to the volume that the node has of the element.
 #[cfg_attr(
-    not(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem")),
+    not(any(
+        feature = "cbm",
+        feature = "fem",
+        feature = "qmm",
+        feature = "sph",
+        feature = "vem"
+    )),
     allow(dead_code)
 )]
 pub trait VolumeItem<const D: usize> {

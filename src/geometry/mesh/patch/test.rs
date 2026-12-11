@@ -6,7 +6,8 @@ use crate::{
     },
     math::Quantity,
 };
-use std::{array::from_fn, collections::HashMap};
+use core::array::from_fn;
+use std::collections::HashMap;
 
 fn point<const D: usize>(mesh: &Mesh<D>, node: usize) -> [f64; D] {
     from_fn(|k| mesh.coordinates()[node][k].value())

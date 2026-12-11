@@ -13,7 +13,7 @@ use crate::{
     },
     units::Length,
 };
-use std::array::from_fn;
+use core::array::from_fn;
 
 const NOT_SIMPLICIAL: &str = "reproducing bases require a triangular or tetrahedral mesh";
 

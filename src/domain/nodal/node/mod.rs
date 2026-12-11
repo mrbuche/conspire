@@ -13,6 +13,7 @@ pub(crate) type BondGradientVector<const D: usize = 3> =
 /// A node with the bonds to its neighbors: the volume it stands for, the neighbors it is
 /// bonded to, and the gradient vector of each bond, in the reference configuration.
 #[doc(hidden)]
+#[derive(Clone, Debug)]
 pub struct Node<const D: usize = 3> {
     volume: Quantity<Volume>,
     neighbors: Vec<usize>,
