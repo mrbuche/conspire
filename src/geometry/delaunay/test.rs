@@ -183,7 +183,7 @@ fn the_first_tetrahedron_is_surrounded_by_four_infinite_ones() {
 
 #[test]
 fn repeated_and_collinear_points_are_passed_over_for_the_first_triangle() {
-    let delaunay = Delaunay::new(coordinates(&[
+    let nodes = Delaunay::<2>::first(&coordinates(&[
         [0.0, 0.0],
         [0.0, 0.0],
         [1.0, 1.0],
@@ -191,15 +191,12 @@ fn repeated_and_collinear_points_are_passed_over_for_the_first_triangle() {
         [0.0, 1.0],
     ]))
     .unwrap();
-    let mut nodes = delaunay.nodes(0).to_vec();
-    nodes.sort_unstable();
     assert_eq!(nodes, [0, 2, 4]);
-    check(&delaunay)
 }
 
 #[test]
 fn repeated_collinear_and_coplanar_points_are_passed_over_for_the_first_tetrahedron() {
-    let delaunay = Delaunay::new(coordinates(&[
+    let nodes = Delaunay::<3>::first(&coordinates(&[
         [0.0, 0.0, 0.0],
         [0.0, 0.0, 0.0],
         [1.0, 0.0, 0.0],
@@ -209,10 +206,7 @@ fn repeated_collinear_and_coplanar_points_are_passed_over_for_the_first_tetrahed
         [0.0, 0.0, 1.0],
     ]))
     .unwrap();
-    let mut nodes = delaunay.nodes(0).to_vec();
-    nodes.sort_unstable();
     assert_eq!(nodes, [0, 2, 4, 6]);
-    check(&delaunay)
 }
 
 #[test]
@@ -264,4 +258,160 @@ fn walking_finds_the_triangle_holding_a_point_or_the_hull_edge_it_is_beyond() {
 #[test]
 fn walking_finds_the_tetrahedron_holding_a_point_or_the_hull_face_it_is_beyond() {
     walking::<3>()
+}
+
+fn simplices<const D: usize>(delaunay: &Delaunay<D>) -> Vec<Vec<usize>>
+where
+    Delaunay<D>: Predicates<D>,
+{
+    let mut simplices: Vec<Vec<usize>> = (0..delaunay.len())
+        .map(|simplex| {
+            let mut nodes = delaunay.nodes(simplex).to_vec();
+            nodes.sort_unstable();
+            nodes
+        })
+        .collect();
+    simplices.sort_unstable();
+    simplices
+}
+
+fn triangulated<const D: usize>(points: &[[f64; D]], random: &mut Lcg) -> Delaunay<D>
+where
+    Delaunay<D>: Predicates<D>,
+{
+    let delaunay = Delaunay::new(coordinates(points)).unwrap();
+    check(&delaunay);
+    (0..points.len()).for_each(|node| {
+        assert!(delaunay.nodes.contains(&node));
+        (0..delaunay.len())
+            .filter(|&simplex| !delaunay.nodes(simplex).contains(&node))
+            .for_each(|simplex| assert!(!delaunay.conflicts(simplex, node, &delaunay.points[node])))
+    });
+    let mut order: Vec<usize> = (0..points.len()).collect();
+    (1..order.len())
+        .rev()
+        .for_each(|i| order.swap(i, (random.bits() % (i as u64 + 1)) as usize));
+    let shuffled = Delaunay::build(coordinates(points), order).unwrap();
+    check(&shuffled);
+    assert_eq!(simplices(&shuffled), simplices(&delaunay));
+    delaunay
+}
+
+fn volume<const D: usize>(delaunay: &Delaunay<D>, points: &[[i64; D]]) -> i64
+where
+    Delaunay<D>: Predicates<D>,
+{
+    (0..delaunay.len())
+        .filter(|&simplex| delaunay.infinite(simplex).is_none())
+        .map(|simplex| {
+            let corners: Vec<[i64; D]> = delaunay
+                .nodes(simplex)
+                .iter()
+                .map(|&node| points[node])
+                .collect();
+            let determinant = determinant(&corners);
+            assert!(determinant > 0);
+            determinant
+        })
+        .sum()
+}
+
+fn floats<const D: usize>(points: &[[i64; D]]) -> Vec<[f64; D]> {
+    points.iter().map(|point| point.map(|x| x as f64)).collect()
+}
+
+fn random_points<const D: usize>()
+where
+    Delaunay<D>: Predicates<D>,
+{
+    let mut random = Lcg(11);
+    (0..20).for_each(|_| {
+        let points: Vec<[f64; D]> = (0..60).map(|_| from_fn(|_| random.unit())).collect();
+        triangulated(&points, &mut random);
+    })
+}
+
+fn lattices<const D: usize>(factorial: i64)
+where
+    Delaunay<D>: Predicates<D>,
+{
+    let (points, _) = lattice::<D>();
+    let delaunay = triangulated(&floats(&points), &mut Lcg(12));
+    assert_eq!(volume(&delaunay, &points), factorial * CELLS.pow(D as u32));
+}
+
+#[test]
+fn random_points_in_the_plane_are_triangulated() {
+    random_points::<2>()
+}
+
+#[test]
+fn random_points_in_space_are_triangulated() {
+    random_points::<3>()
+}
+
+#[test]
+fn a_square_lattice_is_triangulated_with_no_gap_or_overlap() {
+    lattices::<2>(2)
+}
+
+#[test]
+fn a_cubic_lattice_is_triangulated_with_no_gap_or_overlap() {
+    lattices::<3>(6)
+}
+
+#[test]
+fn points_that_are_all_cocircular_are_triangulated() {
+    let points: Vec<[i64; 2]> = (-25..=25)
+        .flat_map(|x| (-25..=25).map(move |y| [x, y]))
+        .filter(|[x, y]| x * x + y * y == 625)
+        .collect();
+    assert_eq!(points.len(), 20);
+    let delaunay = triangulated(&floats(&points), &mut Lcg(13));
+    assert_eq!(
+        (0..delaunay.len())
+            .filter(|&simplex| delaunay.infinite(simplex).is_none())
+            .count(),
+        points.len() - 2
+    );
+}
+
+#[test]
+fn points_that_are_all_cospherical_are_triangulated() {
+    let points: Vec<[i64; 3]> = (-3..=3)
+        .flat_map(|x| (-3..=3).flat_map(move |y| (-3..=3).map(move |z| [x, y, z])))
+        .filter(|[x, y, z]| x * x + y * y + z * z == 9)
+        .collect();
+    assert_eq!(points.len(), 30);
+    triangulated(&floats(&points), &mut Lcg(14));
+}
+
+#[test]
+fn points_in_one_plane_but_one_are_triangulated_from_it() {
+    let mut points: Vec<[i64; 3]> = (0..=4)
+        .flat_map(|x| (0..=4).map(move |y| [x, y, 0]))
+        .collect();
+    points.push([1, 2, 3]);
+    let delaunay = triangulated(&floats(&points), &mut Lcg(15));
+    assert_eq!(volume(&delaunay, &points), 2 * 16 * 3);
+}
+
+#[test]
+fn a_point_given_twice_is_an_error_naming_both() {
+    let mut points: Vec<[f64; 3]> = floats(&lattice::<3>().0);
+    points.push(points[37]);
+    assert_eq!(
+        Delaunay::new(coordinates(&points)).err(),
+        Some(DelaunayError::Duplicate([37, 125]))
+    );
+    assert_eq!(
+        Delaunay::new(coordinates(&[
+            [0.0, 0.0],
+            [1.0, 0.0],
+            [0.0, 1.0],
+            [-0.0, 0.0]
+        ]))
+        .err(),
+        Some(DelaunayError::Duplicate([0, 3]))
+    );
 }

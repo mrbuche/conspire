@@ -16,7 +16,10 @@ pub use incircle::incircle;
 pub use insphere::{insphere, insphere_perturbed};
 pub use orient2d::{orient2d, orient2d_estimate};
 pub use orient3d::{collinear, orient3d, orient3d_estimate};
-pub(crate) use {incircle::incircle_metric, orient2d::orient2d_planar};
+pub(crate) use {
+    incircle::{incircle_metric, incircle_perturbed_planar},
+    orient2d::orient2d_planar,
+};
 
 use crate::geometry::Coordinate;
 

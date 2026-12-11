@@ -4,7 +4,9 @@ mod test;
 use crate::{
     geometry::{
         Coordinate, Coordinates,
-        predicates::{collinear, orient2d_planar, orient3d},
+        predicates::{
+            collinear, incircle_perturbed_planar, insphere_perturbed, orient2d_planar, orient3d,
+        },
     },
     hash::FxHashMap,
     math::Tensor,
@@ -19,6 +21,8 @@ const INFINITE: usize = usize::MAX;
 pub enum DelaunayError {
     /// All of the points lie on one line in two dimensions, or in one plane in three.
     Flat,
+    /// Two points, by their indices, are the same.
+    Duplicate([usize; 2]),
 }
 
 /// Simplices covering all of space: finite ones within the convex hull, infinite ones outside.
@@ -36,6 +40,12 @@ struct Delaunay<const D: usize> {
 trait Predicates<const D: usize> {
     /// The orientation of `D + 1` points.
     fn orient<'a>(point: impl Fn(usize) -> &'a Coordinate<D>) -> Ordering;
+    /// Whether the last of `D + 2` points is inside the ball through the others, with ties broken
+    /// by the ranks.
+    fn ball<'a>(
+        point: impl Fn(usize) -> &'a Coordinate<D>,
+        rank: impl Fn(usize) -> usize,
+    ) -> Ordering;
     /// The nodes of a simplex of the points that is not flat.
     fn first(points: &Coordinates<D>) -> Result<Vec<usize>, DelaunayError>;
 }
@@ -44,6 +54,13 @@ impl Predicates<2> for Delaunay<2> {
     fn orient<'a>(point: impl Fn(usize) -> &'a Coordinate<2>) -> Ordering {
         let [a, b, c] = from_fn(|slot| planar(point(slot)));
         orient2d_planar(a, b, c)
+    }
+    fn ball<'a>(
+        point: impl Fn(usize) -> &'a Coordinate<2>,
+        rank: impl Fn(usize) -> usize,
+    ) -> Ordering {
+        let [a, b, c, d] = from_fn(|slot| planar(point(slot)));
+        incircle_perturbed_planar(a, b, c, d, from_fn(rank))
     }
     fn first(points: &Coordinates<2>) -> Result<Vec<usize>, DelaunayError> {
         let a = &points[0];
@@ -60,6 +77,13 @@ impl Predicates<3> for Delaunay<3> {
         let [a, b, c, d] = from_fn(point);
         orient3d(a, b, c, d)
     }
+    fn ball<'a>(
+        point: impl Fn(usize) -> &'a Coordinate<3>,
+        rank: impl Fn(usize) -> usize,
+    ) -> Ordering {
+        let [a, b, c, d, e] = from_fn(point);
+        insphere_perturbed(a, b, c, d, e, from_fn(rank))
+    }
     fn first(points: &Coordinates<3>) -> Result<Vec<usize>, DelaunayError> {
         let a = &points[0];
         let b = find(points, |point| (0..3).any(|axis| point[axis] != a[axis]))?;
@@ -75,16 +99,32 @@ impl<const D: usize> Delaunay<D>
 where
     Self: Predicates<D>,
 {
-    /// The first simplex of the points that are not flat.
+    /// The Delaunay triangulation of the points.
     fn new(points: Coordinates<D>) -> Result<Self, DelaunayError> {
+        let order = 0..points.len();
+        Self::build(points, order)
+    }
+    /// Starts from one simplex and inserts the other points in the order given, which changes
+    /// nothing about the simplices that result.
+    fn build(
+        points: Coordinates<D>,
+        order: impl IntoIterator<Item = usize>,
+    ) -> Result<Self, DelaunayError> {
         if points.len() <= D {
             return Err(DelaunayError::Flat);
         }
-        let mut nodes = Self::first(&points)?;
-        if Self::orient(|slot| &points[nodes[slot]]) == Ordering::Less {
-            nodes.swap(1, 2);
+        let mut first = Self::first(&points)?;
+        if Self::orient(|slot| &points[first[slot]]) == Ordering::Less {
+            first.swap(1, 2);
         }
-        Ok(Self::from_simplices(points, nodes))
+        let mut delaunay = Self::from_simplices(points, first.clone());
+        let mut hint = 0;
+        for node in order {
+            if !first.contains(&node) {
+                hint = delaunay.insert(node, hint)?;
+            }
+        }
+        Ok(delaunay)
     }
     /// The triangulation with these finite simplices, which must be positively oriented and fill
     /// their convex hull.
@@ -115,14 +155,7 @@ where
             .enumerate()
             .for_each(|(index, simplex)| {
                 (0..=D).for_each(|slot| {
-                    let here = index * (D + 1) + slot;
-                    let key = face(simplex, slot);
-                    if let Some(there) = unmatched.remove(&key) {
-                        neighbors[here] = there / (D + 1);
-                        neighbors[there] = index;
-                    } else {
-                        unmatched.insert(key, here);
-                    }
+                    Self::join(&mut neighbors, &mut unmatched, simplex, index, slot)
                 })
             });
         Self {
@@ -130,6 +163,145 @@ where
             nodes,
             neighbors,
         }
+    }
+    /// Makes neighbors of two simplices once both have offered the face they share.
+    fn join(
+        neighbors: &mut [usize],
+        unmatched: &mut FxHashMap<[usize; 3], usize>,
+        nodes: &[usize],
+        index: usize,
+        slot: usize,
+    ) {
+        let here = index * (D + 1) + slot;
+        let key = face(nodes, slot);
+        if let Some(there) = unmatched.remove(&key) {
+            neighbors[here] = there / (D + 1);
+            neighbors[there] = index;
+        } else {
+            unmatched.insert(key, here);
+        }
+    }
+    /// Whether the ball of a simplex holds the point of a node, where the ball of an infinite one
+    /// is the half space beyond its hull face.
+    fn conflicts(&self, simplex: usize, node: usize, point: &Coordinate<D>) -> bool {
+        match self.infinite(simplex) {
+            Some(slot) => match self.orientation(simplex, slot, point) {
+                Ordering::Equal => self.conflicts(self.neighbors(simplex)[slot], node, point),
+                side => side == Ordering::Greater,
+            },
+            None => {
+                let nodes = self.nodes(simplex);
+                Self::ball(
+                    |slot| nodes.get(slot).map_or(point, |&other| &self.points[other]),
+                    |slot| nodes.get(slot).copied().unwrap_or(node),
+                ) == Ordering::Greater
+            }
+        }
+    }
+    /// Adds a node by replacing the simplices whose balls hold its point with ones that join the
+    /// point to the faces around them,[^1][^2] returning one of those.
+    ///
+    /// [^1]: A. Bowyer, [Comput. J. **24**, 162 (1981)](https://doi.org/10.1093/comjnl/24.2.162).
+    /// [^2]: D. F. Watson, [Comput. J. **24**, 167 (1981)](https://doi.org/10.1093/comjnl/24.2.167).
+    fn insert(&mut self, node: usize, hint: usize) -> Result<usize, DelaunayError> {
+        let point = self.points[node].clone();
+        let start = self.locate(&point, hint);
+        if let Some(&other) = self.nodes(start).iter().find(|&&other| {
+            other != INFINITE && (0..D).all(|axis| self.points[other][axis] == point[axis])
+        }) {
+            return Err(DelaunayError::Duplicate([other.min(node), other.max(node)]));
+        }
+        let mut tested = FxHashMap::default();
+        tested.insert(start, true);
+        let mut cavity = vec![start];
+        let mut boundary = Vec::new();
+        let mut next = 0;
+        while let Some(&simplex) = cavity.get(next) {
+            next += 1;
+            (0..=D).for_each(|slot| {
+                let neighbor = self.neighbors(simplex)[slot];
+                let inside = *tested.entry(neighbor).or_insert_with(|| {
+                    let inside = self.conflicts(neighbor, node, &point);
+                    if inside {
+                        cavity.push(neighbor)
+                    }
+                    inside
+                });
+                if !inside {
+                    let mut nodes = [INFINITE; 4];
+                    nodes[..=D].copy_from_slice(self.nodes(simplex));
+                    nodes[slot] = node;
+                    let back = self
+                        .neighbors(neighbor)
+                        .iter()
+                        .position(|&other| other == simplex)
+                        .expect("the neighbor does not point back");
+                    boundary.push((nodes, slot, neighbor, back));
+                }
+            })
+        }
+        // The new simplices overwrite the old ones first. In three dimensions there can be fewer.
+        let end = self.len();
+        let indices: Vec<usize> = (0..boundary.len())
+            .map(|new| {
+                cavity
+                    .get(new)
+                    .copied()
+                    .unwrap_or_else(|| end + new - cavity.len())
+            })
+            .collect();
+        let size = (end + boundary.len().saturating_sub(cavity.len())) * (D + 1);
+        self.nodes.resize(size, INFINITE);
+        self.neighbors.resize(size, usize::MAX);
+        let mut unmatched = FxHashMap::default();
+        indices
+            .iter()
+            .zip(&boundary)
+            .for_each(|(&index, &(nodes, slot, outer, back))| {
+                let at = index * (D + 1);
+                self.nodes[at..=at + D].copy_from_slice(&nodes[..=D]);
+                self.neighbors[at + slot] = outer;
+                self.neighbors[outer * (D + 1) + back] = index;
+                (0..=D).filter(|&other| other != slot).for_each(|other| {
+                    Self::join(
+                        &mut self.neighbors,
+                        &mut unmatched,
+                        &nodes[..=D],
+                        index,
+                        other,
+                    )
+                })
+            });
+        let mut created = indices[0];
+        let mut unused = cavity.split_off(boundary.len().min(cavity.len()));
+        unused.sort_unstable_by(|a, b| b.cmp(a));
+        unused.into_iter().for_each(|hole| {
+            if self.remove(hole) == created {
+                created = hole
+            }
+        });
+        Ok(created)
+    }
+    /// Removes a simplex that is no longer anyone's neighbor by moving the last one into its
+    /// place, returning where that one was.
+    fn remove(&mut self, hole: usize) -> usize {
+        let last = self.len() - 1;
+        if hole != last {
+            (0..=D).for_each(|slot| {
+                let neighbor = self.neighbors(last)[slot];
+                let back = self
+                    .neighbors(neighbor)
+                    .iter()
+                    .position(|&other| other == last)
+                    .expect("the neighbor does not point back");
+                self.neighbors[neighbor * (D + 1) + back] = hole;
+            });
+            self.nodes.copy_within(last * (D + 1).., hole * (D + 1));
+            self.neighbors.copy_within(last * (D + 1).., hole * (D + 1));
+        }
+        self.nodes.truncate(last * (D + 1));
+        self.neighbors.truncate(last * (D + 1));
+        last
     }
     fn len(&self) -> usize {
         self.nodes.len() / (D + 1)
