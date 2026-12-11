@@ -1,7 +1,11 @@
 #[cfg(test)]
 mod test;
 
-use super::{HALF_EPSILON, arithmetic::Arithmetic, expansion::Expansion};
+use super::{
+    HALF_EPSILON,
+    arithmetic::{Arithmetic, Unrounded},
+    expansion::Expansion,
+};
 use crate::geometry::Coordinate;
 use core::{array::from_fn, cmp::Ordering};
 
@@ -83,9 +87,11 @@ fn filtered(a: [f64; 3], b: [f64; 3], c: [f64; 3], d: [f64; 3]) -> Option<Orderi
     }
 }
 
-/// The sign from expansion arithmetic, which is exact.
+/// The sign, exactly: from floating point if nothing rounds, and from expansions otherwise.
 fn exact(a: [f64; 3], b: [f64; 3], c: [f64; 3], d: [f64; 3]) -> Ordering {
-    value::<Expansion>(a, b, c, d).sign()
+    value::<Unrounded>(a, b, c, d)
+        .certain_sign()
+        .unwrap_or_else(|| value::<Expansion>(a, b, c, d).sign())
 }
 
 /// The determinant in any arithmetic: exactly as an expansion, or as an estimate with its error.

@@ -1,4 +1,8 @@
-use super::{exact, filtered, incircle, incircle_metric};
+use super::{exact, filtered, incircle, incircle_metric, value};
+use crate::geometry::predicates::{
+    arithmetic::{Arithmetic, Unrounded},
+    expansion::Expansion,
+};
 use crate::geometry::{Coordinate, predicates::test::Lcg};
 use core::{array::from_fn, cmp::Ordering, f64::consts::TAU};
 
@@ -201,4 +205,32 @@ fn the_filter_is_never_wrong_in_a_stretched_metric() {
         }
     });
     assert!(decided > 1000 && undecided > 1000);
+}
+
+#[test]
+fn small_whole_numbers_are_decided_without_expansions() {
+    let mut random = Lcg(21);
+    let mut zero = 0;
+    (0..5000).for_each(|_| {
+        let [a, b, c, d] = [0; 4].map(|_| [0; 2].map(|_| random.integer(2) as f64));
+        let found = value::<Unrounded>(a, b, c, d, [1.0, 0.0, 1.0]).certain_sign();
+        assert_eq!(
+            found,
+            Some(value::<Expansion>(a, b, c, d, [1.0, 0.0, 1.0]).sign())
+        );
+        zero += usize::from(found == Some(Ordering::Equal));
+    });
+    assert!(zero > 100);
+}
+
+#[test]
+fn numbers_too_long_to_stay_exact_are_left_to_expansions() {
+    let mut random = Lcg(22);
+    (0..1000).for_each(|_| {
+        let [a, b, c, d] = [0; 4].map(|_| [0; 2].map(|_| random.integer(40) as f64));
+        assert_eq!(
+            value::<Unrounded>(a, b, c, d, [1.0, 0.0, 1.0]).certain_sign(),
+            None
+        );
+    });
 }

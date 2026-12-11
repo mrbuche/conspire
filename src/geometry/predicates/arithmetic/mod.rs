@@ -13,7 +13,6 @@ use core::cmp::Ordering;
 /// The operations that predicates are built from, with the sign of the result when it is certain.
 pub(super) trait Arithmetic: Clone {
     /// A number that is known exactly.
-    #[cfg(test)]
     fn exactly(value: f64) -> Self;
     /// The difference of two floats, exactly if the arithmetic is.
     fn difference(a: f64, b: f64) -> Self;
@@ -31,7 +30,6 @@ pub(super) trait Arithmetic: Clone {
 }
 
 impl Arithmetic for Expansion {
-    #[cfg(test)]
     fn exactly(value: f64) -> Self {
         Self::new(value)
     }
@@ -77,7 +75,6 @@ impl Unrounded {
 }
 
 impl Arithmetic for Unrounded {
-    #[cfg(test)]
     fn exactly(value: f64) -> Self {
         Self(Some(value))
     }
@@ -159,7 +156,6 @@ impl Estimate {
 }
 
 impl Arithmetic for Estimate {
-    #[cfg(test)]
     fn exactly(value: f64) -> Self {
         Self {
             value,

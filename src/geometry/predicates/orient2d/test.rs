@@ -1,5 +1,9 @@
-use super::{estimate, exact, filtered, orient2d};
+use super::{estimate, exact, filtered, orient2d, value};
 use crate::geometry::predicates::test::Lcg;
+use crate::geometry::predicates::{
+    arithmetic::{Arithmetic, Unrounded},
+    expansion::Expansion,
+};
 use core::{array::from_fn, cmp::Ordering};
 
 #[test]
@@ -112,4 +116,26 @@ fn nearly_collinear_large_integer_points_match_128_bit_arithmetic() {
         zero += (determinant == 0) as usize;
     });
     assert!(undecided > 1000 && zero > 1000);
+}
+
+#[test]
+fn small_whole_numbers_are_decided_without_expansions() {
+    let mut random = Lcg(21);
+    let mut zero = 0;
+    (0..5000).for_each(|_| {
+        let [a, b, c] = [0; 3].map(|_| [0; 2].map(|_| random.integer(2) as f64));
+        let found = value::<Unrounded>(a, b, c).certain_sign();
+        assert_eq!(found, Some(value::<Expansion>(a, b, c).sign()));
+        zero += usize::from(found == Some(Ordering::Equal));
+    });
+    assert!(zero > 100);
+}
+
+#[test]
+fn numbers_too_long_to_stay_exact_are_left_to_expansions() {
+    let mut random = Lcg(22);
+    (0..1000).for_each(|_| {
+        let [a, b, c] = [0; 3].map(|_| [0; 2].map(|_| random.integer(40) as f64));
+        assert_eq!(value::<Unrounded>(a, b, c).certain_sign(), None);
+    });
 }
