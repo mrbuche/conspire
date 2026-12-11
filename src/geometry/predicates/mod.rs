@@ -6,12 +6,14 @@ mod arithmetic;
 mod derived;
 mod expansion;
 mod incircle;
+mod insphere;
 mod orient2d;
 mod orient3d;
 
 pub use along::{Cutter, along};
 pub use derived::{Derived, side};
 pub use incircle::incircle;
+pub use insphere::insphere;
 pub use orient2d::{orient2d, orient2d_estimate};
 pub use orient3d::{collinear, orient3d, orient3d_estimate};
 pub(crate) use {incircle::incircle_metric, orient2d::orient2d_planar};
