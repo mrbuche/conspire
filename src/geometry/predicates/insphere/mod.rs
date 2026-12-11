@@ -1,12 +1,16 @@
 #[cfg(test)]
 mod test;
 
+mod perturbed;
+
 use super::{
     arithmetic::{Arithmetic, Estimate, Unrounded},
     expansion::Expansion,
 };
 use crate::geometry::Coordinate;
 use core::{array::from_fn, cmp::Ordering};
+
+pub use perturbed::insphere_perturbed;
 
 /// The sign of the in-sphere determinant of `a`, `b`, `c`, `d` and `e`, exactly.[^1]
 ///
