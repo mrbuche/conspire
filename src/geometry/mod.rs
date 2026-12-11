@@ -9,6 +9,11 @@ pub mod bvh;
 /// Constructive solid geometry.
 pub mod csg;
 
+// Private until it has a public interface.
+#[cfg_attr(not(test), expect(dead_code))]
+/// Delaunay triangulation of points.
+mod delaunay;
+
 /// Primitive and polyhedral meshes.
 pub mod mesh;
 
