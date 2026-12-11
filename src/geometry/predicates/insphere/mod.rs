@@ -2,7 +2,7 @@
 mod test;
 
 use super::{
-    arithmetic::{Arithmetic, Estimate},
+    arithmetic::{Arithmetic, Estimate, Unrounded},
     expansion::Expansion,
 };
 use crate::geometry::Coordinate;
@@ -34,7 +34,9 @@ fn filtered(points: [[f64; 3]; 5]) -> Option<Ordering> {
 
 /// The sign from expansion arithmetic, which is exact.
 fn exact(points: [[f64; 3]; 5]) -> Ordering {
-    value::<Expansion>(points).sign()
+    value::<Unrounded>(points)
+        .certain_sign()
+        .unwrap_or_else(|| value::<Expansion>(points).sign())
 }
 
 /// The determinant in any arithmetic: exactly as an expansion, or as an estimate with its error.
