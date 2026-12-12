@@ -1,0 +1,205 @@
+use super::super::{
+    Delaunay, SurfaceCriteria, VolumeCriteria,
+    carve::test::{even_torus, fibonacci, volume},
+    surface::{
+        Sides,
+        test::{angle, cube, torus},
+    },
+    test::{check, coordinates},
+};
+use crate::{
+    geometry::{Coordinate, csg::Sphere, predicates::test::Lcg, solid::SolidOracle},
+    math::{Tensor, TensorVec},
+    units::Length,
+};
+use alloc::collections::BTreeSet;
+use core::{array::from_fn, f64::consts::PI};
+
+fn criteria(size: f64, distance: f64, ratio: f64, cell: f64, points: usize) -> VolumeCriteria {
+    VolumeCriteria::new(
+        SurfaceCriteria::new(25.0, Length::meters(size), Length::meters(distance), points),
+        ratio,
+        Length::meters(cell),
+    )
+}
+
+fn ball() -> Sphere {
+    Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap()
+}
+
+fn seed() -> Delaunay<3> {
+    let mut points = fibonacci(30);
+    points.extend(cube());
+    Delaunay::try_from(coordinates(&points)).unwrap()
+}
+
+/// Asserts that the facets on the surface and the tetrahedra inside meet the criteria, by finding
+/// them from the triangulation.
+fn assert_meets(delaunay: &Delaunay<3>, solid: &impl SolidOracle, wanted: &VolumeCriteria) {
+    delaunay.surface_facets(solid).iter().for_each(|facet| {
+        assert!(facet.radius <= wanted.surface.size);
+        assert!(facet.offset <= wanted.surface.distance * (1.0 + 1e-6));
+        assert!(angle(delaunay, facet) >= wanted.surface.angle - 1e-9);
+    });
+    let inside: Vec<usize> = (0..delaunay.number_of_elements())
+        .filter(|&element| {
+            solid
+                .signed_distance(&delaunay.circumcenter(element))
+                .value()
+                < 0.0
+        })
+        .collect();
+    assert!(inside.len() > 100);
+    inside.iter().for_each(|&element| {
+        let radius = (&delaunay.circumcenter(element)
+            - &delaunay.points[delaunay.element(element)[0]])
+            .norm();
+        assert!(radius <= wanted.size);
+        assert!(delaunay.radius_edge_ratio(element) <= wanted.ratio * (1.0 + 1e-9));
+    });
+}
+
+#[test]
+fn a_ball_is_meshed_to_its_volume_with_every_criterion_met() {
+    let wanted = criteria(0.3, 0.01, 2.0, 0.35, 50_000);
+    let mut delaunay = seed();
+    let report = delaunay.refine_volume(&ball(), &wanted);
+    check(&delaunay);
+    assert_eq!((report.bad_facets, report.bad_cells), (0, 0), "{report:?}");
+    assert_meets(&delaunay, &ball(), &wanted);
+    let found = volume(&delaunay.carve(&ball()));
+    assert!(
+        ((found - 4.0 * PI / 3.0) / (4.0 * PI / 3.0)).abs() < 0.03,
+        "{found}"
+    );
+}
+
+#[test]
+fn a_torus_is_meshed_to_its_volume_with_every_criterion_met() {
+    let torus = torus();
+    let mut points = even_torus(1.0, 0.35, 0.35);
+    points.extend(cube());
+    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let wanted = criteria(0.15, 0.01, 2.0, 0.2, 100_000);
+    let report = delaunay.refine_volume(&torus, &wanted);
+    check(&delaunay);
+    assert_eq!((report.bad_facets, report.bad_cells), (0, 0), "{report:?}");
+    assert_meets(&delaunay, &torus, &wanted);
+    let found = volume(&delaunay.carve(&torus));
+    let expected = 2.0 * PI.powi(2) * 0.35 * 0.35;
+    assert!(((found - expected) / expected).abs() < 0.03, "{found}");
+}
+
+/// The number of points on the surface.
+fn on_surface(delaunay: &Delaunay<3>, solid: &impl SolidOracle) -> usize {
+    (0..delaunay.points.len())
+        .filter(|&node| solid.signed_distance(&delaunay.points[node]).value().abs() < 1e-8)
+        .count()
+}
+
+#[test]
+fn a_tetrahedron_whose_center_is_in_a_surface_ball_has_that_facet_refined_instead() {
+    let wanted = criteria(0.5, 0.05, 1.5, 0.2, 50_000);
+    let mut delaunay = seed();
+    let report = delaunay.refine_volume(&ball(), &wanted);
+    check(&delaunay);
+    assert!(report.encroached > 100, "{report:?}");
+    assert_eq!((report.bad_facets, report.bad_cells), (0, 0));
+    assert_meets(&delaunay, &ball(), &wanted);
+    let mut alone = seed();
+    alone.refine_surface(&ball(), &wanted.surface);
+    assert!(on_surface(&delaunay, &ball()) > on_surface(&alone, &ball()) + 50);
+}
+
+#[test]
+fn without_a_limit_on_the_tetrahedra_it_is_the_refinement_of_the_surface() {
+    let wanted = criteria(0.3, 0.01, f64::INFINITY, f64::INFINITY, 50_000);
+    let (mut volume, mut surface) = (seed(), seed());
+    let report = volume.refine_volume(&ball(), &wanted);
+    surface.refine_surface(&ball(), &wanted.surface);
+    assert_eq!(report.encroached, 0);
+    assert_eq!(volume.points.len(), surface.points.len());
+    (0..volume.points.len()).for_each(|node| {
+        assert_eq!(volume.points[node], surface.points[node]);
+    });
+}
+
+#[test]
+fn the_limits_on_points_and_rounds_are_kept() {
+    let mut delaunay = seed();
+    let report = delaunay.refine_volume(&ball(), &criteria(0.3, 0.01, 2.0, 0.35, 25));
+    assert_eq!(report.added, 25);
+    assert!(report.bad_facets + report.bad_cells > 0);
+    let mut delaunay = seed();
+    let mut wanted = criteria(0.3, 0.01, 2.0, 0.35, 50_000);
+    wanted.surface.rounds = 2;
+    let report = delaunay.refine_volume(&ball(), &wanted);
+    assert_eq!(report.rounds, 2);
+    assert!(report.bad_facets + report.bad_cells > 0);
+}
+
+#[test]
+fn the_tetrahedron_with_the_largest_circumradius_is_refined_first() {
+    let ball = ball();
+    let mut delaunay = seed();
+    let largest = (0..delaunay.number_of_elements())
+        .filter(|&element| {
+            ball.signed_distance(&delaunay.circumcenter(element))
+                .value()
+                < 0.0
+        })
+        .map(|element| {
+            let center = delaunay.circumcenter(element);
+            let radius = (&center - &delaunay.points[delaunay.element(element)[0]]).norm();
+            (radius.value(), center)
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .unwrap();
+    let before = delaunay.points.len();
+    let loose = VolumeCriteria::new(
+        SurfaceCriteria::new(
+            0.0,
+            Length::meters(f64::INFINITY),
+            Length::meters(f64::INFINITY),
+            1,
+        ),
+        0.0,
+        Length::meters(f64::INFINITY),
+    );
+    let report = delaunay.refine_volume(&ball, &loose);
+    assert_eq!((report.added, report.encroached), (1, 0));
+    assert_eq!(delaunay.points[before], largest.1);
+}
+
+#[test]
+fn the_facets_whose_balls_hold_a_point_are_found_from_the_cavity_of_the_point() {
+    let ball = ball();
+    let mut delaunay = seed();
+    delaunay.refine_surface(
+        &ball,
+        &SurfaceCriteria::new(25.0, Length::meters(0.4), Length::meters(0.02), 10_000),
+    );
+    let facets = delaunay.surface_facets(&ball);
+    let mut random = Lcg(5);
+    let mut found = 0;
+    for _ in 0..400 {
+        let point: Coordinate<3> = from_fn(|_| 1.2 * (2.0 * random.unit() - 1.0)).into();
+        let wanted: BTreeSet<[usize; 3]> = facets
+            .iter()
+            .filter(|facet| (&point - &facet.center).norm() < facet.radius)
+            .map(|facet| facet.nodes)
+            .collect();
+        let node = delaunay.points.len();
+        delaunay.points.push(point.clone());
+        let cavity = delaunay.cavity(node, 0).unwrap();
+        let held: BTreeSet<[usize; 3]> = delaunay
+            .encroached(&cavity, &point, &ball, &mut Sides::default())
+            .iter()
+            .map(|facet| facet.nodes)
+            .collect();
+        delaunay.points.swap_remove(node);
+        assert_eq!(held, wanted);
+        found += wanted.len();
+    }
+    assert!(found > 50, "{found}");
+}

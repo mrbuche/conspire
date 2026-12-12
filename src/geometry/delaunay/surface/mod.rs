@@ -1,10 +1,10 @@
 #[cfg(test)]
-mod test;
+pub(super) mod test;
 
-use super::{Delaunay, finite, refine::key};
+use super::{Delaunay, finite, quality::circumsphere, refine::key};
 use crate::{
     geometry::{Coordinate, solid::SolidOracle},
-    hash::FxHashSet,
+    hash::{FxHashMap, FxHashSet},
     math::{CrossProduct, Quantity, Tensor, TensorVec},
     units::Length,
 };
@@ -14,6 +14,20 @@ const RESOLUTION: f64 = 1e-9;
 
 /// The most times the interval that holds the surface is halved.
 const HALVINGS: usize = 200;
+
+/// The circumcenter of each tetrahedron, by its sorted nodes, and whether it is inside the solid,
+/// for those whose circumcenter is finite.
+pub(super) type Sides = FxHashMap<[usize; 4], Option<(Coordinate<3>, bool)>>;
+
+/// Puts the facet with the largest ball first.
+pub(super) fn largest_first(facets: &mut [SurfaceFacet]) {
+    facets.sort_by(|a, b| {
+        b.radius
+            .value()
+            .total_cmp(&a.radius.value())
+            .then_with(|| a.nodes.cmp(&b.nodes))
+    });
+}
 
 /// A triangle of a Delaunay triangulation that the surface of a solid passes through, with the
 /// ball through its nodes that is centered on the surface and has no node inside.
@@ -88,15 +102,10 @@ impl Delaunay<3> {
     /// Where it crosses more than once, the ball is one of them. A triangle between tetrahedra of
     /// which one has a circumcenter that is not finite, because it is flat, is not included.
     pub fn surface_facets(&self, solid: &impl SolidOracle) -> Vec<SurfaceFacet> {
-        let centers: Vec<Option<(Coordinate<3>, bool)>> = (0..self.elements)
-            .map(|element| {
-                let center = self.circumcenter(element);
-                finite(&center).then(|| {
-                    let inside = solid.signed_distance(&center) < Quantity::default();
-                    (center, inside)
-                })
-            })
-            .collect();
+        self.facets(solid, &mut Sides::default())
+    }
+    /// The surface facets, with what is found of the tetrahedra kept in `sides`.
+    pub(super) fn facets(&self, solid: &impl SolidOracle, sides: &mut Sides) -> Vec<SurfaceFacet> {
         (0..self.elements)
             .flat_map(|element| {
                 self.neighbors(element)
@@ -105,30 +114,71 @@ impl Delaunay<3> {
                     .filter(move |&(_, &other)| element < other && other < self.elements)
                     .map(move |(slot, &other)| (element, slot, other))
             })
-            .filter_map(|(element, slot, other)| {
-                let ((one, inside), (two, _)) = match (&centers[element], &centers[other]) {
-                    (Some(one), Some(two)) if one.1 != two.1 => (one, two),
-                    _ => return None,
-                };
-                let mut nodes = [0; 3];
-                self.nodes(element)
+            .filter_map(|(element, slot, other)| self.facet(element, slot, other, solid, sides))
+            .collect()
+    }
+    /// The circumcenter of a finite tetrahedron, which can be one that an insertion has added, and
+    /// whether it is inside the solid, which is not found again for the same nodes, and is not there if the circumcenter is not finite.
+    pub(super) fn side(
+        &self,
+        element: usize,
+        solid: &impl SolidOracle,
+        sides: &mut Sides,
+    ) -> Option<(Coordinate<3>, bool)> {
+        sides
+            .entry(key(self.nodes(element)))
+            .or_insert_with(|| {
+                let vertices: Vec<Coordinate<3>> = self
+                    .nodes(element)
                     .iter()
-                    .enumerate()
-                    .filter(|&(position, _)| position != slot)
-                    .zip(nodes.iter_mut())
-                    .for_each(|((_, &node), entry)| *entry = node);
-                nodes.sort_unstable();
-                let (inner, outer) = if *inside { (one, two) } else { (two, one) };
-                let (center, radius, offset) = self.surface_ball(&nodes, inner, outer, solid);
-                Some(SurfaceFacet {
-                    nodes,
-                    center,
-                    radius,
-                    offset,
-                    tetrahedra: [key(self.nodes(element)), key(self.nodes(other))],
+                    .map(|&node| self.points[node].clone())
+                    .collect();
+                let center = circumsphere(&vertices).0;
+                finite(&center).then(|| {
+                    let inside = solid.signed_distance(&center) < Quantity::default();
+                    (center, inside)
                 })
             })
-            .collect()
+            .clone()
+    }
+    /// The surface facet that is the face of a tetrahedron opposite a node, if there is one,
+    /// which is if the tetrahedron beyond it is finite as well, and the circumcenters of both are
+    /// finite and on opposite sides of the surface.
+    pub(super) fn facet(
+        &self,
+        element: usize,
+        slot: usize,
+        other: usize,
+        solid: &impl SolidOracle,
+        sides: &mut Sides,
+    ) -> Option<SurfaceFacet> {
+        if self.infinite(element).is_some() || self.infinite(other).is_some() {
+            return None;
+        }
+        let ((one, inside), (two, _)) = match (
+            self.side(element, solid, sides),
+            self.side(other, solid, sides),
+        ) {
+            (Some(one), Some(two)) if one.1 != two.1 => (one, two),
+            _ => return None,
+        };
+        let mut nodes = [0; 3];
+        self.nodes(element)
+            .iter()
+            .enumerate()
+            .filter(|&(position, _)| position != slot)
+            .zip(nodes.iter_mut())
+            .for_each(|((_, &node), entry)| *entry = node);
+        nodes.sort_unstable();
+        let (inner, outer) = if inside { (&one, &two) } else { (&two, &one) };
+        let (center, radius, offset) = self.surface_ball(&nodes, inner, outer, solid);
+        Some(SurfaceFacet {
+            nodes,
+            center,
+            radius,
+            offset,
+            tetrahedra: [key(self.nodes(element)), key(self.nodes(other))],
+        })
     }
     /// Adds the center of the ball of each surface facet that does not meet the criteria, the one
     /// with the largest ball first, in rounds, until every facet does or a limit is reached.
@@ -149,9 +199,10 @@ impl Delaunay<3> {
             rounds: 0,
             bad: 0,
         };
+        let mut sides = Sides::default();
         loop {
             let mut bad: Vec<SurfaceFacet> = self
-                .surface_facets(solid)
+                .facets(solid, &mut sides)
                 .into_iter()
                 .filter(|facet| self.is_bad(facet, criteria))
                 .collect();
@@ -161,43 +212,9 @@ impl Delaunay<3> {
                 break;
             }
             report.rounds += 1;
-            bad.sort_by(|a, b| {
-                b.radius
-                    .value()
-                    .total_cmp(&a.radius.value())
-                    .then_with(|| a.nodes.cmp(&b.nodes))
-            });
-            let (mut added, mut hint) = (0, 0);
-            let mut destroyed = FxHashSet::default();
-            for facet in bad {
-                if report.added + added == criteria.points {
-                    break;
-                }
-                if facet
-                    .tetrahedra
-                    .iter()
-                    .any(|nodes| destroyed.contains(nodes))
-                {
-                    continue;
-                }
-                let node = self.points.len();
-                self.points.push(facet.center);
-                match self.cavity(node, hint) {
-                    Ok(cavity) => {
-                        destroyed.extend(
-                            cavity
-                                .simplices
-                                .iter()
-                                .map(|&simplex| key(self.nodes(simplex))),
-                        );
-                        hint = self.fill(cavity);
-                        added += 1;
-                    }
-                    Err(_) => {
-                        self.points.swap_remove(node);
-                    }
-                }
-            }
+            largest_first(&mut bad);
+            let room = criteria.points - report.added;
+            let added = self.insert_centers(bad, room, &mut FxHashSet::default(), &mut 0);
             self.put_finite_first();
             report.added += added;
             if added == 0 {
@@ -206,7 +223,50 @@ impl Delaunay<3> {
         }
         report
     }
-    fn is_bad(&self, facet: &SurfaceFacet, criteria: &SurfaceCriteria) -> bool {
+    /// Adds the center of the ball of each facet, in order, up to a number of them, except for
+    /// a facet beside a tetrahedron in the set, which is one that an insertion replaced, and adds
+    /// the tetrahedra that each insertion replaces to the set. It returns the number added, and
+    /// leaves in `hint` where the last was.
+    pub(super) fn insert_centers(
+        &mut self,
+        facets: Vec<SurfaceFacet>,
+        room: usize,
+        destroyed: &mut FxHashSet<[usize; 4]>,
+        hint: &mut usize,
+    ) -> usize {
+        let mut added = 0;
+        for facet in facets {
+            if added == room {
+                break;
+            }
+            if facet
+                .tetrahedra
+                .iter()
+                .any(|nodes| destroyed.contains(nodes))
+            {
+                continue;
+            }
+            let node = self.points.len();
+            self.points.push(facet.center);
+            match self.cavity(node, *hint) {
+                Ok(cavity) => {
+                    destroyed.extend(
+                        cavity
+                            .simplices
+                            .iter()
+                            .map(|&simplex| key(self.nodes(simplex))),
+                    );
+                    *hint = self.fill(cavity);
+                    added += 1;
+                }
+                Err(_) => {
+                    self.points.swap_remove(node);
+                }
+            }
+        }
+        added
+    }
+    pub(super) fn is_bad(&self, facet: &SurfaceFacet, criteria: &SurfaceCriteria) -> bool {
         facet.radius > criteria.size
             || facet.offset > criteria.distance
             || self.smallest_angle(&facet.nodes) < criteria.angle

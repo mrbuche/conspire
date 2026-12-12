@@ -12,10 +12,12 @@ mod order;
 mod quality;
 mod refine;
 mod surface;
+mod volume;
 
 pub use error::DelaunayError;
 pub use refine::{Refinement, RefinementReport};
 pub use surface::{SurfaceCriteria, SurfaceFacet, SurfaceReport};
+pub use volume::{VolumeCriteria, VolumeReport};
 
 use self::kernel::Predicates;
 use crate::{

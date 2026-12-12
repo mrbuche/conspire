@@ -16,7 +16,7 @@ use crate::{
 use alloc::collections::BTreeSet;
 use core::{array::from_fn, f64::consts::PI};
 
-fn torus() -> Torus {
+pub(in super::super) fn torus() -> Torus {
     Torus::new(
         [0.0; 3].into(),
         Direction::const_from([0.0, 0.0, 1.0]),
@@ -26,7 +26,7 @@ fn torus() -> Torus {
     .unwrap()
 }
 
-fn distance(a: &[f64; 3], b: &[f64; 3]) -> f64 {
+pub(in super::super) fn distance(a: &[f64; 3], b: &[f64; 3]) -> f64 {
     (0..3)
         .map(|axis| (a[axis] - b[axis]).powi(2))
         .sum::<f64>()
@@ -99,11 +99,11 @@ fn a_solid_that_holds_every_point_or_none_has_no_surface_facets() {
     assert!(delaunay.surface_facets(&none).is_empty());
 }
 
-fn position(delaunay: &Delaunay<3>, node: usize) -> [f64; 3] {
+pub(in super::super) fn position(delaunay: &Delaunay<3>, node: usize) -> [f64; 3] {
     from_fn(|axis| delaunay.points[node][axis].value())
 }
 
-fn angle(delaunay: &Delaunay<3>, facet: &SurfaceFacet) -> f64 {
+pub(in super::super) fn angle(delaunay: &Delaunay<3>, facet: &SurfaceFacet) -> f64 {
     let [a, b, c] = facet.nodes.map(|node| position(delaunay, node));
     let sides = [distance(&b, &c), distance(&c, &a), distance(&a, &b)];
     (0..3)
@@ -136,7 +136,7 @@ fn criteria(angle: f64, size: f64, distance: f64, points: usize) -> SurfaceCrite
     )
 }
 
-fn cube() -> impl Iterator<Item = [f64; 3]> {
+pub(in super::super) fn cube() -> impl Iterator<Item = [f64; 3]> {
     (0..8).map(|corner| from_fn(|axis| if corner >> axis & 1 == 1 { 3.0 } else { -3.0 }))
 }
 
