@@ -58,7 +58,7 @@ pub struct RefinementReport {
 }
 
 /// The sorted nodes of a simplex, padded.
-fn key(nodes: &[usize]) -> [usize; 4] {
+pub(super) fn key(nodes: &[usize]) -> [usize; 4] {
     let mut key = [INFINITE; 4];
     key[..nodes.len()].copy_from_slice(nodes);
     key[..nodes.len()].sort_unstable();
@@ -184,10 +184,11 @@ where
         }
         report
     }
-    /// Adds the center of the sphere of a simplex, unless it was destroyed by an insertion before,
-    /// which it is if it is in the set, and adds the simplices it replaces to the set. A simplex
-    /// that is not in the cavity of its own center is skipped, as rounding can place a center
-    /// outside its sphere.
+    /// Adds the center of the sphere of a simplex. It is not added if it is in a simplex that is
+    /// not inside, which a cavity would only show crowds it, or if the simplex was destroyed by an
+    /// insertion before, which it was if it is in the set, to which the simplices that an insertion
+    /// replaces are added. A simplex that is not in the cavity of its own center is skipped, as
+    /// rounding can place a center outside its sphere.
     fn refine_one(
         &mut self,
         nodes: &[usize; 4],
@@ -196,7 +197,7 @@ where
         destroyed: &mut FxHashSet<[usize; 4]>,
         inside: &impl Fn(&Self, usize) -> bool,
     ) -> Outcome {
-        if !finite(&center) {
+        if !finite(&center) || !inside(self, self.walk(&center, hint)) {
             return Outcome::Skipped;
         }
         let node = self.points.len();

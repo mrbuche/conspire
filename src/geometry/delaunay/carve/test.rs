@@ -1,7 +1,10 @@
-use super::super::{Delaunay, test::coordinates};
+use super::super::{
+    Delaunay, Refinement,
+    test::{check, coordinates},
+};
 use crate::{
     geometry::{
-        Coordinate, Coordinates,
+        Coordinate, Coordinates, Direction,
         csg::{Sphere, Torus},
         mesh::{
             Connectivity, Mesh, Verdict,
@@ -13,6 +16,7 @@ use crate::{
     math::{Quantity, Tensor, TensorVec},
     units::Length,
 };
+use alloc::collections::{BTreeMap, BTreeSet};
 use core::{array::from_fn, f64::consts::PI};
 
 fn fibonacci(count: usize) -> Vec<[f64; 3]> {
@@ -61,7 +65,7 @@ fn a_torus_is_carved_to_its_volume_and_not_that_of_its_hull() {
     let (major, minor) = (1.0, 0.35);
     let torus = Torus::new(
         [0.0; 3].into(),
-        crate::geometry::Direction::const_from([0.0, 0.0, 1.0]),
+        Direction::const_from([0.0, 0.0, 1.0]),
         Length::meters(major),
         Length::meters(minor),
     )
@@ -144,4 +148,116 @@ fn the_tetrahedra_kept_are_those_with_their_centroids_inside() {
     kept.sort_unstable();
     assert_eq!(kept, expected);
     assert_eq!(carved.coordinates().len(), points.len())
+}
+
+fn tetrahedra(mesh: &Mesh<3>) -> Vec<[usize; 4]> {
+    match mesh.iter().collect::<Vec<_>>()[..] {
+        [Connectivity::Tetrahedral(block)] => block.iter().copied().collect(),
+        _ => panic!("not one block of tetrahedra"),
+    }
+}
+
+fn boundary(mesh: &Mesh<3>) -> BTreeSet<[usize; 3]> {
+    let mut uses = BTreeMap::new();
+    for nodes in tetrahedra(mesh) {
+        for skip in 0..4 {
+            let mut face: [usize; 3] = from_fn(|slot| nodes[slot + (slot >= skip) as usize]);
+            face.sort_unstable();
+            *uses.entry(face).or_insert(0) += 1;
+        }
+    }
+    uses.into_iter()
+        .filter(|&(_, count)| count == 1)
+        .map(|(face, _)| face)
+        .collect()
+}
+
+fn refined_in(
+    solid: &impl SolidOracle,
+    points: &[[f64; 3]],
+    ratio: f64,
+    size: f64,
+    limit: usize,
+) -> usize {
+    let mut delaunay = Delaunay::try_from(coordinates(points)).unwrap();
+    let before = delaunay.carve(solid);
+    let (after, report) = delaunay.refine_in(solid, &Refinement::new(ratio, limit), |_| {
+        Length::meters(size)
+    });
+    check(&delaunay);
+    assert!(report.added > 0);
+    assert_eq!(after.coordinates().len(), points.len() + report.added);
+    assert!(tetrahedra(&after).len() > tetrahedra(&before).len());
+    assert!((volume(&after) - volume(&before)).abs() < 1e-9 * volume(&before));
+    assert_eq!(boundary(&after), boundary(&before));
+    report.added
+}
+
+#[test]
+fn a_torus_is_refined_inside_with_the_same_boundary_and_volume() {
+    let (major, minor) = (1.0, 0.35);
+    let torus = Torus::new(
+        [0.0; 3].into(),
+        Direction::const_from([0.0, 0.0, 1.0]),
+        Length::meters(major),
+        Length::meters(minor),
+    )
+    .unwrap();
+    let mut points: Vec<[f64; 3]> = (0..48)
+        .flat_map(|i| {
+            (0..12).map(move |j| {
+                let (u, v) = (2.0 * PI * i as f64 / 48.0, 2.0 * PI * j as f64 / 12.0);
+                let ring = major + minor * v.cos();
+                [ring * u.cos(), ring * u.sin(), minor * v.sin()]
+            })
+        })
+        .collect();
+    points.extend(lattice(major + minor, 0.3, |point| {
+        torus.signed_distance(point) < Length::meters(-0.15)
+    }));
+    assert!(refined_in(&torus, &points, 2.0, 0.2, 3000) > 50);
+}
+
+struct Notched;
+
+impl SolidOracle for Notched {
+    fn signed_distance(&self, point: &Coordinate<3>) -> Quantity<Length> {
+        let [x, y, z] = from_fn(|axis| point[axis].value());
+        let box_distance = |center: [f64; 2], half: [f64; 2]| {
+            ((x - center[0]).abs() - half[0])
+                .max((y - center[1]).abs() - half[1])
+                .max(z.abs() - 1.0)
+        };
+        Length::meters(
+            box_distance([0.0, -0.5], [1.0, 0.5]).min(box_distance([-0.5, 0.0], [0.5, 1.0])),
+        )
+    }
+    fn project(&self, _: &Coordinate<3>) -> Option<Projection> {
+        None
+    }
+}
+
+#[test]
+fn a_cube_with_a_concave_edge_is_refined_inside_with_the_same_boundary_and_volume() {
+    let points = lattice(1.0, 0.25, |point| {
+        !(point[0].value() > 0.0 && point[1].value() > 0.0)
+    });
+    assert!(refined_in(&Notched, &points, 2.0, 0.15, 3000) > 50);
+}
+
+fn straddling_points() -> Vec<[f64; 3]> {
+    let mut random = Lcg(40);
+    (0..60).map(|_| from_fn(|_| random.unit())).collect()
+}
+
+#[test]
+fn the_tetrahedra_that_replace_those_inside_are_inside_even_where_their_centroids_are_not() {
+    let points = straddling_points();
+    assert!(refined_in(&Slab, &points, 1.2, f64::INFINITY, 1500) > 10);
+    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let (kept, _) = delaunay.refine_in(&Slab, &Refinement::new(1.2, 1500), |_| {
+        Quantity::new(f64::INFINITY)
+    });
+    let carved = delaunay.carve(&Slab);
+    assert_ne!(tetrahedra(&kept).len(), tetrahedra(&carved).len());
 }
