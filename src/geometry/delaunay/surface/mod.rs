@@ -16,9 +16,6 @@ const RESOLUTION: f64 = 1e-9;
 /// taken as found.
 const ACCURACY: f64 = 1e-6;
 
-/// The most times the interval that holds the surface is halved.
-const HALVINGS: usize = 200;
-
 /// The center of the sphere through the vertices of a tetrahedron, if it is finite and as far from
 /// each vertex as from the first, which it is not if the tetrahedron is so flat that rounding
 /// has put it elsewhere.
@@ -345,7 +342,7 @@ impl Delaunay<3> {
             .fold(f64::INFINITY, f64::min)
     }
     /// The point where the surface crosses the line of points as far from the nodes as each
-    /// other, between where the circumcenters are along it, found by halving, its distance to
+    /// other, between where the circumcenters are along it, found by the solid, its distance to
     /// the nodes, and its distance along the line from the center of the circle through them.
     ///
     /// The line is found from the nodes, which it is more accurately than from the circumcenters
@@ -366,23 +363,12 @@ impl Delaunay<3> {
                 / (w.norm() * 2.0));
         let along = |point: &Coordinate<3>| (point - &middle) * &normal;
         let at = |t: Quantity<Length>| &middle + &normal * t;
-        let (mut inner, mut outer) = (along(inner), along(outer));
-        if !solid.inside(&at(inner)) || solid.inside(&at(outer)) {
+        let (inner, outer) = (at(along(inner)), at(along(outer)));
+        if !solid.inside(&inner) || solid.inside(&outer) {
             return None;
         }
         let resolution = (a - &middle).norm() * RESOLUTION;
-        for _ in 0..HALVINGS {
-            if (outer - inner).abs() <= resolution {
-                break;
-            }
-            let half = (inner + outer) * 0.5;
-            if solid.inside(&at(half)) {
-                inner = half;
-            } else {
-                outer = half;
-            }
-        }
-        let along = (inner + outer) * 0.5;
+        let along = along(&solid.crossing(&inner, &outer, resolution));
         let center = at(along);
         let radius = (&center - &self.points[nodes[0]]).norm();
         Some((center, radius, along.abs()))

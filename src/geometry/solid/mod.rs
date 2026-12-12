@@ -29,8 +29,47 @@ pub trait SolidOracle {
     fn inside(&self, point: &Coordinate<3>) -> bool {
         self.signed_distance(point) < Quantity::default()
     }
+    /// A point on the boundary between a point inside the solid and one outside it, to within the
+    /// resolution if it is found by halving, which it is unless the solid can say more directly.
+    ///
+    /// Where the line between them crosses the boundary more than once, the point is one of them.
+    /// The points must be on either side of it, or the point is not on the boundary.
+    fn crossing(
+        &self,
+        inside: &Coordinate<3>,
+        outside: &Coordinate<3>,
+        resolution: Quantity<Length>,
+    ) -> Coordinate<3> {
+        halved_crossing(self, inside, outside, resolution)
+    }
     /// A boundary point near the point, and the outward unit normal there.
     fn project(&self, point: &Coordinate<3>) -> Option<Projection>;
+}
+
+/// The most times that the interval between a point inside and a point outside is halved.
+const HALVINGS: usize = 200;
+
+/// The point between one inside the solid and one outside it, found by halving the interval until
+/// it is no longer than the resolution, or [`HALVINGS`] times.
+pub(crate) fn halved_crossing(
+    solid: &(impl SolidOracle + ?Sized),
+    inside: &Coordinate<3>,
+    outside: &Coordinate<3>,
+    resolution: Quantity<Length>,
+) -> Coordinate<3> {
+    let (mut inner, mut outer) = (inside.clone(), outside.clone());
+    for _ in 0..HALVINGS {
+        if (&outer - &inner).norm() <= resolution {
+            break;
+        }
+        let half = (&inner + &outer) * 0.5;
+        if solid.inside(&half) {
+            inner = half;
+        } else {
+            outer = half;
+        }
+    }
+    (inner + outer) * 0.5
 }
 
 pub(crate) type Candidate = Option<(Projection, bool)>;

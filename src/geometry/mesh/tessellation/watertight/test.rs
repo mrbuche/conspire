@@ -6,7 +6,8 @@ use crate::{
             Tessellation,
             test::{CONNECTIVITY, COORDINATES, cuboid, mesh, sphere},
         },
-        solid::SolidOracle,
+        predicates::test::Lcg,
+        solid::{SolidOracle, halved_crossing},
     },
     math::{
         Quantity, Tensor,
@@ -315,4 +316,74 @@ fn a_point_is_inside_a_sphere_where_its_radius_is_less_than_that_of_the_sphere()
         let radius = point.norm().value();
         (!(0.9..=1.01).contains(&radius)).then_some(radius < 1.0)
     });
+}
+
+const RESOLUTION: f64 = 1e-6;
+
+fn crossings(solid: &Watertight, center: f64, reach: f64) {
+    let mut random = Lcg(11);
+    let mut point = |scale: f64| -> Coordinate<3> {
+        [0, 1, 2]
+            .map(|_| center + scale * (2.0 * random.unit() - 1.0))
+            .into()
+    };
+    let pairs: Vec<(Coordinate<3>, Coordinate<3>)> = (0..400)
+        .map(|_| (point(0.3 * reach), point(2.0 * reach)))
+        .filter(|(inside, outside)| solid.inside(inside) && !solid.inside(outside))
+        .collect();
+    assert!(pairs.len() > 100);
+    pairs.iter().for_each(|(inside, outside)| {
+        let resolution = Length::meters(RESOLUTION);
+        let crossing = solid.crossing(inside, outside, resolution);
+        let (along, whole) = (&crossing - inside, outside - inside);
+        let fraction = (&along * &whole) / whole.norm_squared();
+        assert!((0.0..=1.0).contains(&fraction.value()));
+        assert!((&along - &whole * fraction).norm().value() < 1e-12);
+        let on_surface = solid.project(&crossing).unwrap().point;
+        assert!((&on_surface - &crossing).norm().value() < 1e-10);
+        let halved = halved_crossing(solid, inside, outside, resolution);
+        assert!((&crossing - &halved).norm() <= resolution * 2.0);
+    });
+}
+
+#[test]
+fn a_crossing_of_a_cube_is_on_the_segment_and_the_surface_where_halving_finds_it() {
+    crossings(&cube_solid(), 0.5, 0.5);
+}
+
+#[test]
+fn a_crossing_of_a_sphere_is_on_the_segment_and_the_surface_where_halving_finds_it() {
+    crossings(&Watertight::new(sphere(8, 16, 1.0)).unwrap(), 0.0, 1.0);
+}
+
+#[test]
+fn a_crossing_is_found_exactly_by_the_ray_not_to_the_resolution() {
+    let crossing = cube_solid().crossing(
+        &[0.5; 3].into(),
+        &[2.0, 0.5, 0.5].into(),
+        Length::meters(1e-3),
+    );
+    assert!((&crossing - &[1.0, 0.5, 0.5].into()).norm().value() < 1e-14);
+}
+
+#[test]
+fn a_crossing_is_halved_when_the_surface_is_not_between_the_points() {
+    let cube = cube_solid();
+    let (inside, other) = ([0.5; 3].into(), [0.9, 0.5, 0.5].into());
+    let resolution = Length::meters(1e-3);
+    assert_eq!(
+        cube.crossing(&inside, &other, resolution),
+        halved_crossing(&cube, &inside, &other, resolution)
+    );
+}
+
+#[test]
+fn the_crossing_of_a_solid_that_does_not_say_is_found_by_halving_to_the_resolution() {
+    let ball = crate::geometry::csg::Sphere::new([0.0; 3].into(), Length::meters(2.0)).unwrap();
+    let crossing = ball.crossing(
+        &[0.1, 0.0, 0.0].into(),
+        &[5.0, 0.0, 0.0].into(),
+        Length::meters(1e-9),
+    );
+    assert!((crossing.norm().value() - 2.0).abs() < 2e-9);
 }

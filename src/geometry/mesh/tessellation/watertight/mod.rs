@@ -7,7 +7,7 @@ use super::{D, NORMALIZED_DIRECTIONS, Tessellation};
 use crate::{
     geometry::{
         Coordinate,
-        solid::{Projection, SolidOracle},
+        solid::{Projection, SolidOracle, halved_crossing},
     },
     math::{CrossProduct, Quantity, Tensor},
     units::{Length, Volume},
@@ -127,6 +127,23 @@ impl SolidOracle for Watertight {
             self.0.flat_normals(),
             &NORMALIZED_DIRECTIONS,
         )
+    }
+    fn crossing(
+        &self,
+        inside: &Coordinate<D>,
+        outside: &Coordinate<D>,
+        resolution: Quantity<Length>,
+    ) -> Coordinate<D> {
+        let along = outside - inside;
+        let ray = (inside.clone(), along.clone()).into();
+        self.0
+            .bvh()
+            .intersect(&ray, self.0.mesh().coordinates(), self.0.faces())
+            .filter(|hit| hit.distance() <= along.norm())
+            .map_or_else(
+                || halved_crossing(self, inside, outside, resolution),
+                |hit| inside + along.normalized() * hit.distance(),
+            )
     }
     fn project(&self, point: &Coordinate<D>) -> Option<Projection> {
         self.0

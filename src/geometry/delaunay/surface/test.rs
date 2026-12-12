@@ -381,14 +381,17 @@ impl<S: SolidOracle> SolidOracle for Counting<'_, S> {
     }
 }
 
-fn the_same(found: &[SurfaceFacet], expected: &[SurfaceFacet]) {
+/// The facets are those expected, with their balls equal to within the relative tolerance, which
+/// is none for the same.
+fn the_same(found: &[SurfaceFacet], expected: &[SurfaceFacet], tolerance: f64) {
     assert_eq!(found.len(), expected.len());
     found.iter().zip(expected).for_each(|(a, b)| {
         assert_eq!(a.nodes, b.nodes);
         assert_eq!(a.tetrahedra, b.tetrahedra);
-        assert_eq!(a.center, b.center);
-        assert_eq!(a.radius, b.radius);
-        assert_eq!(a.offset, b.offset);
+        let limit = tolerance * b.radius.value();
+        assert!((&a.center - &b.center).norm().value() <= limit);
+        assert!((a.radius - b.radius).abs().value() <= limit);
+        assert!((a.offset - b.offset).abs().value() <= limit);
     })
 }
 
@@ -404,7 +407,7 @@ fn what_is_found_of_the_facets_is_not_asked_of_the_solid_again() {
     let first = delaunay.facets(&counting, &mut found);
     let asked = counting.asked.get();
     assert!(first.len() > 20 && asked > 1000, "{} {asked}", first.len());
-    the_same(&delaunay.facets(&counting, &mut found), &first);
+    the_same(&delaunay.facets(&counting, &mut found), &first, 0.0);
     assert_eq!(counting.asked.get(), asked);
 }
 
@@ -436,7 +439,7 @@ fn what_is_kept_is_what_is_found_again_after_points_are_added_whether_or_not_it_
         let kept = delaunay.facets(&counting, &mut found);
         let asked = counting.asked.get();
         let fresh = delaunay.facets(&ball, &mut Found::default());
-        the_same(&kept, &fresh);
+        the_same(&kept, &fresh, 1e-9);
         let counting = Counting {
             solid: &ball,
             asked: Cell::new(0),

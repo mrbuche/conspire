@@ -137,6 +137,7 @@ struct Counting<'a> {
     solid: &'a Watertight,
     distances: Cell<usize>,
     sides: Cell<usize>,
+    crossings: Cell<usize>,
 }
 
 impl SolidOracle for Counting<'_> {
@@ -147,6 +148,15 @@ impl SolidOracle for Counting<'_> {
     fn inside(&self, point: &Coordinate<3>) -> bool {
         self.sides.set(self.sides.get() + 1);
         self.solid.inside(point)
+    }
+    fn crossing(
+        &self,
+        inside: &Coordinate<3>,
+        outside: &Coordinate<3>,
+        resolution: Quantity<Length>,
+    ) -> Coordinate<3> {
+        self.crossings.set(self.crossings.get() + 1);
+        self.solid.crossing(inside, outside, resolution)
     }
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         self.solid.project(point)
@@ -160,6 +170,7 @@ fn a_solid_is_meshed_by_which_side_of_its_surface_points_are_on_not_how_far() {
         solid: &sphere,
         distances: Cell::new(0),
         sides: Cell::new(0),
+        crossings: Cell::new(0),
     };
     let (mesh, report) = Delaunay::mesh(
         &counting,
@@ -169,5 +180,5 @@ fn a_solid_is_meshed_by_which_side_of_its_surface_points_are_on_not_how_far() {
     .unwrap();
     assert!(report.added > 0 && mesh.number_of_elements() > 100);
     assert_eq!(counting.distances.get(), 0);
-    assert!(counting.sides.get() > 1000);
+    assert!(counting.sides.get() > 1000 && counting.crossings.get() > 100);
 }
