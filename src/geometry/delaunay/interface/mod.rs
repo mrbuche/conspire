@@ -45,6 +45,11 @@ macro_rules! interface {
             ///
             /// The triangulation is the one that building from all the points would give. A point
             /// outside the convex hull enlarges it.
+            ///
+            /// Each call takes time linear in the number of elements, to keep the finite ones
+            /// first, so inserting many points is better done by building from all of them. A
+            /// point equal to another is an error, [`DelaunayError::Duplicate`] with the index of
+            /// the other and the one the point would have had.
             pub fn insert(
                 &mut self,
                 point: Coordinate<$dimension>,

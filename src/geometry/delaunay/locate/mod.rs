@@ -12,7 +12,10 @@ where
     /// Walks from a simplex to the finite one containing the point, or if the point is outside the
     /// convex hull, to an infinite one whose hull face the point is beyond.
     ///
-    /// The walk ends because the triangulation is Delaunay.
+    /// It steps across the first face that the point is beyond, which ends because the
+    /// triangulation is Delaunay, as it need not in others.[^1]
+    ///
+    /// [^1]: O. Devillers, S. Pion and M. Teillaud, INRIA Research Report 4120 (2001).
     pub(super) fn walk(&self, point: &Coordinate<D>, start: usize) -> usize {
         let mut current = match self.infinite(start) {
             Some(slot) => self.neighbors(start)[slot],

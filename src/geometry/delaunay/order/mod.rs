@@ -7,6 +7,10 @@ use core::{array::from_fn, cmp::Reverse};
 /// The order to insert points in: random rounds, each about twice as large as the one before,[^1]
 /// and along a Hilbert curve within each round, so that each point is near the one before it.
 ///
+/// If the extent of the points is not finite, because a difference of coordinates overflows, all
+/// points fall in one cell of the curve and the order within a round is that of the indices. The
+/// triangulation is the same, only slower to build.
+///
 /// [^1]: N. Amenta, S. Choi and G. Rote, [Proc. 19th Symp. Comput. Geom., 211 (2003)](https://doi.org/10.1145/777792.777824).
 pub(super) fn insertion_order<const D: usize>(points: &Coordinates<D>) -> Vec<usize> {
     let along = |point: usize, axis: usize| points[point][axis].value();

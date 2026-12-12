@@ -1,4 +1,4 @@
-use super::{Predicates, Refinement, RefinementReport};
+use super::{INFINITE, Outcome, Predicates, Refinement, RefinementReport, encroached};
 use crate::geometry::{
     Coordinates,
     delaunay::{
@@ -9,6 +9,7 @@ use crate::geometry::{
     predicates::test::Lcg,
 };
 use crate::{
+    hash::FxHashSet,
     math::{Tensor, TensorVec},
     units::Length,
 };
@@ -303,6 +304,18 @@ fn a_size_that_cannot_be_met_is_ended_by_the_limit_on_points() {
 }
 
 #[test]
+fn a_negative_size_cannot_be_met_either() {
+    for wanted in [-1.0, -0.0] {
+        let mut delaunay = Delaunay::try_from(coordinates(&square(0.25))).unwrap();
+        let report = delaunay.refine_with_size(&Refinement::new(f64::INFINITY, 10), |_| {
+            Length::meters(wanted)
+        });
+        assert_eq!((report.added, report.complete), (10, false));
+        check(&delaunay);
+    }
+}
+
+#[test]
 fn the_size_is_asked_for_at_the_center_of_the_circle_of_an_element() {
     let mut random = Lcg(6);
     let mut points = square(0.25);
@@ -350,4 +363,65 @@ fn points_on_a_sphere_are_refined_as_they_were_before_destroyed_simplices_were_s
     assert_eq!(delaunay.number_of_elements(), 1912);
     check(&delaunay);
     assert_eq!(above(&delaunay, 2.0), 0)
+}
+
+#[test]
+fn a_distance_that_is_not_a_number_is_taken_as_too_near() {
+    assert!(encroached(1.0, 2.0));
+    assert!(!encroached(2.0, 1.0));
+    assert!(!encroached(1.0, 1.0));
+    assert!(encroached(f64::NAN, 1.0));
+    assert!(encroached(1.0, f64::NAN));
+}
+
+#[test]
+fn an_element_whose_center_is_not_in_its_own_sphere_is_skipped_and_nothing_is_added() {
+    let mut random = Lcg(3);
+    let points: Vec<[f64; 2]> = (0..64)
+        .map(|node| {
+            [
+                (node % 8) as f64 + 0.3 * random.unit(),
+                (node / 8) as f64 + 0.3 * random.unit(),
+            ]
+        })
+        .collect();
+    let delaunay = || Delaunay::try_from(coordinates(&points)).unwrap();
+    let middle = delaunay();
+    let nodes = |delaunay: &Delaunay<2>, element: usize| {
+        let mut nodes = delaunay.nodes(element).to_vec();
+        nodes.sort_unstable();
+        nodes
+    };
+    let distance = |element: usize| {
+        let center = circumsphere(&middle.vertices(element)).0;
+        (0..2)
+            .map(|axis| (center[axis].value() - 3.5).powi(2))
+            .sum::<f64>()
+    };
+    let (inner, outer) = (
+        (0..middle.elements)
+            .min_by(|&a, &b| distance(a).total_cmp(&distance(b)))
+            .unwrap(),
+        (0..middle.elements)
+            .max_by(|&a, &b| distance(a).total_cmp(&distance(b)))
+            .unwrap(),
+    );
+    let key = |delaunay: &Delaunay<2>, element: usize| {
+        let mut key = [INFINITE; 4];
+        key[..3].copy_from_slice(&nodes(delaunay, element));
+        key
+    };
+    let center = circumsphere(&middle.vertices(inner)).0;
+    let attempt = |element: usize| {
+        let mut delaunay = delaunay();
+        let wanted = key(&delaunay, element);
+        let outcome = delaunay.refine_one(&wanted, center.clone(), 0, &mut FxHashSet::default());
+        (outcome, delaunay.points().len())
+    };
+    let (control, points_after) = attempt(inner);
+    assert!(matches!(control, Outcome::Added(_)));
+    assert_eq!(points_after, points.len() + 1);
+    let (outcome, points_after) = attempt(outer);
+    assert!(matches!(outcome, Outcome::Skipped));
+    assert_eq!(points_after, points.len());
 }

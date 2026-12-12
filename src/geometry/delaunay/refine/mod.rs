@@ -12,7 +12,7 @@ use crate::{
     math::{Quantity, Tensor, TensorVec},
     units::Length,
 };
-use core::array::from_fn;
+use core::{array::from_fn, cmp::Ordering};
 
 /// The settings of [`Delaunay::refine`].
 pub struct Refinement {
@@ -40,12 +40,20 @@ impl Refinement {
 pub struct RefinementReport {
     /// The number of points added.
     pub added: usize,
-    /// The number of rounds.
+    /// The number of rounds, including one that begins as the limit on points is reached and
+    /// ends at once.
     pub rounds: usize,
-    /// The number of elements above the ratio or the size at the end, which were left because the center of
-    /// their circle or sphere is not finite, outside the convex hull, or too near its boundary.
+    /// The number of elements above the ratio or the size at the end, which were left because
+    /// the center of their circle or sphere is not finite, is rounded out of it, is outside the
+    /// convex hull, or is too near its boundary.
+    ///
+    /// It is exact if `complete`. Otherwise it is what the last round left, which can include an
+    /// element that a later insertion in that round destroyed, and leaves out the elements after
+    /// the limit on points.
     pub skipped: usize,
-    /// Whether it stopped for lack of anything more to refine, not at a limit.
+    /// Whether it stopped for lack of anything more to refine, not at a limit. A round that
+    /// refines everything is not known to have done so until another round finds nothing, so the
+    /// last round the limit allows does not complete it.
     pub complete: bool,
 }
 
@@ -57,9 +65,17 @@ fn key(nodes: &[usize]) -> [usize; 4] {
     key
 }
 
+/// Whether a squared distance is less than a squared radius, or cannot be told because one of them
+/// is not a number, as for a face with no sphere.
+fn encroached<T: PartialOrd>(distance: T, radius: T) -> bool {
+    !matches!(
+        distance.partial_cmp(&radius),
+        Some(Ordering::Greater | Ordering::Equal)
+    )
+}
+
 enum Outcome {
     Added(usize),
-    Stale,
     Skipped,
 }
 
@@ -105,7 +121,14 @@ where
                     let (center, radius) = circumsphere(&vertices);
                     let ratio = radius.ratio(shortest_edge(&vertices)).value();
                     let large = if finite(&center) {
-                        radius.ratio(size(&center)).value()
+                        let wanted = size(&center);
+                        if wanted.is_nan() {
+                            0.0
+                        } else if wanted > Quantity::default() {
+                            radius.ratio(wanted).value()
+                        } else {
+                            f64::INFINITY
+                        }
                     } else {
                         0.0
                     };
@@ -130,7 +153,6 @@ where
                         added += 1;
                         hint = simplex
                     }
-                    Outcome::Stale => {}
                     Outcome::Skipped => skipped += 1,
                 }
             }
@@ -148,7 +170,9 @@ where
         report
     }
     /// Adds the center of the sphere of a simplex, unless it was destroyed by an insertion before,
-    /// which it is if it is in the set, and adds the simplices it replaces to the set.
+    /// which it is if it is in the set, and adds the simplices it replaces to the set. A simplex
+    /// that is not in the cavity of its own center is skipped, as rounding can place a center
+    /// outside its sphere.
     fn refine_one(
         &mut self,
         nodes: &[usize; 4],
@@ -163,7 +187,7 @@ where
         self.points.push(center.clone());
         let outcome = match self.cavity(node, hint) {
             Err(_) => Outcome::Skipped,
-            Ok(cavity) if !self.holds(&cavity, &nodes[..=D]) => Outcome::Stale,
+            Ok(cavity) if !self.holds(&cavity, &nodes[..=D]) => Outcome::Skipped,
             Ok(cavity) if self.crowds(&cavity, &center) => Outcome::Skipped,
             Ok(cavity) => {
                 destroyed.extend(
@@ -181,7 +205,8 @@ where
         outcome
     }
     /// Whether the simplex with these sorted nodes is in the cavity, which it is if it is still
-    /// there, since a point at the center of its sphere is inside the sphere.
+    /// there, since a point at the center of its sphere is inside the sphere, unless rounding has
+    /// moved the center out.
     fn holds(&self, cavity: &Cavity, nodes: &[usize]) -> bool {
         cavity.simplices.iter().any(|&simplex| {
             let mut other = self.nodes(simplex).to_vec();
@@ -202,7 +227,7 @@ where
                             .collect();
                         let (middle, radius) =
                             Self::face_sphere(from_fn(|other| &self.points[nodes[other]]));
-                        (center - &middle).norm_squared() < radius * radius
+                        encroached((center - &middle).norm_squared(), radius * radius)
                     }
                 })
         })
