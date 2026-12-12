@@ -15,7 +15,13 @@ use crate::{
 use alloc::collections::BTreeSet;
 use core::{array::from_fn, f64::consts::PI};
 
-fn criteria(size: f64, distance: f64, ratio: f64, cell: f64, points: usize) -> VolumeCriteria {
+pub(in super::super) fn criteria(
+    size: f64,
+    distance: f64,
+    ratio: f64,
+    cell: f64,
+    points: usize,
+) -> VolumeCriteria {
     VolumeCriteria::new(
         SurfaceCriteria::new(25.0, Length::meters(size), Length::meters(distance), points),
         ratio,
@@ -23,7 +29,7 @@ fn criteria(size: f64, distance: f64, ratio: f64, cell: f64, points: usize) -> V
     )
 }
 
-fn ball() -> Sphere {
+pub(in super::super) fn ball() -> Sphere {
     Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap()
 }
 

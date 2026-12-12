@@ -219,7 +219,7 @@ fn a_torus_is_refined_inside_with_the_same_boundary_and_volume() {
     points.extend(lattice(major + minor, 0.3, |point| {
         torus.signed_distance(point) < Length::meters(-0.15)
     }));
-    assert!(refined_in(&torus, &points, 2.0, 0.2, 3000) > 50);
+    assert!(refined_in(&torus, &points, 2.0, 0.2, 3000) > 40);
 }
 
 struct Notched;

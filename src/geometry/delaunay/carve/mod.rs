@@ -1,7 +1,7 @@
 #[cfg(test)]
 pub(super) mod test;
 
-use super::{Delaunay, Refinement, RefinementReport, finite, refine::key};
+use super::{Delaunay, Refinement, RefinementReport, refine::key, surface::circumcenter_of};
 use crate::{
     geometry::{
         Coordinate,
@@ -22,7 +22,8 @@ impl Delaunay<3> {
     /// surface. It follows the solid only as closely as its points resolve it: where they are too
     /// far apart for their spacing to be small against the size of the features of the solid, a
     /// thin part can be lost, a gap bridged, and faces left that are not near the surface. A
-    /// tetrahedron whose circumcenter is not finite, because it is flat, is outside.
+    /// tetrahedron so flat that its circumcenter is not found to be the same distance from its nodes,
+    /// to within rounding, is outside.
     pub fn carve(&self, solid: &impl SolidOracle) -> Mesh<3> {
         self.keep(|delaunay, element| delaunay.circumcenter_is_inside(element, solid))
     }
@@ -54,8 +55,8 @@ impl Delaunay<3> {
         (self.keep(inside), report)
     }
     fn circumcenter_is_inside(&self, element: usize, solid: &impl SolidOracle) -> bool {
-        let center = self.circumcenter(element);
-        finite(&center) && solid.signed_distance(&center) < Quantity::default()
+        circumcenter_of(&self.vertices(element))
+            .is_some_and(|center| solid.signed_distance(&center) < Quantity::default())
     }
     fn keep(&self, inside: impl Fn(&Self, usize) -> bool) -> Mesh<3> {
         let elements: Vec<[usize; 4]> = (0..self.elements)

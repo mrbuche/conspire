@@ -11,6 +11,7 @@ mod locate;
 mod order;
 mod quality;
 mod refine;
+mod seed;
 mod surface;
 mod volume;
 

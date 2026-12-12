@@ -1,11 +1,12 @@
 use super::super::{
     Delaunay, SurfaceCriteria, SurfaceFacet,
     carve::test::{boundary, even_torus, fibonacci, lattice, volume},
+    surface::circumcenter_of,
     test::{check, coordinates},
 };
 use crate::{
     geometry::{
-        Direction,
+        Coordinate, Direction,
         csg::{Sphere, Torus},
         predicates::test::Lcg,
         solid::SolidOracle,
@@ -34,33 +35,47 @@ pub(in super::super) fn distance(a: &[f64; 3], b: &[f64; 3]) -> f64 {
 }
 
 #[test]
-fn the_surface_facets_are_the_faces_of_the_carved_boundary_that_are_not_on_the_hull() {
+fn the_surface_facets_are_the_carved_boundary_but_for_the_hull_and_the_flat() {
     let torus = torus();
     let points = even_torus(1.0, 0.35, 0.07);
     let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
     let found = delaunay.surface_facets(&torus);
     let facets: BTreeSet<[usize; 3]> = found.iter().map(|facet| facet.nodes).collect();
     assert_eq!(found.len(), facets.len());
-    let hull: BTreeSet<[usize; 3]> = (delaunay.elements..delaunay.len())
-        .map(|simplex| {
-            let slot = delaunay.infinite(simplex).unwrap();
-            let mut nodes: Vec<usize> = delaunay
-                .nodes(simplex)
-                .iter()
-                .enumerate()
-                .filter(|&(position, _)| position != slot)
-                .map(|(_, &node)| node)
-                .collect();
-            nodes.sort_unstable();
-            [nodes[0], nodes[1], nodes[2]]
-        })
-        .collect();
+    let faces_of = |simplices: Vec<usize>| -> BTreeSet<[usize; 3]> {
+        simplices
+            .into_iter()
+            .flat_map(|simplex| {
+                let slot = delaunay.infinite(simplex);
+                (0..4)
+                    .filter(move |&position| slot.is_none_or(|infinite| position == infinite))
+                    .map(move |position| (simplex, position))
+            })
+            .map(|(simplex, position)| {
+                let mut nodes: Vec<usize> = delaunay
+                    .nodes(simplex)
+                    .iter()
+                    .enumerate()
+                    .filter(|&(other, _)| other != position)
+                    .map(|(_, &node)| node)
+                    .collect();
+                nodes.sort_unstable();
+                [nodes[0], nodes[1], nodes[2]]
+            })
+            .collect()
+    };
+    let hull = faces_of((delaunay.elements..delaunay.len()).collect());
+    let flat = faces_of(
+        (0..delaunay.elements)
+            .filter(|&element| circumcenter_of(&delaunay.vertices(element)).is_none())
+            .collect(),
+    );
     let carved = boundary(&delaunay.carve(&torus));
     assert!(facets.len() > 2000);
-    assert!(facets.is_disjoint(&hull));
-    let on_hull: BTreeSet<[usize; 3]> = carved.intersection(&hull).copied().collect();
-    assert!(!on_hull.is_empty());
-    assert_eq!(&facets | &on_hull, carved);
+    assert!(facets.is_disjoint(&hull) && facets.is_disjoint(&flat));
+    let left_out: BTreeSet<[usize; 3]> = carved.intersection(&(&hull | &flat)).copied().collect();
+    assert!(!left_out.is_empty());
+    assert_eq!(&facets | &left_out, carved);
 }
 
 #[test]
@@ -279,5 +294,70 @@ fn the_facet_with_the_largest_ball_is_refined_first() {
     assert_eq!(
         position(&delaunay, before),
         from_fn(|axis| largest.center[axis].value())
+    );
+}
+
+fn vertices(points: [[f64; 3]; 4]) -> Vec<Coordinate<3>> {
+    points.map(|point| point.into()).to_vec()
+}
+
+#[test]
+fn the_circumcenter_of_a_regular_tetrahedron_is_found_and_that_of_a_flat_one_is_not() {
+    let regular = vertices([
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.5, 0.75f64.sqrt(), 0.0],
+        [0.5, 0.75f64.sqrt() / 3.0, (2.0f64 / 3.0).sqrt()],
+    ]);
+    let center = circumcenter_of(&regular).unwrap();
+    let radius = (&center - &regular[0]).norm();
+    regular
+        .iter()
+        .for_each(|vertex| assert!(((&center - vertex).norm() - radius).abs() < 1e-12 * radius));
+    let flat = vertices([
+        [
+            0.7871442542763134,
+            -1.0495256723684179,
+            -0.15878906423444766,
+        ],
+        [
+            0.6944271910538818,
+            -0.8472135953920257,
+            2.2338418895580565e-17,
+        ],
+        [
+            0.6944271910755858,
+            -0.8472135953486177,
+            3.072220515415446e-17,
+        ],
+        [
+            0.6944271910437904,
+            -0.8472135954122083,
+            -7.500762702915255e-17,
+        ],
+    ]);
+    assert!(circumcenter_of(&flat).is_none());
+}
+
+#[test]
+fn a_ball_is_not_found_where_the_surface_is_not_between_the_circumcenters() {
+    let torus = torus();
+    let points = even_torus(1.0, 0.35, 0.1);
+    let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let facet = delaunay.surface_facets(&torus).remove(0);
+    let (near, far, farther): (Coordinate<3>, Coordinate<3>, Coordinate<3>) = (
+        [0.0, 0.0, 0.0].into(),
+        [8.0, 8.0, 8.0].into(),
+        [9.0, 9.0, 9.0].into(),
+    );
+    assert!(
+        delaunay
+            .surface_ball(&facet.nodes, &far, &farther, &torus)
+            .is_none()
+    );
+    assert!(
+        delaunay
+            .surface_ball(&facet.nodes, &near, &near, &torus)
+            .is_none()
     );
 }

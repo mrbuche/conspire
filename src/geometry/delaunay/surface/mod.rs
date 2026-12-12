@@ -12,8 +12,24 @@ use crate::{
 /// How small the interval that holds the surface is made, against the radius of the ball.
 const RESOLUTION: f64 = 1e-9;
 
+/// How far from the same distance to each node a circumcenter can be, against the radius, and be
+/// taken as found.
+const ACCURACY: f64 = 1e-6;
+
 /// The most times the interval that holds the surface is halved.
 const HALVINGS: usize = 200;
+
+/// The center of the sphere through the vertices of a tetrahedron, if it is finite and as far from
+/// each vertex as from the first, which it is not if the tetrahedron is so flat that rounding
+/// has put it elsewhere.
+pub(super) fn circumcenter_of(vertices: &[Coordinate<3>]) -> Option<Coordinate<3>> {
+    let (center, radius) = circumsphere(vertices);
+    (finite(&center)
+        && vertices[1..]
+            .iter()
+            .all(|vertex| ((&center - vertex).norm() - radius).abs() <= radius * ACCURACY))
+    .then_some(center)
+}
 
 /// The circumcenter of each tetrahedron, by its sorted nodes, and whether it is inside the solid,
 /// for those whose circumcenter is finite.
@@ -100,7 +116,9 @@ impl Delaunay<3> {
     /// the surface crosses the line of points that are as far from the three nodes as each
     /// other, between the circumcenters of the two tetrahedra, so no other node is inside it.
     /// Where it crosses more than once, the ball is one of them. A triangle between tetrahedra of
-    /// which one has a circumcenter that is not finite, because it is flat, is not included.
+    /// which one is so flat that its circumcenter is not found to be the same distance from its nodes,
+    /// to within rounding, is not included, nor is one where the surface is not found between
+    /// the circumcenters along the line of the ball centers.
     pub fn surface_facets(&self, solid: &impl SolidOracle) -> Vec<SurfaceFacet> {
         self.facets(solid, &mut Sides::default())
     }
@@ -118,7 +136,8 @@ impl Delaunay<3> {
             .collect()
     }
     /// The circumcenter of a finite tetrahedron, which can be one that an insertion has added, and
-    /// whether it is inside the solid, which is not found again for the same nodes, and is not there if the circumcenter is not finite.
+    /// whether it is inside the solid, which is not found again for the same nodes, and is not there
+    /// if the circumcenter is not found.
     pub(super) fn side(
         &self,
         element: usize,
@@ -133,8 +152,7 @@ impl Delaunay<3> {
                     .iter()
                     .map(|&node| self.points[node].clone())
                     .collect();
-                let center = circumsphere(&vertices).0;
-                finite(&center).then(|| {
+                circumcenter_of(&vertices).map(|center| {
                     let inside = solid.signed_distance(&center) < Quantity::default();
                     (center, inside)
                 })
@@ -143,7 +161,8 @@ impl Delaunay<3> {
     }
     /// The surface facet that is the face of a tetrahedron opposite a node, if there is one,
     /// which is if the tetrahedron beyond it is finite as well, and the circumcenters of both are
-    /// finite and on opposite sides of the surface.
+    /// found and on opposite sides of the surface, and the surface is between them along the line
+    /// of the ball centers.
     pub(super) fn facet(
         &self,
         element: usize,
@@ -171,7 +190,7 @@ impl Delaunay<3> {
             .for_each(|((_, &node), entry)| *entry = node);
         nodes.sort_unstable();
         let (inner, outer) = if inside { (&one, &two) } else { (&two, &one) };
-        let (center, radius, offset) = self.surface_ball(&nodes, inner, outer, solid);
+        let (center, radius, offset) = self.surface_ball(&nodes, inner, outer, solid)?;
         Some(SurfaceFacet {
             nodes,
             center,
@@ -296,7 +315,7 @@ impl Delaunay<3> {
         inner: &Coordinate<3>,
         outer: &Coordinate<3>,
         solid: &impl SolidOracle,
-    ) -> (Coordinate<3>, Quantity<Length>, Quantity<Length>) {
+    ) -> Option<(Coordinate<3>, Quantity<Length>, Quantity<Length>)> {
         let [a, b, c] = nodes.map(|node| &self.points[node]);
         let (u, v) = (b - a, c - a);
         let w = u.cross(&v);
@@ -307,6 +326,10 @@ impl Delaunay<3> {
         let along = |point: &Coordinate<3>| (point - &middle) * &normal;
         let at = |t: Quantity<Length>| &middle + &normal * t;
         let (mut inner, mut outer) = (along(inner), along(outer));
+        let zero = Quantity::default();
+        if solid.signed_distance(&at(inner)) >= zero || solid.signed_distance(&at(outer)) < zero {
+            return None;
+        }
         let resolution = (a - &middle).norm() * RESOLUTION;
         for _ in 0..HALVINGS {
             if (outer - inner).abs() <= resolution {
@@ -322,6 +345,6 @@ impl Delaunay<3> {
         let along = (inner + outer) * 0.5;
         let center = at(along);
         let radius = (&center - &self.points[nodes[0]]).norm();
-        (center, radius, along.abs())
+        Some((center, radius, along.abs()))
     }
 }
