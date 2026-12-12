@@ -44,7 +44,7 @@ pub(in super::super) fn lattice(
         .collect()
 }
 
-pub(super) fn volume<const D: usize>(mesh: &Mesh<D>) -> f64 {
+pub(in super::super) fn volume<const D: usize>(mesh: &Mesh<D>) -> f64 {
     mesh.volumes().iter().flatten().sum()
 }
 

@@ -1,10 +1,11 @@
 #[cfg(test)]
 mod test;
 
-use super::{Delaunay, finite};
+use super::{Delaunay, finite, refine::key};
 use crate::{
     geometry::{Coordinate, solid::SolidOracle},
-    math::{CrossProduct, Quantity, Tensor},
+    hash::FxHashSet,
+    math::{CrossProduct, Quantity, Tensor, TensorVec},
     units::Length,
 };
 
@@ -23,6 +24,57 @@ pub struct SurfaceFacet {
     pub center: Coordinate<3>,
     /// The radius of the ball, which is its distance to each of the nodes.
     pub radius: Quantity<Length>,
+    /// The distance from the center of the circle through the nodes to the center of the ball,
+    /// which is how far the surface is from the triangle, to first order.
+    pub offset: Quantity<Length>,
+    /// The sorted nodes of the two tetrahedra that share the triangle.
+    pub tetrahedra: [[usize; 4]; 2],
+}
+
+/// What [`Delaunay::refine_surface`] asks of the surface facets, and when it stops.
+pub struct SurfaceCriteria {
+    /// The smallest angle, in degrees, that a facet may have. Termination is only known for at
+    /// most 30, and for surfaces that are smooth.
+    pub angle: f64,
+    /// The largest radius that the ball of a facet may have.
+    pub size: Quantity<Length>,
+    /// The largest offset that a facet may have, which is how far the surface can be from it.
+    pub distance: Quantity<Length>,
+    /// The most points to add.
+    pub points: usize,
+    /// The most rounds, in each of which every facet that is bad is considered once.
+    pub rounds: usize,
+}
+
+impl SurfaceCriteria {
+    /// Criteria for the angle in degrees, the size and the distance, adding at most the number of
+    /// points, in at most 64 rounds.
+    pub fn new(
+        angle: f64,
+        size: Quantity<Length>,
+        distance: Quantity<Length>,
+        points: usize,
+    ) -> Self {
+        Self {
+            angle,
+            size,
+            distance,
+            points,
+            rounds: 64,
+        }
+    }
+}
+
+/// What [`Delaunay::refine_surface`] did.
+#[derive(Debug, PartialEq)]
+pub struct SurfaceReport {
+    /// The number of points added.
+    pub added: usize,
+    /// The number of rounds.
+    pub rounds: usize,
+    /// The number of surface facets that do not meet the criteria at the end, which is none unless
+    /// it stopped at a limit, or because every ball center left was at a node already.
+    pub bad: usize,
 }
 
 impl Delaunay<3> {
@@ -67,18 +119,114 @@ impl Delaunay<3> {
                     .for_each(|((_, &node), entry)| *entry = node);
                 nodes.sort_unstable();
                 let (inner, outer) = if *inside { (one, two) } else { (two, one) };
-                let (center, radius) = self.surface_ball(&nodes, inner, outer, solid);
+                let (center, radius, offset) = self.surface_ball(&nodes, inner, outer, solid);
                 Some(SurfaceFacet {
                     nodes,
                     center,
                     radius,
+                    offset,
+                    tetrahedra: [key(self.nodes(element)), key(self.nodes(other))],
                 })
             })
             .collect()
     }
+    /// Adds the center of the ball of each surface facet that does not meet the criteria, the one
+    /// with the largest ball first, in rounds, until every facet does or a limit is reached.
+    ///
+    /// Each point is on the surface, and the surface is found again in each round, as the
+    /// triangles that it passes through. A facet is left to the next round if an insertion
+    /// before it in the round replaced a tetrahedron beside it. Points can be added outside the
+    /// convex hull, which grows to hold them. Nothing is added for a facet whose ball center is
+    /// at a node already. The facets that meet the criteria at the end are exactly those that
+    /// [`surface_facets`](Self::surface_facets) returns, so it can be found again.
+    pub fn refine_surface(
+        &mut self,
+        solid: &impl SolidOracle,
+        criteria: &SurfaceCriteria,
+    ) -> SurfaceReport {
+        let mut report = SurfaceReport {
+            added: 0,
+            rounds: 0,
+            bad: 0,
+        };
+        loop {
+            let mut bad: Vec<SurfaceFacet> = self
+                .surface_facets(solid)
+                .into_iter()
+                .filter(|facet| self.is_bad(facet, criteria))
+                .collect();
+            report.bad = bad.len();
+            if bad.is_empty() || report.rounds == criteria.rounds || report.added == criteria.points
+            {
+                break;
+            }
+            report.rounds += 1;
+            bad.sort_by(|a, b| {
+                b.radius
+                    .value()
+                    .total_cmp(&a.radius.value())
+                    .then_with(|| a.nodes.cmp(&b.nodes))
+            });
+            let (mut added, mut hint) = (0, 0);
+            let mut destroyed = FxHashSet::default();
+            for facet in bad {
+                if report.added + added == criteria.points {
+                    break;
+                }
+                if facet
+                    .tetrahedra
+                    .iter()
+                    .any(|nodes| destroyed.contains(nodes))
+                {
+                    continue;
+                }
+                let node = self.points.len();
+                self.points.push(facet.center);
+                match self.cavity(node, hint) {
+                    Ok(cavity) => {
+                        destroyed.extend(
+                            cavity
+                                .simplices
+                                .iter()
+                                .map(|&simplex| key(self.nodes(simplex))),
+                        );
+                        hint = self.fill(cavity);
+                        added += 1;
+                    }
+                    Err(_) => {
+                        self.points.swap_remove(node);
+                    }
+                }
+            }
+            self.put_finite_first();
+            report.added += added;
+            if added == 0 {
+                break;
+            }
+        }
+        report
+    }
+    fn is_bad(&self, facet: &SurfaceFacet, criteria: &SurfaceCriteria) -> bool {
+        facet.radius > criteria.size
+            || facet.offset > criteria.distance
+            || self.smallest_angle(&facet.nodes) < criteria.angle
+    }
+    /// The smallest angle of a triangle, in degrees.
+    fn smallest_angle(&self, nodes: &[usize; 3]) -> f64 {
+        let [a, b, c] = nodes.map(|node| &self.points[node]);
+        let sides = [(b - c), (c - a), (a - b)].map(|side| side.norm_squared().value());
+        (0..3)
+            .map(|vertex| {
+                let (j, k) = ((vertex + 1) % 3, (vertex + 2) % 3);
+                let cosine =
+                    (sides[j] + sides[k] - sides[vertex]) / (2.0 * (sides[j] * sides[k]).sqrt());
+                cosine.clamp(-1.0, 1.0).acos().to_degrees()
+            })
+            .fold(f64::INFINITY, f64::min)
+    }
     /// The point where the surface crosses the line of points as far from the nodes as each
-    /// other, between where the circumcenters are along it, found by halving, and its distance to
-    /// the nodes.
+    /// other, between where the circumcenters are along it, found by halving, its distance to
+    /// the nodes, and its distance along the line from the center of the circle through them.
     ///
     /// The line is found from the nodes, which it is more accurately than from the circumcenters
     /// of tetrahedra that are nearly flat.
@@ -88,7 +236,7 @@ impl Delaunay<3> {
         inner: &Coordinate<3>,
         outer: &Coordinate<3>,
         solid: &impl SolidOracle,
-    ) -> (Coordinate<3>, Quantity<Length>) {
+    ) -> (Coordinate<3>, Quantity<Length>, Quantity<Length>) {
         let [a, b, c] = nodes.map(|node| &self.points[node]);
         let (u, v) = (b - a, c - a);
         let w = u.cross(&v);
@@ -111,8 +259,9 @@ impl Delaunay<3> {
                 outer = half;
             }
         }
-        let center = at((inner + outer) * 0.5);
+        let along = (inner + outer) * 0.5;
+        let center = at(along);
         let radius = (&center - &self.points[nodes[0]]).norm();
-        (center, radius)
+        (center, radius, along.abs())
     }
 }

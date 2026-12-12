@@ -15,7 +15,7 @@ mod surface;
 
 pub use error::DelaunayError;
 pub use refine::{Refinement, RefinementReport};
-pub use surface::SurfaceFacet;
+pub use surface::{SurfaceCriteria, SurfaceFacet, SurfaceReport};
 
 use self::kernel::Predicates;
 use crate::{
