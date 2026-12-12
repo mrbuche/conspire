@@ -97,7 +97,7 @@ fn a_torus_is_carved_to_its_volume_and_not_that_of_its_hull() {
 
 #[test]
 fn a_watertight_tessellation_is_carved_to_about_its_enclosed_volume() {
-    let solid = watertight(sphere(10, 16, 1.0));
+    let solid = watertight(sphere(24, 48, 1.0));
     let mut points: Coordinates<3> = solid.tessellation().mesh().coordinates().clone();
     lattice(1.0, 0.2, |point| {
         solid.signed_distance(point) < Length::meters(-0.13)
@@ -107,7 +107,11 @@ fn a_watertight_tessellation_is_carved_to_about_its_enclosed_volume() {
     let delaunay = Delaunay::try_from(points).unwrap();
     let carved = delaunay.carve(&solid);
     let wanted = solid.enclosed_volume().value();
-    assert!(((volume(&carved) - wanted) / wanted).abs() < 0.03);
+    let found = volume(&carved);
+    assert!(
+        ((found - wanted) / wanted).abs() < 0.03,
+        "{found} against {wanted}"
+    );
 }
 
 struct Slab;
@@ -122,21 +126,17 @@ impl SolidOracle for Slab {
 }
 
 #[test]
-fn the_tetrahedra_kept_are_those_with_their_centroids_inside() {
+fn the_tetrahedra_kept_are_those_with_their_circumcenters_inside() {
     let mut random = Lcg(12);
     let points: Vec<[f64; 3]> = (0..200).map(|_| from_fn(|_| random.unit())).collect();
     let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
     let carved = delaunay.carve(&Slab);
     let mut expected: Vec<[usize; 4]> = (0..delaunay.number_of_elements())
-        .map(|element| delaunay.element(element))
-        .filter(|nodes| {
-            nodes
-                .iter()
-                .map(|&node| points[node].iter().sum::<f64>())
-                .sum::<f64>()
-                / 4.0
-                < 1.5
+        .filter(|&element| {
+            let center = delaunay.circumcenter(element);
+            (0..3).map(|axis| center[axis].value()).sum::<f64>() < 1.5
         })
+        .map(|element| delaunay.element(element))
         .collect();
     assert!(!expected.is_empty() && expected.len() < delaunay.number_of_elements());
     let kept = match carved.iter().collect::<Vec<_>>()[..] {
@@ -251,7 +251,7 @@ fn straddling_points() -> Vec<[f64; 3]> {
 }
 
 #[test]
-fn the_tetrahedra_that_replace_those_inside_are_inside_even_where_their_centroids_are_not() {
+fn the_tetrahedra_that_replace_those_inside_are_inside_even_where_their_circumcenters_are_not() {
     let points = straddling_points();
     assert!(refined_in(&Slab, &points, 1.2, f64::INFINITY, 1500) > 10);
     let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
@@ -260,4 +260,56 @@ fn the_tetrahedra_that_replace_those_inside_are_inside_even_where_their_centroid
     });
     let carved = delaunay.carve(&Slab);
     assert_ne!(tetrahedra(&kept).len(), tetrahedra(&carved).len());
+}
+
+fn even_torus(major: f64, minor: f64, spacing: f64) -> Vec<[f64; 3]> {
+    let rings = (2.0 * PI * minor / spacing).round() as usize;
+    (0..rings)
+        .flat_map(|ring| {
+            let v = 2.0 * PI * ring as f64 / rings as f64;
+            let radius = major + minor * v.cos();
+            let count = (2.0 * PI * radius / spacing).round() as usize;
+            (0..count).map(move |step| {
+                let u = 2.0 * PI * (step as f64 + 0.5 * (ring % 2) as f64) / count as f64;
+                [radius * u.cos(), radius * u.sin(), minor * v.sin()]
+            })
+        })
+        .collect()
+}
+
+#[test]
+fn the_boundary_of_a_torus_follows_its_surface_on_its_concave_half_too() {
+    let (major, minor, spacing) = (1.0, 0.35, 0.07);
+    let torus = Torus::new(
+        [0.0; 3].into(),
+        crate::geometry::Direction::const_from([0.0, 0.0, 1.0]),
+        Length::meters(major),
+        Length::meters(minor),
+    )
+    .unwrap();
+    let points = even_torus(major, minor, spacing);
+    let carved = Delaunay::try_from(coordinates(&points))
+        .unwrap()
+        .carve(&torus);
+    let at = |node: usize| points[node];
+    let (mut inner, mut outer) = (0, 0);
+    for face in boundary(&carved) {
+        let [a, b, c] = face.map(at);
+        let centroid: Coordinate<3> = from_fn(|axis| (a[axis] + b[axis] + c[axis]) / 3.0).into();
+        assert!(torus.signed_distance(&centroid).value().abs() < 0.005);
+        let length = |p: [f64; 3], q: [f64; 3]| {
+            (0..3)
+                .map(|axis| (p[axis] - q[axis]).powi(2))
+                .sum::<f64>()
+                .sqrt()
+        };
+        assert!(length(a, b).max(length(b, c)).max(length(c, a)) < 1.6 * spacing);
+        let radial = (centroid[0].value().powi(2) + centroid[1].value().powi(2)).sqrt();
+        if radial < major {
+            inner += 1
+        } else {
+            outer += 1
+        }
+    }
+    assert!(inner > 1500 && outer > 2500, "{inner} {outer}");
 }
