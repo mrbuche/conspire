@@ -19,7 +19,7 @@ use crate::{
 use alloc::collections::{BTreeMap, BTreeSet};
 use core::{array::from_fn, f64::consts::PI};
 
-fn fibonacci(count: usize) -> Vec<[f64; 3]> {
+pub(in super::super) fn fibonacci(count: usize) -> Vec<[f64; 3]> {
     let golden = PI * (3.0 - 5f64.sqrt());
     (0..count)
         .map(|node| {
@@ -31,7 +31,11 @@ fn fibonacci(count: usize) -> Vec<[f64; 3]> {
         .collect()
 }
 
-fn lattice(extent: f64, spacing: f64, keep: impl Fn(&Coordinate<3>) -> bool) -> Vec<[f64; 3]> {
+pub(in super::super) fn lattice(
+    extent: f64,
+    spacing: f64,
+    keep: impl Fn(&Coordinate<3>) -> bool,
+) -> Vec<[f64; 3]> {
     let count = (2.0 * extent / spacing).ceil() as i64;
     (0..=count)
         .flat_map(|i| (0..=count).flat_map(move |j| (0..=count).map(move |k| [i, j, k])))
@@ -40,7 +44,7 @@ fn lattice(extent: f64, spacing: f64, keep: impl Fn(&Coordinate<3>) -> bool) -> 
         .collect()
 }
 
-fn volume<const D: usize>(mesh: &Mesh<D>) -> f64 {
+pub(super) fn volume<const D: usize>(mesh: &Mesh<D>) -> f64 {
     mesh.volumes().iter().flatten().sum()
 }
 
@@ -157,7 +161,7 @@ fn tetrahedra(mesh: &Mesh<3>) -> Vec<[usize; 4]> {
     }
 }
 
-fn boundary(mesh: &Mesh<3>) -> BTreeSet<[usize; 3]> {
+pub(in super::super) fn boundary(mesh: &Mesh<3>) -> BTreeSet<[usize; 3]> {
     let mut uses = BTreeMap::new();
     for nodes in tetrahedra(mesh) {
         for skip in 0..4 {
@@ -262,7 +266,7 @@ fn the_tetrahedra_that_replace_those_inside_are_inside_even_where_their_circumce
     assert_ne!(tetrahedra(&kept).len(), tetrahedra(&carved).len());
 }
 
-fn even_torus(major: f64, minor: f64, spacing: f64) -> Vec<[f64; 3]> {
+pub(in super::super) fn even_torus(major: f64, minor: f64, spacing: f64) -> Vec<[f64; 3]> {
     let rings = (2.0 * PI * minor / spacing).round() as usize;
     (0..rings)
         .flat_map(|ring| {

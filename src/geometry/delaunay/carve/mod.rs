@@ -1,5 +1,5 @@
 #[cfg(test)]
-mod test;
+pub(super) mod test;
 
 use super::{Delaunay, Refinement, RefinementReport, finite, refine::key};
 use crate::{

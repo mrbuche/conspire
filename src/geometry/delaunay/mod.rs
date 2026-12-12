@@ -11,9 +11,11 @@ mod locate;
 mod order;
 mod quality;
 mod refine;
+mod surface;
 
 pub use error::DelaunayError;
 pub use refine::{Refinement, RefinementReport};
+pub use surface::SurfaceFacet;
 
 use self::kernel::Predicates;
 use crate::{
