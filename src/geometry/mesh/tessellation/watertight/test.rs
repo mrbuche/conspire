@@ -276,3 +276,43 @@ fn projection_normal_points_out_of_the_solid() -> Result<(), AssertionError> {
         Assert::default().eq_within_tols(&projected, &Direction::from(normal))
     })
 }
+
+fn grid(low: f64, high: f64, steps: usize) -> Vec<Coordinate<3>> {
+    let at = |index: usize| low + (high - low) * (index as f64 + 0.37) / steps as f64;
+    (0..steps)
+        .flat_map(|i| (0..steps).flat_map(move |j| (0..steps).map(move |k| (i, j, k))))
+        .map(|(i, j, k)| [at(i), at(j), at(k)].into())
+        .collect()
+}
+
+fn inside_agrees_with(
+    solid: &Watertight,
+    points: &[Coordinate<3>],
+    known: impl Fn(&Coordinate<3>) -> Option<bool>,
+) {
+    let decided: Vec<(bool, bool)> = points
+        .iter()
+        .filter_map(|point| known(point).map(|expected| (solid.inside(point), expected)))
+        .collect();
+    assert!(decided.len() > points.len() / 2);
+    assert!(decided.iter().any(|&(_, expected)| expected));
+    assert!(decided.iter().any(|&(_, expected)| !expected));
+    assert!(decided.iter().all(|&(inside, expected)| inside == expected));
+}
+
+#[test]
+fn a_point_is_inside_a_cube_where_the_box_distance_is_negative() {
+    inside_agrees_with(&cube_solid(), &grid(-0.5, 1.5, 12), |point| {
+        let distance = box_distance([point[0].value(), point[1].value(), point[2].value()]);
+        Some(distance < Quantity::default())
+    });
+}
+
+#[test]
+fn a_point_is_inside_a_sphere_where_its_radius_is_less_than_that_of_the_sphere() {
+    let sphere = Watertight::new(sphere(8, 16, 1.0)).unwrap();
+    inside_agrees_with(&sphere, &grid(-1.3, 1.3, 12), |point| {
+        let radius = point.norm().value();
+        (!(0.9..=1.01).contains(&radius)).then_some(radius < 1.0)
+    });
+}

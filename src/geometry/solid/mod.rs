@@ -22,6 +22,13 @@ pub struct Projection {
 pub trait SolidOracle {
     /// Signed distance from the point to the boundary, negative inside the solid.
     fn signed_distance(&self, point: &Coordinate<3>) -> Quantity<Length>;
+    /// Whether the point is inside the solid, which is where its signed distance is negative.
+    ///
+    /// A solid that can tell this without finding the distance should, since only the side of the
+    /// boundary is wanted by what meshes it.
+    fn inside(&self, point: &Coordinate<3>) -> bool {
+        self.signed_distance(point) < Quantity::default()
+    }
     /// A boundary point near the point, and the outward unit normal there.
     fn project(&self, point: &Coordinate<3>) -> Option<Projection>;
 }

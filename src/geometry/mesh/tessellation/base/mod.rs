@@ -3,12 +3,12 @@ mod test;
 
 use crate::{
     geometry::{
-        Coordinates,
+        Coordinates, Directions,
         bvh::BoundingVolumeHierarchy,
         mesh::{
             Connectivity, Mesh,
             smooth::Smoothing,
-            tessellation::{D, Normals, Tessellation, features::Features},
+            tessellation::{D, Flat, Normals, Tessellation, features::Features},
         },
     },
     math::{FxHashMap, Quantity, Scalar, Tensor, TensorVec},
@@ -19,24 +19,52 @@ use core::{array::from_fn, cell::OnceCell};
 const WELD_TOLERANCE: Scalar = 1e-6;
 
 impl Tessellation {
+    /// The faces and their nodes.
     pub fn mesh(&self) -> &Mesh<D> {
         &self.mesh
     }
+    /// The outward unit normal of each face, in the blocks of the mesh.
     pub fn normals(&self) -> &Normals {
         &self.normals
     }
+    /// The hierarchy that finds the faces near or along a query, built when first asked for.
     pub fn bvh(&self) -> &BoundingVolumeHierarchy<D> {
         self.bvh
             .get_or_init(|| BoundingVolumeHierarchy::from(&self.mesh))
     }
+    /// The faces of every block as one list, each by its three nodes, in the order that the
+    /// hierarchy and [`Self::flat_normals`] index them.
+    pub fn faces(&self) -> &[[usize; 3]] {
+        &self.flat().faces
+    }
+    /// The normals of every block as one list, in the order of [`Self::faces`].
+    pub fn flat_normals(&self) -> &Directions<D> {
+        &self.flat().normals
+    }
+    fn flat(&self) -> &Flat {
+        self.flat.get_or_init(|| Flat {
+            faces: self
+                .mesh
+                .connectivities()
+                .iter()
+                .flatten()
+                .map(|face| [face[0], face[1], face[2]])
+                .collect(),
+            normals: self.normals.iter().flatten().cloned().collect(),
+        })
+    }
+    /// The edges and corners where the surface turns sharply, found when first asked for.
     pub fn features(&self) -> &Features {
         self.features.get_or_init(|| Features::of(self))
     }
+    /// Smooths the surface, which changes its normals and what is found from it.
     pub fn smooth(&mut self, smoothing: Smoothing) -> Result<(), &'static str> {
         self.mesh.smooth(smoothing)?;
         self.refresh();
         Ok(())
     }
+    /// Smooths the surface with the nodes that coincide, to a millionth of its diagonal, moving
+    /// together, so that a seam between faces that do not share nodes stays closed.
     pub fn smooth_welded(&mut self, smoothing: Smoothing) -> Result<(), &'static str> {
         self.smooth_welded_with_tolerance(smoothing, self.diagonal() * WELD_TOLERANCE)
     }
@@ -104,5 +132,6 @@ impl Tessellation {
         self.normals = self.mesh.normals();
         self.bvh = OnceCell::new();
         self.features = OnceCell::new();
+        self.flat = OnceCell::new();
     }
 }

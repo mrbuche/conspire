@@ -8,14 +8,14 @@ use crate::{
     geometry::{
         Coordinate,
         csg::{Sphere, ops::Union},
-        mesh::Mesh,
-        solid::SolidOracle,
+        mesh::{Mesh, Watertight, test::sphere},
+        solid::{Projection, SolidOracle},
     },
-    math::Tensor,
+    math::{Quantity, Tensor},
     units::Length,
 };
 use alloc::collections::{BTreeMap, BTreeSet};
-use core::{array::from_fn, f64::consts::PI};
+use core::{array::from_fn, cell::Cell, f64::consts::PI};
 
 fn bounds(low: [f64; 3], high: [f64; 3]) -> [Coordinate<3>; 2] {
     [low.into(), high.into()]
@@ -131,4 +131,43 @@ fn a_solid_that_is_not_in_the_bounds_gives_an_empty_mesh() {
     let (mesh, report) = Delaunay::mesh(&far, &bounds([-1.0; 3], [1.0; 3]), &wanted).unwrap();
     assert_eq!(report.added, 0);
     assert!(boundary(&mesh).is_empty());
+}
+
+struct Counting<'a> {
+    solid: &'a Watertight,
+    distances: Cell<usize>,
+    sides: Cell<usize>,
+}
+
+impl SolidOracle for Counting<'_> {
+    fn signed_distance(&self, point: &Coordinate<3>) -> Quantity<Length> {
+        self.distances.set(self.distances.get() + 1);
+        self.solid.signed_distance(point)
+    }
+    fn inside(&self, point: &Coordinate<3>) -> bool {
+        self.sides.set(self.sides.get() + 1);
+        self.solid.inside(point)
+    }
+    fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
+        self.solid.project(point)
+    }
+}
+
+#[test]
+fn a_solid_is_meshed_by_which_side_of_its_surface_points_are_on_not_how_far() {
+    let sphere = Watertight::new(sphere(8, 16, 1.0)).unwrap();
+    let counting = Counting {
+        solid: &sphere,
+        distances: Cell::new(0),
+        sides: Cell::new(0),
+    };
+    let (mesh, report) = Delaunay::mesh(
+        &counting,
+        &bounds([-1.0; 3], [1.0; 3]),
+        &criteria(0.5, 0.05, 2.0, 0.6, 5000),
+    )
+    .unwrap();
+    assert!(report.added > 0 && mesh.number_of_elements() > 100);
+    assert_eq!(counting.distances.get(), 0);
+    assert!(counting.sides.get() > 1000);
 }

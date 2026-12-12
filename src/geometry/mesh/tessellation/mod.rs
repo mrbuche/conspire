@@ -14,7 +14,7 @@ pub(super) mod watertight;
 pub(super) mod write;
 
 use crate::{
-    geometry::{Direction, bvh::BoundingVolumeHierarchy, mesh::Mesh},
+    geometry::{Direction, Directions, bvh::BoundingVolumeHierarchy, mesh::Mesh},
     math::{Reference, TensorRank1Vec2D},
     units::Dimensionless,
 };
@@ -31,9 +31,26 @@ const NORMALIZED_DIRECTIONS: [Direction<D>; 3] = [
 
 type Normals = TensorRank1Vec2D<D, Reference, Dimensionless>;
 
+/// A surface of triangles, with the normal of each face.
+///
+/// What is found from the surface alone, such as its bounding volume hierarchy, is found once when
+/// first needed and again after the surface is changed.
 pub struct Tessellation {
+    /// The faces, in blocks, and their nodes.
     mesh: Mesh<D>,
+    /// The outward unit normal of each face, in the blocks of the mesh.
     normals: Normals,
+    /// The hierarchy that finds the faces near or along a query.
     bvh: OnceCell<BoundingVolumeHierarchy<D>>,
+    /// The edges and corners where the surface turns sharply.
     features: OnceCell<Features>,
+    /// The faces and normals of every block as one list each.
+    flat: OnceCell<Flat>,
+}
+
+/// The faces and their normals as one list each, whatever blocks they are in, indexed as the
+/// bounding volume hierarchy indexes them.
+struct Flat {
+    faces: Vec<[usize; 3]>,
+    normals: Directions<D>,
 }

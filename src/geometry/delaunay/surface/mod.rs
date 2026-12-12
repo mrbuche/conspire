@@ -153,7 +153,7 @@ impl Delaunay<3> {
                     .map(|&node| self.points[node].clone())
                     .collect();
                 circumcenter_of(&vertices).map(|center| {
-                    let inside = solid.signed_distance(&center) < Quantity::default();
+                    let inside = solid.inside(&center);
                     (center, inside)
                 })
             })
@@ -326,8 +326,7 @@ impl Delaunay<3> {
         let along = |point: &Coordinate<3>| (point - &middle) * &normal;
         let at = |t: Quantity<Length>| &middle + &normal * t;
         let (mut inner, mut outer) = (along(inner), along(outer));
-        let zero = Quantity::default();
-        if solid.signed_distance(&at(inner)) >= zero || solid.signed_distance(&at(outer)) < zero {
+        if !solid.inside(&at(inner)) || solid.inside(&at(outer)) {
             return None;
         }
         let resolution = (a - &middle).norm() * RESOLUTION;
@@ -336,7 +335,7 @@ impl Delaunay<3> {
                 break;
             }
             let half = (inner + outer) * 0.5;
-            if solid.signed_distance(&at(half)) < Quantity::default() {
+            if solid.inside(&at(half)) {
                 inner = half;
             } else {
                 outer = half;

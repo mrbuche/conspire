@@ -1,7 +1,7 @@
 use crate::geometry::mesh::tessellation::NORMALIZED_DIRECTIONS;
 use crate::{
     geometry::{
-        Coordinate,
+        Coordinate, DirectionsRef,
         mesh::{
             Interfaces, Tessellation, Watertight,
             test::{cuboid, solid, sphere, watertight},
@@ -271,7 +271,7 @@ fn assert_sampled(interfaces: &Interfaces, samples: usize) {
     let encloses = |boundary: &Tessellation, point: &Coordinate<3>| {
         let mesh = boundary.mesh();
         let elements: Vec<&[usize]> = mesh.connectivities().iter().flatten().collect();
-        let normals = boundary.normals().iter().flatten().collect();
+        let normals: DirectionsRef<'_, 3> = boundary.normals().iter().flatten().collect();
         boundary.encloses(
             point,
             mesh.coordinates(),

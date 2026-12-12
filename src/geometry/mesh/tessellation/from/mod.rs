@@ -40,6 +40,7 @@ impl From<Mesh<D>> for Tessellation {
             normals,
             bvh: OnceCell::new(),
             features: OnceCell::new(),
+            flat: OnceCell::new(),
         }
     }
 }

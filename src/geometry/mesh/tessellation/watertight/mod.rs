@@ -6,7 +6,7 @@ mod shell;
 use super::{D, NORMALIZED_DIRECTIONS, Tessellation};
 use crate::{
     geometry::{
-        Coordinate, DirectionsRef,
+        Coordinate,
         solid::{Projection, SolidOracle},
     },
     math::{CrossProduct, Quantity, Tensor},
@@ -108,34 +108,33 @@ impl Deref for Watertight {
 
 impl SolidOracle for Watertight {
     fn signed_distance(&self, point: &Coordinate<D>) -> Quantity<Length> {
-        let mesh = self.0.mesh();
-        let elements: Vec<&[usize]> = mesh.connectivities().iter().flatten().collect();
-        let normals = self.0.normals().iter().flatten().collect();
-        let directions = NORMALIZED_DIRECTIONS;
         let distance = self
             .project(point)
             .map_or(Quantity::new(f64::INFINITY), |projection| {
                 (&projection.point - point).norm()
             });
-        if self
-            .0
-            .encloses(point, mesh.coordinates(), &elements, &normals, &directions)
-        {
+        if self.inside(point) {
             -distance
         } else {
             distance
         }
     }
+    fn inside(&self, point: &Coordinate<D>) -> bool {
+        self.0.encloses(
+            point,
+            self.0.mesh().coordinates(),
+            self.0.faces(),
+            self.0.flat_normals(),
+            &NORMALIZED_DIRECTIONS,
+        )
+    }
     fn project(&self, point: &Coordinate<D>) -> Option<Projection> {
-        let mesh = self.0.mesh();
-        let elements: Vec<&[usize]> = mesh.connectivities().iter().flatten().collect();
-        let normals: DirectionsRef<'_, _> = self.0.normals().iter().flatten().collect();
         self.0
             .bvh()
-            .closest_point(point, mesh.coordinates(), &elements)
+            .closest_point(point, self.0.mesh().coordinates(), self.0.faces())
             .map(|(point, face)| Projection {
                 point,
-                normal: normals[face].normalized(),
+                normal: self.0.flat_normals()[face].normalized(),
                 exact: true,
             })
     }
