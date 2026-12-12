@@ -1,7 +1,7 @@
 #[cfg(test)]
 pub(super) mod test;
 
-use super::{Delaunay, Refinement, RefinementReport, refine::key, surface::circumcenter_of};
+use super::{Delaunay, Refinement, RefinementReport, quality::circumcenter_of, refine::key};
 use crate::{
     geometry::{
         Coordinate,

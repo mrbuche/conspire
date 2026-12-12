@@ -1,10 +1,8 @@
 use super::super::{
     Delaunay, SurfaceCriteria, VolumeCriteria,
     carve::test::{even_torus, fibonacci, volume},
-    surface::{
-        Found,
-        test::{angle, cube, torus},
-    },
+    found::Found,
+    surface::test::{angle, cube, torus},
     test::{check, coordinates},
 };
 use crate::{

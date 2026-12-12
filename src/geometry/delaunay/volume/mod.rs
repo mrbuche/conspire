@@ -3,10 +3,11 @@ pub(super) mod test;
 
 use super::{
     Delaunay,
+    found::Found,
     insert::Cavity,
     quality::shortest_edge,
     refine::key,
-    surface::{Found, SurfaceCriteria, SurfaceFacet, largest_first},
+    surface::{SurfaceCriteria, SurfaceFacet, largest_first},
 };
 use crate::{
     geometry::{Coordinate, solid::SolidOracle},

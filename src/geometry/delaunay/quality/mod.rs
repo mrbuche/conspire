@@ -1,13 +1,17 @@
 #[cfg(test)]
 mod test;
 
-use super::{Delaunay, Predicates};
+use super::{Delaunay, Predicates, finite};
 use crate::{
     geometry::Coordinate,
     math::{Quantity, Reference, Tensor, TensorRank1, TensorRank2},
     units::{Area, Length},
 };
 use core::array::from_fn;
+
+/// How far from the same distance to each node a circumcenter can be, against the radius, and be
+/// taken as found.
+const ACCURACY: f64 = 1e-6;
 
 /// The center and radius of the circle or sphere through `D + 1` points, in floating point.
 ///
@@ -39,6 +43,18 @@ pub(super) fn shortest_edge<const D: usize>(vertices: &[Coordinate<D>]) -> Quant
         .flat_map(|(index, a)| vertices[index + 1..].iter().map(move |b| (a - b).norm()))
         .reduce(|shortest, edge| if edge < shortest { edge } else { shortest })
         .expect("there are edges")
+}
+
+/// The center of the sphere through the vertices of a tetrahedron, if it is finite and as far from
+/// each vertex as from the first, which it is not if the tetrahedron is so flat that rounding
+/// has put it elsewhere.
+pub(super) fn circumcenter_of(vertices: &[Coordinate<3>]) -> Option<Coordinate<3>> {
+    let (center, radius) = circumsphere(vertices);
+    (finite(&center)
+        && vertices[1..]
+            .iter()
+            .all(|vertex| ((&center - vertex).norm() - radius).abs() <= radius * ACCURACY))
+    .then_some(center)
 }
 
 impl<const D: usize> Delaunay<D>

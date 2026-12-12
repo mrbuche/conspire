@@ -1,4 +1,4 @@
-use super::{circumsphere, radius_edge_ratio};
+use super::{circumcenter_of, circumsphere, radius_edge_ratio};
 use crate::{
     geometry::{
         Coordinate,
@@ -121,4 +121,42 @@ delaunay!(
 fn an_element_that_is_not_there_has_no_center() {
     let delaunay = Delaunay::try_from(coordinates(&[[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]])).unwrap();
     delaunay.circumcenter(1);
+}
+
+#[test]
+fn the_circumcenter_of_a_regular_tetrahedron_is_found_and_that_of_a_flat_one_is_not() {
+    let regular = points(&[
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.5, 0.75f64.sqrt(), 0.0],
+        [0.5, 0.75f64.sqrt() / 3.0, (2.0f64 / 3.0).sqrt()],
+    ]);
+    let center = circumcenter_of(&regular).unwrap();
+    let radius = (&center - &regular[0]).norm();
+    regular
+        .iter()
+        .for_each(|vertex| assert!(((&center - vertex).norm() - radius).abs() < 1e-12 * radius));
+    let flat = points(&[
+        [
+            0.7871442542763134,
+            -1.0495256723684179,
+            -0.15878906423444766,
+        ],
+        [
+            0.6944271910538818,
+            -0.8472135953920257,
+            2.2338418895580565e-17,
+        ],
+        [
+            0.6944271910755858,
+            -0.8472135953486177,
+            3.072220515415446e-17,
+        ],
+        [
+            0.6944271910437904,
+            -0.8472135954122083,
+            -7.500762702915255e-17,
+        ],
+    ]);
+    assert!(circumcenter_of(&flat).is_none());
 }
