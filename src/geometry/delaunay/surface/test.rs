@@ -1,7 +1,7 @@
 use super::super::{
     Delaunay, SurfaceCriteria, SurfaceFacet,
     carve::test::{boundary, even_torus, fibonacci, lattice, volume},
-    surface::circumcenter_of,
+    surface::{Found, circumcenter_of},
     test::{check, coordinates},
 };
 use crate::{
@@ -9,13 +9,14 @@ use crate::{
         Coordinate, Direction,
         csg::{Sphere, Torus},
         predicates::test::Lcg,
-        solid::SolidOracle,
+        solid::{Projection, SolidOracle},
     },
-    math::Tensor,
+    hash::FxHashSet,
+    math::{Quantity, Tensor},
     units::Length,
 };
 use alloc::collections::BTreeSet;
-use core::{array::from_fn, f64::consts::PI};
+use core::{array::from_fn, cell::Cell, f64::consts::PI};
 
 pub(in super::super) fn torus() -> Torus {
     Torus::new(
@@ -360,4 +361,114 @@ fn a_ball_is_not_found_where_the_surface_is_not_between_the_circumcenters() {
             .surface_ball(&facet.nodes, &near, &near, &torus)
             .is_none()
     );
+}
+
+struct Counting<'a, S> {
+    solid: &'a S,
+    asked: Cell<usize>,
+}
+
+impl<S: SolidOracle> SolidOracle for Counting<'_, S> {
+    fn signed_distance(&self, point: &Coordinate<3>) -> Quantity<Length> {
+        self.solid.signed_distance(point)
+    }
+    fn inside(&self, point: &Coordinate<3>) -> bool {
+        self.asked.set(self.asked.get() + 1);
+        self.solid.inside(point)
+    }
+    fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
+        self.solid.project(point)
+    }
+}
+
+fn the_same(found: &[SurfaceFacet], expected: &[SurfaceFacet]) {
+    assert_eq!(found.len(), expected.len());
+    found.iter().zip(expected).for_each(|(a, b)| {
+        assert_eq!(a.nodes, b.nodes);
+        assert_eq!(a.tetrahedra, b.tetrahedra);
+        assert_eq!(a.center, b.center);
+        assert_eq!(a.radius, b.radius);
+        assert_eq!(a.offset, b.offset);
+    })
+}
+
+#[test]
+fn what_is_found_of_the_facets_is_not_asked_of_the_solid_again() {
+    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap();
+    let delaunay = Delaunay::try_from(coordinates(&random_ball())).unwrap();
+    let counting = Counting {
+        solid: &ball,
+        asked: Cell::new(0),
+    };
+    let mut found = Found::default();
+    let first = delaunay.facets(&counting, &mut found);
+    let asked = counting.asked.get();
+    assert!(first.len() > 20 && asked > 1000, "{} {asked}", first.len());
+    the_same(&delaunay.facets(&counting, &mut found), &first);
+    assert_eq!(counting.asked.get(), asked);
+}
+
+#[test]
+fn what_is_kept_is_what_is_found_again_after_points_are_added_whether_or_not_it_is_forgotten() {
+    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap();
+    let mut points = fibonacci(150);
+    points.extend(cube());
+    [false, true].into_iter().for_each(|forget| {
+        let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+        let mut found = Found::default();
+        let settings = criteria(25.0, 0.02, 0.01, 100);
+        let bad: Vec<SurfaceFacet> = delaunay
+            .facets(&ball, &mut found)
+            .into_iter()
+            .filter(|facet| delaunay.is_bad(facet, &settings))
+            .collect();
+        let mut destroyed = FxHashSet::default();
+        let added = delaunay.insert_centers(bad, 15, &mut destroyed, &mut 0);
+        assert!(added > 3, "{added}");
+        delaunay.put_finite_first();
+        if forget {
+            found.forget(&destroyed);
+        }
+        let counting = Counting {
+            solid: &ball,
+            asked: Cell::new(0),
+        };
+        let kept = delaunay.facets(&counting, &mut found);
+        let asked = counting.asked.get();
+        let fresh = delaunay.facets(&ball, &mut Found::default());
+        the_same(&kept, &fresh);
+        let counting = Counting {
+            solid: &ball,
+            asked: Cell::new(0),
+        };
+        delaunay.facets(&counting, &mut Found::default());
+        assert!(
+            asked < counting.asked.get(),
+            "{asked} {}",
+            counting.asked.get()
+        );
+    });
+}
+
+#[test]
+fn forgetting_a_tetrahedron_forgets_it_and_the_pairs_it_is_in_and_nothing_else() {
+    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap();
+    let delaunay = Delaunay::try_from(coordinates(&random_ball())).unwrap();
+    let mut found = Found::default();
+    let facets = delaunay.facets(&ball, &mut found);
+    let tetrahedron = facets[0].tetrahedra[0];
+    let (sides, balls) = (found.sides.len(), found.balls.len());
+    let pairs = found
+        .balls
+        .keys()
+        .filter(|pair| pair.contains(&tetrahedron))
+        .count();
+    assert!(found.sides.contains_key(&tetrahedron) && pairs > 0 && pairs < balls);
+    found.forget(&FxHashSet::from_iter([tetrahedron]));
+    assert!(!found.sides.contains_key(&tetrahedron));
+    assert_eq!(
+        (found.sides.len(), found.balls.len()),
+        (sides - 1, balls - pairs)
+    );
+    assert!(found.balls.keys().all(|pair| !pair.contains(&tetrahedron)));
 }

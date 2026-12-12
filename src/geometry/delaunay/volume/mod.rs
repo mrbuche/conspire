@@ -6,7 +6,7 @@ use super::{
     insert::Cavity,
     quality::shortest_edge,
     refine::key,
-    surface::{Sides, SurfaceCriteria, SurfaceFacet, largest_first},
+    surface::{Found, SurfaceCriteria, SurfaceFacet, largest_first},
 };
 use crate::{
     geometry::{Coordinate, solid::SolidOracle},
@@ -80,14 +80,14 @@ impl Delaunay<3> {
             bad_facets: 0,
             bad_cells: 0,
         };
-        let mut sides = Sides::default();
+        let mut found = Found::default();
         loop {
             let mut facets: Vec<SurfaceFacet> = self
-                .facets(solid, &mut sides)
+                .facets(solid, &mut found)
                 .into_iter()
                 .filter(|facet| self.is_bad(facet, limits))
                 .collect();
-            let mut cells = self.bad_cells(criteria, solid, &mut sides);
+            let mut cells = self.bad_cells(criteria, solid, &mut found);
             report.bad_facets = facets.len();
             report.bad_cells = cells.len();
             if (facets.is_empty() && cells.is_empty())
@@ -116,7 +116,7 @@ impl Delaunay<3> {
                             self.points.swap_remove(node);
                         }
                         Ok(cavity) => {
-                            let held = self.encroached(&cavity, &center, solid, &mut sides);
+                            let held = self.encroached(&cavity, &center, solid, &mut found);
                             if held.is_empty() {
                                 destroyed.extend(
                                     cavity
@@ -141,6 +141,7 @@ impl Delaunay<3> {
                 largest_first(&mut facets);
                 self.insert_centers(facets, room, &mut destroyed, &mut hint)
             };
+            found.forget(&destroyed);
             self.put_finite_first();
             report.added += added;
             if added == 0 {
@@ -155,11 +156,11 @@ impl Delaunay<3> {
         &self,
         criteria: &VolumeCriteria,
         solid: &impl SolidOracle,
-        sides: &mut Sides,
+        found: &mut Found,
     ) -> Vec<(f64, [usize; 4], Coordinate<3>)> {
         (0..self.elements)
             .filter_map(|element| {
-                let (center, inside) = self.side(element, solid, sides)?;
+                let (center, inside) = self.side(element, solid, found)?;
                 let radius = (&center - &self.points[self.nodes(element)[0]]).norm();
                 let ratio = radius.ratio(shortest_edge(&self.vertices(element))).value();
                 (inside && (ratio > criteria.ratio || radius > criteria.size))
@@ -175,7 +176,7 @@ impl Delaunay<3> {
         cavity: &Cavity,
         point: &Coordinate<3>,
         solid: &impl SolidOracle,
-        sides: &mut Sides,
+        found: &mut Found,
     ) -> Vec<SurfaceFacet> {
         cavity
             .simplices
@@ -183,7 +184,7 @@ impl Delaunay<3> {
             .flat_map(|&simplex| {
                 (0..4).map(move |slot| (simplex, slot, self.neighbors(simplex)[slot]))
             })
-            .filter_map(|(simplex, slot, other)| self.facet(simplex, slot, other, solid, sides))
+            .filter_map(|(simplex, slot, other)| self.facet(simplex, slot, other, solid, found))
             .filter(|facet| (point - &facet.center).norm() < facet.radius)
             .collect()
     }

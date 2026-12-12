@@ -2,7 +2,7 @@ use super::super::{
     Delaunay, SurfaceCriteria, VolumeCriteria,
     carve::test::{even_torus, fibonacci, volume},
     surface::{
-        Sides,
+        Found,
         test::{angle, cube, torus},
     },
     test::{check, coordinates},
@@ -199,7 +199,7 @@ fn the_facets_whose_balls_hold_a_point_are_found_from_the_cavity_of_the_point() 
         delaunay.points.push(point.clone());
         let cavity = delaunay.cavity(node, 0).unwrap();
         let held: BTreeSet<[usize; 3]> = delaunay
-            .encroached(&cavity, &point, &ball, &mut Sides::default())
+            .encroached(&cavity, &point, &ball, &mut Found::default())
             .iter()
             .map(|facet| facet.nodes)
             .collect();

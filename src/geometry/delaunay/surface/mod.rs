@@ -31,9 +31,37 @@ pub(super) fn circumcenter_of(vertices: &[Coordinate<3>]) -> Option<Coordinate<3
     .then_some(center)
 }
 
-/// The circumcenter of each tetrahedron, by its sorted nodes, and whether it is inside the solid,
-/// for those whose circumcenter is finite.
-pub(super) type Sides = FxHashMap<[usize; 4], Option<(Coordinate<3>, bool)>>;
+/// The center of a ball through the nodes of a surface facet that is on the surface, its radius,
+/// and its distance from the center of the circle through the nodes.
+type Ball = (Coordinate<3>, Quantity<Length>, Quantity<Length>);
+
+/// What is found from the solid for the tetrahedra of a triangulation, and for the pairs of them
+/// that share a face, so that it is found once.
+///
+/// This holds because the points of a tetrahedron do not move, and a tetrahedron is only ever
+/// replaced by others, which have other nodes.
+#[derive(Default)]
+pub(super) struct Found {
+    /// The circumcenter of each tetrahedron, by its sorted nodes, and whether it is inside the
+    /// solid, for those whose circumcenter is finite.
+    sides: FxHashMap<[usize; 4], Option<(Coordinate<3>, bool)>>,
+    /// The ball of the facet between two tetrahedra, by their sorted nodes in increasing order,
+    /// for those with the surface between their circumcenters.
+    balls: FxHashMap<[[usize; 4]; 2], Option<Ball>>,
+}
+
+impl Found {
+    /// Forgets what is found of the tetrahedra, and the pairs of them, that have been replaced.
+    ///
+    /// This only frees what can not be asked for again.
+    pub(super) fn forget(&mut self, replaced: &FxHashSet<[usize; 4]>) {
+        replaced.iter().for_each(|nodes| {
+            self.sides.remove(nodes);
+        });
+        self.balls
+            .retain(|pair, _| !pair.iter().any(|nodes| replaced.contains(nodes)));
+    }
+}
 
 /// Puts the facet with the largest ball first.
 pub(super) fn largest_first(facets: &mut [SurfaceFacet]) {
@@ -120,10 +148,10 @@ impl Delaunay<3> {
     /// to within rounding, is not included, nor is one where the surface is not found between
     /// the circumcenters along the line of the ball centers.
     pub fn surface_facets(&self, solid: &impl SolidOracle) -> Vec<SurfaceFacet> {
-        self.facets(solid, &mut Sides::default())
+        self.facets(solid, &mut Found::default())
     }
-    /// The surface facets, with what is found of the tetrahedra kept in `sides`.
-    pub(super) fn facets(&self, solid: &impl SolidOracle, sides: &mut Sides) -> Vec<SurfaceFacet> {
+    /// The surface facets, with what is found of the tetrahedra and their pairs kept in `found`.
+    pub(super) fn facets(&self, solid: &impl SolidOracle, found: &mut Found) -> Vec<SurfaceFacet> {
         (0..self.elements)
             .flat_map(|element| {
                 self.neighbors(element)
@@ -132,7 +160,7 @@ impl Delaunay<3> {
                     .filter(move |&(_, &other)| element < other && other < self.elements)
                     .map(move |(slot, &other)| (element, slot, other))
             })
-            .filter_map(|(element, slot, other)| self.facet(element, slot, other, solid, sides))
+            .filter_map(|(element, slot, other)| self.facet(element, slot, other, solid, found))
             .collect()
     }
     /// The circumcenter of a finite tetrahedron, which can be one that an insertion has added, and
@@ -142,9 +170,10 @@ impl Delaunay<3> {
         &self,
         element: usize,
         solid: &impl SolidOracle,
-        sides: &mut Sides,
+        found: &mut Found,
     ) -> Option<(Coordinate<3>, bool)> {
-        sides
+        found
+            .sides
             .entry(key(self.nodes(element)))
             .or_insert_with(|| {
                 let vertices: Vec<Coordinate<3>> = self
@@ -169,14 +198,14 @@ impl Delaunay<3> {
         slot: usize,
         other: usize,
         solid: &impl SolidOracle,
-        sides: &mut Sides,
+        found: &mut Found,
     ) -> Option<SurfaceFacet> {
         if self.infinite(element).is_some() || self.infinite(other).is_some() {
             return None;
         }
         let ((one, inside), (two, _)) = match (
-            self.side(element, solid, sides),
-            self.side(other, solid, sides),
+            self.side(element, solid, found),
+            self.side(other, solid, found),
         ) {
             (Some(one), Some(two)) if one.1 != two.1 => (one, two),
             _ => return None,
@@ -190,13 +219,23 @@ impl Delaunay<3> {
             .for_each(|((_, &node), entry)| *entry = node);
         nodes.sort_unstable();
         let (inner, outer) = if inside { (&one, &two) } else { (&two, &one) };
-        let (center, radius, offset) = self.surface_ball(&nodes, inner, outer, solid)?;
+        let tetrahedra = [key(self.nodes(element)), key(self.nodes(other))];
+        let pair = if tetrahedra[0] < tetrahedra[1] {
+            tetrahedra
+        } else {
+            [tetrahedra[1], tetrahedra[0]]
+        };
+        let (center, radius, offset) = found
+            .balls
+            .entry(pair)
+            .or_insert_with(|| self.surface_ball(&nodes, inner, outer, solid))
+            .clone()?;
         Some(SurfaceFacet {
             nodes,
             center,
             radius,
             offset,
-            tetrahedra: [key(self.nodes(element)), key(self.nodes(other))],
+            tetrahedra,
         })
     }
     /// Adds the center of the ball of each surface facet that does not meet the criteria, the one
@@ -218,10 +257,10 @@ impl Delaunay<3> {
             rounds: 0,
             bad: 0,
         };
-        let mut sides = Sides::default();
+        let mut found = Found::default();
         loop {
             let mut bad: Vec<SurfaceFacet> = self
-                .facets(solid, &mut sides)
+                .facets(solid, &mut found)
                 .into_iter()
                 .filter(|facet| self.is_bad(facet, criteria))
                 .collect();
@@ -233,7 +272,9 @@ impl Delaunay<3> {
             report.rounds += 1;
             largest_first(&mut bad);
             let room = criteria.points - report.added;
-            let added = self.insert_centers(bad, room, &mut FxHashSet::default(), &mut 0);
+            let mut destroyed = FxHashSet::default();
+            let added = self.insert_centers(bad, room, &mut destroyed, &mut 0);
+            found.forget(&destroyed);
             self.put_finite_first();
             report.added += added;
             if added == 0 {
@@ -315,7 +356,7 @@ impl Delaunay<3> {
         inner: &Coordinate<3>,
         outer: &Coordinate<3>,
         solid: &impl SolidOracle,
-    ) -> Option<(Coordinate<3>, Quantity<Length>, Quantity<Length>)> {
+    ) -> Option<Ball> {
         let [a, b, c] = nodes.map(|node| &self.points[node]);
         let (u, v) = (b - a, c - a);
         let w = u.cross(&v);
