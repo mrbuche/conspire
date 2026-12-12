@@ -9,6 +9,9 @@ pub mod bvh;
 /// Constructive solid geometry.
 pub mod csg;
 
+/// Delaunay triangulation of points.
+pub mod delaunay;
+
 /// Primitive and polyhedral meshes.
 pub mod mesh;
 

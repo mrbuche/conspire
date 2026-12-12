@@ -1,0 +1,112 @@
+#[cfg(test)]
+mod test;
+
+mod build;
+mod error;
+mod insert;
+mod interface;
+mod kernel;
+mod locate;
+mod order;
+mod quality;
+mod refine;
+
+pub use error::DelaunayError;
+pub use refine::{Refinement, RefinementReport};
+
+use self::kernel::Predicates;
+use crate::{
+    geometry::{Coordinate, Coordinates},
+    hash::FxHashMap,
+};
+use core::cmp::Ordering;
+
+/// The node that closes the outside of the convex hull.
+const INFINITE: usize = usize::MAX;
+
+/// The Delaunay triangulation of points in two or three dimensions: triangles or tetrahedra that
+/// fill the convex hull of the points, with every point a node and none inside the circle or sphere
+/// through the nodes of any of them.
+///
+/// Where points are cocircular or cospherical, their indices decide, so that the points alone
+/// determine the result. Every decision is exact, short of overflow and underflow. Elements can be
+/// very flat, so that their volume computed in floating point is not positive.
+///
+/// It is built from the points with [`TryFrom`], and turns into a
+/// [`Mesh`](crate::geometry::mesh::Mesh), in which node `i` is point `i`.
+pub struct Delaunay<const D: usize> {
+    /// The points, which are the nodes.
+    points: Coordinates<D>,
+    /// The `D + 1` nodes of each simplex, oriented `Greater`, with `INFINITE` outside the hull.
+    nodes: Vec<usize>,
+    /// The `D + 1` neighbors of each simplex, each across the face opposite the node in its place.
+    neighbors: Vec<usize>,
+    /// The number of finite simplices, which come before the infinite ones.
+    elements: usize,
+}
+
+impl<const D: usize> Delaunay<D>
+where
+    Self: Predicates<D>,
+{
+    /// Makes neighbors of two simplices once both have offered the face they share.
+    fn join(
+        neighbors: &mut [usize],
+        unmatched: &mut FxHashMap<[usize; 3], usize>,
+        nodes: &[usize],
+        index: usize,
+        slot: usize,
+    ) {
+        let here = index * (D + 1) + slot;
+        let key = face(nodes, slot);
+        if let Some(there) = unmatched.remove(&key) {
+            neighbors[here] = there / (D + 1);
+            neighbors[there] = index;
+        } else {
+            unmatched.insert(key, here);
+        }
+    }
+    fn len(&self) -> usize {
+        self.nodes.len() / (D + 1)
+    }
+    fn nodes(&self, simplex: usize) -> &[usize] {
+        &self.nodes[simplex * (D + 1)..][..D + 1]
+    }
+    fn neighbors(&self, simplex: usize) -> &[usize] {
+        &self.neighbors[simplex * (D + 1)..][..D + 1]
+    }
+    /// Where [`INFINITE`] is, if the simplex is infinite.
+    fn infinite(&self, simplex: usize) -> Option<usize> {
+        self.nodes(simplex)
+            .iter()
+            .position(|&node| node == INFINITE)
+    }
+    /// The orientation of a simplex with the point in place of the node in the slot.
+    fn orientation(&self, simplex: usize, slot: usize, point: &Coordinate<D>) -> Ordering {
+        let nodes = self.nodes(simplex);
+        Self::orient(|other| {
+            if other == slot {
+                point
+            } else {
+                &self.points[nodes[other]]
+            }
+        })
+    }
+}
+
+fn finite<const D: usize>(point: &Coordinate<D>) -> bool {
+    (0..D).all(|axis| point[axis].value().is_finite())
+}
+
+/// The sorted nodes of the face opposite a slot, padded in two dimensions.
+fn face(simplex: &[usize], slot: usize) -> [usize; 3] {
+    let mut face = [INFINITE; 3];
+    simplex
+        .iter()
+        .enumerate()
+        .filter(|&(other, _)| other != slot)
+        .zip(face.iter_mut())
+        .for_each(|((_, &node), entry)| *entry = node);
+    face.sort_unstable();
+    face
+}

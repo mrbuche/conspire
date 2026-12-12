@@ -1,6 +1,10 @@
 #[cfg(test)]
 mod test;
 
+mod perturbed;
+
+pub(crate) use perturbed::incircle_perturbed_planar;
+
 use super::{
     HALF_EPSILON,
     arithmetic::{Arithmetic, Unrounded},
