@@ -24,6 +24,7 @@ const RESOLUTION: f64 = 1e-9;
 
 /// A triangle of a Delaunay triangulation that the surface of a solid passes through, with the
 /// ball through its nodes that is centered on the surface and has no node inside.
+#[derive(Clone)]
 pub struct SurfaceFacet {
     /// The nodes of the triangle, in increasing order.
     pub nodes: [usize; 3],

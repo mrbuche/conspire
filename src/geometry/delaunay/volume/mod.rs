@@ -153,7 +153,7 @@ impl Delaunay<3> {
     }
     /// The tetrahedra inside that are bad, each with its circumradius, sorted nodes and
     /// circumcenter.
-    fn bad_cells(
+    pub(super) fn bad_cells(
         &self,
         criteria: &VolumeCriteria,
         solid: &impl SolidOracle,
@@ -161,13 +161,25 @@ impl Delaunay<3> {
     ) -> Vec<(f64, [usize; 4], Coordinate<3>)> {
         (0..self.elements)
             .filter_map(|element| {
-                let (center, inside) = self.side(element, solid, found)?;
-                let radius = (&center - &self.points[self.nodes(element)[0]]).norm();
-                let ratio = radius.ratio(shortest_edge(&self.vertices(element))).value();
-                (inside && (ratio > criteria.ratio || radius > criteria.size))
-                    .then(|| (radius.value(), key(self.nodes(element)), center))
+                self.bad_cell(element, criteria.ratio, criteria.size, solid, found)
             })
             .collect()
+    }
+    /// The circumradius, sorted nodes and circumcenter of a finite tetrahedron if it is inside and
+    /// its circumradius is over the ratio of its shortest edge or over the size.
+    pub(super) fn bad_cell(
+        &self,
+        element: usize,
+        ratio: f64,
+        size: Quantity<Length>,
+        solid: &impl SolidOracle,
+        found: &mut Found,
+    ) -> Option<(f64, [usize; 4], Coordinate<3>)> {
+        let (center, inside) = self.side(element, solid, found)?;
+        let radius = (&center - &self.points[self.nodes(element)[0]]).norm();
+        let over = radius.ratio(shortest_edge(&self.vertices(element))).value();
+        (inside && (over > ratio || radius > size))
+            .then(|| (radius.value(), key(self.nodes(element)), center))
     }
     /// The surface facets next to the tetrahedra of a cavity that have the point in their ball,
     /// each once or twice. A ball that has the point in it has it in the ball of the circumsphere

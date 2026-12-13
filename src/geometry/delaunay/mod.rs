@@ -10,6 +10,8 @@ mod interface;
 mod kernel;
 mod locate;
 mod order;
+#[allow(dead_code)] // until the refinements use it
+mod pending;
 mod quality;
 mod refine;
 mod seed;
