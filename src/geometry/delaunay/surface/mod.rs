@@ -22,6 +22,10 @@ use crate::{
 /// How small the interval that holds the surface is made, against the radius of the ball.
 const RESOLUTION: f64 = 1e-9;
 
+/// How near a circumcenter its projection onto the line of the ball centers is, against the radius
+/// of the circle through the nodes, to be taken as the same point, on the same side of the surface.
+const AGREEMENT: f64 = 1e-12;
+
 /// A triangle of a Delaunay triangulation that the surface of a solid passes through, with the
 /// ball through its nodes that is centered on the surface and has no node inside.
 #[derive(Clone)]
@@ -147,7 +151,9 @@ impl Delaunay<3> {
     /// the nodes, and its distance along the line from the center of the circle through them.
     ///
     /// The line is found from the nodes, which it is more accurately than from the circumcenters
-    /// of tetrahedra that are nearly flat.
+    /// of tetrahedra that are nearly flat. The circumcenters, which are inside and outside the
+    /// solid, are moved to the line, and the solid is asked about one only if it moves, since it is
+    /// on the line to within rounding unless the tetrahedron is nearly flat.
     fn surface_ball(
         &self,
         nodes: &[usize; 3],
@@ -164,11 +170,18 @@ impl Delaunay<3> {
                 / (w.norm() * 2.0));
         let along = |point: &Coordinate<3>| (point - &middle) * &normal;
         let at = |t: Quantity<Length>| &middle + &normal * t;
-        let (inner, outer) = (at(along(inner)), at(along(outer)));
-        if !solid.inside(&inner) || solid.inside(&outer) {
+        let circle = (a - &middle).norm();
+        let (projected_inner, projected_outer) = (at(along(inner)), at(along(outer)));
+        let agrees = |point: &Coordinate<3>, projected: &Coordinate<3>| {
+            (projected - point).norm() <= circle * AGREEMENT
+        };
+        if !(agrees(inner, &projected_inner) || solid.inside(&projected_inner))
+            || !(agrees(outer, &projected_outer) || !solid.inside(&projected_outer))
+        {
             return None;
         }
-        let resolution = (a - &middle).norm() * RESOLUTION;
+        let (inner, outer) = (projected_inner, projected_outer);
+        let resolution = circle * RESOLUTION;
         let along = along(&solid.crossing(&inner, &outer, resolution));
         let center = at(along);
         let radius = (&center - &self.points[nodes[0]]).norm();

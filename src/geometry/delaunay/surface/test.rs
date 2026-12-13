@@ -1,6 +1,7 @@
 use super::super::{
     Delaunay, SurfaceCriteria, SurfaceFacet,
     carve::test::{boundary, even_torus, fibonacci, lattice},
+    found::Found,
     quality::circumcenter_of,
     refine::key,
     test::coordinates,
@@ -12,7 +13,7 @@ use crate::{
         predicates::test::Lcg,
         solid::{Projection, SolidOracle},
     },
-    math::{Quantity, Tensor},
+    math::{CrossProduct, Quantity, Tensor},
     units::Length,
 };
 use alloc::collections::BTreeSet;
@@ -189,6 +190,68 @@ fn the_offset_of_a_surface_facet_is_the_distance_between_the_centers_of_its_circ
         let wanted = offset(&delaunay, facet);
         assert!((facet.offset.value() - wanted).abs() < 1e-6 * facet.radius.value());
     });
+}
+
+struct Asked<'a, S> {
+    solid: &'a S,
+    asked: Cell<usize>,
+}
+
+impl<S: SolidOracle> SolidOracle for Asked<'_, S> {
+    fn signed_distance(&self, point: &Coordinate<3>) -> Quantity<Length> {
+        self.solid.signed_distance(point)
+    }
+    fn inside(&self, point: &Coordinate<3>) -> bool {
+        self.asked.set(self.asked.get() + 1);
+        self.solid.inside(point)
+    }
+    fn crossing(
+        &self,
+        inside: &Coordinate<3>,
+        outside: &Coordinate<3>,
+        resolution: Quantity<Length>,
+    ) -> Coordinate<3> {
+        self.solid.crossing(inside, outside, resolution)
+    }
+    fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
+        self.solid.project(point)
+    }
+}
+
+#[test]
+fn the_solid_is_not_asked_where_a_circumcenter_is_on_the_line_of_the_ball_centers() {
+    let torus = torus();
+    let points = even_torus(1.0, 0.35, 0.1);
+    let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let asking = Asked {
+        solid: &torus,
+        asked: Cell::new(0),
+    };
+    let mut found = Found::default();
+    let facets = delaunay.facets(&asking, &mut found);
+    let sides = found.sides.values().flatten().count();
+    assert!(facets.len() > 500, "{}", facets.len());
+    assert_eq!(asking.asked.get(), sides);
+}
+
+#[test]
+fn the_solid_is_asked_where_a_circumcenter_is_a_little_off_the_line_of_the_ball_centers() {
+    let torus = torus();
+    let points = even_torus(1.0, 0.35, 0.1);
+    let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let facet = delaunay.surface_facets(&torus).remove(0);
+    let [a, b, c] = facet.nodes.map(|node| &delaunay.points[node]);
+    let (u, v) = (b - a, c - a);
+    let normal = u.cross(&v).normalized();
+    let off = u.normalized() * Length::meters(1e-9 * u.norm().value());
+    let on = |distance: f64| &facet.center + &normal * Length::meters(distance);
+    let (far, farther) = (on(10.0), on(-10.0));
+    assert!(!torus.inside(&far) && !torus.inside(&farther));
+    assert!(
+        delaunay
+            .surface_ball(&facet.nodes, &(&far + &off), &farther, &torus)
+            .is_none()
+    );
 }
 
 #[test]
