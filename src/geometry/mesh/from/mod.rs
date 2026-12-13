@@ -17,7 +17,7 @@ use crate::{
     },
     math::{CrossProduct, Labels, Tensor},
 };
-use core::cell::OnceCell;
+use std::sync::OnceLock;
 
 /// The axis orders of the Kuhn/Freudenthal split: each a path of unit steps
 /// from a cell's all-low corner to its all-high one.
@@ -64,8 +64,8 @@ impl<const D: usize> From<(Connectivities, Coordinates<D>)> for Mesh<D> {
             node_labels: None,
             node_sets: NodeSets::new(),
             side_sets: SideSets::new(),
-            nodes_elements: OnceCell::new(),
-            nodes_nodes: OnceCell::new(),
+            nodes_elements: OnceLock::new(),
+            nodes_nodes: OnceLock::new(),
         }
     }
 }

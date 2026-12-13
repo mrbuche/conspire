@@ -17,7 +17,10 @@ use crate::{
     units::Length,
 };
 use alloc::collections::BTreeSet;
-use core::{array::from_fn, cell::Cell};
+use core::{
+    array::from_fn,
+    sync::atomic::{AtomicUsize, Ordering::Relaxed},
+};
 
 pub(in super::super) fn torus() -> Torus {
     Torus::new(
@@ -194,7 +197,7 @@ fn the_offset_of_a_surface_facet_is_the_distance_between_the_centers_of_its_circ
 
 struct Asked<'a, S> {
     solid: &'a S,
-    asked: Cell<usize>,
+    asked: Count,
 }
 
 impl<S: SolidOracle> SolidOracle for Asked<'_, S> {
@@ -202,7 +205,7 @@ impl<S: SolidOracle> SolidOracle for Asked<'_, S> {
         self.solid.signed_distance(point)
     }
     fn inside(&self, point: &Coordinate<3>) -> bool {
-        self.asked.set(self.asked.get() + 1);
+        self.asked.add();
         self.solid.inside(point)
     }
     fn crossing(
@@ -225,7 +228,7 @@ fn the_solid_is_not_asked_where_a_circumcenter_is_on_the_line_of_the_ball_center
     let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
     let asking = Asked {
         solid: &torus,
-        asked: Cell::new(0),
+        asked: Count::new(0),
     };
     let mut found = Found::default();
     let facets = delaunay.facets(&asking, &mut found);
@@ -279,7 +282,7 @@ fn a_ball_is_not_found_where_the_surface_is_not_between_the_circumcenters() {
 
 pub(in super::super) struct Counting<'a, S> {
     pub(in super::super) solid: &'a S,
-    pub(in super::super) asked: Cell<usize>,
+    pub(in super::super) asked: Count,
 }
 
 impl<S: SolidOracle> SolidOracle for Counting<'_, S> {
@@ -287,7 +290,7 @@ impl<S: SolidOracle> SolidOracle for Counting<'_, S> {
         self.solid.signed_distance(point)
     }
     fn inside(&self, point: &Coordinate<3>) -> bool {
-        self.asked.set(self.asked.get() + 1);
+        self.asked.add();
         self.solid.inside(point)
     }
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
@@ -327,4 +330,19 @@ pub(in super::super) fn fingerprint(delaunay: &Delaunay<3>) -> (usize, usize, u6
         .flatten()
         .fold(points, |sum, &node| hash(sum, node as u64));
     (delaunay.points.len(), tetrahedra.len(), sum)
+}
+
+#[derive(Default)]
+pub(in super::super) struct Count(AtomicUsize);
+
+impl Count {
+    pub(in super::super) fn new(count: usize) -> Self {
+        Self(AtomicUsize::new(count))
+    }
+    pub(in super::super) fn get(&self) -> usize {
+        self.0.load(Relaxed)
+    }
+    pub(in super::super) fn add(&self) {
+        self.0.fetch_add(1, Relaxed);
+    }
 }

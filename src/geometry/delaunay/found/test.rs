@@ -5,14 +5,13 @@ use crate::{
         delaunay::{
             Delaunay, SurfaceFacet,
             carve::test::fibonacci,
-            surface::test::{Counting, criteria, cube, random_ball, the_same},
+            surface::test::{Count, Counting, criteria, cube, random_ball, the_same},
             test::coordinates,
         },
     },
     hash::FxHashSet,
     units::Length,
 };
-use core::cell::Cell;
 
 #[test]
 fn what_is_found_of_the_facets_is_not_asked_of_the_solid_again() {
@@ -20,7 +19,7 @@ fn what_is_found_of_the_facets_is_not_asked_of_the_solid_again() {
     let delaunay = Delaunay::try_from(coordinates(&random_ball())).unwrap();
     let counting = Counting {
         solid: &ball,
-        asked: Cell::new(0),
+        asked: Count::new(0),
     };
     let mut found = Found::default();
     let first = delaunay.facets(&counting, &mut found);
@@ -53,7 +52,7 @@ fn what_is_kept_is_what_is_found_again_after_points_are_added_whether_or_not_it_
         }
         let counting = Counting {
             solid: &ball,
-            asked: Cell::new(0),
+            asked: Count::new(0),
         };
         let kept = delaunay.facets(&counting, &mut found);
         let asked = counting.asked.get();
@@ -61,7 +60,7 @@ fn what_is_kept_is_what_is_found_again_after_points_are_added_whether_or_not_it_
         the_same(&kept, &fresh, 1e-9);
         let counting = Counting {
             solid: &ball,
-            asked: Cell::new(0),
+            asked: Count::new(0),
         };
         delaunay.facets(&counting, &mut Found::default());
         assert!(

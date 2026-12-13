@@ -18,8 +18,8 @@ use crate::{
     math::{Reference, TensorRank1Vec2D},
     units::Dimensionless,
 };
-use core::cell::OnceCell;
 use features::Features;
+use std::sync::OnceLock;
 
 const D: usize = 3;
 
@@ -41,11 +41,11 @@ pub struct Tessellation {
     /// The outward unit normal of each face, in the blocks of the mesh.
     normals: Normals,
     /// The hierarchy that finds the faces near or along a query.
-    bvh: OnceCell<BoundingVolumeHierarchy<D>>,
+    bvh: OnceLock<BoundingVolumeHierarchy<D>>,
     /// The edges and corners where the surface turns sharply.
-    features: OnceCell<Features>,
+    features: OnceLock<Features>,
     /// The faces and normals of every block as one list each.
-    flat: OnceCell<Flat>,
+    flat: OnceLock<Flat>,
 }
 
 /// The faces and their normals as one list each, whatever blocks they are in, indexed as the

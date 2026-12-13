@@ -19,7 +19,9 @@ pub struct Projection {
 }
 
 /// A solid known through its signed distance, negative inside.
-pub trait SolidOracle {
+///
+/// It is asked from several threads at once by what meshes it in parallel, so it must be `Sync`.
+pub trait SolidOracle: Sync {
     /// Signed distance from the point to the boundary, negative inside the solid.
     fn signed_distance(&self, point: &Coordinate<3>) -> Quantity<Length>;
     /// Whether the point is inside the solid, which is where its signed distance is negative.

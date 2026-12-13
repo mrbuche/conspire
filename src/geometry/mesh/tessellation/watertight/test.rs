@@ -15,6 +15,7 @@ use crate::{
     },
     units::{Length, Volume},
 };
+use std::{sync::Barrier, thread::scope};
 
 fn tessellation(faces: Vec<[usize; 3]>, coordinates: Vec<Coordinate<3>>) -> Tessellation {
     (faces, coordinates).into()
@@ -386,4 +387,50 @@ fn the_crossing_of_a_solid_that_does_not_say_is_found_by_halving_to_the_resoluti
         Length::meters(1e-9),
     );
     assert!((crossing.norm().value() - 2.0).abs() < 2e-9);
+}
+
+fn is_sync<T: Sync>() {}
+
+#[test]
+fn a_surface_and_a_solid_made_from_it_are_shared_between_threads() {
+    is_sync::<Tessellation>();
+    is_sync::<Watertight>();
+}
+
+fn answers(solid: &Watertight, points: &[Coordinate<3>]) -> Vec<(bool, Option<Coordinate<3>>)> {
+    let center: Coordinate<3> = [0.1, 0.0, 0.0].into();
+    points
+        .iter()
+        .map(|point| {
+            let inside = solid.inside(point);
+            let crossing = (!inside).then(|| solid.crossing(&center, point, Length::meters(1e-9)));
+            (inside, crossing)
+        })
+        .collect()
+}
+
+#[test]
+fn a_solid_asked_from_several_threads_at_once_as_it_is_built_answers_as_it_does_alone() {
+    let points = grid(-1.3, 1.3, 14);
+    let alone = answers(&Watertight::new(sphere(8, 16, 1.0)).unwrap(), &points);
+    assert!(alone.iter().any(|(inside, _)| *inside) && alone.iter().any(|(inside, _)| !inside));
+    let shared = Watertight::new(sphere(8, 16, 1.0)).unwrap();
+    let start = Barrier::new(4);
+    let together: Vec<_> = scope(|scope| {
+        let threads: Vec<_> = (0..4)
+            .map(|_| {
+                scope.spawn(|| {
+                    start.wait();
+                    answers(&shared, &points)
+                })
+            })
+            .collect();
+        threads
+            .into_iter()
+            .map(|thread| thread.join().unwrap())
+            .collect()
+    });
+    together
+        .iter()
+        .for_each(|answered| assert_eq!(answered, &alone));
 }

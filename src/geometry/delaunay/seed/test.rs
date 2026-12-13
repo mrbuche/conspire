@@ -1,7 +1,7 @@
 use super::super::{
     Delaunay,
     carve::test::{boundary, volume},
-    surface::test::torus,
+    surface::test::{Count, torus},
     volume::test::{ball, criteria},
 };
 use crate::{
@@ -15,7 +15,7 @@ use crate::{
     units::Length,
 };
 use alloc::collections::{BTreeMap, BTreeSet};
-use core::{array::from_fn, cell::Cell, f64::consts::PI};
+use core::{array::from_fn, f64::consts::PI};
 
 fn bounds(low: [f64; 3], high: [f64; 3]) -> [Coordinate<3>; 2] {
     [low.into(), high.into()]
@@ -135,18 +135,18 @@ fn a_solid_that_is_not_in_the_bounds_gives_an_empty_mesh() {
 
 struct Counting<'a> {
     solid: &'a Watertight,
-    distances: Cell<usize>,
-    sides: Cell<usize>,
-    crossings: Cell<usize>,
+    distances: Count,
+    sides: Count,
+    crossings: Count,
 }
 
 impl SolidOracle for Counting<'_> {
     fn signed_distance(&self, point: &Coordinate<3>) -> Quantity<Length> {
-        self.distances.set(self.distances.get() + 1);
+        self.distances.add();
         self.solid.signed_distance(point)
     }
     fn inside(&self, point: &Coordinate<3>) -> bool {
-        self.sides.set(self.sides.get() + 1);
+        self.sides.add();
         self.solid.inside(point)
     }
     fn crossing(
@@ -155,7 +155,7 @@ impl SolidOracle for Counting<'_> {
         outside: &Coordinate<3>,
         resolution: Quantity<Length>,
     ) -> Coordinate<3> {
-        self.crossings.set(self.crossings.get() + 1);
+        self.crossings.add();
         self.solid.crossing(inside, outside, resolution)
     }
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
@@ -168,9 +168,9 @@ fn a_solid_is_meshed_by_which_side_of_its_surface_points_are_on_not_how_far() {
     let sphere = Watertight::new(sphere(8, 16, 1.0)).unwrap();
     let counting = Counting {
         solid: &sphere,
-        distances: Cell::new(0),
-        sides: Cell::new(0),
-        crossings: Cell::new(0),
+        distances: Count::new(0),
+        sides: Count::new(0),
+        crossings: Count::new(0),
     };
     let (mesh, report) = Delaunay::mesh(
         &counting,

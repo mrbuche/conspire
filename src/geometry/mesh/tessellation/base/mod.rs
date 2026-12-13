@@ -14,7 +14,8 @@ use crate::{
     math::{FxHashMap, Quantity, Scalar, Tensor, TensorVec},
     units::Length,
 };
-use core::{array::from_fn, cell::OnceCell};
+use core::array::from_fn;
+use std::sync::OnceLock;
 
 const WELD_TOLERANCE: Scalar = 1e-6;
 
@@ -130,8 +131,8 @@ impl Tessellation {
     }
     fn refresh(&mut self) {
         self.normals = self.mesh.normals();
-        self.bvh = OnceCell::new();
-        self.features = OnceCell::new();
-        self.flat = OnceCell::new();
+        self.bvh = OnceLock::new();
+        self.features = OnceLock::new();
+        self.flat = OnceLock::new();
     }
 }
