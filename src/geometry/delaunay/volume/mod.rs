@@ -5,6 +5,7 @@ use super::{
     Delaunay,
     found::Found,
     insert::Cavity,
+    pending::Pending,
     quality::shortest_edge,
     refine::key,
     surface::{SurfaceCriteria, SurfaceFacet, largest_first},
@@ -82,13 +83,16 @@ impl Delaunay<3> {
             bad_cells: 0,
         };
         let mut found = Found::default();
+        let mut pending = Pending::scan(
+            self,
+            solid,
+            &mut found,
+            limits,
+            Some((criteria.ratio, criteria.size)),
+        );
         loop {
-            let mut facets: Vec<SurfaceFacet> = self
-                .facets(solid, &mut found)
-                .into_iter()
-                .filter(|facet| self.is_bad(facet, limits))
-                .collect();
-            let mut cells = self.bad_cells(criteria, solid, &mut found);
+            let mut facets = pending.facets();
+            let mut cells = pending.cells();
             report.bad_facets = facets.len();
             report.bad_cells = cells.len();
             if (facets.is_empty() && cells.is_empty())
@@ -99,7 +103,7 @@ impl Delaunay<3> {
             }
             report.rounds += 1;
             let room = limits.points - report.added;
-            let (mut destroyed, mut hint) = (FxHashSet::default(), 0);
+            let (points, mut destroyed, mut hint) = (self.points.len(), FxHashSet::default(), 0);
             let added = if facets.is_empty() {
                 cells.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
                 let (mut added, mut blocking) = (0, Vec::new());
@@ -148,11 +152,13 @@ impl Delaunay<3> {
             if added == 0 {
                 break;
             }
+            pending.update(self, solid, &mut found, limits, &destroyed, points);
         }
         report
     }
     /// The tetrahedra inside that are bad, each with its circumradius, sorted nodes and
     /// circumcenter.
+    #[cfg(test)]
     pub(super) fn bad_cells(
         &self,
         criteria: &VolumeCriteria,

@@ -2,7 +2,7 @@ use super::super::{
     Delaunay, SurfaceCriteria, VolumeCriteria,
     carve::test::{even_torus, fibonacci, volume},
     found::Found,
-    surface::test::{angle, cube, torus},
+    surface::test::{angle, cube, fingerprint, torus},
     test::{check, coordinates},
 };
 use crate::{
@@ -37,8 +37,6 @@ fn seed() -> Delaunay<3> {
     Delaunay::try_from(coordinates(&points)).unwrap()
 }
 
-/// Asserts that the facets on the surface and the tetrahedra inside meet the criteria, by finding
-/// them from the triangulation.
 fn assert_meets(delaunay: &Delaunay<3>, solid: &impl SolidOracle, wanted: &VolumeCriteria) {
     delaunay.surface_facets(solid).iter().for_each(|facet| {
         assert!(facet.radius <= wanted.surface.size);
@@ -94,7 +92,6 @@ fn a_torus_is_meshed_to_its_volume_with_every_criterion_met() {
     assert!(((found - expected) / expected).abs() < 0.03, "{found}");
 }
 
-/// The number of points on the surface.
 fn on_surface(delaunay: &Delaunay<3>, solid: &impl SolidOracle) -> usize {
     (0..delaunay.points.len())
         .filter(|&node| solid.signed_distance(&delaunay.points[node]).value().abs() < 1e-8)
@@ -206,4 +203,63 @@ fn the_facets_whose_balls_hold_a_point_are_found_from_the_cavity_of_the_point() 
         found += wanted.len();
     }
     assert!(found > 50, "{found}");
+}
+
+fn came_to(
+    delaunay: &Delaunay<3>,
+    report: &super::VolumeReport,
+) -> ((usize, usize, usize), (usize, usize, u64)) {
+    (
+        (report.added, report.rounds, report.encroached),
+        fingerprint(delaunay),
+    )
+}
+
+type CameTo = ((usize, usize, usize), (usize, usize, u64));
+
+fn is_what_it_was(came: CameTo, optimized: CameTo, unoptimized: CameTo) {
+    assert_eq!(
+        came,
+        if cfg!(debug_assertions) {
+            unoptimized
+        } else {
+            optimized
+        }
+    );
+}
+
+#[test]
+fn refining_a_ball_adds_the_points_that_it_did_when_all_were_scanned_in_each_round() {
+    let mut delaunay = seed();
+    let report = delaunay.refine_volume(&ball(), &criteria(0.3, 0.01, 2.0, 0.35, 50_000));
+    is_what_it_was(
+        came_to(&delaunay, &report),
+        ((441, 13, 0), (479, 2355, 6249212998286568319)),
+        ((446, 14, 0), (484, 2388, 2055175335060615958)),
+    );
+}
+
+#[test]
+fn refining_a_ball_with_the_centers_in_surface_balls_adds_the_points_that_it_did_when_all_were_scanned_in_each_round()
+ {
+    let mut delaunay = seed();
+    let report = delaunay.refine_volume(&ball(), &criteria(0.5, 0.05, 1.5, 0.2, 50_000));
+    is_what_it_was(
+        came_to(&delaunay, &report),
+        ((467, 12, 515), (505, 2898, 12537051772588850211)),
+        ((468, 12, 513), (506, 2910, 16157991354131790575)),
+    );
+}
+
+#[test]
+fn refining_a_torus_adds_the_points_that_it_did_when_all_were_scanned_in_each_round() {
+    let mut points = even_torus(1.0, 0.35, 0.35);
+    points.extend(cube());
+    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let report = delaunay.refine_volume(&torus(), &criteria(0.15, 0.01, 2.0, 0.2, 100_000));
+    is_what_it_was(
+        came_to(&delaunay, &report),
+        ((863, 15, 0), (979, 6352, 3723580133926930830)),
+        ((863, 15, 0), (979, 6350, 6095818982967336531)),
+    );
 }

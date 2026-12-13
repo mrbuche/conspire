@@ -2,7 +2,7 @@
 mod test;
 
 use super::{
-    super::{Delaunay, found::Found, refine::key},
+    super::{Delaunay, found::Found, pending::Pending, refine::key},
     SurfaceCriteria, SurfaceFacet, SurfaceReport,
 };
 use crate::{
@@ -42,12 +42,9 @@ impl Delaunay<3> {
             bad: 0,
         };
         let mut found = Found::default();
+        let mut pending = Pending::scan(self, solid, &mut found, criteria, None);
         loop {
-            let mut bad: Vec<SurfaceFacet> = self
-                .facets(solid, &mut found)
-                .into_iter()
-                .filter(|facet| self.is_bad(facet, criteria))
-                .collect();
+            let mut bad = pending.facets();
             report.bad = bad.len();
             if bad.is_empty() || report.rounds == criteria.rounds || report.added == criteria.points
             {
@@ -56,7 +53,7 @@ impl Delaunay<3> {
             report.rounds += 1;
             largest_first(&mut bad);
             let room = criteria.points - report.added;
-            let mut destroyed = FxHashSet::default();
+            let (points, mut destroyed) = (self.points.len(), FxHashSet::default());
             let added = self.insert_centers(bad, room, &mut destroyed, &mut 0);
             found.forget(&destroyed);
             self.put_finite_first();
@@ -64,6 +61,7 @@ impl Delaunay<3> {
             if added == 0 {
                 break;
             }
+            pending.update(self, solid, &mut found, criteria, &destroyed, points);
         }
         report
     }

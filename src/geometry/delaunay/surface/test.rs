@@ -2,6 +2,7 @@ use super::super::{
     Delaunay, SurfaceCriteria, SurfaceFacet,
     carve::test::{boundary, even_torus, fibonacci, lattice},
     quality::circumcenter_of,
+    refine::key,
     test::coordinates,
 };
 use crate::{
@@ -231,8 +232,6 @@ impl<S: SolidOracle> SolidOracle for Counting<'_, S> {
     }
 }
 
-/// The facets are those expected, with their balls equal to within the relative tolerance, which
-/// is none for the same.
 pub(in super::super) fn the_same(
     found: &[SurfaceFacet],
     expected: &[SurfaceFacet],
@@ -247,4 +246,22 @@ pub(in super::super) fn the_same(
         assert!((a.radius - b.radius).abs().value() <= limit);
         assert!((a.offset - b.offset).abs().value() <= limit);
     })
+}
+
+pub(in super::super) fn fingerprint(delaunay: &Delaunay<3>) -> (usize, usize, u64) {
+    let hash = |hash: u64, bits: u64| (hash ^ bits).wrapping_mul(0x100_0000_01b3);
+    let mut tetrahedra: Vec<[usize; 4]> = (0..delaunay.elements)
+        .map(|element| key(delaunay.nodes(element)))
+        .collect();
+    tetrahedra.sort_unstable();
+    let points = (0..delaunay.points.len())
+        .flat_map(|node| (0..3).map(move |axis| (node, axis)))
+        .fold(0xcbf2_9ce4_8422_2325, |sum, (node, axis)| {
+            hash(sum, delaunay.points[node][axis].value().to_bits())
+        });
+    let sum = tetrahedra
+        .iter()
+        .flatten()
+        .fold(points, |sum, &node| hash(sum, node as u64));
+    (delaunay.points.len(), tetrahedra.len(), sum)
 }

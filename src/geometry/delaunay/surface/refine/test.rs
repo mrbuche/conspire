@@ -4,7 +4,9 @@ use crate::{
         delaunay::{
             Delaunay,
             carve::test::{even_torus, volume},
-            surface::test::{angle, criteria, offset, position, random_ball, seed_ball, torus},
+            surface::test::{
+                angle, criteria, fingerprint, offset, position, random_ball, seed_ball, torus,
+            },
             test::{check, coordinates},
         },
         solid::SolidOracle,
@@ -123,5 +125,21 @@ fn the_facet_with_the_largest_ball_is_refined_first() {
     assert_eq!(
         position(&delaunay, before),
         from_fn(|axis| largest.center[axis].value())
+    );
+}
+
+#[test]
+fn refining_the_surface_adds_the_points_that_it_did_when_all_were_scanned_in_each_round() {
+    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap();
+    let mut delaunay = Delaunay::try_from(coordinates(&random_ball())).unwrap();
+    let report = delaunay.refine_surface(&ball, &criteria(25.0, 0.3, 0.02, 10_000));
+    let came = ((report.added, report.rounds), fingerprint(&delaunay));
+    assert_eq!(
+        came,
+        if cfg!(debug_assertions) {
+            ((201, 9), (233, 1168, 3469774215187324473))
+        } else {
+            ((200, 9), (232, 1171, 13673164063647068367))
+        }
     );
 }
