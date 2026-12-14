@@ -37,6 +37,15 @@ pub(super) fn dihedral_angles(points: [&Coordinate<3>; 4]) -> Option<[Quantity<A
     }))
 }
 
+/// The smallest dihedral angle of a tetrahedron, which is zero where a face of it has no area.
+pub(super) fn smallest(points: [&Coordinate<3>; 4]) -> Quantity<Angle> {
+    dihedral_angles(points).map_or(Angle::radians(0.0), |angles| {
+        angles
+            .into_iter()
+            .fold(Angle::radians(f64::INFINITY), Quantity::min)
+    })
+}
+
 /// The direction of the face opposite a node, away from the node, if the face has an area.
 fn outward(points: [&Coordinate<3>; 4], node: usize) -> Option<Direction> {
     let [a, b, c] = OPPOSITE[node].map(|other| points[other]);

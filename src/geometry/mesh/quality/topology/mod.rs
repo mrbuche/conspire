@@ -1,10 +1,11 @@
 #[cfg(test)]
 mod test;
 
-// The operations that edit the adjacency come with the next layers.
-#[allow(dead_code)]
 mod adjacency;
 mod dihedral;
+mod flip;
+
+pub use flip::FlipReport;
 
 use crate::{
     geometry::mesh::{Connectivity, Mesh, MeshError},

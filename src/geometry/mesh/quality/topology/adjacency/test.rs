@@ -1,5 +1,5 @@
 use super::{NONE, Tetrahedra, face};
-use crate::geometry::mesh::{Connectivity, Mesh, MeshError};
+use crate::geometry::mesh::{Connectivity, Mesh, MeshError, SideSet, SideSets};
 
 fn cube() -> Vec<[usize; 4]> {
     vec![
@@ -188,4 +188,75 @@ fn a_tetrahedron_that_is_gone_cannot_be_taken_out_again() {
         Err(MeshError::Nonconforming)
     ));
     assert_eq!(tetrahedra.len(), 2);
+}
+
+#[test]
+fn the_tetrahedra_around_an_edge_are_each_across_a_face_from_the_next() {
+    let tetrahedra = Tetrahedra::new(vec![[0, 1, 3, 4], [1, 2, 3, 4], [2, 0, 3, 4]]).unwrap();
+    let ring = tetrahedra.ring(0, [3, 4], 3).unwrap();
+    assert_eq!(ring.len(), 3);
+    assert_eq!(ring[0], 0);
+    (0..3).for_each(|index| {
+        let (this, next) = (ring[index], ring[(index + 1) % 3]);
+        assert!((0..4).any(|opposite| tetrahedra.neighbor(this, opposite) == Some(next)));
+    });
+    let mut around = ring.clone();
+    around.sort_unstable();
+    assert_eq!(around, vec![0, 1, 2]);
+    assert_eq!(tetrahedra.ring(2, [4, 3], 3).unwrap()[0], 2);
+}
+
+#[test]
+fn a_ring_that_is_too_long_or_runs_out_at_the_boundary_is_none() {
+    let tetrahedra = Tetrahedra::new(vec![[0, 1, 3, 4], [1, 2, 3, 4], [2, 0, 3, 4]]).unwrap();
+    assert!(tetrahedra.ring(0, [3, 4], 2).is_none());
+    assert!(tetrahedra.ring(0, [3, 4], 3).is_some());
+    let pair = Tetrahedra::new(vec![[0, 1, 2, 3], [0, 2, 1, 4]]).unwrap();
+    assert!(pair.ring(0, [0, 1], 8).is_none());
+    assert!(pair.ring(0, [3, 4], 8).is_none());
+}
+
+#[test]
+fn the_tetrahedra_of_a_mesh_are_in_groups_by_block_and_label_with_those_that_a_side_set_names_frozen()
+ {
+    let mut first = Connectivity::Tetrahedral(vec![[0, 1, 2, 3], [0, 2, 1, 4]].into());
+    first.label_elements(vec![5, 6]);
+    let second = Connectivity::Tetrahedral(vec![[1, 2, 3, 5]].into());
+    let mut mesh: Mesh<3> = (
+        vec![first, second],
+        vec![
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [0.0, 0.0, -1.0],
+            [1.0, 1.0, 1.0],
+        ]
+        .into(),
+    )
+        .into();
+    mesh.set_side_sets(SideSets::from(vec![SideSet::new(vec![(1, 0)])]));
+    let tetrahedra = Tetrahedra::from_mesh(&mesh).unwrap();
+    assert_eq!(tetrahedra.len(), 3);
+    let groups: Vec<usize> = (0..3).map(|slot| tetrahedra.group(slot)).collect();
+    assert!(groups[0] != groups[1] && groups[1] != groups[2] && groups[0] != groups[2]);
+    assert_eq!(
+        (0..3)
+            .map(|slot| tetrahedra.is_frozen(slot))
+            .collect::<Vec<_>>(),
+        vec![false, true, false]
+    );
+}
+
+#[test]
+fn the_tetrahedra_put_in_are_of_the_group_of_those_taken_out_and_are_not_frozen() {
+    let mut tetrahedra = Tetrahedra::new(vec![[0, 1, 2, 3], [0, 1, 2, 4]]).unwrap();
+    tetrahedra.groups[0] = 4;
+    tetrahedra.groups[1] = 4;
+    let made = tetrahedra
+        .replace(&[0, 1], &[[0, 1, 3, 4], [1, 2, 3, 4], [2, 0, 3, 4]])
+        .unwrap();
+    assert!(made.iter().all(|&slot| tetrahedra.group(slot) == 4));
+    assert!(made.iter().all(|&slot| !tetrahedra.is_frozen(slot)));
+    assert!(tetrahedra.replace(&[], &[]).is_err());
 }

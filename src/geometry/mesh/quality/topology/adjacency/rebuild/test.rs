@@ -1,0 +1,73 @@
+use super::Tetrahedra;
+use crate::geometry::mesh::{Connectivities, Connectivity, Mesh, NodeSets, SideSet, SideSets};
+
+fn mesh() -> Mesh<3> {
+    let mut first = Connectivity::Tetrahedral(vec![[0, 1, 2, 3], [0, 2, 1, 4]].into());
+    first.label_elements(vec![5, 6]);
+    let second = Connectivity::Tetrahedral(vec![[1, 2, 3, 5]].into());
+    let mut mesh: Mesh<3> = (
+        Connectivities::from((vec![first, second], vec![10, 20])),
+        vec![
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [0.0, 0.0, -1.0],
+            [1.0, 1.0, 1.0],
+        ]
+        .into(),
+    )
+        .into();
+    mesh.set_side_sets(SideSets::from(vec![
+        SideSet::new(vec![(2, 0), (0, 3)]).with_label(7),
+    ]));
+    mesh.set_node_sets(NodeSets::from(vec![vec![0, 1]]));
+    mesh
+}
+
+type Block = (Vec<[usize; 4]>, Option<Vec<usize>>);
+
+fn blocks(mesh: &Mesh<3>) -> Vec<Block> {
+    mesh.iter()
+        .map(|block| match block {
+            Connectivity::Tetrahedral(tetrahedra) => (
+                tetrahedra.iter().copied().collect(),
+                block.element_labels().map(<[usize]>::to_vec),
+            ),
+            _ => panic!("not tetrahedra"),
+        })
+        .collect()
+}
+
+#[test]
+fn the_blocks_their_labels_and_the_sets_are_as_they_were_when_nothing_is_changed() {
+    let original = mesh();
+    let mut rebuilt = mesh();
+    Tetrahedra::from_mesh(&original)
+        .unwrap()
+        .rebuild(&mut rebuilt);
+    assert_eq!(blocks(&rebuilt), blocks(&original));
+    assert_eq!(rebuilt.block_labels(), Some(&[10, 20][..]));
+    assert_eq!(rebuilt.side_sets(), original.side_sets());
+    assert_eq!(rebuilt.node_sets(), original.node_sets());
+    assert_eq!(rebuilt.coordinates(), original.coordinates());
+}
+
+#[test]
+fn the_tetrahedra_put_in_are_in_the_block_and_with_the_label_of_those_taken_out() {
+    let mut rebuilt = mesh();
+    let mut tetrahedra = Tetrahedra::from_mesh(&rebuilt).unwrap();
+    tetrahedra.groups[1] = tetrahedra.groups[0];
+    tetrahedra
+        .replace(&[0, 1], &[[0, 1, 3, 4], [1, 2, 3, 4], [2, 0, 3, 4]])
+        .unwrap();
+    tetrahedra.rebuild(&mut rebuilt);
+    let blocks = blocks(&rebuilt);
+    assert_eq!(blocks[0].0.len(), 3);
+    assert_eq!(blocks[0].1, Some(vec![5, 5, 5]));
+    assert_eq!(blocks[1], (vec![[1, 2, 3, 5]], None));
+    assert_eq!(rebuilt.block_labels(), Some(&[10, 20][..]));
+    let sides = rebuilt.side_sets().iter().next().unwrap().sides().to_vec();
+    assert_eq!(sides[0], (3, 0));
+    assert_eq!(rebuilt.side_sets().iter().next().unwrap().label(), Some(7));
+}
