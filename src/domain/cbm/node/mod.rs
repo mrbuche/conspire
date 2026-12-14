@@ -9,7 +9,7 @@ use crate::{
         CrossProduct, FxHashMap, Quantity, Reference, Scalar, Tensor, TensorRank1, TensorRank1List,
         TensorRank1Vec,
     },
-    units::{ReciprocalLength, UnitMul, Volume},
+    units::{Angle, ReciprocalLength, UnitMul, Volume},
 };
 
 use tetrahedron::{ElementNodalReferenceCoordinates, GradientVectors, Tetrahedron};
@@ -31,7 +31,7 @@ impl Weighting {
 }
 
 fn solid_angle_weights(coordinates: &ElementNodalReferenceCoordinates) -> [Scalar; 4] {
-    let solid_angle = |apex: usize, others: [usize; 3]| -> Quantity {
+    let solid_angle = |apex: usize, others: [usize; 3]| -> Quantity<Angle> {
         let a = &coordinates[others[0]] - &coordinates[apex];
         let b = &coordinates[others[1]] - &coordinates[apex];
         let c = &coordinates[others[2]] - &coordinates[apex];
@@ -47,8 +47,8 @@ fn solid_angle_weights(coordinates: &ElementNodalReferenceCoordinates) -> [Scala
         solid_angle(2, [0, 1, 3]),
         solid_angle(3, [0, 1, 2]),
     ];
-    let sum = angles.iter().sum::<Quantity>();
-    angles.map(|angle| (angle / sum).value())
+    let sum = angles.iter().sum::<Quantity<Angle>>();
+    angles.map(|angle| angle.ratio(sum).value())
 }
 
 type UnnormalizedBondGradientVector =

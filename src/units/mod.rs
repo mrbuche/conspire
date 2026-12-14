@@ -133,6 +133,8 @@ macro_rules! units {
 units!(
     /// A quantity carrying no unit.
     Dimensionless,
+    /// An angle, which is held in radians.
+    Angle,
     /// A length.
     Length,
     /// A reciprocal length.

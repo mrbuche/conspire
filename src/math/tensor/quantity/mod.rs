@@ -11,7 +11,7 @@ use super::{
 };
 use crate::math::{TensorList, assert::FiniteDifference};
 use crate::units::{
-    Dimensionless, IsDimensionless, UnitDiv, UnitHalves, UnitInv, UnitMul, UnitRoot,
+    Angle, Dimensionless, IsDimensionless, UnitDiv, UnitHalves, UnitInv, UnitMul, UnitRoot,
 };
 use core::{
     cmp::Ordering,
@@ -58,9 +58,9 @@ impl<U> Quantity<U> {
     pub fn ratio(self, quantity: Self) -> Quantity {
         Quantity::new(self.0 / quantity.0)
     }
-    /// Returns the angle, in radians, of the point that has this quantity along the second axis
-    /// and `quantity` along the first, both of the same unit, which the angle does not carry.
-    pub fn atan2(self, quantity: Self) -> Quantity {
+    /// Returns the angle of the point that has this quantity along the second axis and `quantity`
+    /// along the first, both of the same unit, which the angle does not carry.
+    pub fn atan2(self, quantity: Self) -> Quantity<Angle> {
         Quantity::new(self.0.atan2(quantity.0))
     }
     /// Returns whether the value is not a number.
@@ -130,7 +130,34 @@ where
     }
 }
 
+impl Quantity<Angle> {
+    /// Returns the sine.
+    pub fn sin(self) -> Quantity {
+        Quantity::new(self.0.sin())
+    }
+    /// Returns the cosine.
+    pub fn cos(self) -> Quantity {
+        Quantity::new(self.0.cos())
+    }
+    /// Returns the tangent.
+    pub fn tan(self) -> Quantity {
+        Quantity::new(self.0.tan())
+    }
+}
+
 impl Quantity<Dimensionless> {
+    /// Returns the angle in zero to a half turn whose cosine this is.
+    pub fn acos(self) -> Quantity<Angle> {
+        Quantity::new(self.0.acos())
+    }
+    /// Returns the angle between a quarter turn back and forth whose sine this is.
+    pub fn asin(self) -> Quantity<Angle> {
+        Quantity::new(self.0.asin())
+    }
+    /// Returns the angle between a quarter turn back and forth whose tangent this is.
+    pub fn atan(self) -> Quantity<Angle> {
+        Quantity::new(self.0.atan())
+    }
     /// Returns the smallest integer greater than or equal to the value.
     pub fn ceil(self) -> Self {
         Self::new(self.0.ceil())

@@ -1,5 +1,5 @@
 use super::Quantity;
-use crate::units::{Dimensionless, Rate, Stress, Viscosity};
+use crate::units::{Angle, Dimensionless, Rate, Stress, Viscosity};
 
 type Modulus = Quantity<Stress>;
 type Viscous = Quantity<Viscosity>;
@@ -92,4 +92,35 @@ fn a_quantity_is_a_hessian_of_one_entry() {
     let mut matrix = SquareMatrix::zero(1);
     Hessian::fill_into(stiffness, &mut matrix);
     assert_eq!(matrix[0][0], 7.0)
+}
+
+#[test]
+fn the_trigonometric_functions_of_an_angle_carry_no_unit() {
+    let close = |one: Quantity, two: f64| assert!((one.value() - two).abs() < 1e-14, "{one}");
+    close(Angle::degrees(30.0).sin(), 0.5);
+    close(Angle::degrees(60.0).cos(), 0.5);
+    close(Angle::degrees(45.0).tan(), 1.0);
+}
+
+#[test]
+fn the_inverse_trigonometric_functions_give_an_angle() {
+    let close = |one: Quantity<Angle>, degrees: f64| {
+        assert!((one.in_degrees() - degrees).abs() < 1e-12, "{one}")
+    };
+    close(Quantity::<Dimensionless>::new(0.5).acos(), 60.0);
+    close(Quantity::<Dimensionless>::new(0.5).asin(), 30.0);
+    close(Quantity::<Dimensionless>::new(1.0).atan(), 45.0);
+    close(Quantity::<Dimensionless>::new(-1.0).acos(), 180.0);
+    close(Modulus::new(1.0).atan2(Modulus::new(-1.0)), 135.0);
+}
+
+#[test]
+fn angles_add_scale_and_compare_and_their_ratio_carries_no_unit() {
+    let (small, large) = (Angle::degrees(30.0), Angle::degrees(60.0));
+    assert!(((small + large).in_degrees() - 90.0).abs() < 1e-12);
+    assert!(((large * 2.0).in_degrees() - 120.0).abs() < 1e-12);
+    assert!(small < large);
+    let ratio: Quantity = large.ratio(small);
+    assert!((ratio.value() - 2.0).abs() < 1e-14);
+    assert_eq!(size_of::<Quantity<Angle>>(), size_of::<f64>())
 }

@@ -19,17 +19,18 @@
 mod test;
 
 use super::{
-    Acceleration, Action, Amount, Area, Capacitance, CapacitancePerArea, CapacitancePerVolume,
-    Charge, ChargeDensity, Concentration, Conductance, ConductancePerArea, ConductancePerVolume,
-    Current, CurrentDensity, CurrentPerVolume, Density, Diffusivity, Dimensionless,
-    ElectricDisplacement, ElectricField, ElectricPotential, ElectricalConductivity, Energy,
-    Entropy, Force, ForcePerLength, Length, Mass, MolarEnergy, MolarEntropy, MolarFlowRate,
+    Acceleration, Action, Amount, Angle, Area, Capacitance, CapacitancePerArea,
+    CapacitancePerVolume, Charge, ChargeDensity, Concentration, Conductance, ConductancePerArea,
+    ConductancePerVolume, Current, CurrentDensity, CurrentPerVolume, Density, Diffusivity,
+    Dimensionless, ElectricDisplacement, ElectricField, ElectricPotential, ElectricalConductivity,
+    Energy, Entropy, Force, ForcePerLength, Length, Mass, MolarEnergy, MolarEntropy, MolarFlowRate,
     MolarFlux, Permeability, Permittivity, PowerPerAreaTemperatureFourth,
     PowerPerLengthTemperature, Rate, ReciprocalAmount, ReciprocalTemperature,
     ReciprocalTemperatureSquared, SpecificEnergy, SpecificEntropy, Stress, StressPerLength,
     Temperature, Time, TimePerTemperature, Velocity, Viscosity, Volume, VolumetricFlowRate,
 };
 use crate::math::{Quantity, TensorRank0};
+use core::f64::consts::PI;
 
 /// The kelvin a celsius is measured from.
 const ZERO_CELSIUS: TensorRank0 = 273.15;
@@ -89,6 +90,10 @@ macro_rules! scales {
 }
 
 scales!(
+    Angle {
+        radians / in_radians = 1.0, "radians",
+        degrees / in_degrees = PI / 180.0, "degrees",
+    }
     Length {
         meters / in_meters = 1.0, "metres",
         millimeters / in_millimeters = 1e-3, "millimetres",
