@@ -14,7 +14,7 @@ use crate::{
         solid::{Projection, SolidOracle},
     },
     math::{CrossProduct, Quantity, Tensor},
-    units::Length,
+    units::{Angle, Length},
 };
 use alloc::collections::BTreeSet;
 use core::{
@@ -154,7 +154,7 @@ pub(in super::super) fn criteria(
     points: usize,
 ) -> SurfaceCriteria {
     SurfaceCriteria::new(
-        angle,
+        Angle::degrees(angle),
         Length::meters(size),
         Length::meters(distance),
         points,

@@ -4,14 +4,14 @@ mod test;
 use super::{super::Delaunay, SurfaceFacet};
 use crate::{
     math::{Quantity, Tensor},
-    units::Length,
+    units::{Angle, Dimensionless, Length},
 };
 
 /// What [`Delaunay::refine_surface`] asks of the surface facets, and when it stops.
 pub struct SurfaceCriteria {
-    /// The smallest angle, in degrees, that a facet may have. Termination is only known for at
-    /// most 30, and for surfaces that are smooth.
-    pub angle: f64,
+    /// The smallest angle that a facet may have. Termination is only known for at most 30
+    /// degrees, and for surfaces that are smooth.
+    pub angle: Quantity<Angle>,
     /// The largest radius that the ball of a facet may have.
     pub size: Quantity<Length>,
     /// The largest offset that a facet may have, which is how far the surface can be from it.
@@ -23,10 +23,10 @@ pub struct SurfaceCriteria {
 }
 
 impl SurfaceCriteria {
-    /// Criteria for the angle in degrees, the size and the distance, adding at most the number of
+    /// Criteria for the angle, the size and the distance, adding at most the number of
     /// points, in at most 64 rounds.
     pub fn new(
-        angle: f64,
+        angle: Quantity<Angle>,
         size: Quantity<Length>,
         distance: Quantity<Length>,
         points: usize,
@@ -63,8 +63,8 @@ impl Delaunay<3> {
             || facet.offset > criteria.distance
             || self.smallest_angle(&facet.nodes) < criteria.angle
     }
-    /// The smallest angle of a triangle, in degrees.
-    fn smallest_angle(&self, nodes: &[usize; 3]) -> f64 {
+    /// The smallest angle of a triangle.
+    fn smallest_angle(&self, nodes: &[usize; 3]) -> Quantity<Angle> {
         let [a, b, c] = nodes.map(|node| &self.points[node]);
         let sides = [(b - c), (c - a), (a - b)].map(|side| side.norm_squared().value());
         (0..3)
@@ -72,8 +72,8 @@ impl Delaunay<3> {
                 let (j, k) = ((vertex + 1) % 3, (vertex + 2) % 3);
                 let cosine =
                     (sides[j] + sides[k] - sides[vertex]) / (2.0 * (sides[j] * sides[k]).sqrt());
-                cosine.clamp(-1.0, 1.0).acos().to_degrees()
+                Dimensionless::of(cosine.clamp(-1.0, 1.0)).acos()
             })
-            .fold(f64::INFINITY, f64::min)
+            .fold(Angle::radians(f64::INFINITY), Quantity::min)
     }
 }

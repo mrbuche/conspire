@@ -8,7 +8,7 @@ use super::super::{
 use crate::{
     geometry::{Coordinate, csg::Sphere, predicates::test::Lcg, solid::SolidOracle},
     math::{Tensor, TensorVec},
-    units::Length,
+    units::{Angle, Length},
 };
 use alloc::collections::BTreeSet;
 use core::{array::from_fn, f64::consts::PI};
@@ -21,7 +21,12 @@ pub(in super::super) fn criteria(
     points: usize,
 ) -> VolumeCriteria {
     VolumeCriteria::new(
-        SurfaceCriteria::new(25.0, Length::meters(size), Length::meters(distance), points),
+        SurfaceCriteria::new(
+            Angle::degrees(25.0),
+            Length::meters(size),
+            Length::meters(distance),
+            points,
+        ),
         ratio,
         Length::meters(cell),
     )
@@ -41,7 +46,7 @@ fn assert_meets(delaunay: &Delaunay<3>, solid: &impl SolidOracle, wanted: &Volum
     delaunay.surface_facets(solid).iter().for_each(|facet| {
         assert!(facet.radius <= wanted.surface.size);
         assert!(facet.offset <= wanted.surface.distance * (1.0 + 1e-6));
-        assert!(angle(delaunay, facet) >= wanted.surface.angle - 1e-9);
+        assert!(angle(delaunay, facet) >= wanted.surface.angle.in_degrees() - 1e-9);
     });
     let inside: Vec<usize> = (0..delaunay.number_of_elements())
         .filter(|&element| {
@@ -159,7 +164,7 @@ fn the_tetrahedron_with_the_largest_circumradius_is_refined_first() {
     let before = delaunay.points.len();
     let loose = VolumeCriteria::new(
         SurfaceCriteria::new(
-            0.0,
+            Angle::degrees(0.0),
             Length::meters(f64::INFINITY),
             Length::meters(f64::INFINITY),
             1,
@@ -178,7 +183,12 @@ fn the_facets_whose_balls_hold_a_point_are_found_from_the_cavity_of_the_point() 
     let mut delaunay = seed();
     delaunay.refine_surface(
         &ball,
-        &SurfaceCriteria::new(25.0, Length::meters(0.4), Length::meters(0.02), 10_000),
+        &SurfaceCriteria::new(
+            Angle::degrees(25.0),
+            Length::meters(0.4),
+            Length::meters(0.02),
+            10_000,
+        ),
     );
     let facets = delaunay.surface_facets(&ball);
     let mut random = Lcg(5);
