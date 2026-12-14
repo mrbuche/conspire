@@ -11,12 +11,11 @@ use crate::{
                 largest_first,
                 test::{cube, torus},
             },
-            test::coordinates,
+            test::{coordinates, slots},
             volume::test::{ball, criteria},
         },
         solid::SolidOracle,
     },
-    hash::FxHashSet,
     math::{Quantity, Tensor, TensorVec},
     units::Length,
 };
@@ -38,13 +37,15 @@ fn torus_points() -> Vec<[f64; 3]> {
     points
 }
 
-fn contents(pending: &Pending) -> (Facets, Cells) {
+fn contents(delaunay: &Delaunay<3>, pending: &Pending) -> (Facets, Cells) {
     let center = |center: &Coordinate<3>| [0, 1, 2].map(|axis| center[axis].value());
     (
         pending
-            .facets
+            .facets(delaunay)
             .iter()
-            .map(|(&pair, facet)| {
+            .map(|facet| {
+                let mut pair = facet.slots.map(|(slot, _)| key(delaunay.nodes(slot)));
+                pair.sort_unstable();
                 (
                     pair,
                     (
@@ -57,9 +58,9 @@ fn contents(pending: &Pending) -> (Facets, Cells) {
             })
             .collect(),
         pending
-            .cells
+            .cells(delaunay)
             .iter()
-            .map(|(&nodes, (radius, at))| (nodes, (*radius, center(at))))
+            .map(|(radius, nodes, at, _)| (*nodes, (*radius, center(at))))
             .collect(),
     )
 }
@@ -70,30 +71,22 @@ fn round(
     found: &mut Found,
     solid: &impl SolidOracle,
     surface: &SurfaceCriteria,
-    forget: bool,
     (facets, cells): (usize, usize),
 ) -> usize {
-    let points = delaunay.points.len();
-    let (mut destroyed, mut hint) = (FxHashSet::default(), 0);
-    let mut bad = pending.facets();
+    let mut hint = 0;
+    let mut bad = pending.facets(delaunay);
     largest_first(&mut bad);
-    let mut added = delaunay.insert_centers(bad, facets, &mut destroyed, &mut hint);
-    let mut bad = pending.cells();
+    let mut added = delaunay.insert_centers(bad, facets, &mut hint);
+    let mut bad = pending.cells(delaunay);
     bad.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
-    for (_, nodes, center) in bad.into_iter().take(cells) {
-        if destroyed.contains(&nodes) {
+    for (_, _, center, slot) in bad.into_iter().take(cells) {
+        if !delaunay.current(&[slot]) {
             continue;
         }
         let node = delaunay.points.len();
         delaunay.points.push(center);
         match delaunay.cavity(node, hint) {
             Ok(cavity) => {
-                destroyed.extend(
-                    cavity
-                        .simplices
-                        .iter()
-                        .map(|&simplex| key(delaunay.nodes(simplex))),
-                );
                 hint = delaunay.fill(cavity);
                 added += 1;
             }
@@ -102,11 +95,7 @@ fn round(
             }
         }
     }
-    delaunay.put_finite_first();
-    pending.update(delaunay, solid, found, surface, &destroyed, points);
-    if forget {
-        found.forget(&destroyed);
-    }
+    pending.update(delaunay, solid, found, surface);
     added
 }
 
@@ -118,37 +107,36 @@ fn is_what_a_scan_finds(
     rounds: usize,
     sizes: (usize, usize),
 ) {
-    [false, true].into_iter().for_each(|forget| {
-        let mut delaunay = Delaunay::try_from(coordinates(points)).unwrap();
-        let mut found = Found::default();
-        let mut pending = Pending::scan(&delaunay, solid, &mut found, surface, cells);
-        let mut total = 0;
-        for _ in 0..rounds {
-            total += round(
-                &mut delaunay,
-                &mut pending,
-                &mut found,
-                solid,
-                surface,
-                forget,
-                sizes,
-            );
-            let scanned = Pending::scan(&delaunay, solid, &mut found, surface, cells);
-            assert_eq!(contents(&pending), contents(&scanned));
-            let live: FxHashSet<[usize; 4]> = (0..delaunay.elements)
-                .map(|element| key(delaunay.nodes(element)))
-                .collect();
-            assert!(
-                pending
-                    .facets
-                    .keys()
-                    .flatten()
-                    .chain(pending.cells.keys())
-                    .all(|nodes| live.contains(nodes))
-            );
-        }
-        assert!(total > rounds, "{total}");
-    });
+    let mut delaunay = Delaunay::try_from(coordinates(points)).unwrap();
+    let mut found = Found::default();
+    let mut pending = Pending::scan(&delaunay, solid, &mut found, surface, cells);
+    let mut total = 0;
+    for _ in 0..rounds {
+        total += round(
+            &mut delaunay,
+            &mut pending,
+            &mut found,
+            solid,
+            surface,
+            sizes,
+        );
+        slots(&delaunay);
+        let scanned = Pending::scan(&delaunay, solid, &mut Found::default(), surface, cells);
+        assert_eq!(contents(&delaunay, &pending), contents(&delaunay, &scanned));
+        assert!(
+            pending
+                .facets
+                .values()
+                .all(|facet| delaunay.current(&facet.slots))
+        );
+        assert!(
+            pending
+                .cells
+                .iter()
+                .all(|(&slot, &(generation, _))| delaunay.current(&[(slot, generation)]))
+        );
+    }
+    assert!(total > rounds, "{total}");
 }
 
 #[test]
@@ -203,9 +191,48 @@ fn a_scan_finds_the_bad_facets_and_tetrahedra_each_once() {
     let cells = delaunay.bad_cells(&wanted, &ball(), &mut found).len();
     assert!(facets > 10 && cells > 10, "{facets} {cells}");
     assert_eq!(
-        (pending.facets().len(), pending.cells().len()),
+        (
+            pending.facets(&delaunay).len(),
+            pending.cells(&delaunay).len()
+        ),
         (facets, cells)
     );
     let none = Pending::scan(&delaunay, &ball(), &mut found, &wanted.surface, None);
-    assert_eq!((none.facets().len(), none.cells().len()), (facets, 0));
+    assert_eq!(
+        (none.facets(&delaunay).len(), none.cells(&delaunay).len()),
+        (facets, 0)
+    );
+}
+
+#[test]
+fn what_an_insertion_replaced_is_not_returned_as_pending_before_it_is_updated() {
+    let wanted = criteria(0.3, 0.01, 2.0, 0.4, 0);
+    let mut delaunay = Delaunay::try_from(coordinates(&ball_points())).unwrap();
+    let mut found = Found::default();
+    let pending = Pending::scan(
+        &delaunay,
+        &ball(),
+        &mut found,
+        &wanted.surface,
+        Some((wanted.ratio, wanted.size)),
+    );
+    let mut bad = pending.facets(&delaunay);
+    largest_first(&mut bad);
+    let (facets, cells) = (bad.len(), pending.cells(&delaunay).len());
+    assert!(delaunay.insert_centers(bad, 1, &mut 0) == 1);
+    assert_eq!(pending.facets.len(), facets);
+    assert!(pending.facets(&delaunay).len() < facets);
+    assert!(
+        pending
+            .facets(&delaunay)
+            .iter()
+            .all(|facet| delaunay.current(&facet.slots))
+    );
+    assert!(pending.cells(&delaunay).len() <= cells);
+    assert!(
+        pending
+            .cells(&delaunay)
+            .iter()
+            .all(|&(.., slot)| delaunay.current(&[slot]))
+    );
 }

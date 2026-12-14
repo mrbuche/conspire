@@ -12,7 +12,6 @@ use super::{
 };
 use crate::{
     geometry::{Coordinate, solid::SolidOracle},
-    hash::FxHashSet,
     math::{Quantity, Tensor, TensorVec},
     units::Length,
 };
@@ -91,8 +90,8 @@ impl Delaunay<3> {
             Some((criteria.ratio, criteria.size)),
         );
         loop {
-            let mut facets = pending.facets();
-            let mut cells = pending.cells();
+            let mut facets = pending.facets(self);
+            let mut cells = pending.cells(self);
             report.bad_facets = facets.len();
             report.bad_cells = cells.len();
             if (facets.is_empty() && cells.is_empty())
@@ -103,17 +102,18 @@ impl Delaunay<3> {
             }
             report.rounds += 1;
             let room = limits.points - report.added;
-            let (points, mut destroyed, mut hint) = (self.points.len(), FxHashSet::default(), 0);
+            let mut hint = 0;
             let added = if facets.is_empty() {
                 cells.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
                 let (mut added, mut blocking) = (0, Vec::new());
-                for (_, nodes, center) in cells {
+                for (_, _, center, (slot, generation)) in cells {
                     if added == room {
                         break;
                     }
-                    if destroyed.contains(&nodes) {
+                    if !self.current(&[(slot, generation)]) {
                         continue;
                     }
+                    hint = slot;
                     let node = self.points.len();
                     self.points.push(center.clone());
                     match self.cavity(node, hint) {
@@ -123,12 +123,6 @@ impl Delaunay<3> {
                         Ok(cavity) => {
                             let held = self.encroached(&cavity, &center, solid, &mut found);
                             if held.is_empty() {
-                                destroyed.extend(
-                                    cavity
-                                        .simplices
-                                        .iter()
-                                        .map(|&simplex| key(self.nodes(simplex))),
-                                );
                                 hint = self.fill(cavity);
                                 added += 1;
                             } else {
@@ -141,19 +135,18 @@ impl Delaunay<3> {
                 }
                 largest_first(&mut blocking);
                 blocking.dedup_by_key(|facet| facet.nodes);
-                added + self.insert_centers(blocking, room - added, &mut destroyed, &mut hint)
+                added + self.insert_centers(blocking, room - added, &mut hint)
             } else {
                 largest_first(&mut facets);
-                self.insert_centers(facets, room, &mut destroyed, &mut hint)
+                self.insert_centers(facets, room, &mut hint)
             };
-            found.forget(&destroyed);
-            self.put_finite_first();
             report.added += added;
             if added == 0 {
                 break;
             }
-            pending.update(self, solid, &mut found, limits, &destroyed, points);
+            pending.update(self, solid, &mut found, limits);
         }
+        self.put_finite_first();
         report
     }
     /// The tetrahedra inside that are bad, each with its circumradius, sorted nodes and

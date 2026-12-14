@@ -72,19 +72,25 @@ where
                     Self::join(&mut neighbors, &mut unmatched, simplex, index, slot)
                 })
             });
+        let generation = vec![1; nodes.len() / (D + 1)];
         Self {
             points,
             nodes,
             neighbors,
             elements,
+            free: Vec::new(),
+            generation,
+            created: Vec::new(),
         }
     }
+    /// Makes the slots compact, with the finite simplices first.
     pub(super) fn put_finite_first(&mut self) {
-        let (mut order, infinite): (Vec<usize>, Vec<usize>) =
-            (0..self.len()).partition(|&simplex| self.infinite(simplex).is_none());
+        let (mut order, infinite): (Vec<usize>, Vec<usize>) = (0..self.len())
+            .filter(|&simplex| self.alive(simplex))
+            .partition(|&simplex| self.infinite(simplex).is_none());
         self.elements = order.len();
         order.extend(infinite);
-        let mut place = vec![0; order.len()];
+        let mut place = vec![usize::MAX; self.len()];
         order
             .iter()
             .enumerate()
@@ -99,5 +105,8 @@ where
             .flat_map(|&old| self.neighbors(old))
             .map(|&neighbor| place[neighbor])
             .collect();
+        self.free.clear();
+        self.created.clear();
+        self.generation = vec![1; order.len()];
     }
 }

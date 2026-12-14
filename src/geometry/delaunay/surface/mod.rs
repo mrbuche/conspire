@@ -11,7 +11,6 @@ use super::{
     Delaunay,
     found::{Ball, Found},
     quality::circumcenter_of,
-    refine::key,
 };
 use crate::{
     geometry::{Coordinate, solid::SolidOracle},
@@ -39,8 +38,8 @@ pub struct SurfaceFacet {
     /// The distance from the center of the circle through the nodes to the center of the ball,
     /// which is how far the surface is from the triangle, to first order.
     pub offset: Quantity<Length>,
-    /// The sorted nodes of the two tetrahedra that share the triangle.
-    pub tetrahedra: [[usize; 4]; 2],
+    /// The slots of the two tetrahedra that share the triangle, with their generations.
+    pub(super) slots: [(usize, u32); 2],
 }
 
 impl Delaunay<3> {
@@ -60,12 +59,13 @@ impl Delaunay<3> {
     }
     /// The surface facets, with what is found of the tetrahedra and their pairs kept in `found`.
     pub(super) fn facets(&self, solid: &impl SolidOracle, found: &mut Found) -> Vec<SurfaceFacet> {
-        (0..self.elements)
+        (0..self.len())
+            .filter(|&element| self.is_finite(element))
             .flat_map(|element| {
                 self.neighbors(element)
                     .iter()
                     .enumerate()
-                    .filter(move |&(_, &other)| element < other && other < self.elements)
+                    .filter(move |&(_, &other)| element < other && self.is_finite(other))
                     .map(move |(slot, &other)| (element, slot, other))
             })
             .filter_map(|(element, slot, other)| self.facet(element, slot, other, solid, found))
@@ -80,21 +80,23 @@ impl Delaunay<3> {
         solid: &impl SolidOracle,
         found: &mut Found,
     ) -> Option<(Coordinate<3>, bool)> {
-        found
-            .sides
-            .entry(key(self.nodes(element)))
-            .or_insert_with(|| {
-                let vertices: Vec<Coordinate<3>> = self
-                    .nodes(element)
-                    .iter()
-                    .map(|&node| self.points[node].clone())
-                    .collect();
-                circumcenter_of(&vertices).map(|center| {
-                    let inside = solid.inside(&center);
-                    (center, inside)
-                })
-            })
-            .clone()
+        if found.sides.len() < self.len() {
+            found.sides.resize(self.len(), (0, None));
+        }
+        let generation = self.generation[element];
+        if found.sides[element].0 != generation {
+            let vertices: Vec<Coordinate<3>> = self
+                .nodes(element)
+                .iter()
+                .map(|&node| self.points[node].clone())
+                .collect();
+            let side = circumcenter_of(&vertices).map(|center| {
+                let inside = solid.inside(&center);
+                (center, inside)
+            });
+            found.sides[element] = (generation, side);
+        }
+        found.sides[element].1.clone()
     }
     /// The surface facet that is the face of a tetrahedron opposite a node, if there is one,
     /// which is if the tetrahedron beyond it is finite as well, and the circumcenters of both are
@@ -127,23 +129,40 @@ impl Delaunay<3> {
             .for_each(|((_, &node), entry)| *entry = node);
         nodes.sort_unstable();
         let (inner, outer) = if inside { (&one, &two) } else { (&two, &one) };
-        let tetrahedra = [key(self.nodes(element)), key(self.nodes(other))];
-        let pair = if tetrahedra[0] < tetrahedra[1] {
-            tetrahedra
+        let (low, high) = if element < other {
+            (element, other)
         } else {
-            [tetrahedra[1], tetrahedra[0]]
+            (other, element)
         };
-        let (center, radius, offset) = found
-            .balls
-            .entry(pair)
-            .or_insert_with(|| self.surface_ball(&nodes, inner, outer, solid))
-            .clone()?;
+        let place = self
+            .neighbors(low)
+            .iter()
+            .position(|&neighbor| neighbor == high)
+            .expect("the neighbor does not point back");
+        if found.balls.len() < 4 * self.len() {
+            found
+                .balls
+                .resize(4 * self.len(), (usize::MAX, [0; 2], None));
+        }
+        let generations = [self.generation[low], self.generation[high]];
+        let kept = &mut found.balls[4 * low + place];
+        if kept.0 != high || kept.1 != generations {
+            *kept = (
+                high,
+                generations,
+                self.surface_ball(&nodes, inner, outer, solid),
+            );
+        }
+        let (center, radius, offset) = kept.2.clone()?;
         Some(SurfaceFacet {
             nodes,
             center,
             radius,
             offset,
-            tetrahedra,
+            slots: [
+                (element, self.generation[element]),
+                (other, self.generation[other]),
+            ],
         })
     }
     /// The point where the surface crosses the line of points as far from the nodes as each

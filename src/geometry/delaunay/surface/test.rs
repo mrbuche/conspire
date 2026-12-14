@@ -232,7 +232,11 @@ fn the_solid_is_not_asked_where_a_circumcenter_is_on_the_line_of_the_ball_center
     };
     let mut found = Found::default();
     let facets = delaunay.facets(&asking, &mut found);
-    let sides = found.sides.values().flatten().count();
+    let sides = found
+        .sides
+        .iter()
+        .filter(|(_, side)| side.is_some())
+        .count();
     assert!(facets.len() > 500, "{}", facets.len());
     assert_eq!(asking.asked.get(), sides);
 }
@@ -306,7 +310,7 @@ pub(in super::super) fn the_same(
     assert_eq!(found.len(), expected.len());
     found.iter().zip(expected).for_each(|(a, b)| {
         assert_eq!(a.nodes, b.nodes);
-        assert_eq!(a.tetrahedra, b.tetrahedra);
+        assert_eq!(a.slots, b.slots);
         let limit = tolerance * b.radius.value();
         assert!((&a.center - &b.center).norm().value() <= limit);
         assert!((a.radius - b.radius).abs().value() <= limit);

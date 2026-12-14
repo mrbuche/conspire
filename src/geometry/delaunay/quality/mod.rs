@@ -62,7 +62,7 @@ where
     Self: Predicates<D>,
 {
     pub(super) fn vertices(&self, element: usize) -> Vec<Coordinate<D>> {
-        assert!(element < self.elements, "there is no such element");
+        assert!(self.is_finite(element), "there is no such element");
         self.nodes(element)
             .iter()
             .map(|&node| self.points[node].clone())

@@ -6,10 +6,10 @@ use crate::{
             Delaunay, SurfaceFacet,
             carve::test::fibonacci,
             surface::test::{Count, Counting, criteria, cube, random_ball, the_same},
-            test::coordinates,
+            test::{coordinates, slots},
         },
     },
-    hash::FxHashSet,
+    math::{Tensor, TensorVec},
     units::Length,
 };
 
@@ -30,66 +30,77 @@ fn what_is_found_of_the_facets_is_not_asked_of_the_solid_again() {
 }
 
 #[test]
-fn what_is_kept_is_what_is_found_again_after_points_are_added_whether_or_not_it_is_forgotten() {
+fn what_is_kept_is_what_is_found_again_after_points_are_added_without_making_the_slots_compact() {
     let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap();
     let mut points = fibonacci(150);
     points.extend(cube());
-    [false, true].into_iter().for_each(|forget| {
-        let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
-        let mut found = Found::default();
-        let settings = criteria(25.0, 0.02, 0.01, 100);
+    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let mut found = Found::default();
+    let settings = criteria(25.0, 0.02, 0.01, 100);
+    let (mut added, mut freed) = (0, 0);
+    for _ in 0..8 {
         let bad: Vec<SurfaceFacet> = delaunay
             .facets(&ball, &mut found)
             .into_iter()
             .filter(|facet| delaunay.is_bad(facet, &settings))
             .collect();
-        let mut destroyed = FxHashSet::default();
-        let added = delaunay.insert_centers(bad, 15, &mut destroyed, &mut 0);
-        assert!(added > 3, "{added}");
-        delaunay.put_finite_first();
-        if forget {
-            found.forget(&destroyed);
-        }
+        added += delaunay.insert_centers(bad, 12, &mut 0);
+        freed += delaunay.free.len();
+        slots(&delaunay);
         let counting = Counting {
             solid: &ball,
             asked: Count::new(0),
         };
         let kept = delaunay.facets(&counting, &mut found);
         let asked = counting.asked.get();
-        let fresh = delaunay.facets(&ball, &mut Found::default());
-        the_same(&kept, &fresh, 1e-9);
+        the_same(&kept, &delaunay.facets(&ball, &mut Found::default()), 1e-9);
         let counting = Counting {
             solid: &ball,
             asked: Count::new(0),
         };
         delaunay.facets(&counting, &mut Found::default());
-        assert!(
-            asked < counting.asked.get(),
-            "{asked} {}",
-            counting.asked.get()
-        );
-    });
+        assert!(asked < counting.asked.get());
+    }
+    assert!(added > 40 && freed > 0, "{added} {freed}");
 }
 
 #[test]
-fn forgetting_a_tetrahedron_forgets_it_and_the_pairs_it_is_in_and_nothing_else() {
+fn a_slot_made_into_another_simplex_is_not_taken_for_what_was_found_of_the_one_before() {
     let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap();
-    let delaunay = Delaunay::try_from(coordinates(&random_ball())).unwrap();
+    let mut delaunay = Delaunay::try_from(coordinates(&random_ball())).unwrap();
     let mut found = Found::default();
-    let facets = delaunay.facets(&ball, &mut found);
-    let tetrahedron = facets[0].tetrahedra[0];
-    let (sides, balls) = (found.sides.len(), found.balls.len());
-    let pairs = found
-        .balls
-        .keys()
-        .filter(|pair| pair.contains(&tetrahedron))
+    let before = delaunay.facets(&ball, &mut found);
+    assert!(before.len() > 20);
+    let kept: Vec<_> = (0..delaunay.len())
+        .map(|slot| {
+            delaunay
+                .is_finite(slot)
+                .then(|| delaunay.side(slot, &ball, &mut found))
+                .flatten()
+                .map(|(center, _)| center)
+        })
+        .collect();
+    let node = delaunay.points.len();
+    delaunay.points.push([0.0, 0.0, 0.1].into());
+    let cavity = delaunay.cavity(node, 0).unwrap();
+    let held = cavity.simplices.clone();
+    delaunay.fill(cavity);
+    let reused: Vec<usize> = held
+        .into_iter()
+        .filter(|&slot| delaunay.is_finite(slot))
+        .collect();
+    let changed = reused
+        .iter()
+        .filter(|&&slot| {
+            delaunay
+                .side(slot, &ball, &mut found)
+                .map(|(center, _)| center)
+                != kept[slot]
+        })
         .count();
-    assert!(found.sides.contains_key(&tetrahedron) && pairs > 0 && pairs < balls);
-    found.forget(&FxHashSet::from_iter([tetrahedron]));
-    assert!(!found.sides.contains_key(&tetrahedron));
-    assert_eq!(
-        (found.sides.len(), found.balls.len()),
-        (sides - 1, balls - pairs)
+    assert!(
+        reused.len() > 3 && changed == reused.len(),
+        "{} {changed}",
+        reused.len()
     );
-    assert!(found.balls.keys().all(|pair| !pair.contains(&tetrahedron)));
 }
