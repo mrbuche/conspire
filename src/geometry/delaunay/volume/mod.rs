@@ -176,7 +176,7 @@ impl Delaunay<3> {
     ) -> Option<(f64, [usize; 4], Coordinate<3>)> {
         let (center, inside) = self.side(element, solid, found)?;
         let radius = (&center - &self.points[self.nodes(element)[0]]).norm();
-        let over = radius.ratio(shortest_edge(&self.vertices(element))).value();
+        let over = radius.ratio(shortest_edge(&self.corners(element))).value();
         (inside && (over > ratio || radius > size))
             .then(|| (radius.value(), key(self.nodes(element)), center))
     }

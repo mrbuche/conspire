@@ -85,12 +85,7 @@ impl Delaunay<3> {
         }
         let generation = self.generation[element];
         if found.sides[element].0 != generation {
-            let vertices: Vec<Coordinate<3>> = self
-                .nodes(element)
-                .iter()
-                .map(|&node| self.points[node].clone())
-                .collect();
-            let side = circumcenter_of(&vertices).map(|center| {
+            let side = circumcenter_of(&self.corners(element)).map(|center| {
                 let inside = solid.inside(&center);
                 (center, inside)
             });

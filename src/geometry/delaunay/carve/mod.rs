@@ -55,7 +55,7 @@ impl Delaunay<3> {
         (self.keep(inside), report)
     }
     fn circumcenter_is_inside(&self, element: usize, solid: &impl SolidOracle) -> bool {
-        circumcenter_of(&self.vertices(element)).is_some_and(|center| solid.inside(&center))
+        circumcenter_of(&self.corners(element)).is_some_and(|center| solid.inside(&center))
     }
     fn keep(&self, inside: impl Fn(&Self, usize) -> bool) -> Mesh<3> {
         let elements: Vec<[usize; 4]> = (0..self.elements)
