@@ -8,39 +8,44 @@ mod dihedral;
 
 use crate::{
     geometry::mesh::{Connectivity, Mesh, MeshError},
-    math::Scalar,
+    math::Quantity,
+    units::Angle,
 };
 
 impl Mesh<3> {
-    /// The smallest dihedral angle of each tetrahedron, in degrees, in element order.
+    /// The smallest dihedral angle of each tetrahedron, in element order.
     ///
     /// A tetrahedron with a face of no area has the angle zero.
-    pub fn minimum_dihedral_angles(&self) -> Result<Vec<Scalar>, MeshError> {
+    pub fn minimum_dihedral_angles(&self) -> Result<Vec<Quantity<Angle>>, MeshError> {
         Ok(self
             .dihedral_angles()?
             .into_iter()
             .map(|angles| {
-                angles.map_or(0.0, |angles| {
-                    angles.into_iter().fold(Scalar::INFINITY, Scalar::min)
+                angles.map_or(Angle::radians(0.0), |angles| {
+                    angles
+                        .into_iter()
+                        .fold(Angle::radians(f64::INFINITY), Quantity::min)
                 })
             })
             .collect())
     }
-    /// The largest dihedral angle of each tetrahedron, in degrees, in element order.
+    /// The largest dihedral angle of each tetrahedron, in element order.
     ///
-    /// A tetrahedron with a face of no area has the angle 180.
-    pub fn maximum_dihedral_angles(&self) -> Result<Vec<Scalar>, MeshError> {
+    /// A tetrahedron with a face of no area has the angle of a half turn.
+    pub fn maximum_dihedral_angles(&self) -> Result<Vec<Quantity<Angle>>, MeshError> {
         Ok(self
             .dihedral_angles()?
             .into_iter()
             .map(|angles| {
-                angles.map_or(180.0, |angles| {
-                    angles.into_iter().fold(Scalar::NEG_INFINITY, Scalar::max)
+                angles.map_or(Angle::degrees(180.0), |angles| {
+                    angles
+                        .into_iter()
+                        .fold(Angle::radians(f64::NEG_INFINITY), Quantity::max)
                 })
             })
             .collect())
     }
-    fn dihedral_angles(&self) -> Result<Vec<Option<[Scalar; 6]>>, MeshError> {
+    fn dihedral_angles(&self) -> Result<Vec<Option<[Quantity<Angle>; 6]>>, MeshError> {
         let coordinates = self.coordinates();
         let mut angles = Vec::with_capacity(self.number_of_elements());
         for block in self.iter() {

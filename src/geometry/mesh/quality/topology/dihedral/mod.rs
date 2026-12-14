@@ -3,8 +3,8 @@ mod test;
 
 use crate::{
     geometry::Coordinate,
-    math::{CrossProduct, Reference, Tensor, TensorRank1},
-    units::Dimensionless,
+    math::{CrossProduct, Quantity, Reference, Tensor, TensorRank1},
+    units::{Angle, Dimensionless},
 };
 use core::f64::consts::PI;
 
@@ -24,19 +24,16 @@ const OPPOSITE: [[usize; 3]; 4] = [[1, 2, 3], [0, 2, 3], [0, 1, 3], [0, 1, 2]];
 
 type Direction = TensorRank1<3, Reference, Dimensionless>;
 
-/// The dihedral angles of a tetrahedron, in degrees, at its edges in the order of [`EDGES`].
+/// The dihedral angles of a tetrahedron at its edges, in the order of [`EDGES`].
 ///
 /// None if a face of it has no area. One with volume zero but no such face, four nodes on a plane,
-/// has angles of zero and 180.
-pub(super) fn dihedral_angles(points: [&Coordinate<3>; 4]) -> Option<[f64; 6]> {
+/// has angles of zero and a half turn.
+pub(super) fn dihedral_angles(points: [&Coordinate<3>; 4]) -> Option<[Quantity<Angle>; 6]> {
     let [first, second, third, fourth] = [0, 1, 2, 3].map(|node| outward(points, node));
     let normals = [first?, second?, third?, fourth?];
     Some(EDGES.map(|(_, [first, second])| {
-        (PI - normals[first]
-            .full_contraction(&normals[second])
-            .clamp(-1.0, 1.0)
-            .acos())
-        .to_degrees()
+        let cosine = normals[first].full_contraction(&normals[second]);
+        Angle::radians(PI) - Dimensionless::of(cosine.clamp(-1.0, 1.0)).acos()
     }))
 }
 

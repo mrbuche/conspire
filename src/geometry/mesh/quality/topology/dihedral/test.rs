@@ -6,7 +6,7 @@ use crate::{
 
 fn angles_of(points: [[f64; 3]; 4]) -> Option<[f64; 6]> {
     let points = points.map(Coordinate::<3>::from);
-    dihedral_angles(points.each_ref())
+    dihedral_angles(points.each_ref()).map(|angles| angles.map(|angle| angle.in_degrees()))
 }
 
 const REGULAR: [[f64; 3]; 4] = [
