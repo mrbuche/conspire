@@ -28,11 +28,13 @@ fn the_debug_of_an_error_is_its_message_on_a_line_of_its_own() {
         },
         MeshError::HexahedraRequired,
         MeshError::Minimization,
+        MeshError::Nonconforming,
         MeshError::Stall {
             theta: 0.4,
             sweeps: 3,
         },
         MeshError::SurfaceFit,
+        MeshError::TetrahedraRequired,
     ] {
         assert_eq!(format!("{error:?}"), format!("\n{error}\n"));
         assert!(!error.to_string().is_empty());

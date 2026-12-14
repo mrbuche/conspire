@@ -1,0 +1,138 @@
+use super::dihedral_angles;
+use crate::{
+    geometry::{Coordinate, predicates::test::Lcg},
+    math::assert::{Assert, AssertionError},
+};
+
+fn angles_of(points: [[f64; 3]; 4]) -> Option<[f64; 6]> {
+    let points = points.map(Coordinate::<3>::from);
+    dihedral_angles(points.each_ref())
+}
+
+const REGULAR: [[f64; 3]; 4] = [
+    [1.0, 1.0, 1.0],
+    [1.0, -1.0, -1.0],
+    [-1.0, 1.0, -1.0],
+    [-1.0, -1.0, 1.0],
+];
+const CORNER: [[f64; 3]; 4] = [
+    [0.0, 0.0, 0.0],
+    [1.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0],
+    [0.0, 0.0, 1.0],
+];
+
+#[test]
+fn the_angles_of_a_regular_tetrahedron_are_those_of_its_faces() -> Result<(), AssertionError> {
+    let angles = angles_of(REGULAR).unwrap();
+    angles.iter().try_for_each(|angle| {
+        Assert::default().eq_within_tols(angle, &(1.0f64 / 3.0).acos().to_degrees())
+    })
+}
+
+#[test]
+fn the_corner_of_a_cube_has_three_right_angles_and_three_others() -> Result<(), AssertionError> {
+    let angles = angles_of(CORNER).unwrap();
+    [0, 1, 2]
+        .into_iter()
+        .try_for_each(|edge| Assert::default().eq_within_tols(angles[edge], &90.0))?;
+    [3, 4, 5].into_iter().try_for_each(|edge| {
+        Assert::default()
+            .eq_within_tols(angles[edge], &(1.0f64 / 3.0f64.sqrt()).acos().to_degrees())
+    })
+}
+
+#[test]
+fn the_order_of_the_nodes_and_the_side_they_wind_do_not_matter() -> Result<(), AssertionError> {
+    let mut angles = angles_of(CORNER).unwrap();
+    let mut swapped = angles_of([CORNER[0], CORNER[2], CORNER[1], CORNER[3]]).unwrap();
+    angles.sort_by(f64::total_cmp);
+    swapped.sort_by(f64::total_cmp);
+    angles
+        .iter()
+        .zip(&swapped)
+        .try_for_each(|(angle, other)| Assert::default().eq_within_tols(angle, other))
+}
+
+#[test]
+fn four_nodes_on_a_plane_have_angles_of_nothing_and_a_half_turn() {
+    let angles = angles_of([
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [1.0, 1.0, 0.0],
+    ])
+    .unwrap();
+    assert!(
+        angles
+            .iter()
+            .all(|&angle| angle < 1e-6 || angle > 180.0 - 1e-6)
+    );
+}
+
+#[test]
+fn a_face_with_no_area_has_no_angles() {
+    let line = [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [2.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+    ];
+    assert!(angles_of(line).is_none());
+}
+
+#[test]
+fn a_sliver_has_an_angle_near_zero_and_one_near_a_half_turn() {
+    let angles = angles_of([
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.5, 0.5, 0.001],
+    ])
+    .unwrap();
+    assert!(angles.iter().cloned().fold(f64::INFINITY, f64::min) < 1.0);
+    assert!(angles.iter().cloned().fold(0.0, f64::max) > 179.0);
+}
+
+#[test]
+fn each_edge_of_a_corner_with_unequal_legs_has_the_angle_of_its_own_faces()
+-> Result<(), AssertionError> {
+    let (a, b, c) = (1.0f64, 2.0f64, 3.0f64);
+    let angles = angles_of([[0.0, 0.0, 0.0], [a, 0.0, 0.0], [0.0, b, 0.0], [0.0, 0.0, c]]).unwrap();
+    let across = |leg: f64, first: f64, second: f64| {
+        (leg * first.hypot(second) / (first * second))
+            .atan()
+            .to_degrees()
+    };
+    let expected = [
+        90.0,
+        90.0,
+        90.0,
+        across(c, a, b),
+        across(b, a, c),
+        across(a, b, c),
+    ];
+    angles
+        .iter()
+        .zip(&expected)
+        .try_for_each(|(angle, expected)| Assert::default().eq_within_tols(angle, expected))
+}
+
+#[test]
+fn nodes_on_a_plane_have_angles_that_are_numbers() {
+    let mut random = Lcg(7);
+    for _ in 0..500 {
+        let (u, v) = (
+            [random.unit(), random.unit(), random.unit()],
+            [random.unit(), random.unit(), random.unit()],
+        );
+        let point = |s: f64, t: f64| [0, 1, 2].map(|axis| s * u[axis] + t * v[axis]);
+        let angles = angles_of([
+            point(0.1, 0.9),
+            point(0.7, 0.2),
+            point(0.4, 0.4),
+            point(0.9, 0.8),
+        ]);
+        assert!(angles.is_none_or(|angles| angles.iter().all(|angle| angle.is_finite())));
+    }
+}

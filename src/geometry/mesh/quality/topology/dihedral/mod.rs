@@ -1,0 +1,58 @@
+#[cfg(test)]
+mod test;
+
+use crate::{
+    geometry::Coordinate,
+    math::{CrossProduct, Reference, Tensor, TensorRank1},
+    units::Dimensionless,
+};
+use core::f64::consts::PI;
+
+/// The edges of a tetrahedron as pairs of its nodes, each with the two nodes that the faces on it
+/// are opposite to.
+pub(super) const EDGES: [([usize; 2], [usize; 2]); 6] = [
+    ([0, 1], [2, 3]),
+    ([0, 2], [1, 3]),
+    ([0, 3], [1, 2]),
+    ([1, 2], [0, 3]),
+    ([1, 3], [0, 2]),
+    ([2, 3], [0, 1]),
+];
+
+/// The nodes of the face opposite each node.
+const OPPOSITE: [[usize; 3]; 4] = [[1, 2, 3], [0, 2, 3], [0, 1, 3], [0, 1, 2]];
+
+type Direction = TensorRank1<3, Reference, Dimensionless>;
+
+/// The dihedral angles of a tetrahedron, in degrees, at its edges in the order of [`EDGES`].
+///
+/// None if a face of it has no area. One with volume zero but no such face, four nodes on a plane,
+/// has angles of zero and 180.
+pub(super) fn dihedral_angles(points: [&Coordinate<3>; 4]) -> Option<[f64; 6]> {
+    let [first, second, third, fourth] = [0, 1, 2, 3].map(|node| outward(points, node));
+    let normals = [first?, second?, third?, fourth?];
+    Some(EDGES.map(|(_, [first, second])| {
+        (PI - normals[first]
+            .full_contraction(&normals[second])
+            .clamp(-1.0, 1.0)
+            .acos())
+        .to_degrees()
+    }))
+}
+
+/// The direction of the face opposite a node, away from the node, if the face has an area.
+fn outward(points: [&Coordinate<3>; 4], node: usize) -> Option<Direction> {
+    let [a, b, c] = OPPOSITE[node].map(|other| points[other]);
+    let normal = (b - a).cross(&(c - a));
+    let area = normal.norm().value();
+    if !(area > 0.0 && area.is_finite()) {
+        return None;
+    }
+    let toward = (a - points[node]).normalized();
+    let normal = normal.normalized();
+    Some(if normal.full_contraction(&toward) < 0.0 {
+        -normal
+    } else {
+        normal
+    })
+}
