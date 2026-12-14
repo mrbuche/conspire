@@ -260,3 +260,15 @@ fn the_tetrahedra_put_in_are_of_the_group_of_those_taken_out_and_are_not_frozen(
     assert!(made.iter().all(|&slot| !tetrahedra.is_frozen(slot)));
     assert!(tetrahedra.replace(&[], &[]).is_err());
 }
+
+#[test]
+fn a_tetrahedron_taken_out_leaves_the_faces_that_it_shared_on_the_boundary() {
+    let mut tetrahedra = Tetrahedra::new(vec![[0, 1, 2, 3], [0, 1, 2, 4]]).unwrap();
+    tetrahedra.remove(0);
+    assert_eq!(tetrahedra.len(), 1);
+    assert!(!tetrahedra.is_alive(0));
+    assert!((0..4).all(|opposite| tetrahedra.neighbor(1, opposite).is_none()));
+    let made = tetrahedra.replace(&[1], &[[0, 1, 2, 4]]).unwrap();
+    assert_eq!(tetrahedra.len(), 1);
+    assert_eq!(made.len(), 1);
+}

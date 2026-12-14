@@ -32,7 +32,10 @@ pub use self::{
     differential::{laplace::Weighting, sizing::Tolerance},
     error::MeshError,
     fit::Fitting,
-    quality::{metrics::Verdict, topology::FlipReport},
+    quality::{
+        metrics::Verdict,
+        topology::{FlipReport, SliverReport},
+    },
     read::Input,
     remesh::{AnisotropicSizing, IsotropicSizing, Remeshing, RemeshingMetric},
     smooth::Smoothing,

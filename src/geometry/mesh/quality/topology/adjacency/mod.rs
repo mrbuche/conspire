@@ -178,6 +178,20 @@ impl Tetrahedra {
         }
         Some(nodes)
     }
+    /// Takes out a tetrahedron, leaving the faces that it shared on the boundary.
+    pub(super) fn remove(&mut self, slot: usize) {
+        for opposite in 0..4 {
+            if let Some(across) = self.neighbor(slot, opposite) {
+                self.neighbors[across]
+                    .iter_mut()
+                    .filter(|back| **back == slot)
+                    .for_each(|back| *back = NONE);
+            }
+        }
+        self.nodes[slot] = [DEAD; 4];
+        self.neighbors[slot] = [NONE; 4];
+        self.free.push(slot);
+    }
     /// Takes out the tetrahedra in `old`, which must be connected, and puts in `new` in their
     /// place, and returns the slots of those put in.
     ///

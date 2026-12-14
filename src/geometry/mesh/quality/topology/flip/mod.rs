@@ -155,7 +155,7 @@ impl Tetrahedra {
     fn angle(&self, points: &Coordinates<3>, slot: usize) -> Quantity<Angle> {
         smallest(self.nodes(slot).map(|node| &points[node]))
     }
-    fn smallest(&self, points: &Coordinates<3>) -> Quantity<Angle> {
+    pub(super) fn smallest(&self, points: &Coordinates<3>) -> Quantity<Angle> {
         self.slots()
             .map(|slot| self.angle(points, slot))
             .fold(Angle::radians(f64::INFINITY), Quantity::min)

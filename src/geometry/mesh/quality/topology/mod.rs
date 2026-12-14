@@ -5,8 +5,10 @@ mod adjacency;
 mod dihedral;
 mod flip;
 mod removal;
+mod sliver;
 
 pub use flip::FlipReport;
+pub use sliver::SliverReport;
 
 use crate::{
     geometry::mesh::{Connectivity, Mesh, MeshError},
