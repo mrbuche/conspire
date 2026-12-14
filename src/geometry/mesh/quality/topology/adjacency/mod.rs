@@ -138,17 +138,11 @@ impl Tetrahedra {
     /// one that has the edge, if they close up and there are no more than `limit` of them. There
     /// are none where the edge is on the boundary or the ring is longer.
     pub(super) fn ring(&self, start: usize, edge: [usize; 2], limit: usize) -> Option<Vec<usize>> {
-        let others = |slot: usize| {
-            let mut others = self.nodes[slot]
-                .into_iter()
-                .filter(|node| !edge.contains(node));
-            Some((others.next()?, others.next()?))
-        };
         let mut ring = vec![start];
         let mut current = start;
-        let (mut behind, _) = others(start)?;
+        let (mut behind, _) = self.others(start, edge)?;
         loop {
-            let (first, second) = others(current)?;
+            let (first, second) = self.others(current, edge)?;
             let ahead = if first == behind { second } else { first };
             let position = self.nodes[current]
                 .iter()
@@ -164,6 +158,25 @@ impl Tetrahedra {
             current = next;
             behind = ahead;
         }
+    }
+    /// The two nodes of a tetrahedron that are not on an edge of it.
+    fn others(&self, slot: usize, edge: [usize; 2]) -> Option<(usize, usize)> {
+        let mut others = self.nodes[slot]
+            .into_iter()
+            .filter(|node| !edge.contains(node));
+        Some((others.next()?, others.next()?))
+    }
+    /// The nodes around an edge, in the order of the tetrahedra of its ring, where the nodes
+    /// from one of them to the next are those of the tetrahedron between them.
+    pub(super) fn ring_nodes(&self, ring: &[usize], edge: [usize; 2]) -> Option<Vec<usize>> {
+        let mut behind = self.others(*ring.first()?, edge)?.0;
+        let mut nodes = Vec::with_capacity(ring.len());
+        for &slot in ring {
+            nodes.push(behind);
+            let (first, second) = self.others(slot, edge)?;
+            behind = if first == behind { second } else { first };
+        }
+        Some(nodes)
     }
     /// Takes out the tetrahedra in `old`, which must be connected, and puts in `new` in their
     /// place, and returns the slots of those put in.

@@ -4,6 +4,7 @@ mod test;
 mod adjacency;
 mod dihedral;
 mod flip;
+mod removal;
 
 pub use flip::FlipReport;
 

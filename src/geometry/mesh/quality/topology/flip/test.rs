@@ -5,11 +5,18 @@ use crate::geometry::{
     mesh::{Connectivity, Mesh, SideSet, SideSets},
     predicates::test::Lcg,
 };
-use crate::math::Tensor;
+use crate::{
+    math::{Quantity, Tensor},
+    units::Angle,
+};
 use alloc::collections::BTreeMap;
 use core::array::from_fn;
 
 const APEXES: [usize; 2] = [3, 4];
+
+fn everywhere() -> Quantity<Angle> {
+    Angle::degrees(180.0)
+}
 
 fn bipyramid(height: f64, three: bool) -> Mesh<3> {
     let points = vec![
@@ -119,7 +126,7 @@ fn two_flat_tetrahedra_become_three_around_the_line_between_their_apexes() {
         volume(&mesh),
         boundary(&mesh),
     );
-    let report = mesh.flip_tetrahedra().unwrap();
+    let report = mesh.flip_below(everywhere()).unwrap();
     assert_eq!(
         (report.two_to_three, report.three_to_two, report.limited),
         (1, 0, false)
@@ -143,7 +150,7 @@ fn two_flat_tetrahedra_become_three_around_the_line_between_their_apexes() {
 fn three_tall_tetrahedra_become_two_on_the_triangle_between_their_edges() {
     let mut mesh = bipyramid(1.5, true);
     let (before, size, faces) = (smallest(&mesh), volume(&mesh), boundary(&mesh));
-    let report = mesh.flip_tetrahedra().unwrap();
+    let report = mesh.flip_below(everywhere()).unwrap();
     assert_eq!(
         (report.two_to_three, report.three_to_two, report.limited),
         (0, 1, false)
@@ -164,7 +171,7 @@ fn what_is_as_good_as_it_gets_is_left_as_it_is() {
     for (height, three) in [(0.1, true), (1.5, false)] {
         let mut mesh = bipyramid(height, three);
         let before = tetrahedra(&mesh);
-        let report = mesh.flip_tetrahedra().unwrap();
+        let report = mesh.flip_below(everywhere()).unwrap();
         assert_eq!((report.two_to_three, report.three_to_two), (0, 0));
         assert_eq!(report.before, report.after);
         assert_eq!(tetrahedra(&mesh), before);
@@ -184,7 +191,7 @@ fn a_flip_is_not_made_where_the_line_between_the_apexes_misses_the_triangle() {
         ],
     );
     let before = tetrahedra(&mesh);
-    let report = mesh.flip_tetrahedra().unwrap();
+    let report = mesh.flip_below(everywhere()).unwrap();
     assert_eq!((report.two_to_three, report.three_to_two), (0, 0));
     assert_eq!(tetrahedra(&mesh), before);
 }
@@ -193,7 +200,7 @@ fn a_flip_is_not_made_where_the_line_between_the_apexes_misses_the_triangle() {
 fn a_tetrahedron_that_a_side_set_names_is_left_as_it_is() {
     let mut mesh = bipyramid(0.1, false);
     mesh.set_side_sets(SideSets::from(vec![SideSet::new(vec![(1, 3)])]));
-    let report = mesh.flip_tetrahedra().unwrap();
+    let report = mesh.flip_below(everywhere()).unwrap();
     assert_eq!((report.two_to_three, report.three_to_two), (0, 0));
     assert_eq!(tetrahedra(&mesh), vec![[0, 1, 2, 3], [0, 2, 1, 4]]);
 }
@@ -214,9 +221,9 @@ fn no_flip_is_made_from_one_block_into_another() {
         };
         (connectivities, points.clone()).into()
     };
-    let report = blocks(true).flip_tetrahedra().unwrap();
+    let report = blocks(true).flip_below(everywhere()).unwrap();
     assert_eq!((report.two_to_three, report.three_to_two), (0, 0));
-    let report = blocks(false).flip_tetrahedra().unwrap();
+    let report = blocks(false).flip_below(everywhere()).unwrap();
     assert_eq!(report.two_to_three, 1);
 }
 
@@ -229,13 +236,13 @@ fn no_flip_is_made_from_one_label_into_another_and_the_labels_are_kept() {
         (vec![block], points.clone()).into()
     };
     let mut different = labeled(vec![1, 2]);
-    assert_eq!(different.flip_tetrahedra().unwrap().two_to_three, 0);
+    assert_eq!(different.flip_below(everywhere()).unwrap().two_to_three, 0);
     assert_eq!(
         different.connectivities()[0].element_labels(),
         Some(&[1, 2][..])
     );
     let mut same = labeled(vec![7, 7]);
-    assert_eq!(same.flip_tetrahedra().unwrap().two_to_three, 1);
+    assert_eq!(same.flip_below(everywhere()).unwrap().two_to_three, 1);
     assert_eq!(
         same.connectivities()[0].element_labels(),
         Some(&[7, 7, 7][..])
@@ -251,7 +258,7 @@ fn the_side_sets_follow_the_elements_that_they_name_when_others_are_flipped() {
         points,
     );
     mesh.set_side_sets(SideSets::from(vec![SideSet::new(vec![(3, 0)])]));
-    let report = mesh.flip_tetrahedra().unwrap();
+    let report = mesh.flip_below(everywhere()).unwrap();
     assert_eq!((report.two_to_three, report.three_to_two), (0, 1));
     let named = mesh.side_sets().iter().next().unwrap().sides().to_vec();
     assert_eq!(named.len(), 1);
@@ -266,7 +273,7 @@ fn a_mesh_that_is_not_all_tetrahedra_is_refused() {
         vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]].into(),
     )
         .into();
-    assert!(mesh.flip_tetrahedra().is_err());
+    assert!(mesh.flip_below(everywhere()).is_err());
 }
 
 fn delaunay_mesh(seed: u64, count: usize) -> Mesh<3> {
@@ -287,6 +294,7 @@ fn delaunay_mesh(seed: u64, count: usize) -> Mesh<3> {
 
 #[test]
 fn flipping_a_delaunay_mesh_of_random_points_keeps_what_it_fills_and_never_lowers_the_angle() {
+    let mut removals = 0;
     for seed in 1..=4 {
         let mut mesh = delaunay_mesh(seed, 150);
         let (before, size, faces, number) = (
@@ -296,12 +304,13 @@ fn flipping_a_delaunay_mesh_of_random_points_keeps_what_it_fills_and_never_lower
             tetrahedra(&mesh).len(),
         );
         assert!(is_turned_one_way(&mesh));
-        let report = mesh.flip_tetrahedra().unwrap();
+        let report = mesh.flip_below(everywhere()).unwrap();
         assert!(report.two_to_three + report.three_to_two > 0, "seed {seed}");
+        removals += report.edge_removals;
         assert!(!report.limited);
-        assert_eq!(
-            tetrahedra(&mesh).len(),
-            number + report.two_to_three - report.three_to_two
+        assert!(
+            tetrahedra(&mesh).len() <= number + report.two_to_three,
+            "seed {seed}"
         );
         assert!((volume(&mesh) - size).abs() < 1e-12 * size, "seed {seed}");
         assert_eq!(boundary(&mesh), faces, "seed {seed}");
@@ -309,23 +318,24 @@ fn flipping_a_delaunay_mesh_of_random_points_keeps_what_it_fills_and_never_lower
         assert!(smallest(&mesh) >= before - 1e-9, "seed {seed}");
         assert!((report.after.in_degrees() - smallest(&mesh)).abs() < 1e-9);
         assert!(report.after >= report.before, "seed {seed}");
-        let again = mesh.flip_tetrahedra().unwrap();
+        let again = mesh.flip_below(everywhere()).unwrap();
         assert_eq!(
             (again.two_to_three, again.three_to_two),
             (0, 0),
             "seed {seed}"
         );
     }
+    assert!(removals > 0);
 }
 
 #[test]
 fn flips_stop_at_the_limit_and_say_so() {
     let mesh = bipyramid(0.1, false);
     let mut tetrahedra = Tetrahedra::from_mesh(&mesh).unwrap();
-    let report = tetrahedra.flip(mesh.coordinates(), 0);
+    let report = tetrahedra.flip(mesh.coordinates(), 0, Angle::degrees(180.0));
     assert!(report.limited);
     assert_eq!((report.two_to_three, report.three_to_two), (0, 0));
-    let report = tetrahedra.flip(mesh.coordinates(), 10);
+    let report = tetrahedra.flip(mesh.coordinates(), 10, Angle::degrees(180.0));
     assert!(!report.limited);
     assert_eq!(report.two_to_three, 1);
 }
@@ -335,7 +345,7 @@ fn the_elements_of_each_node_are_found_again_after_the_flips() {
     let mut mesh = bipyramid(0.1, false);
     assert_eq!(mesh.node_element_connectivity()[3].len(), 1);
     assert_eq!(mesh.node_node_connectivity()[3].len(), 3);
-    mesh.flip_tetrahedra().unwrap();
+    mesh.flip_below(everywhere()).unwrap();
     assert_eq!(mesh.node_element_connectivity()[3].len(), 3);
     assert_eq!(mesh.node_node_connectivity()[3].len(), 4);
 }
@@ -354,7 +364,7 @@ fn a_flip_is_not_made_where_the_line_between_the_apexes_goes_through_an_edge() {
         ],
     );
     let before = tetrahedra(&mesh);
-    let report = mesh.flip_tetrahedra().unwrap();
+    let report = mesh.flip_below(everywhere()).unwrap();
     assert_eq!((report.two_to_three, report.three_to_two), (0, 0));
     assert_eq!(tetrahedra(&mesh), before);
 }
@@ -365,6 +375,15 @@ fn tetrahedra_that_are_not_turned_the_same_way_are_left_as_they_are() {
         vec![[0, 1, 2, 3], [0, 1, 2, 4]],
         points(&bipyramid(0.1, false)),
     );
+    let report = mesh.flip_below(everywhere()).unwrap();
+    assert_eq!((report.two_to_three, report.three_to_two), (0, 0));
+}
+
+#[test]
+fn tetrahedra_that_are_all_over_thirty_degrees_are_not_tried_from_unless_asked() {
+    let mut mesh = bipyramid(0.3, false);
+    assert!(smallest(&mesh) > 30.0);
     let report = mesh.flip_tetrahedra().unwrap();
     assert_eq!((report.two_to_three, report.three_to_two), (0, 0));
+    assert_eq!(mesh.flip_below(everywhere()).unwrap().two_to_three, 1);
 }

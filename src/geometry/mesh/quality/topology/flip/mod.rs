@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod test;
 
-use super::{adjacency::Tetrahedra, dihedral::smallest};
+use super::{adjacency::Tetrahedra, dihedral::smallest, removal::MAX_RING};
 use crate::{
     geometry::{
         Coordinates,
@@ -14,7 +14,10 @@ use crate::{
 use core::cmp::Ordering;
 
 /// How much better the smallest dihedral angle must get for a flip, so that flips do not cycle.
-const MARGIN: Quantity<Angle> = Angle::degrees(0.01);
+pub(super) const MARGIN: Quantity<Angle> = Angle::degrees(0.01);
+
+/// The tetrahedra with a smaller smallest dihedral angle than this are those that changes are tried from.
+const SEEDS_BELOW: Quantity<Angle> = Angle::degrees(30.0);
 
 /// How many flips are made for each tetrahedron before the rest are left.
 const FLIPS_PER_TETRAHEDRON: usize = 10;
@@ -26,6 +29,8 @@ pub struct FlipReport {
     pub two_to_three: usize,
     /// The number of flips of three tetrahedra into two.
     pub three_to_two: usize,
+    /// The number of times an edge with four to seven tetrahedra around it was removed.
+    pub edge_removals: usize,
     /// The smallest dihedral angle of the mesh before.
     pub before: Quantity<Angle>,
     /// The smallest dihedral angle of the mesh after.
@@ -36,22 +41,30 @@ pub struct FlipReport {
 
 impl Mesh<3> {
     /// Flips tetrahedra of the mesh where that raises the smallest dihedral angle among those
-    /// flipped, taking the worst tetrahedra first, until there is no such flip, and returns what
-    /// was done.
+    /// changed, taking the worst tetrahedra first, until there is no such change, and returns
+    /// what was done.
     ///
-    /// Two tetrahedra that share a face become three that share an edge, and three that share
-    /// an edge become two that share a face. A flip is made only if the new tetrahedra fill the
-    /// space of the old ones, so the faces around them, and the nodes, are left as they are. A
-    /// tetrahedron is left as it is if a side set names it, and a flip does not cross from one
-    /// block of the mesh to another or from one label of its elements to another. Side sets are
-    /// given the new numbers of the elements, and the elements of a block are in the order of
-    /// the tetrahedra that were put in, which are in the places of those taken out.
+    /// Two tetrahedra that share a face become three that share an edge. Three to seven that
+    /// share an edge are taken out, and put back as the tetrahedra on the triangles of the
+    /// nodes around the edge, cut in the way that has the largest smallest dihedral angle, which
+    /// for three is two tetrahedra that share a face. A change is made only if the new
+    /// tetrahedra fill the space of the old ones, so the faces around them, and the nodes, are
+    /// left as they are. Changes are tried from the tetrahedra with a smallest dihedral angle
+    /// under thirty degrees. A tetrahedron is left as it is if a side set names it, and a change
+    /// does not cross from one block of the mesh to another or from one label of its elements to
+    /// another. Side sets are given the new numbers of the elements, and the elements of a block
+    /// are in the order of the tetrahedra that were put in, which are in the places of those
+    /// taken out.
     ///
     /// The mesh must consist of tetrahedra that meet face to face.
     pub fn flip_tetrahedra(&mut self) -> Result<FlipReport, MeshError> {
+        self.flip_below(SEEDS_BELOW)
+    }
+    /// Flips from the tetrahedra with a smaller smallest dihedral angle than the one given.
+    fn flip_below(&mut self, seeds_below: Quantity<Angle>) -> Result<FlipReport, MeshError> {
         let mut tetrahedra = Tetrahedra::from_mesh(self)?;
-        let report = tetrahedra.flip(self.coordinates(), FLIPS_PER_TETRAHEDRON);
-        if report.two_to_three + report.three_to_two > 0 {
+        let report = tetrahedra.flip(self.coordinates(), FLIPS_PER_TETRAHEDRON, seeds_below);
+        if report.two_to_three + report.three_to_two + report.edge_removals > 0 {
             tetrahedra.rebuild(self);
         }
         Ok(report)
@@ -59,22 +72,35 @@ impl Mesh<3> {
 }
 
 /// A change of tetrahedra into others, and how much better the worst of them is.
-struct Flip {
-    old: Vec<usize>,
-    new: Vec<[usize; 4]>,
-    gain: Quantity<Angle>,
+pub(super) struct Flip {
+    pub(super) old: Vec<usize>,
+    pub(super) new: Vec<[usize; 4]>,
+    pub(super) gain: Quantity<Angle>,
 }
 
 impl Tetrahedra {
-    pub(super) fn flip(&mut self, points: &Coordinates<3>, per_tetrahedron: usize) -> FlipReport {
+    pub(super) fn flip(
+        &mut self,
+        points: &Coordinates<3>,
+        per_tetrahedron: usize,
+        seeds_below: Quantity<Angle>,
+    ) -> FlipReport {
         let before = self.smallest(points);
         let limit = per_tetrahedron * self.len();
-        let (mut two_to_three, mut three_to_two, mut limited) = (0, 0, false);
-        let mut queue: Vec<usize> = self.slots().collect();
+        let (mut two_to_three, mut three_to_two, mut edge_removals) = (0, 0, 0);
+        let mut limited = false;
+        let mut angles: Vec<Quantity<Angle>> = Vec::new();
+        for slot in self.slots().collect::<Vec<_>>() {
+            set(&mut angles, slot, self.angle(points, slot));
+        }
+        let mut queue: Vec<usize> = self
+            .slots()
+            .filter(|&slot| angles[slot] < seeds_below)
+            .collect();
         'passes: while !queue.is_empty() {
             let mut keyed: Vec<(f64, usize)> = queue
                 .iter()
-                .map(|&slot| (self.angle(points, slot).value(), slot))
+                .map(|&slot| (angles[slot].value(), slot))
                 .collect();
             keyed.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
             let mut next = Vec::new();
@@ -82,33 +108,45 @@ impl Tetrahedra {
                 if !self.is_alive(slot) {
                     continue;
                 }
-                let Some(flip) = self.best(points, slot) else {
+                let Some(flip) = self.best(points, &angles, slot) else {
                     continue;
                 };
-                if two_to_three + three_to_two == limit {
+                if two_to_three + three_to_two + edge_removals == limit {
                     limited = true;
                     break 'passes;
                 }
-                if flip.old.len() == 2 {
-                    two_to_three += 1;
-                } else {
-                    three_to_two += 1;
+                match flip.old.len() {
+                    2 => two_to_three += 1,
+                    3 => three_to_two += 1,
+                    _ => edge_removals += 1,
                 }
                 let made = self
                     .replace(&flip.old, &flip.new)
                     .expect("the faces of a flip are those that it takes out");
-                next.extend(made);
+                for &slot in &made {
+                    set(&mut angles, slot, self.angle(points, slot));
+                    next.push(slot);
+                    next.extend((0..4).filter_map(|face| self.neighbor(slot, face)));
+                    let corners = self.nodes(slot);
+                    for first in 0..4 {
+                        for second in first + 1..4 {
+                            let edge = [corners[first], corners[second]];
+                            next.extend(self.ring(slot, edge, MAX_RING).into_iter().flatten());
+                        }
+                    }
+                }
             }
             next.sort_unstable();
             next.dedup();
             queue = next
                 .into_iter()
-                .filter(|&slot| self.is_alive(slot))
+                .filter(|&slot| self.is_alive(slot) && angles[slot] < seeds_below)
                 .collect();
         }
         FlipReport {
             two_to_three,
             three_to_two,
+            edge_removals,
             before,
             after: self.smallest(points),
             limited,
@@ -123,7 +161,12 @@ impl Tetrahedra {
             .fold(Angle::radians(f64::INFINITY), Quantity::min)
     }
     /// The flip of the tetrahedron and its neighbors that does the most good, if any does.
-    fn best(&self, points: &Coordinates<3>, slot: usize) -> Option<Flip> {
+    fn best(
+        &self,
+        points: &Coordinates<3>,
+        angles: &[Quantity<Angle>],
+        slot: usize,
+    ) -> Option<Flip> {
         let corners = self.nodes(slot);
         let mut best: Option<Flip> = None;
         let mut consider = |flip: Option<Flip>| {
@@ -135,19 +178,28 @@ impl Tetrahedra {
             }
         };
         for opposite in 0..4 {
-            consider(self.two_to_three(points, slot, opposite));
+            consider(self.two_to_three(points, angles, slot, opposite));
         }
         for first in 0..4 {
             for second in first + 1..4 {
-                consider(self.three_to_two(points, slot, [corners[first], corners[second]]));
+                consider(self.remove_edge(points, angles, slot, [corners[first], corners[second]]));
             }
         }
         best
     }
     /// The flip of a tetrahedron and its neighbor across the face opposite a node into three
     /// around the edge between the node and the one opposite it on the other side.
-    fn two_to_three(&self, points: &Coordinates<3>, slot: usize, opposite: usize) -> Option<Flip> {
+    fn two_to_three(
+        &self,
+        points: &Coordinates<3>,
+        angles: &[Quantity<Angle>],
+        slot: usize,
+        opposite: usize,
+    ) -> Option<Flip> {
         let across = self.neighbor(slot, opposite)?;
+        if !is_worst(angles, slot, [slot, across]) {
+            return None;
+        }
         let corners = self.nodes(slot);
         let apex = corners[opposite];
         let face: Vec<usize> = (0..4)
@@ -164,6 +216,7 @@ impl Tetrahedra {
         }
         self.flip_of(
             points,
+            angles,
             vec![slot, across],
             vec![
                 [a, b, apex, other],
@@ -172,34 +225,9 @@ impl Tetrahedra {
             ],
         )
     }
-    /// The flip of the three tetrahedra around an edge into two on either side of the triangle
-    /// that their other nodes make.
-    fn three_to_two(&self, points: &Coordinates<3>, slot: usize, edge: [usize; 2]) -> Option<Flip> {
-        let ring = self.ring(slot, edge, 3)?;
-        if ring.len() != 3 {
-            return None;
-        }
-        let mut triangle: Vec<usize> = ring
-            .iter()
-            .flat_map(|&member| self.nodes(member))
-            .filter(|node| !edge.contains(node))
-            .collect();
-        triangle.sort_unstable();
-        triangle.dedup();
-        let [a, b, c] = triangle[..] else { return None };
-        if !crosses(points, [a, b, c], edge[0], edge[1]) {
-            return None;
-        }
-        self.flip_of(points, ring, vec![[a, b, c, edge[0]], [a, b, c, edge[1]]])
-    }
-    /// The flip that takes out `old` and puts in `new`, with each of the new tetrahedra turned
-    /// to the way that the old ones are, if they all are one way and can be flipped.
-    fn flip_of(
-        &self,
-        points: &Coordinates<3>,
-        old: Vec<usize>,
-        mut new: Vec<[usize; 4]>,
-    ) -> Option<Flip> {
+    /// The way that the tetrahedra are turned, if they are all one way, with volume, and none is
+    /// frozen, and they are all of one group.
+    pub(super) fn way(&self, points: &Coordinates<3>, old: &[usize]) -> Option<Ordering> {
         let group = self.group(old[0]);
         if old
             .iter()
@@ -208,13 +236,22 @@ impl Tetrahedra {
             return None;
         }
         let way = orientation(points, self.nodes(old[0]));
-        if way == Ordering::Equal
-            || old
+        (way != Ordering::Equal
+            && old
                 .iter()
-                .any(|&slot| orientation(points, self.nodes(slot)) != way)
-        {
-            return None;
-        }
+                .all(|&slot| orientation(points, self.nodes(slot)) == way))
+        .then_some(way)
+    }
+    /// The flip that takes out `old` and puts in `new`, with each of the new tetrahedra turned
+    /// to the way that the old ones are, if they all are one way and can be flipped.
+    fn flip_of(
+        &self,
+        points: &Coordinates<3>,
+        angles: &[Quantity<Angle>],
+        old: Vec<usize>,
+        mut new: Vec<[usize; 4]>,
+    ) -> Option<Flip> {
+        let way = self.way(points, &old)?;
         for corners in &mut new {
             match orientation(points, *corners) {
                 Ordering::Equal => return None,
@@ -222,13 +259,18 @@ impl Tetrahedra {
                 _ => {}
             }
         }
-        let worst = |corners: &mut dyn Iterator<Item = [usize; 4]>| {
-            corners
-                .map(|corners| smallest(corners.map(|node| &points[node])))
-                .fold(Angle::radians(f64::INFINITY), Quantity::min)
-        };
-        let before = worst(&mut old.iter().map(|&slot| self.nodes(slot)));
-        let after = worst(&mut new.iter().copied());
+        let before = old
+            .iter()
+            .map(|&slot| angles[slot])
+            .fold(Angle::radians(f64::INFINITY), Quantity::min);
+        let bar = before + MARGIN;
+        let mut after = Angle::radians(f64::INFINITY);
+        for corners in &new {
+            after = Quantity::min(after, smallest(corners.map(|node| &points[node])));
+            if after <= bar {
+                return None;
+            }
+        }
         Some(Flip {
             old,
             new,
@@ -237,7 +279,31 @@ impl Tetrahedra {
     }
 }
 
-fn orientation(points: &Coordinates<3>, [a, b, c, d]: [usize; 4]) -> Ordering {
+/// Sets the angle of a slot, which is one that is not yet in the list if it is a new one.
+pub(super) fn set(angles: &mut Vec<Quantity<Angle>>, slot: usize, angle: Quantity<Angle>) {
+    if slot >= angles.len() {
+        angles.resize(slot + 1, angle);
+    }
+    angles[slot] = angle;
+}
+
+/// Whether a slot has the smallest angle of those in `among`, the lowest of them if they are
+/// equal, so that each set of tetrahedra is tried from one of them and not from each.
+pub(super) fn is_worst(
+    angles: &[Quantity<Angle>],
+    slot: usize,
+    among: impl AsRef<[usize]>,
+) -> bool {
+    among.as_ref().iter().all(|&other| {
+        angles[slot]
+            .value()
+            .total_cmp(&angles[other].value())
+            .then(slot.cmp(&other))
+            .is_le()
+    })
+}
+
+pub(super) fn orientation(points: &Coordinates<3>, [a, b, c, d]: [usize; 4]) -> Ordering {
     orient3d(&points[a], &points[b], &points[c], &points[d])
 }
 
