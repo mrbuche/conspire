@@ -120,13 +120,15 @@ impl SolidOracle for Watertight {
         }
     }
     fn inside(&self, point: &Coordinate<D>) -> bool {
-        self.0.encloses(
-            point,
-            self.0.mesh().coordinates(),
-            self.0.faces(),
-            self.0.flat_normals(),
-            &NORMALIZED_DIRECTIONS,
-        )
+        self.0.interior().locate(point).unwrap_or_else(|| {
+            self.0.encloses(
+                point,
+                self.0.mesh().coordinates(),
+                self.0.faces(),
+                self.0.flat_normals(),
+                &NORMALIZED_DIRECTIONS,
+            )
+        })
     }
     fn crossing(
         &self,

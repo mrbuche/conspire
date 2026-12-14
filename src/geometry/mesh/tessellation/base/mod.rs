@@ -8,7 +8,9 @@ use crate::{
         mesh::{
             Connectivity, Mesh,
             smooth::Smoothing,
-            tessellation::{D, Flat, Normals, Tessellation, features::Features},
+            tessellation::{
+                D, Flat, Normals, Tessellation, features::Features, interior::Interior,
+            },
         },
     },
     math::{FxHashMap, Quantity, Scalar, Tensor, TensorVec},
@@ -53,6 +55,10 @@ impl Tessellation {
                 .collect(),
             normals: self.normals.iter().flatten().cloned().collect(),
         })
+    }
+    /// Whether points are inside, known for those that no face is near, built when first asked for.
+    pub(super) fn interior(&self) -> &Interior {
+        self.interior.get_or_init(|| Interior::of(self))
     }
     /// The edges and corners where the surface turns sharply, found when first asked for.
     pub fn features(&self) -> &Features {
@@ -134,5 +140,6 @@ impl Tessellation {
         self.bvh = OnceLock::new();
         self.features = OnceLock::new();
         self.flat = OnceLock::new();
+        self.interior = OnceLock::new();
     }
 }

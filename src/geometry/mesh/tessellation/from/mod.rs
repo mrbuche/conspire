@@ -41,6 +41,7 @@ impl From<Mesh<D>> for Tessellation {
             bvh: OnceLock::new(),
             features: OnceLock::new(),
             flat: OnceLock::new(),
+            interior: OnceLock::new(),
         }
     }
 }

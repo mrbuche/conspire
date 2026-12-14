@@ -6,6 +6,7 @@ pub(super) mod corefine;
 pub(super) mod cut;
 pub(super) mod features;
 pub(super) mod from;
+pub(super) mod interior;
 pub(super) mod into;
 pub(super) mod read;
 pub(super) mod sdf;
@@ -19,6 +20,7 @@ use crate::{
     units::Dimensionless,
 };
 use features::Features;
+use interior::Interior;
 use std::sync::OnceLock;
 
 const D: usize = 3;
@@ -46,6 +48,8 @@ pub struct Tessellation {
     features: OnceLock<Features>,
     /// The faces and normals of every block as one list each.
     flat: OnceLock<Flat>,
+    /// Whether points are inside, known for those that no face is near.
+    interior: OnceLock<Interior>,
 }
 
 /// The faces and their normals as one list each, whatever blocks they are in, indexed as the
