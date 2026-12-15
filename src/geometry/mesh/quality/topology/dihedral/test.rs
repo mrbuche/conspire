@@ -136,3 +136,32 @@ fn nodes_on_a_plane_have_angles_that_are_numbers() {
         assert!(angles.is_none_or(|angles| angles.iter().all(|angle| angle.is_finite())));
     }
 }
+
+#[test]
+fn a_tetrahedron_with_a_volume_too_small_to_find_has_angles_that_are_not_good() {
+    let angles = angles_of([
+        [
+            -0.5009543667318114,
+            -0.3625491416904894,
+            -0.06133380617382092,
+        ],
+        [
+            -0.49828115281929886,
+            -0.3753955447068804,
+            -0.06525148896603072,
+        ],
+        [
+            -0.49247740499551285,
+            -0.37708982038071664,
+            -0.0560643420566615,
+        ],
+        [
+            -0.4948072370117899,
+            -0.3681416952422349,
+            -0.05416826026458417,
+        ],
+    ])
+    .unwrap();
+    assert!(angles.iter().cloned().fold(f64::INFINITY, f64::min) < 1.0);
+    assert!(angles.iter().cloned().fold(0.0, f64::max) > 179.0);
+}

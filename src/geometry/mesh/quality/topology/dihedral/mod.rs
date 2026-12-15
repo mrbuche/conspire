@@ -2,11 +2,11 @@
 mod test;
 
 use crate::{
-    geometry::Coordinate,
+    geometry::{Coordinate, predicates::orient3d},
     math::{CrossProduct, Quantity, Reference, Tensor, TensorRank1},
     units::{Angle, Dimensionless},
 };
-use core::f64::consts::PI;
+use core::{cmp::Ordering, f64::consts::PI};
 
 /// The edges of a tetrahedron as pairs of its nodes, each with the two nodes that the faces on it
 /// are opposite to.
@@ -29,7 +29,8 @@ type Direction = TensorRank1<3, Reference, Dimensionless>;
 /// None if a face of it has no area. One with volume zero but no such face, four nodes on a plane,
 /// has angles of zero and a half turn.
 pub(super) fn dihedral_angles(points: [&Coordinate<3>; 4]) -> Option<[Quantity<Angle>; 6]> {
-    let [first, second, third, fourth] = [0, 1, 2, 3].map(|node| outward(points, node));
+    let way = orient3d(points[0], points[1], points[2], points[3]);
+    let [first, second, third, fourth] = [0, 1, 2, 3].map(|node| outward(points, node, way));
     let normals = [first?, second?, third?, fourth?];
     Some(EDGES.map(|(_, [first, second])| {
         let cosine = normals[first].full_contraction(&normals[second]);
@@ -47,18 +48,29 @@ pub(super) fn smallest(points: [&Coordinate<3>; 4]) -> Quantity<Angle> {
 }
 
 /// The direction of the face opposite a node, away from the node, if the face has an area.
-fn outward(points: [&Coordinate<3>; 4], node: usize) -> Option<Direction> {
+///
+/// Which way it points is found from the way that the nodes are turned, which is exact, and not
+/// from where the node is, which for a tetrahedron that is almost flat is a matter of rounding.
+/// For one that is flat, there is no way, and it is the latter.
+fn outward(points: [&Coordinate<3>; 4], node: usize, way: Ordering) -> Option<Direction> {
     let [a, b, c] = OPPOSITE[node].map(|other| points[other]);
     let normal = (b - a).cross(&(c - a));
     let area = normal.norm().value();
     if !(area > 0.0 && area.is_finite()) {
         return None;
     }
-    let toward = (a - points[node]).normalized();
     let normal = normal.normalized();
-    Some(if normal.full_contraction(&toward) < 0.0 {
-        -normal
-    } else {
-        normal
+    Some(match way {
+        Ordering::Less if node.is_multiple_of(2) => normal,
+        Ordering::Greater if !node.is_multiple_of(2) => normal,
+        Ordering::Less | Ordering::Greater => -normal,
+        Ordering::Equal => {
+            let toward = (a - points[node]).normalized();
+            if normal.full_contraction(&toward) < 0.0 {
+                -normal
+            } else {
+                normal
+            }
+        }
     })
 }
