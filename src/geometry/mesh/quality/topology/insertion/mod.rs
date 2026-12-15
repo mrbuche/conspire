@@ -57,10 +57,9 @@ impl Mesh<3> {
     /// cavity, and the cavity is filled by the tetrahedra that join its faces to the point, if
     /// the worst of those is better than the worst of those taken out. The surface is left as it
     /// is and no node is taken out, and no edge is made that is shorter than the shortest there was.
-    /// A cavity does not take in a tetrahedron that a side set
-    /// names, or cross from one block of the mesh to another or from one label of its elements
-    /// to another. New nodes are after the others, with node labels after the largest, if the
-    /// nodes are labeled.
+    /// A cavity does not take in a tetrahedron that a side set names, or cross from one block of
+    /// the mesh to another. New nodes are after the others, with node labels after the largest,
+    /// if the nodes are labeled, and the new tetrahedra are labeled as for the flips.
     ///
     /// No tetrahedron is made with a circumradius larger than the largest that the mesh has, unless
     /// those that it takes the place of have a larger one.

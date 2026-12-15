@@ -217,7 +217,7 @@ fn a_ring_that_is_too_long_or_runs_out_at_the_boundary_is_none() {
 }
 
 #[test]
-fn the_tetrahedra_of_a_mesh_are_in_groups_by_block_and_label_with_those_that_a_side_set_names_frozen()
+fn the_tetrahedra_of_a_mesh_are_in_their_blocks_with_their_labels_and_those_that_a_side_set_names_frozen()
  {
     let mut first = Connectivity::Tetrahedral(vec![[0, 1, 2, 3], [0, 2, 1, 4]].into());
     first.label_elements(vec![5, 6]);
@@ -238,8 +238,15 @@ fn the_tetrahedra_of_a_mesh_are_in_groups_by_block_and_label_with_those_that_a_s
     mesh.set_side_sets(SideSets::from(vec![SideSet::new(vec![(1, 0)])]));
     let tetrahedra = Tetrahedra::from_mesh(&mesh).unwrap();
     assert_eq!(tetrahedra.len(), 3);
-    let groups: Vec<usize> = (0..3).map(|slot| tetrahedra.group(slot)).collect();
-    assert!(groups[0] != groups[1] && groups[1] != groups[2] && groups[0] != groups[2]);
+    assert_eq!(
+        (0..3)
+            .map(|slot| tetrahedra.block(slot))
+            .collect::<Vec<_>>(),
+        vec![0, 0, 1]
+    );
+    assert_eq!(tetrahedra.labels[..2], [5, 6]);
+    assert_eq!(tetrahedra.labeled, vec![true, false]);
+    assert_eq!(tetrahedra.next_label, 7);
     assert_eq!(
         (0..3)
             .map(|slot| tetrahedra.is_frozen(slot))
@@ -249,16 +256,47 @@ fn the_tetrahedra_of_a_mesh_are_in_groups_by_block_and_label_with_those_that_a_s
 }
 
 #[test]
-fn the_tetrahedra_put_in_are_of_the_group_of_those_taken_out_and_are_not_frozen() {
+fn the_tetrahedra_put_in_are_in_the_block_of_those_taken_out_and_are_not_frozen() {
     let mut tetrahedra = Tetrahedra::new(vec![[0, 1, 2, 3], [0, 1, 2, 4]]).unwrap();
-    tetrahedra.groups[0] = 4;
-    tetrahedra.groups[1] = 4;
+    tetrahedra.labeled = vec![false; 5];
+    tetrahedra.blocks[0] = 4;
+    tetrahedra.blocks[1] = 4;
+    tetrahedra.frozen[0] = true;
     let made = tetrahedra
         .replace(&[0, 1], &[[0, 1, 3, 4], [1, 2, 3, 4], [2, 0, 3, 4]])
         .unwrap();
-    assert!(made.iter().all(|&slot| tetrahedra.group(slot) == 4));
+    assert!(made.iter().all(|&slot| tetrahedra.block(slot) == 4));
     assert!(made.iter().all(|&slot| !tetrahedra.is_frozen(slot)));
     assert!(tetrahedra.replace(&[], &[]).is_err());
+}
+
+#[test]
+fn the_tetrahedra_put_in_have_the_labels_of_those_taken_out_in_order_and_then_new_ones() {
+    let mut tetrahedra = Tetrahedra::new(vec![[0, 1, 2, 3], [0, 1, 2, 4]]).unwrap();
+    tetrahedra.labeled = vec![true];
+    tetrahedra.labels = vec![7, 3];
+    tetrahedra.next_label = 8;
+    let made = tetrahedra
+        .replace(&[0, 1], &[[0, 1, 3, 4], [1, 2, 3, 4], [2, 0, 3, 4]])
+        .unwrap();
+    let labels: Vec<usize> = made.iter().map(|&slot| tetrahedra.labels[slot]).collect();
+    assert_eq!(labels, vec![7, 3, 8]);
+    assert_eq!(tetrahedra.next_label, 9);
+    let few = tetrahedra
+        .replace(&made, &[[0, 1, 2, 3], [0, 2, 1, 4]])
+        .unwrap();
+    let labels: Vec<usize> = few.iter().map(|&slot| tetrahedra.labels[slot]).collect();
+    assert_eq!(labels, vec![7, 3]);
+    assert_eq!(tetrahedra.next_label, 9);
+}
+
+#[test]
+fn a_block_that_has_no_labels_is_given_none_by_what_is_put_in_it() {
+    let mut tetrahedra = Tetrahedra::new(vec![[0, 1, 2, 3], [0, 1, 2, 4]]).unwrap();
+    tetrahedra
+        .replace(&[0, 1], &[[0, 1, 3, 4], [1, 2, 3, 4], [2, 0, 3, 4]])
+        .unwrap();
+    assert_eq!(tetrahedra.next_label, 0);
 }
 
 #[test]

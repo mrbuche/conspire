@@ -53,10 +53,11 @@ impl Mesh<3> {
     /// tetrahedra fill the space of the old ones, so the faces around them, and the nodes, are
     /// left as they are. Changes are tried from the tetrahedra with a smallest dihedral angle
     /// under thirty degrees. A tetrahedron is left as it is if a side set names it, and a change
-    /// does not cross from one block of the mesh to another or from one label of its elements to
-    /// another. Side sets are given the new numbers of the elements, and the elements of a block
-    /// are in the order of the tetrahedra that were put in, which are in the places of those
-    /// taken out.
+    /// does not cross from one block of the mesh to another. Side sets are given the new numbers
+    /// of the elements, and the elements of a block are in the order of the tetrahedra that were
+    /// put in, which are in the places of those taken out. If a block has labels for its
+    /// elements, which are their numbers, those put in have the labels of those taken out, in
+    /// order, and any more have new ones, above the largest, so that no two are the same.
     ///
     /// No tetrahedron is made with a circumradius larger than the largest that the mesh has, unless
     /// those that it takes the place of have a larger one.

@@ -7,31 +7,28 @@ use std::sync::OnceLock;
 
 impl Tetrahedra {
     /// Puts the tetrahedra in a mesh in place of its elements, each in the block it is of and
-    /// with the label it has in it, those of a block in the order of their slots, and gives the
-    /// side sets the new numbers of the elements that they name, which are not among those
-    /// changed since they were frozen.
+    /// with its label, those of a block in the order of their slots, and gives the side sets
+    /// the new numbers of the elements that they name, which are not among those changed since
+    /// they were frozen.
     pub(in super::super) fn rebuild(&self, mesh: &mut Mesh<3>) {
         let mut slots = vec![Vec::new(); mesh.number_of_element_blocks()];
         for slot in self.slots() {
-            slots[self.table[self.groups[slot]].0].push(slot);
+            slots[self.blocks[slot]].push(slot);
         }
         let mut element = vec![NONE; self.nodes.len()];
         let mut next = 0;
         let blocks: Vec<Connectivity> = slots
             .iter()
-            .map(|slots| {
+            .enumerate()
+            .map(|(index, slots)| {
                 for &slot in slots {
                     element[slot] = next;
                     next += 1;
                 }
                 let corners: Vec<[usize; 4]> = slots.iter().map(|&slot| self.nodes[slot]).collect();
                 let mut block = Connectivity::Tetrahedral(corners.into());
-                let labels: Option<Vec<usize>> = slots
-                    .iter()
-                    .map(|&slot| self.table[self.groups[slot]].1)
-                    .collect();
-                if let Some(labels) = labels.filter(|labels| !labels.is_empty()) {
-                    block.label_elements(labels);
+                if self.labeled[index] && !slots.is_empty() {
+                    block.label_elements(slots.iter().map(|&slot| self.labels[slot]).collect());
                 }
                 block
             })

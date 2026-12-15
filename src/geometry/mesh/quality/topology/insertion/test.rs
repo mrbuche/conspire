@@ -202,22 +202,22 @@ fn a_tetrahedron_that_a_side_set_names_is_not_taken_into_a_cavity() {
 }
 
 #[test]
-fn a_cavity_does_not_cross_from_one_label_into_another() {
-    let labeled = |label: fn(usize) -> usize| -> Mesh<3> {
-        let mesh = delaunay_mesh(3);
-        let tetrahedra = elements(&mesh);
-        let number = tetrahedra.len();
-        let mut block = Connectivity::Tetrahedral(tetrahedra.into());
-        block.label_elements((0..number).map(label).collect());
-        (vec![block], mesh.coordinates().clone()).into()
-    };
-    let mut each = labeled(|element| element);
-    assert_eq!(each.insert_vertices(degrees(20.0)).unwrap().inserted, 0);
-    let mut same = labeled(|_| 9);
-    assert!(same.insert_vertices(degrees(20.0)).unwrap().inserted > 0);
-    let labels = same.connectivities()[0].element_labels().unwrap();
-    assert_eq!(labels.len(), elements(&same).len());
-    assert!(labels.iter().all(|&label| label == 9));
+fn the_labels_of_the_elements_are_all_different_after_nodes_are_put_in() {
+    let mesh = delaunay_mesh(3);
+    let tetrahedra = elements(&mesh);
+    let number = tetrahedra.len();
+    let mut block = Connectivity::Tetrahedral(tetrahedra.into());
+    block.label_elements((0..number).collect());
+    let mut labeled = Mesh::from((vec![block], mesh.coordinates().clone()));
+    assert!(labeled.insert_vertices(degrees(20.0)).unwrap().inserted > 0);
+    let mut labels = labeled.connectivities()[0]
+        .element_labels()
+        .unwrap()
+        .to_vec();
+    assert_eq!(labels.len(), elements(&labeled).len());
+    labels.sort_unstable();
+    labels.dedup();
+    assert_eq!(labels.len(), elements(&labeled).len());
 }
 
 #[test]

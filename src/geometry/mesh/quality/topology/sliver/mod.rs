@@ -36,7 +36,7 @@ impl Mesh<3> {
     /// than the distance between those edges, which must be no more than `tolerance`. No two of
     /// those taken out share a node, so what they move does not add up, and a tetrahedron is
     /// left if a side set names it, or if the tetrahedron across one of its faces is in another
-    /// block or has another element label. The worst tetrahedra are taken first.
+    /// block. The worst tetrahedra are taken first.
     ///
     /// The mesh must consist of tetrahedra that meet face to face.
     pub fn remove_surface_slivers(
@@ -79,10 +79,10 @@ impl Tetrahedra {
             if self.is_frozen(slot) || corners.iter().any(|node| touched.contains(node)) {
                 continue;
             }
-            let group = self.group(slot);
+            let block = self.block(slot);
             if (0..4)
                 .filter_map(|opposite| self.neighbor(slot, opposite))
-                .any(|across| self.group(across) != group)
+                .any(|across| self.block(across) != block)
             {
                 continue;
             }

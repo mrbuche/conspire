@@ -295,7 +295,7 @@ fn no_rounds_change_nothing_and_it_stops_once_a_round_changes_nothing() {
 }
 
 #[test]
-fn tetrahedra_that_a_side_set_names_are_left_and_labels_are_kept() {
+fn tetrahedra_that_a_side_set_names_are_left_and_labels_stay_different() {
     let mut mesh = delaunay_mesh(3);
     let number = elements(&mesh).len();
     mesh.set_side_sets(SideSets::from(vec![SideSet::new(
@@ -316,7 +316,7 @@ fn tetrahedra_that_a_side_set_names_are_left_and_labels_are_kept() {
     let mesh = delaunay_mesh(3);
     let tetrahedra = elements(&mesh);
     let mut block = Connectivity::Tetrahedral(tetrahedra.into());
-    block.label_elements(vec![9; number]);
+    block.label_elements((0..number).collect());
     let mut labeled = Mesh::from((vec![block], mesh.coordinates().clone()));
     assert!(
         labeled
@@ -325,9 +325,14 @@ fn tetrahedra_that_a_side_set_names_are_left_and_labels_are_kept() {
             .inserted
             > 0
     );
-    let labels = labeled.connectivities()[0].element_labels().unwrap();
+    let mut labels = labeled.connectivities()[0]
+        .element_labels()
+        .unwrap()
+        .to_vec();
     assert_eq!(labels.len(), elements(&labeled).len());
-    assert!(labels.iter().all(|&label| label == 9));
+    labels.sort_unstable();
+    labels.dedup();
+    assert_eq!(labels.len(), elements(&labeled).len());
 }
 
 #[test]

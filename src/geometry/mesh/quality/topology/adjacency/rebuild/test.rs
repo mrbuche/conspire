@@ -54,17 +54,19 @@ fn the_blocks_their_labels_and_the_sets_are_as_they_were_when_nothing_is_changed
 }
 
 #[test]
-fn the_tetrahedra_put_in_are_in_the_block_and_with_the_label_of_those_taken_out() {
+fn the_tetrahedra_put_in_are_in_the_block_of_those_taken_out_with_the_labels_of_those_and_new_ones()
+{
     let mut rebuilt = mesh();
     let mut tetrahedra = Tetrahedra::from_mesh(&rebuilt).unwrap();
-    tetrahedra.groups[1] = tetrahedra.groups[0];
     tetrahedra
         .replace(&[0, 1], &[[0, 1, 3, 4], [1, 2, 3, 4], [2, 0, 3, 4]])
         .unwrap();
     tetrahedra.rebuild(&mut rebuilt);
     let blocks = blocks(&rebuilt);
     assert_eq!(blocks[0].0.len(), 3);
-    assert_eq!(blocks[0].1, Some(vec![5, 5, 5]));
+    let mut labels = blocks[0].1.clone().unwrap();
+    labels.sort_unstable();
+    assert_eq!(labels, vec![5, 6, 7]);
     assert_eq!(blocks[1], (vec![[1, 2, 3, 5]], None));
     assert_eq!(rebuilt.block_labels(), Some(&[10, 20][..]));
     let sides = rebuilt.side_sets().iter().next().unwrap().sides().to_vec();

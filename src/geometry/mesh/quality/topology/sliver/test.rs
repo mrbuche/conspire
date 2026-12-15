@@ -184,17 +184,29 @@ fn a_tetrahedron_that_a_side_set_names_is_left_and_other_side_sets_follow_their_
 }
 
 #[test]
-fn it_is_left_if_the_tetrahedron_across_a_face_has_another_label() {
-    let labeled = |labels: Vec<usize>| -> Mesh<3> {
-        let mut block = Connectivity::Tetrahedral(tetrahedra().into());
-        block.label_elements(labels);
-        (vec![block], points(0.1).into()).into()
+fn it_is_left_if_the_tetrahedron_across_a_face_is_in_another_block() {
+    let blocks = |split: bool| -> Mesh<3> {
+        let connectivities = if split {
+            vec![
+                Connectivity::Tetrahedral(vec![tetrahedra()[0]].into()),
+                Connectivity::Tetrahedral(tetrahedra()[1..].to_vec().into()),
+            ]
+        } else {
+            vec![Connectivity::Tetrahedral(tetrahedra().into())]
+        };
+        (connectivities, points(0.1).into()).into()
     };
-    assert_eq!(removed(&mut labeled(vec![1, 2, 2]), 1.0, 20.0), 0);
-    assert_eq!(removed(&mut labeled(vec![2, 2, 1]), 1.0, 20.0), 0);
-    let mut same = labeled(vec![3, 3, 3]);
-    assert_eq!(removed(&mut same, 1.0, 20.0), 1);
-    assert_eq!(same.connectivities()[0].element_labels(), Some(&[3, 3][..]));
+    assert_eq!(removed(&mut blocks(true), 1.0, 20.0), 0);
+    assert_eq!(removed(&mut blocks(false), 1.0, 20.0), 1);
+}
+
+#[test]
+fn the_labels_of_those_that_are_left_are_those_that_they_had() {
+    let mut block = Connectivity::Tetrahedral(tetrahedra().into());
+    block.label_elements(vec![4, 9, 2]);
+    let mut mesh = Mesh::from((vec![block], points(0.1).into()));
+    assert_eq!(removed(&mut mesh, 1.0, 20.0), 1);
+    assert_eq!(mesh.connectivities()[0].element_labels(), Some(&[9, 2][..]));
 }
 
 fn two(shift: f64, heights: [f64; 2]) -> Mesh<3> {
@@ -235,11 +247,10 @@ fn no_two_taken_out_share_a_node_and_the_worst_is_taken_first() {
 
 #[test]
 fn a_mesh_that_is_not_all_tetrahedra_is_refused() {
-    let mut mesh: Mesh<3> = (
+    let mut mesh = Mesh::from((
         vec![Connectivity::Triangular(vec![[0, 1, 2]].into())],
         vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]].into(),
-    )
-        .into();
+    ));
     assert!(
         mesh.remove_surface_slivers(length(1.0), degrees(20.0))
             .is_err()

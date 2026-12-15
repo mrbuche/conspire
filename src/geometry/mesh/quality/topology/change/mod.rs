@@ -43,12 +43,12 @@ impl Tetrahedra {
             .fold(Angle::radians(f64::INFINITY), Quantity::min)
     }
     /// The way that the tetrahedra are turned, if they are all one way, with volume, and none is
-    /// frozen, and they are all of one group.
+    /// frozen, and they are all in one block.
     pub(super) fn way(&self, points: &Coordinates<3>, old: &[usize]) -> Option<Ordering> {
-        let group = self.group(old[0]);
+        let block = self.block(old[0]);
         if old
             .iter()
-            .any(|&slot| self.is_frozen(slot) || self.group(slot) != group)
+            .any(|&slot| self.is_frozen(slot) || self.block(slot) != block)
         {
             return None;
         }

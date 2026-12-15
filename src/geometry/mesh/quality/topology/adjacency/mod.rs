@@ -19,8 +19,9 @@ const DEAD: usize = usize::MAX - 1;
 /// A tetrahedron stays in its place, its slot, for as long as it is there, and a slot that is
 /// freed is used again by the next tetrahedron put in.
 ///
-/// Each belongs to a group, which is the block of the mesh it came from and the label it had in
-/// that block, and a tetrahedron can be frozen, which is to be left as it is.
+/// Each is in the block of the mesh it came from, and has the label that it had in it, if the
+/// block has labels, which are the numbers of the elements and are all different, and a
+/// tetrahedron can be frozen, which is to be left as it is.
 pub(super) struct Tetrahedra {
     /// The nodes of each slot.
     nodes: Vec<[usize; 4]>,
@@ -28,12 +29,16 @@ pub(super) struct Tetrahedra {
     neighbors: Vec<[usize; 4]>,
     /// The slots that are empty, to be used again.
     free: Vec<usize>,
-    /// The group of each slot.
-    groups: Vec<usize>,
+    /// The block of each slot.
+    blocks: Vec<usize>,
+    /// The label of each slot, which is of no use if its block has no labels.
+    labels: Vec<usize>,
+    /// Whether each block has labels.
+    labeled: Vec<bool>,
+    /// The label that the next tetrahedron that needs one is given, which is above all others.
+    next_label: usize,
     /// Whether each slot is to be left as it is.
     frozen: Vec<bool>,
-    /// The block and the label in the block of each group.
-    table: Vec<(usize, Option<usize>)>,
 }
 
 impl Tetrahedra {
@@ -41,29 +46,26 @@ impl Tetrahedra {
     /// those that a side set names frozen.
     pub(super) fn from_mesh(mesh: &Mesh<3>) -> Result<Self, MeshError> {
         let mut nodes = Vec::with_capacity(mesh.number_of_elements());
-        let mut groups = Vec::with_capacity(mesh.number_of_elements());
-        let mut table = Vec::<(usize, Option<usize>)>::new();
+        let mut blocks = Vec::with_capacity(mesh.number_of_elements());
+        let mut labels = Vec::with_capacity(mesh.number_of_elements());
+        let mut labeled = Vec::with_capacity(mesh.number_of_element_blocks());
         for (index, block) in mesh.iter().enumerate() {
             let Connectivity::Tetrahedral(tetrahedra) = block else {
                 return Err(MeshError::TetrahedraRequired);
             };
-            let labels = block.element_labels();
+            let given = block.element_labels();
+            labeled.push(given.is_some());
             for (element, corners) in tetrahedra.iter().enumerate() {
-                let label = labels.map(|labels| labels[element]);
-                let group = match table.iter().position(|&entry| entry == (index, label)) {
-                    Some(group) => group,
-                    None => {
-                        table.push((index, label));
-                        table.len() - 1
-                    }
-                };
                 nodes.push(*corners);
-                groups.push(group);
+                blocks.push(index);
+                labels.push(given.map_or(0, |given| given[element]));
             }
         }
         let mut tetrahedra = Self::new(nodes)?;
-        tetrahedra.groups = groups;
-        tetrahedra.table = table;
+        tetrahedra.next_label = labels.iter().max().map_or(0, |largest| largest + 1);
+        tetrahedra.blocks = blocks;
+        tetrahedra.labels = labels;
+        tetrahedra.labeled = labeled;
         for set in mesh.side_sets() {
             for &(element, _) in set.sides() {
                 tetrahedra.frozen[element] = true;
@@ -92,9 +94,11 @@ impl Tetrahedra {
             }
         }
         Ok(Self {
-            groups: vec![0; nodes.len()],
+            blocks: vec![0; nodes.len()],
+            labels: vec![0; nodes.len()],
+            labeled: vec![false],
+            next_label: 0,
             frozen: vec![false; nodes.len()],
-            table: vec![(0, None)],
             nodes,
             neighbors,
             free: Vec::new(),
@@ -121,9 +125,9 @@ impl Tetrahedra {
         debug_assert!(self.is_alive(slot));
         Some(self.neighbors[slot][opposite]).filter(|&neighbor| neighbor != NONE)
     }
-    /// The group of a tetrahedron.
-    pub(super) fn group(&self, slot: usize) -> usize {
-        self.groups[slot]
+    /// The block of a tetrahedron.
+    pub(super) fn block(&self, slot: usize) -> usize {
+        self.blocks[slot]
     }
     /// Whether a tetrahedron is to be left as it is.
     pub(super) fn is_frozen(&self, slot: usize) -> bool {
@@ -237,7 +241,8 @@ impl Tetrahedra {
         if used != outer.len() {
             return Err(MeshError::Nonconforming);
         }
-        let group = self.groups[old[0]];
+        let block = self.blocks[old[0]];
+        let reused: Vec<usize> = old.iter().map(|&slot| self.labels[slot]).collect();
         for &slot in old {
             self.nodes[slot] = [DEAD; 4];
             self.neighbors[slot] = [NONE; 4];
@@ -245,19 +250,32 @@ impl Tetrahedra {
         }
         let slots: Vec<usize> = new
             .iter()
-            .map(|&corners| match self.free.pop() {
-                Some(slot) => {
-                    self.nodes[slot] = corners;
-                    self.groups[slot] = group;
-                    self.frozen[slot] = false;
-                    slot
-                }
-                None => {
-                    self.nodes.push(corners);
-                    self.neighbors.push([NONE; 4]);
-                    self.groups.push(group);
-                    self.frozen.push(false);
-                    self.nodes.len() - 1
+            .enumerate()
+            .map(|(index, &corners)| {
+                let label = match reused.get(index) {
+                    Some(&label) => label,
+                    None if self.labeled[block] => {
+                        self.next_label += 1;
+                        self.next_label - 1
+                    }
+                    None => 0,
+                };
+                match self.free.pop() {
+                    Some(slot) => {
+                        self.nodes[slot] = corners;
+                        self.blocks[slot] = block;
+                        self.labels[slot] = label;
+                        self.frozen[slot] = false;
+                        slot
+                    }
+                    None => {
+                        self.nodes.push(corners);
+                        self.neighbors.push([NONE; 4]);
+                        self.blocks.push(block);
+                        self.labels.push(label);
+                        self.frozen.push(false);
+                        self.nodes.len() - 1
+                    }
                 }
             })
             .collect();

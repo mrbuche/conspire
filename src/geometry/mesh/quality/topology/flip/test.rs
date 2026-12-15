@@ -232,25 +232,15 @@ fn no_flip_is_made_from_one_block_into_another() {
 }
 
 #[test]
-fn no_flip_is_made_from_one_label_into_another_and_the_labels_are_kept() {
+fn labels_do_not_stop_a_flip_and_the_elements_that_it_makes_have_labels_that_are_all_different() {
     let points = bipyramid(0.1, false).coordinates().clone();
-    let labeled = |labels: Vec<usize>| -> Mesh<3> {
-        let mut block = Connectivity::Tetrahedral(vec![[0, 1, 2, 3], [0, 2, 1, 4]].into());
-        block.label_elements(labels);
-        (vec![block], points.clone()).into()
-    };
-    let mut different = labeled(vec![1, 2]);
-    assert_eq!(different.flip_below(everywhere()).unwrap().two_to_three, 0);
-    assert_eq!(
-        different.connectivities()[0].element_labels(),
-        Some(&[1, 2][..])
-    );
-    let mut same = labeled(vec![7, 7]);
-    assert_eq!(same.flip_below(everywhere()).unwrap().two_to_three, 1);
-    assert_eq!(
-        same.connectivities()[0].element_labels(),
-        Some(&[7, 7, 7][..])
-    );
+    let mut block = Connectivity::Tetrahedral(vec![[0, 1, 2, 3], [0, 2, 1, 4]].into());
+    block.label_elements(vec![1, 2]);
+    let mut mesh: Mesh<3> = (vec![block], points).into();
+    assert_eq!(mesh.flip_below(everywhere()).unwrap().two_to_three, 1);
+    let mut labels = mesh.connectivities()[0].element_labels().unwrap().to_vec();
+    labels.sort_unstable();
+    assert_eq!(labels, vec![1, 2, 3]);
 }
 
 #[test]
@@ -544,4 +534,34 @@ fn a_flip_that_raises_the_angle_is_not_made_if_it_makes_the_ratio_larger_than_al
         bounds,
     );
     assert_eq!(report.two_to_three, 1);
+}
+
+#[test]
+fn a_mesh_with_the_numbers_of_its_elements_for_labels_is_flipped_as_one_without_labels_is() {
+    let sets = |mesh: &Mesh<3>| {
+        let mut sets = tetrahedra(mesh);
+        sets.iter_mut().for_each(|nodes| nodes.sort_unstable());
+        sets.sort_unstable();
+        sets
+    };
+    for seed in 1..=3 {
+        let plain = delaunay_mesh(seed, 80);
+        let number = tetrahedra(&plain).len();
+        let mut block = Connectivity::Tetrahedral(tetrahedra(&plain).into());
+        block.label_elements((1..=number).collect());
+        let mut numbered = Mesh::from((vec![block], plain.coordinates().clone()));
+        let mut plain = plain;
+        let flips = plain.flip_below(everywhere()).unwrap();
+        assert!(flips.two_to_three + flips.three_to_two + flips.edge_removals > 0);
+        numbered.flip_below(everywhere()).unwrap();
+        assert!(sets(&plain) == sets(&numbered), "seed {seed}");
+        let mut labels = numbered.connectivities()[0]
+            .element_labels()
+            .unwrap()
+            .to_vec();
+        assert_eq!(labels.len(), tetrahedra(&numbered).len());
+        labels.sort_unstable();
+        labels.dedup();
+        assert_eq!(labels.len(), tetrahedra(&numbered).len());
+    }
 }
