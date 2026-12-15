@@ -3,7 +3,7 @@ mod test;
 
 mod cavity;
 
-use super::{adjacency::Tetrahedra, change::set, dihedral::smallest, size::Bounds};
+use super::{adjacency::Tetrahedra, change::set, size::Bounds};
 use crate::{
     geometry::{
         Coordinate, Coordinates,
@@ -73,7 +73,8 @@ impl Mesh<3> {
         let mut tetrahedra = Tetrahedra::from_mesh(self)?;
         let mut points = self.coordinates().clone();
         let bounds = Bounds::size(tetrahedra.largest_circumradius(&points));
-        let report = tetrahedra.insert(&mut points, below, bounds);
+        let mut angles = tetrahedra.angles(&points);
+        let report = tetrahedra.insert(&mut points, &mut angles, below, bounds);
         if report.inserted > 0 {
             self.put_in(points, report.inserted);
             tetrahedra.rebuild(self);
@@ -87,19 +88,15 @@ impl Tetrahedra {
     pub(super) fn insert(
         &mut self,
         points: &mut Coordinates<3>,
+        angles: &mut Vec<Quantity<Angle>>,
         below: Quantity<Angle>,
         bounds: Bounds,
     ) -> InsertionReport {
-        let before = self.smallest(points);
+        let before = self.smallest(angles);
         let limits = Limits {
             shortest: self.shortest_edge(points, self.slots()),
             bounds,
         };
-        let mut angles: Vec<Quantity<Angle>> = Vec::new();
-        for slot in self.slots().collect::<Vec<_>>() {
-            let corners = self.nodes(slot).map(|node| &points[node]);
-            set(&mut angles, slot, smallest(corners));
-        }
         let mut bad: Vec<usize> = self.slots().filter(|&slot| angles[slot] < below).collect();
         bad.sort_by(|&a, &b| {
             angles[a]
@@ -112,7 +109,7 @@ impl Tetrahedra {
             if !self.is_alive(slot) || angles[slot] >= below {
                 continue;
             }
-            let Some(insertion) = self.insertion(points, &angles, slot, limits) else {
+            let Some(insertion) = self.insertion(points, angles, slot, limits) else {
                 continue;
             };
             let Ok(made) = self.replace(&insertion.old, &insertion.new) else {
@@ -121,14 +118,13 @@ impl Tetrahedra {
             points.push(insertion.point);
             inserted += 1;
             for slot in made {
-                let corners = self.nodes(slot).map(|node| &points[node]);
-                set(&mut angles, slot, smallest(corners));
+                set(angles, slot, self.angle(points, slot));
             }
         }
         InsertionReport {
             inserted,
             before,
-            after: self.smallest(points),
+            after: self.smallest(angles),
         }
     }
     /// The square of the length of the shortest edge of some tetrahedra.

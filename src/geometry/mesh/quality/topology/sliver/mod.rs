@@ -1,10 +1,7 @@
 #[cfg(test)]
 mod test;
 
-use super::{
-    adjacency::{Tetrahedra, face},
-    dihedral::smallest,
-};
+use super::adjacency::{Tetrahedra, face};
 use crate::{
     geometry::{
         Coordinates,
@@ -48,7 +45,8 @@ impl Mesh<3> {
         below: Quantity<Angle>,
     ) -> Result<SliverReport, MeshError> {
         let mut tetrahedra = Tetrahedra::from_mesh(self)?;
-        let report = tetrahedra.remove_slivers(self.coordinates(), tolerance, below);
+        let angles = tetrahedra.angles(self.coordinates());
+        let report = tetrahedra.remove_slivers(self.coordinates(), &angles, tolerance, below);
         if report.removed > 0 {
             tetrahedra.rebuild(self);
         }
@@ -62,17 +60,15 @@ impl Tetrahedra {
     pub(super) fn remove_slivers(
         &mut self,
         points: &Coordinates<3>,
+        angles: &[Quantity<Angle>],
         tolerance: Quantity<Length>,
         below: Quantity<Angle>,
     ) -> SliverReport {
-        let before = self.smallest(points);
+        let before = self.smallest(angles);
         let mut surface = self.surface_edges();
         let mut candidates: Vec<(f64, usize)> = self
             .slots()
-            .map(|slot| {
-                let corners = self.nodes(slot).map(|node| &points[node]);
-                (smallest(corners).value(), slot)
-            })
+            .map(|slot| (angles[slot].value(), slot))
             .filter(|&(angle, _)| angle < below.value())
             .collect();
         candidates.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
@@ -120,7 +116,7 @@ impl Tetrahedra {
             removed,
             moved,
             before,
-            after: self.smallest(points),
+            after: self.smallest(angles),
         }
     }
     /// The edges of the faces on the surface.

@@ -170,7 +170,8 @@ impl Mesh<3> {
     ) -> Result<ImprovementReport, MeshError> {
         let mut tetrahedra = Tetrahedra::from_mesh(self)?;
         let mut points = self.coordinates().clone();
-        let before = tetrahedra.smallest(&points);
+        let mut angles = tetrahedra.angles(&points);
+        let before = tetrahedra.smallest(&angles);
         let mut report = ImprovementReport {
             rounds: 0,
             two_to_three: 0,
@@ -190,22 +191,36 @@ impl Mesh<3> {
             ratio: settings.radius_edge_limit,
         };
         for _ in 0..settings.rounds {
-            let flips = tetrahedra.flip(&points, FLIPS_PER_TETRAHEDRON, SEEDS_BELOW, bounds);
+            let flips = tetrahedra.flip(
+                &points,
+                &mut angles,
+                FLIPS_PER_TETRAHEDRON,
+                SEEDS_BELOW,
+                bounds,
+            );
             let mut changed = report.add_flips(&flips);
             if let Some(distance) = settings.sliver_distance {
-                let slivers = tetrahedra.remove_slivers(&points, distance, settings.sliver_angle);
+                let slivers =
+                    tetrahedra.remove_slivers(&points, &angles, distance, settings.sliver_angle);
                 changed += report.add_slivers(&slivers);
             }
-            let inserted = tetrahedra.insert(&mut points, settings.insertion_angle, bounds);
+            let inserted =
+                tetrahedra.insert(&mut points, &mut angles, settings.insertion_angle, bounds);
             changed += report.add_inserted(&inserted);
-            let flips = tetrahedra.flip(&points, FLIPS_PER_TETRAHEDRON, SEEDS_BELOW, bounds);
+            let flips = tetrahedra.flip(
+                &points,
+                &mut angles,
+                FLIPS_PER_TETRAHEDRON,
+                SEEDS_BELOW,
+                bounds,
+            );
             changed += report.add_flips(&flips);
             report.rounds += 1;
             if changed == 0 {
                 break;
             }
         }
-        report.after = tetrahedra.smallest(&points);
+        report.after = tetrahedra.smallest(&angles);
         if report.two_to_three
             + report.three_to_two
             + report.edge_removals

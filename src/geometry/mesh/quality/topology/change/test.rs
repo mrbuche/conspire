@@ -59,3 +59,16 @@ fn the_worst_of_some_slots_is_the_one_with_the_smallest_angle_and_the_lowest_if_
     assert!(!is_worst(&angles, 3, among));
     assert!(is_worst(&angles, 0, [0, 3]));
 }
+
+#[test]
+fn the_angles_are_those_of_the_tetrahedra_in_the_places_of_their_slots() {
+    let points = corner();
+    let mut tetrahedra = Tetrahedra::new(vec![[0, 1, 2, 3], [0, 1, 2, 4]]).unwrap();
+    let angles = tetrahedra.angles(&points);
+    assert_eq!(angles.len(), 2);
+    (0..2).for_each(|slot| assert_eq!(angles[slot], tetrahedra.angle(&points, slot)));
+    assert!(angles[0] > Angle::radians(0.0));
+    assert_eq!(tetrahedra.smallest(&angles), Angle::radians(0.0));
+    tetrahedra.remove(1);
+    assert_eq!(tetrahedra.smallest(&angles), angles[0]);
+}

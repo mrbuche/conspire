@@ -274,8 +274,10 @@ fn nodes_are_put_in_without_making_a_tetrahedron_larger_than_the_largest_the_mes
     let free = ball_mesh();
     let mut tetrahedra = Tetrahedra::from_mesh(&free).unwrap();
     let mut points = free.coordinates().clone();
+    let mut angles = tetrahedra.angles(&points);
     tetrahedra.insert(
         &mut points,
+        &mut angles,
         degrees(20.0),
         Bounds::size(Length::meters(f64::INFINITY)),
     );

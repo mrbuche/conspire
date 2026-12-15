@@ -69,8 +69,10 @@ impl Mesh<3> {
     fn flip_below(&mut self, seeds_below: Quantity<Angle>) -> Result<FlipReport, MeshError> {
         let mut tetrahedra = Tetrahedra::from_mesh(self)?;
         let bounds = Bounds::size(tetrahedra.largest_circumradius(self.coordinates()));
+        let mut angles = tetrahedra.angles(self.coordinates());
         let report = tetrahedra.flip(
             self.coordinates(),
+            &mut angles,
             FLIPS_PER_TETRAHEDRON,
             seeds_below,
             bounds,
@@ -86,18 +88,15 @@ impl Tetrahedra {
     pub(super) fn flip(
         &mut self,
         points: &Coordinates<3>,
+        angles: &mut Vec<Quantity<Angle>>,
         per_tetrahedron: usize,
         seeds_below: Quantity<Angle>,
         bounds: Bounds,
     ) -> FlipReport {
-        let before = self.smallest(points);
+        let before = self.smallest(angles);
         let limit = per_tetrahedron * self.len();
         let (mut two_to_three, mut three_to_two, mut edge_removals) = (0, 0, 0);
         let mut limited = false;
-        let mut angles: Vec<Quantity<Angle>> = Vec::new();
-        for slot in self.slots().collect::<Vec<_>>() {
-            set(&mut angles, slot, self.angle(points, slot));
-        }
         let mut queue: Vec<usize> = self
             .slots()
             .filter(|&slot| angles[slot] < seeds_below)
@@ -113,7 +112,7 @@ impl Tetrahedra {
                 if !self.is_alive(slot) {
                     continue;
                 }
-                let Some(flip) = self.best(points, &angles, slot, bounds) else {
+                let Some(flip) = self.best(points, angles, slot, bounds) else {
                     continue;
                 };
                 if two_to_three + three_to_two + edge_removals == limit {
@@ -129,7 +128,7 @@ impl Tetrahedra {
                     .replace(&flip.old, &flip.new)
                     .expect("the faces of a flip are those that it takes out");
                 for &slot in &made {
-                    set(&mut angles, slot, self.angle(points, slot));
+                    set(angles, slot, self.angle(points, slot));
                     next.push(slot);
                     next.extend((0..4).filter_map(|face| self.neighbor(slot, face)));
                     let corners = self.nodes(slot);
@@ -153,17 +152,9 @@ impl Tetrahedra {
             three_to_two,
             edge_removals,
             before,
-            after: self.smallest(points),
+            after: self.smallest(angles),
             limited,
         }
-    }
-    fn angle(&self, points: &Coordinates<3>, slot: usize) -> Quantity<Angle> {
-        smallest(self.nodes(slot).map(|node| &points[node]))
-    }
-    pub(super) fn smallest(&self, points: &Coordinates<3>) -> Quantity<Angle> {
-        self.slots()
-            .map(|slot| self.angle(points, slot))
-            .fold(Angle::radians(f64::INFINITY), Quantity::min)
     }
     /// The flip of the tetrahedron and its neighbors that does the most good, if any does.
     fn best(

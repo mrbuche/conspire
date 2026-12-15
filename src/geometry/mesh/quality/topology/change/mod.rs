@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod test;
 
-use super::adjacency::Tetrahedra;
+use super::{adjacency::Tetrahedra, dihedral::smallest};
 use crate::{
     geometry::{Coordinates, predicates::orient3d},
     math::Quantity,
@@ -23,6 +23,25 @@ pub(super) struct Change {
 }
 
 impl Tetrahedra {
+    /// The smallest dihedral angle of a tetrahedron.
+    pub(super) fn angle(&self, points: &Coordinates<3>, slot: usize) -> Quantity<Angle> {
+        smallest(self.nodes(slot).map(|node| &points[node]))
+    }
+    /// The smallest dihedral angle of each tetrahedron, in the places of their slots.
+    pub(super) fn angles(&self, points: &Coordinates<3>) -> Vec<Quantity<Angle>> {
+        let mut angles = Vec::new();
+        for slot in self.slots() {
+            set(&mut angles, slot, self.angle(points, slot));
+        }
+        angles
+    }
+    /// The smallest of the angles of the tetrahedra there are, which are kept in the places of
+    /// their slots, with those of slots that are empty not counted.
+    pub(super) fn smallest(&self, angles: &[Quantity<Angle>]) -> Quantity<Angle> {
+        self.slots()
+            .map(|slot| angles[slot])
+            .fold(Angle::radians(f64::INFINITY), Quantity::min)
+    }
     /// The way that the tetrahedra are turned, if they are all one way, with volume, and none is
     /// frozen, and they are all of one group.
     pub(super) fn way(&self, points: &Coordinates<3>, old: &[usize]) -> Option<Ordering> {

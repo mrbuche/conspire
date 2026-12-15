@@ -338,6 +338,7 @@ fn flips_stop_at_the_limit_and_say_so() {
     let mut tetrahedra = Tetrahedra::from_mesh(&mesh).unwrap();
     let report = tetrahedra.flip(
         mesh.coordinates(),
+        &mut tetrahedra.angles(mesh.coordinates()),
         0,
         Angle::degrees(180.0),
         Bounds::size(Length::meters(f64::INFINITY)),
@@ -346,6 +347,7 @@ fn flips_stop_at_the_limit_and_say_so() {
     assert_eq!((report.two_to_three, report.three_to_two), (0, 0));
     let report = tetrahedra.flip(
         mesh.coordinates(),
+        &mut tetrahedra.angles(mesh.coordinates()),
         10,
         Angle::degrees(180.0),
         Bounds::size(Length::meters(f64::INFINITY)),
@@ -439,6 +441,7 @@ fn a_flip_that_raises_the_angle_is_not_made_if_it_makes_a_tetrahedron_larger_tha
         let mut tetrahedra = Tetrahedra::from_mesh(&mesh).unwrap();
         let report = tetrahedra.flip(
             mesh.coordinates(),
+            &mut tetrahedra.angles(mesh.coordinates()),
             10,
             Angle::degrees(180.0),
             Bounds::size(Length::meters(limit)),
@@ -464,6 +467,7 @@ fn a_flip_makes_tetrahedra_that_are_larger_than_the_limit_if_those_that_it_takes
     let mut tetrahedra = Tetrahedra::from_mesh(&mesh).unwrap();
     let report = tetrahedra.flip(
         mesh.coordinates(),
+        &mut tetrahedra.angles(mesh.coordinates()),
         10,
         Angle::degrees(180.0),
         Bounds::size(Length::meters(0.0)),
@@ -513,7 +517,13 @@ fn a_flip_that_raises_the_angle_is_not_made_if_it_makes_the_ratio_larger_than_al
             size: Length::meters(f64::INFINITY),
             ratio,
         };
-        let report = tetrahedra.flip(mesh.coordinates(), 10, Angle::degrees(180.0), bounds);
+        let report = tetrahedra.flip(
+            mesh.coordinates(),
+            &mut tetrahedra.angles(mesh.coordinates()),
+            10,
+            Angle::degrees(180.0),
+            bounds,
+        );
         report.two_to_three
     };
     assert_eq!(flips(None), 1);
@@ -526,6 +536,12 @@ fn a_flip_that_raises_the_angle_is_not_made_if_it_makes_the_ratio_larger_than_al
         size: Length::meters(f64::INFINITY),
         ratio: Some(0.0),
     };
-    let report = tetrahedra.flip(flat.coordinates(), 10, Angle::degrees(180.0), bounds);
+    let report = tetrahedra.flip(
+        flat.coordinates(),
+        &mut tetrahedra.angles(flat.coordinates()),
+        10,
+        Angle::degrees(180.0),
+        bounds,
+    );
     assert_eq!(report.two_to_three, 1);
 }
