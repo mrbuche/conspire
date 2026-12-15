@@ -1,7 +1,12 @@
 use super::{
-    super::{adjacency::Tetrahedra, dihedral::smallest as smallest_of, size::circumradius},
+    super::{
+        adjacency::Tetrahedra,
+        dihedral::smallest as smallest_of,
+        size::{Bounds, circumradius},
+    },
     Limits,
 };
+use crate::geometry::delaunay::shortest_edge;
 use crate::{
     geometry::{
         Coordinate, Coordinates,
@@ -270,6 +275,7 @@ fn best_cavity(
     slot: usize,
     point: &Coordinate<3>,
     size_limit: f64,
+    ratio: Option<f64>,
 ) -> Option<(f64, Vec<usize>)> {
     let node = points.len();
     let at = |index: usize| if index == node { point } else { &points[index] };
@@ -318,9 +324,23 @@ fn best_cavity(
             .map(|&member| radius(tetrahedra.nodes(member)))
             .filter(|radius| radius.is_finite())
             .fold(size_limit, f64::max);
+        let ratio_of = |corners: [usize; 4]| {
+            let corners = corners.map(at);
+            circumradius(corners).ratio(shortest_edge(&corners)).value()
+        };
+        let ratio_cap = ratio.map(|limit| {
+            cavity
+                .iter()
+                .map(|&member| ratio_of(tetrahedra.nodes(member)))
+                .filter(|ratio| ratio.is_finite())
+                .fold(limit, f64::max)
+        });
         if gain > 0.01
             && kept
             && tetrahedra.has_no_short_edge(points, &cavity, point, shortest)
+            && faces.iter().all(|face| {
+                ratio_cap.is_none_or(|cap| ratio_of(face.1).is_finite() && ratio_of(face.1) <= cap)
+            })
             && faces
                 .iter()
                 .all(|face| radius(face.1).is_finite() && radius(face.1) <= cap)
@@ -347,7 +367,7 @@ fn best_cavity(
 
 #[test]
 fn the_cavity_around_a_point_is_the_best_of_those_grown_from_the_tetrahedron() {
-    let (mut found, mut under_the_seed, mut bitten) = (0, 0, 0);
+    let (mut found, mut under_the_seed, mut bitten, mut stretched) = (0, 0, 0, 0);
     for seed in 1..=3 {
         let mesh = delaunay_mesh(seed);
         let points = mesh.coordinates();
@@ -357,14 +377,18 @@ fn the_cavity_around_a_point_is_the_best_of_those_grown_from_the_tetrahedron() {
             .map(|slot| smallest_of(tetrahedra.nodes(slot).map(|node| &points[node])))
             .collect();
         let shortest = tetrahedra.shortest_edge(points, tetrahedra.slots());
-        let limits = [f64::INFINITY, 0.0];
+        let limits = [
+            (f64::INFINITY, None),
+            (0.0, None),
+            (f64::INFINITY, Some(0.0)),
+        ];
         for slot in tetrahedra.slots().step_by(4) {
             let corners = tetrahedra.nodes(slot).map(|node| &points[node]);
             let point = (corners[0] + corners[1] + corners[2] + corners[3]) * 0.25;
             let way = tetrahedra.way(points, &[slot]).unwrap();
             let mut outcomes = Vec::new();
-            for limit in limits {
-                let expected = best_cavity(&tetrahedra, points, slot, &point, limit);
+            for (limit, ratio) in limits {
+                let expected = best_cavity(&tetrahedra, points, slot, &point, limit, ratio);
                 outcomes.push(expected.as_ref().map(|best| best.1.clone()));
                 let grown = tetrahedra.grow(
                     points,
@@ -374,7 +398,10 @@ fn the_cavity_around_a_point_is_the_best_of_those_grown_from_the_tetrahedron() {
                     way,
                     Limits {
                         shortest,
-                        size: Length::meters(limit),
+                        bounds: Bounds {
+                            size: Length::meters(limit),
+                            ratio,
+                        },
                     },
                 );
                 match (grown, expected) {
@@ -400,9 +427,11 @@ fn the_cavity_around_a_point_is_the_best_of_those_grown_from_the_tetrahedron() {
                 }
             }
             bitten += usize::from(outcomes[0] != outcomes[1]);
+            stretched += usize::from(outcomes[0] != outcomes[2]);
         }
     }
     assert!(bitten > 3 && bitten < found, "{bitten} of {found}");
+    assert!(stretched > 3 && stretched < found, "{stretched} of {found}");
     assert!(
         found > 20 && under_the_seed > 0,
         "{found} and {under_the_seed}"
@@ -442,6 +471,10 @@ fn nodes_are_put_in_without_making_a_tetrahedron_larger_than_the_largest_the_mes
     let free = ball_mesh();
     let mut tetrahedra = Tetrahedra::from_mesh(&free).unwrap();
     let mut points = free.coordinates().clone();
-    tetrahedra.insert(&mut points, degrees(20.0), Length::meters(f64::INFINITY));
+    tetrahedra.insert(
+        &mut points,
+        degrees(20.0),
+        Bounds::size(Length::meters(f64::INFINITY)),
+    );
     assert!(tetrahedra.largest_circumradius(&points).value() > 1.05 * before);
 }

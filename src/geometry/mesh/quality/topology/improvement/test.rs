@@ -1,4 +1,8 @@
-use super::{super::adjacency::Tetrahedra, Improvement};
+use super::{
+    super::{adjacency::Tetrahedra, size::circumradius},
+    Improvement,
+};
+use crate::geometry::delaunay::shortest_edge;
 use crate::{
     geometry::{
         Coordinates,
@@ -121,17 +125,20 @@ fn the_settings_are_what_they_were_made_to_be() {
     assert_eq!(defaults.sliver_angle, degrees(10.0));
     assert_eq!(defaults.sliver_distance, None);
     assert_eq!(defaults.size_limit, None);
+    assert_eq!(defaults.radius_edge_limit, None);
     assert_eq!(defaults.rounds, 1);
     let made = Improvement::new()
         .insertion_angle(degrees(15.0))
         .sliver_angle(degrees(5.0))
         .sliver_distance(Length::meters(0.5))
         .size_limit(Length::meters(0.25))
+        .radius_edge_limit(1.5)
         .rounds(7);
     assert_eq!(made.insertion_angle, degrees(15.0));
     assert_eq!(made.sliver_angle, degrees(5.0));
     assert_eq!(made.sliver_distance, Some(Length::meters(0.5)));
     assert_eq!(made.size_limit, Some(Length::meters(0.25)));
+    assert_eq!(made.radius_edge_limit, Some(1.5));
     assert_eq!(made.rounds, 7);
 }
 
@@ -406,4 +413,30 @@ fn no_tetrahedron_is_made_larger_than_the_largest_the_mesh_had_unless_the_limit_
         roomy > 1.1 * before && roomy <= 0.5 * (1.0 + 1e-12),
         "{roomy}"
     );
+}
+
+fn over_ratio(mesh: &Mesh<3>, ratio: f64) -> usize {
+    let points = mesh.coordinates();
+    elements(mesh)
+        .into_iter()
+        .filter(|nodes| {
+            let corners = nodes.map(|node| &points[node]);
+            let found = circumradius(corners).ratio(shortest_edge(&corners)).value();
+            found > ratio * (1.0 + 1e-9)
+        })
+        .count()
+}
+
+#[test]
+fn with_a_limit_on_the_ratio_no_tetrahedron_is_made_with_a_larger_one() {
+    assert_eq!(over_ratio(&ball_mesh(), 2.0), 0);
+    let mut free = ball_mesh();
+    free.improve_tetrahedra(Improvement::new()).unwrap();
+    assert!(over_ratio(&free, 2.0) > 0);
+    let mut kept = ball_mesh();
+    let report = kept
+        .improve_tetrahedra(Improvement::new().radius_edge_limit(2.0))
+        .unwrap();
+    assert!(report.inserted > 0);
+    assert_eq!(over_ratio(&kept, 2.0), 0);
 }

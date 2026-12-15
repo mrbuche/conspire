@@ -1,7 +1,11 @@
 use super::{
-    super::{dihedral::smallest, size::circumradius},
+    super::{
+        dihedral::smallest,
+        size::{Bounds, circumradius},
+    },
     MAX_RING,
 };
+use crate::geometry::delaunay::shortest_edge;
 use crate::{
     geometry::{
         Coordinates, mesh::quality::topology::adjacency::Tetrahedra, predicates::test::Lcg,
@@ -92,7 +96,7 @@ fn triangulations(first: usize, last: usize) -> Vec<Vec<[usize; 3]>> {
     all
 }
 
-fn best_by_trying_all(ring: &Ring, limit: f64) -> Option<f64> {
+fn best_by_trying_all(ring: &Ring, limit: f64, ratio: Option<f64>) -> Option<f64> {
     let count = ring.tetrahedra.len();
     let [a, b] = ring.edge;
     let points = &ring.points;
@@ -105,6 +109,17 @@ fn best_by_trying_all(ring: &Ring, limit: f64) -> Option<f64> {
         .map(|&nodes| radius(nodes))
         .filter(|radius| radius.is_finite())
         .fold(limit, f64::max);
+    let ratio_of = |nodes: [usize; 4]| {
+        let corners = nodes.map(|node| &coordinates[node]);
+        circumradius(corners).ratio(shortest_edge(&corners)).value()
+    };
+    let ratio_cap = ratio.map(|limit| {
+        ring.tetrahedra
+            .iter()
+            .map(|&nodes| ratio_of(nodes))
+            .filter(|ratio| ratio.is_finite())
+            .fold(limit, f64::max)
+    });
     let size: f64 = ring
         .tetrahedra
         .iter()
@@ -121,6 +136,8 @@ fn best_by_trying_all(ring: &Ring, limit: f64) -> Option<f64> {
                 signed(points, nodes).signum() == turn
                     && radius(nodes).is_finite()
                     && radius(nodes) <= cap
+                    && ratio_cap
+                        .is_none_or(|cap| ratio_of(nodes).is_finite() && ratio_of(nodes) <= cap)
             });
             let filled: f64 = tetrahedra
                 .iter()
@@ -141,7 +158,7 @@ fn best_by_trying_all(ring: &Ring, limit: f64) -> Option<f64> {
 #[test]
 fn the_removal_of_an_edge_is_the_best_of_all_the_ways_to_fill_the_space_around_it() {
     let mut random = Lcg(7);
-    let (mut removed, mut refused, mut bitten) = (0, 0, 0);
+    let (mut removed, mut refused, mut bitten, mut stretched) = (0, 0, 0, 0);
     for case in 0..400 {
         let count = 3 + case % (MAX_RING - 2);
         let ring = ring(
@@ -151,7 +168,11 @@ fn the_removal_of_an_edge_is_the_best_of_all_the_ways_to_fill_the_space_around_i
             &mut random,
         );
         let mut outcomes = Vec::new();
-        for limit in [f64::INFINITY, 0.0] {
+        for (limit, ratio) in [
+            (f64::INFINITY, None),
+            (0.0, None),
+            (f64::INFINITY, Some(0.0)),
+        ] {
             let angles = angles(&ring);
             let worst = ring.worst(&angles);
             let coordinates = ring.points_of();
@@ -160,14 +181,18 @@ fn the_removal_of_an_edge_is_the_best_of_all_the_ways_to_fill_the_space_around_i
                 .iter()
                 .map(|angle| angle.in_degrees())
                 .fold(f64::INFINITY, f64::min);
-            let expected = best_by_trying_all(&ring, limit).filter(|&best| best > before + 0.01);
+            let expected =
+                best_by_trying_all(&ring, limit, ratio).filter(|&best| best > before + 0.01);
             outcomes.push(expected.map(f64::to_bits));
             let found = tetrahedra.remove_edge(
                 &coordinates,
                 &angles,
                 worst,
                 ring.edge,
-                Length::meters(limit),
+                Bounds {
+                    size: Length::meters(limit),
+                    ratio,
+                },
             );
             match (found, expected) {
                 (None, None) => refused += 1,
@@ -207,9 +232,11 @@ fn the_removal_of_an_edge_is_the_best_of_all_the_ways_to_fill_the_space_around_i
             }
         }
         bitten += usize::from(outcomes[0] != outcomes[1]);
+        stretched += usize::from(outcomes[0] != outcomes[2]);
     }
     assert!(removed > 50 && refused > 50, "{removed} and {refused}");
     assert!(bitten > 10 && bitten < 200, "{bitten}");
+    assert!(stretched > 10 && stretched < 200, "{stretched}");
 }
 
 #[test]
@@ -223,7 +250,7 @@ fn an_edge_with_more_tetrahedra_around_it_than_the_most_is_not_removed() {
         &angles,
         ring.worst(&angles),
         ring.edge,
-        Length::meters(f64::INFINITY),
+        Bounds::size(Length::meters(f64::INFINITY)),
     );
     assert!(found.is_none());
 }
@@ -238,7 +265,7 @@ fn an_edge_is_removed_from_the_worst_tetrahedron_around_it_and_from_no_other() {
                 .iter()
                 .map(|angle| angle.in_degrees())
                 .fold(f64::INFINITY, f64::min);
-            best_by_trying_all(ring, f64::INFINITY).is_some_and(|best| best > before + 0.01)
+            best_by_trying_all(ring, f64::INFINITY, None).is_some_and(|best| best > before + 0.01)
         })
         .unwrap();
     let angles = angles(&ring);
@@ -252,7 +279,7 @@ fn an_edge_is_removed_from_the_worst_tetrahedron_around_it_and_from_no_other() {
                 &angles,
                 worst,
                 ring.edge,
-                Length::meters(f64::INFINITY)
+                Bounds::size(Length::meters(f64::INFINITY))
             )
             .is_some()
     );
@@ -264,7 +291,7 @@ fn an_edge_is_removed_from_the_worst_tetrahedron_around_it_and_from_no_other() {
                     &angles,
                     other,
                     ring.edge,
-                    Length::meters(f64::INFINITY)
+                    Bounds::size(Length::meters(f64::INFINITY))
                 )
                 .is_none()
         );
@@ -282,7 +309,7 @@ fn an_edge_on_the_boundary_is_not_removed() {
         &angles,
         0,
         ring.edge,
-        Length::meters(f64::INFINITY),
+        Bounds::size(Length::meters(f64::INFINITY)),
     );
     assert!(found.is_none());
 }
@@ -344,7 +371,7 @@ fn an_edge_whose_tetrahedra_fold_back_on_each_other_is_not_removed() {
             &angles,
             ring.worst(&angles),
             ring.edge,
-            Length::meters(f64::INFINITY),
+            Bounds::size(Length::meters(f64::INFINITY)),
         );
         assert!(found.is_none(), "case {case}");
     }

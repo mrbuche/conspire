@@ -1,6 +1,6 @@
-use super::{circumradius, is_within};
+use super::{Bounds, Caps, circumradius, is_within};
 use crate::{
-    geometry::{Coordinate, mesh::quality::topology::adjacency::Tetrahedra},
+    geometry::{Coordinate, Coordinates, mesh::quality::topology::adjacency::Tetrahedra},
     math::assert::{Assert, AssertionError},
     units::Length,
 };
@@ -73,7 +73,8 @@ fn the_largest_radius_of_a_mesh_and_the_most_that_a_change_may_make_are_found_fr
     assert!((largest - 3.0f64.sqrt()).abs() < 1e-12);
     let cap = |limit: f64, old: Vec<usize>| {
         tetrahedra
-            .cap(&points, old.into_iter(), Length::meters(limit))
+            .caps(&points, &old, Bounds::size(Length::meters(limit)))
+            .size
             .value()
     };
     assert_eq!(cap(5.0, vec![0, 1]), 5.0);
@@ -82,4 +83,54 @@ fn the_largest_radius_of_a_mesh_and_the_most_that_a_change_may_make_are_found_fr
     assert!((cap(1.0, vec![0]) - 1.0).abs() < 1e-12);
     let one = Tetrahedra::new(vec![[0, 1, 2, 3]]).unwrap();
     assert_eq!(one.largest_circumradius(&flat).value(), 0.0);
+}
+
+#[test]
+fn a_tetrahedron_is_admitted_if_its_radius_and_its_ratio_are_within_the_caps() {
+    let corner = CORNER.map(Coordinate::<3>::from);
+    let regular = REGULAR.map(Coordinate::<3>::from);
+    let caps = |size: f64, ratio: Option<f64>| Caps {
+        size: Length::meters(size),
+        ratio,
+    };
+    assert!(caps(0.87, None).admits(corner.each_ref()));
+    assert!(!caps(0.86, None).admits(corner.each_ref()));
+    assert!(caps(0.87, Some(0.87)).admits(corner.each_ref()));
+    assert!(!caps(0.87, Some(0.86)).admits(corner.each_ref()));
+    assert!(caps(2.0, Some(0.62)).admits(regular.each_ref()));
+    assert!(!caps(2.0, Some(0.6)).admits(regular.each_ref()));
+}
+
+#[test]
+fn the_caps_of_a_change_are_the_bounds_widened_to_the_largest_ratio_of_those_taken_out() {
+    let points: Coordinates<3> = CORNER
+        .iter()
+        .chain(&REGULAR)
+        .copied()
+        .collect::<Vec<_>>()
+        .into();
+    let tetrahedra = Tetrahedra::new(vec![[0, 1, 2, 3], [4, 5, 6, 7]]).unwrap();
+    let ratio = |limit: f64, old: Vec<usize>| {
+        tetrahedra
+            .caps(
+                &points,
+                &old,
+                Bounds {
+                    size: Length::meters(0.0),
+                    ratio: Some(limit),
+                },
+            )
+            .ratio
+            .unwrap()
+    };
+    assert!((ratio(2.0, vec![0, 1]) - 2.0).abs() < 1e-12);
+    assert!((ratio(0.0, vec![0]) - 0.866_025_403_784_438_6).abs() < 1e-9);
+    assert!((ratio(0.0, vec![1]) - 0.612_372_435_695_794_5).abs() < 1e-9);
+    assert!((ratio(0.7, vec![0, 1]) - 0.866_025_403_784_438_6).abs() < 1e-9);
+    assert!(
+        tetrahedra
+            .caps(&points, &[0], Bounds::size(Length::meters(1.0)))
+            .ratio
+            .is_none()
+    );
 }

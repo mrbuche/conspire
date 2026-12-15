@@ -5,7 +5,7 @@ use super::{
     adjacency::Tetrahedra,
     dihedral::smallest,
     flip::{MARGIN, set},
-    size::{circumradius, is_within},
+    size::Bounds,
 };
 use crate::{
     geometry::{
@@ -14,7 +14,7 @@ use crate::{
         predicates::orient3d,
     },
     math::{Quantity, Tensor, TensorVec},
-    units::{Angle, Length},
+    units::Angle,
 };
 use core::{cmp::Ordering, iter::once};
 
@@ -42,8 +42,8 @@ pub struct InsertionReport {
 struct Limits {
     /// The square of the length of the shortest edge.
     shortest: f64,
-    /// The largest circumradius.
-    size: Quantity<Length>,
+    /// How large the tetrahedra can be.
+    bounds: Bounds,
 }
 
 /// A node to put in, with the tetrahedra taken out and put in around it.
@@ -94,8 +94,8 @@ impl Mesh<3> {
     ) -> Result<InsertionReport, MeshError> {
         let mut tetrahedra = Tetrahedra::from_mesh(self)?;
         let mut points = self.coordinates().clone();
-        let size_limit = tetrahedra.largest_circumradius(&points);
-        let report = tetrahedra.insert(&mut points, below, size_limit);
+        let bounds = Bounds::size(tetrahedra.largest_circumradius(&points));
+        let report = tetrahedra.insert(&mut points, below, bounds);
         if report.inserted > 0 {
             self.put_in(points, report.inserted);
             tetrahedra.rebuild(self);
@@ -110,12 +110,12 @@ impl Tetrahedra {
         &mut self,
         points: &mut Coordinates<3>,
         below: Quantity<Angle>,
-        size_limit: Quantity<Length>,
+        bounds: Bounds,
     ) -> InsertionReport {
         let before = self.smallest(points);
         let limits = Limits {
             shortest: self.shortest_edge(points, self.slots()),
-            size: size_limit,
+            bounds,
         };
         let mut angles: Vec<Quantity<Angle>> = Vec::new();
         for slot in self.slots().collect::<Vec<_>>() {
@@ -233,10 +233,8 @@ impl Tetrahedra {
                 && self.keeps_nodes(&cavity, &faces)
                 && self.has_no_short_edge(points, &cavity, &point, limits.shortest)
                 && {
-                    let cap = self.cap(points, cavity.iter().copied(), limits.size);
-                    faces
-                        .iter()
-                        .all(|face| is_within(circumradius(face.corners.map(at)), cap))
+                    let caps = self.caps(points, &cavity, limits.bounds);
+                    faces.iter().all(|face| caps.admits(face.corners.map(at)))
                 }
             {
                 best = Some(Insertion {

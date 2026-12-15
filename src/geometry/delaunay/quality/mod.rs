@@ -36,7 +36,7 @@ pub(super) fn radius_edge_ratio<const D: usize>(vertices: &[&Coordinate<D>]) -> 
 }
 
 /// The length of the shortest edge between any two of the points.
-pub(super) fn shortest_edge<const D: usize>(vertices: &[&Coordinate<D>]) -> Quantity<Length> {
+pub(crate) fn shortest_edge<const D: usize>(vertices: &[&Coordinate<D>]) -> Quantity<Length> {
     vertices
         .iter()
         .enumerate()

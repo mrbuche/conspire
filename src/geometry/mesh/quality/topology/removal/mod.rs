@@ -5,13 +5,9 @@ use super::{
     adjacency::Tetrahedra,
     dihedral::smallest,
     flip::{Flip, MARGIN, is_worst, orientation},
-    size::{circumradius, is_within},
+    size::{Bounds, Caps},
 };
-use crate::{
-    geometry::Coordinates,
-    math::Quantity,
-    units::{Angle, Length},
-};
+use crate::{geometry::Coordinates, math::Quantity, units::Angle};
 use core::cell::OnceCell;
 use core::cmp::Ordering;
 
@@ -27,7 +23,7 @@ impl Tetrahedra {
         angles: &[Quantity<Angle>],
         slot: usize,
         edge: [usize; 2],
-        size_limit: Quantity<Length>,
+        bounds: Bounds,
     ) -> Option<Flip> {
         let ring = self.ring(slot, edge, MAX_RING)?;
         if !is_worst(angles, slot, &ring) {
@@ -48,8 +44,8 @@ impl Tetrahedra {
             .map(|&member| angles[member])
             .fold(Angle::radians(f64::INFINITY), Quantity::min);
         let bar = before + MARGIN;
-        let cap = OnceCell::new();
-        let cap = || *cap.get_or_init(|| self.cap(points, ring.iter().copied(), size_limit));
+        let caps = OnceCell::new();
+        let caps = || *caps.get_or_init(|| self.caps(points, &ring, bounds));
         let mut best = [[Angle::radians(f64::INFINITY); MAX_RING]; MAX_RING];
         let mut split = [[0; MAX_RING]; MAX_RING];
         for width in 2..count {
@@ -63,7 +59,7 @@ impl Tetrahedra {
                     }
                     let corners = [nodes[first], nodes[middle], nodes[last]];
                     let value =
-                        Quantity::min(around, triangle(points, turn, corners, edge, top, &cap));
+                        Quantity::min(around, triangle(points, turn, corners, edge, top, &caps));
                     if value > top {
                         top = value;
                         split[first][last] = middle;
@@ -110,7 +106,7 @@ fn triangle(
     [a, b, c]: [usize; 3],
     [edge_0, edge_1]: [usize; 2],
     bar: Quantity<Angle>,
-    cap: &impl Fn() -> Quantity<Length>,
+    caps: &impl Fn() -> Caps,
 ) -> Quantity<Angle> {
     let (with_1, with_0) = ([a, b, c, edge_1], [a, c, b, edge_0]);
     if orientation(points, with_1) != way || orientation(points, with_0) != way {
@@ -125,9 +121,9 @@ fn triangle(
     if second <= bar {
         return invalid;
     }
-    let cap = cap();
-    if !is_within(circumradius(with_1.map(|node| &points[node])), cap)
-        || !is_within(circumradius(with_0.map(|node| &points[node])), cap)
+    let caps = caps();
+    if !caps.admits(with_1.map(|node| &points[node]))
+        || !caps.admits(with_0.map(|node| &points[node]))
     {
         return invalid;
     }
