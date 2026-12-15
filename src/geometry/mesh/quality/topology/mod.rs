@@ -7,6 +7,7 @@ mod flip;
 mod improvement;
 mod insertion;
 mod removal;
+mod size;
 mod sliver;
 
 pub use flip::FlipReport;

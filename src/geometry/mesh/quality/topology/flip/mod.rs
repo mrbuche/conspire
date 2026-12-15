@@ -1,7 +1,12 @@
 #[cfg(test)]
 mod test;
 
-use super::{adjacency::Tetrahedra, dihedral::smallest, removal::MAX_RING};
+use super::{
+    adjacency::Tetrahedra,
+    dihedral::smallest,
+    removal::MAX_RING,
+    size::{circumradius, is_within},
+};
 use crate::{
     geometry::{
         Coordinates,
@@ -9,7 +14,7 @@ use crate::{
         predicates::orient3d,
     },
     math::Quantity,
-    units::Angle,
+    units::{Angle, Length},
 };
 use core::cmp::Ordering;
 
@@ -56,6 +61,9 @@ impl Mesh<3> {
     /// are in the order of the tetrahedra that were put in, which are in the places of those
     /// taken out.
     ///
+    /// No tetrahedron is made with a circumradius larger than the largest that the mesh has, unless
+    /// those that it takes the place of have a larger one.
+    ///
     /// The mesh must consist of tetrahedra that meet face to face.
     pub fn flip_tetrahedra(&mut self) -> Result<FlipReport, MeshError> {
         self.flip_below(SEEDS_BELOW)
@@ -63,7 +71,13 @@ impl Mesh<3> {
     /// Flips from the tetrahedra with a smaller smallest dihedral angle than the one given.
     fn flip_below(&mut self, seeds_below: Quantity<Angle>) -> Result<FlipReport, MeshError> {
         let mut tetrahedra = Tetrahedra::from_mesh(self)?;
-        let report = tetrahedra.flip(self.coordinates(), FLIPS_PER_TETRAHEDRON, seeds_below);
+        let size_limit = tetrahedra.largest_circumradius(self.coordinates());
+        let report = tetrahedra.flip(
+            self.coordinates(),
+            FLIPS_PER_TETRAHEDRON,
+            seeds_below,
+            size_limit,
+        );
         if report.two_to_three + report.three_to_two + report.edge_removals > 0 {
             tetrahedra.rebuild(self);
         }
@@ -84,6 +98,7 @@ impl Tetrahedra {
         points: &Coordinates<3>,
         per_tetrahedron: usize,
         seeds_below: Quantity<Angle>,
+        size_limit: Quantity<Length>,
     ) -> FlipReport {
         let before = self.smallest(points);
         let limit = per_tetrahedron * self.len();
@@ -108,7 +123,7 @@ impl Tetrahedra {
                 if !self.is_alive(slot) {
                     continue;
                 }
-                let Some(flip) = self.best(points, &angles, slot) else {
+                let Some(flip) = self.best(points, &angles, slot, size_limit) else {
                     continue;
                 };
                 if two_to_three + three_to_two + edge_removals == limit {
@@ -166,6 +181,7 @@ impl Tetrahedra {
         points: &Coordinates<3>,
         angles: &[Quantity<Angle>],
         slot: usize,
+        size_limit: Quantity<Length>,
     ) -> Option<Flip> {
         let corners = self.nodes(slot);
         let mut best: Option<Flip> = None;
@@ -178,11 +194,17 @@ impl Tetrahedra {
             }
         };
         for opposite in 0..4 {
-            consider(self.two_to_three(points, angles, slot, opposite));
+            consider(self.two_to_three(points, angles, slot, opposite, size_limit));
         }
         for first in 0..4 {
             for second in first + 1..4 {
-                consider(self.remove_edge(points, angles, slot, [corners[first], corners[second]]));
+                consider(self.remove_edge(
+                    points,
+                    angles,
+                    slot,
+                    [corners[first], corners[second]],
+                    size_limit,
+                ));
             }
         }
         best
@@ -195,6 +217,7 @@ impl Tetrahedra {
         angles: &[Quantity<Angle>],
         slot: usize,
         opposite: usize,
+        size_limit: Quantity<Length>,
     ) -> Option<Flip> {
         let across = self.neighbor(slot, opposite)?;
         if !is_worst(angles, slot, [slot, across]) {
@@ -217,6 +240,7 @@ impl Tetrahedra {
         self.flip_of(
             points,
             angles,
+            size_limit,
             vec![slot, across],
             vec![
                 [a, b, apex, other],
@@ -248,6 +272,7 @@ impl Tetrahedra {
         &self,
         points: &Coordinates<3>,
         angles: &[Quantity<Angle>],
+        size_limit: Quantity<Length>,
         old: Vec<usize>,
         mut new: Vec<[usize; 4]>,
     ) -> Option<Flip> {
@@ -270,6 +295,13 @@ impl Tetrahedra {
             if after <= bar {
                 return None;
             }
+        }
+        let cap = self.cap(points, old.iter().copied(), size_limit);
+        if new
+            .iter()
+            .any(|&corners| !is_within(circumradius(corners.map(|node| &points[node])), cap))
+        {
+            return None;
         }
         Some(Flip {
             old,

@@ -18,6 +18,7 @@ mod surface;
 mod volume;
 
 pub use error::DelaunayError;
+pub(crate) use quality::circumsphere;
 pub use refine::{Refinement, RefinementReport};
 pub use surface::{SurfaceCriteria, SurfaceFacet, SurfaceReport};
 pub use volume::{VolumeCriteria, VolumeReport};

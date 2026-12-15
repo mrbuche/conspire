@@ -1,4 +1,4 @@
-use super::super::adjacency::Tetrahedra;
+use super::super::{adjacency::Tetrahedra, size::circumradius};
 use crate::geometry::{
     Coordinates,
     delaunay::Delaunay,
@@ -7,7 +7,7 @@ use crate::geometry::{
 };
 use crate::{
     math::{Quantity, Tensor},
-    units::Angle,
+    units::{Angle, Length},
 };
 use alloc::collections::BTreeMap;
 use core::array::from_fn;
@@ -332,10 +332,20 @@ fn flipping_a_delaunay_mesh_of_random_points_keeps_what_it_fills_and_never_lower
 fn flips_stop_at_the_limit_and_say_so() {
     let mesh = bipyramid(0.1, false);
     let mut tetrahedra = Tetrahedra::from_mesh(&mesh).unwrap();
-    let report = tetrahedra.flip(mesh.coordinates(), 0, Angle::degrees(180.0));
+    let report = tetrahedra.flip(
+        mesh.coordinates(),
+        0,
+        Angle::degrees(180.0),
+        Length::meters(f64::INFINITY),
+    );
     assert!(report.limited);
     assert_eq!((report.two_to_three, report.three_to_two), (0, 0));
-    let report = tetrahedra.flip(mesh.coordinates(), 10, Angle::degrees(180.0));
+    let report = tetrahedra.flip(
+        mesh.coordinates(),
+        10,
+        Angle::degrees(180.0),
+        Length::meters(f64::INFINITY),
+    );
     assert!(!report.limited);
     assert_eq!(report.two_to_three, 1);
 }
@@ -386,4 +396,73 @@ fn tetrahedra_that_are_all_over_thirty_degrees_are_not_tried_from_unless_asked()
     let report = mesh.flip_tetrahedra().unwrap();
     assert_eq!((report.two_to_three, report.three_to_two), (0, 0));
     assert_eq!(mesh.flip_below(everywhere()).unwrap().two_to_three, 1);
+}
+
+fn finer_but_larger() -> Mesh<3> {
+    let points = vec![
+        [0.4053564470239419, 0.3750637424996771, 0.16110986685327933],
+        [0.7105517646679608, 0.19086232426305583, 0.36788756389584765],
+        [0.4972437281662916, 0.8339326736985633, 0.0247229298691799],
+        [0.5138174240008747, 0.4627862207430956, 0.09772016619632873],
+        [0.5316099724915792, 0.5055098933218662, 0.3553651295389433],
+    ];
+    let mut tetrahedra = vec![[0, 1, 2, 3], [0, 2, 1, 4]];
+    tetrahedra.iter_mut().for_each(|nodes| {
+        if signed(&points, *nodes) < 0.0 {
+            nodes.swap(0, 1);
+        }
+    });
+    mesh_of(tetrahedra, points)
+}
+
+fn largest_radius(mesh: &Mesh<3>, tetrahedra: &[[usize; 4]]) -> f64 {
+    let points = mesh.coordinates();
+    tetrahedra
+        .iter()
+        .map(|nodes| circumradius(nodes.map(|node| &points[node])).value())
+        .fold(0.0, f64::max)
+}
+
+#[test]
+fn a_flip_that_raises_the_angle_is_not_made_if_it_makes_a_tetrahedron_larger_than_allowed() {
+    let mesh = finer_but_larger();
+    let (old, new) = (
+        largest_radius(&mesh, &tetrahedra(&mesh)),
+        largest_radius(&mesh, &[[0, 1, 3, 4], [1, 2, 3, 4], [2, 0, 3, 4]]),
+    );
+    assert!(new > 1.05 * old, "{old} and {new}");
+    let flips = |limit: f64| {
+        let mut tetrahedra = Tetrahedra::from_mesh(&mesh).unwrap();
+        let report = tetrahedra.flip(
+            mesh.coordinates(),
+            10,
+            Angle::degrees(180.0),
+            Length::meters(limit),
+        );
+        report.two_to_three
+    };
+    assert_eq!(flips(f64::INFINITY), 1);
+    assert_eq!(flips(1.01 * new), 1);
+    assert_eq!(flips(0.5 * (old + new)), 0);
+    assert_eq!(flips(0.0), 0);
+    assert_eq!(
+        finer_but_larger()
+            .flip_below(everywhere())
+            .unwrap()
+            .two_to_three,
+        0
+    );
+}
+
+#[test]
+fn a_flip_makes_tetrahedra_that_are_larger_than_the_limit_if_those_that_it_takes_out_are() {
+    let mesh = bipyramid(0.1, false);
+    let mut tetrahedra = Tetrahedra::from_mesh(&mesh).unwrap();
+    let report = tetrahedra.flip(
+        mesh.coordinates(),
+        10,
+        Angle::degrees(180.0),
+        Length::meters(0.0),
+    );
+    assert_eq!(report.two_to_three, 1);
 }

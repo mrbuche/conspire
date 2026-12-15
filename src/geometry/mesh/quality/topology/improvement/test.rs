@@ -1,8 +1,9 @@
-use super::Improvement;
+use super::{super::adjacency::Tetrahedra, Improvement};
 use crate::{
     geometry::{
         Coordinates,
-        delaunay::Delaunay,
+        csg::Sphere,
+        delaunay::{Delaunay, SurfaceCriteria, VolumeCriteria},
         mesh::{Connectivity, Mesh, SideSet, SideSets},
         predicates::{orient3d, test::Lcg},
     },
@@ -91,6 +92,10 @@ fn smallest(mesh: &Mesh<3>) -> Quantity<Angle> {
 fn delaunay_mesh(seed: u64) -> Mesh<3> {
     let mut random = Lcg(seed);
     let points: Vec<[f64; 3]> = (0..POINTS).map(|_| from_fn(|_| random.unit())).collect();
+    mesh_of_points(points)
+}
+
+fn mesh_of_points(points: Vec<[f64; 3]>) -> Mesh<3> {
     let delaunay = Delaunay::try_from(Coordinates::<3>::from(points.clone())).unwrap();
     let tetrahedra: Vec<[usize; 4]> = (0..delaunay.number_of_elements())
         .map(|element| {
@@ -115,15 +120,18 @@ fn the_settings_are_what_they_were_made_to_be() {
     assert_eq!(defaults.insertion_angle, degrees(20.0));
     assert_eq!(defaults.sliver_angle, degrees(10.0));
     assert_eq!(defaults.sliver_distance, None);
+    assert_eq!(defaults.size_limit, None);
     assert_eq!(defaults.rounds, 1);
     let made = Improvement::new()
         .insertion_angle(degrees(15.0))
         .sliver_angle(degrees(5.0))
         .sliver_distance(Length::meters(0.5))
+        .size_limit(Length::meters(0.25))
         .rounds(7);
     assert_eq!(made.insertion_angle, degrees(15.0));
     assert_eq!(made.sliver_angle, degrees(5.0));
     assert_eq!(made.sliver_distance, Some(Length::meters(0.5)));
+    assert_eq!(made.size_limit, Some(Length::meters(0.25)));
     assert_eq!(made.rounds, 7);
 }
 
@@ -349,4 +357,53 @@ fn nodes_are_put_in_under_the_angle_that_is_given() {
     let (none, usual, wide) = (put_in(0.0), put_in(20.0), put_in(40.0));
     assert_eq!(none, 0);
     assert!(usual > 0 && wide > usual, "{usual} and {wide}");
+}
+
+fn largest_radius(mesh: &Mesh<3>) -> f64 {
+    Tetrahedra::from_mesh(mesh)
+        .unwrap()
+        .largest_circumradius(mesh.coordinates())
+        .value()
+}
+
+fn ball_mesh() -> Mesh<3> {
+    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap();
+    let bounds = [[-1.0; 3].into(), [1.0; 3].into()];
+    let criteria = VolumeCriteria::new(
+        SurfaceCriteria::new(
+            degrees(25.0),
+            Length::meters(0.3),
+            Length::meters(0.01),
+            50_000,
+        ),
+        2.0,
+        Length::meters(0.35),
+    );
+    let mut delaunay = Delaunay::seeded(&ball, &bounds).unwrap();
+    delaunay.refine_volume(&ball, &criteria);
+    delaunay.carve(&ball)
+}
+
+#[test]
+fn no_tetrahedron_is_made_larger_than_the_largest_the_mesh_had_unless_the_limit_allows_it() {
+    let before = largest_radius(&ball_mesh());
+    assert!(before <= 0.35);
+    let mut kept = ball_mesh();
+    let report = kept.improve_tetrahedra(Improvement::new()).unwrap();
+    assert!(report.inserted > 0);
+    assert!(largest_radius(&kept) <= before * (1.0 + 1e-12));
+    let mut free = ball_mesh();
+    free.improve_tetrahedra(Improvement::new().size_limit(Length::meters(f64::INFINITY)))
+        .unwrap();
+    assert!(largest_radius(&free) > 1.05 * before);
+    assert!(as_sets(&free) != as_sets(&kept));
+    let mut roomy = ball_mesh();
+    roomy
+        .improve_tetrahedra(Improvement::new().size_limit(Length::meters(0.5)))
+        .unwrap();
+    let roomy = largest_radius(&roomy);
+    assert!(
+        roomy > 1.1 * before && roomy <= 0.5 * (1.0 + 1e-12),
+        "{roomy}"
+    );
 }

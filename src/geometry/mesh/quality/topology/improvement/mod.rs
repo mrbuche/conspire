@@ -27,6 +27,7 @@ pub struct Improvement {
     insertion_angle: Quantity<Angle>,
     sliver_angle: Quantity<Angle>,
     sliver_distance: Option<Quantity<Length>>,
+    size_limit: Option<Quantity<Length>>,
     rounds: usize,
 }
 
@@ -36,6 +37,7 @@ impl Default for Improvement {
             insertion_angle: Angle::degrees(20.0),
             sliver_angle: Angle::degrees(10.0),
             sliver_distance: None,
+            size_limit: None,
             rounds: 1,
         }
     }
@@ -64,6 +66,14 @@ impl Improvement {
     /// Without it they are left, and the surface is not changed.
     pub fn sliver_distance(mut self, distance: Quantity<Length>) -> Self {
         self.sliver_distance = Some(distance);
+        self
+    }
+    /// No tetrahedron is made with a circumradius larger than this, unless those that it takes
+    /// the place of have a larger one.
+    ///
+    /// Without it, it is the largest that the mesh has, so the mesh is not made coarser.
+    pub fn size_limit(mut self, limit: Quantity<Length>) -> Self {
+        self.size_limit = Some(limit);
         self
     }
     /// The most rounds there are, of everything that is done, which stop earlier if a round
@@ -160,16 +170,19 @@ impl Mesh<3> {
             after: before,
             limited: false,
         };
+        let size_limit = settings
+            .size_limit
+            .unwrap_or_else(|| tetrahedra.largest_circumradius(&points));
         for _ in 0..settings.rounds {
-            let flips = tetrahedra.flip(&points, FLIPS_PER_TETRAHEDRON, SEEDS_BELOW);
+            let flips = tetrahedra.flip(&points, FLIPS_PER_TETRAHEDRON, SEEDS_BELOW, size_limit);
             let mut changed = report.add_flips(&flips);
             if let Some(distance) = settings.sliver_distance {
                 let slivers = tetrahedra.remove_slivers(&points, distance, settings.sliver_angle);
                 changed += report.add_slivers(&slivers);
             }
-            let inserted = tetrahedra.insert(&mut points, settings.insertion_angle);
+            let inserted = tetrahedra.insert(&mut points, settings.insertion_angle, size_limit);
             changed += report.add_inserted(&inserted);
-            let flips = tetrahedra.flip(&points, FLIPS_PER_TETRAHEDRON, SEEDS_BELOW);
+            let flips = tetrahedra.flip(&points, FLIPS_PER_TETRAHEDRON, SEEDS_BELOW, size_limit);
             changed += report.add_flips(&flips);
             report.rounds += 1;
             if changed == 0 {

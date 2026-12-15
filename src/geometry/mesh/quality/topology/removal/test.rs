@@ -1,10 +1,13 @@
-use super::{super::dihedral::smallest, MAX_RING};
+use super::{
+    super::{dihedral::smallest, size::circumradius},
+    MAX_RING,
+};
 use crate::{
     geometry::{
         Coordinates, mesh::quality::topology::adjacency::Tetrahedra, predicates::test::Lcg,
     },
     math::Quantity,
-    units::Angle,
+    units::{Angle, Length},
 };
 use core::{array::from_fn, f64::consts::PI};
 
@@ -89,12 +92,19 @@ fn triangulations(first: usize, last: usize) -> Vec<Vec<[usize; 3]>> {
     all
 }
 
-fn best_by_trying_all(ring: &Ring) -> Option<f64> {
+fn best_by_trying_all(ring: &Ring, limit: f64) -> Option<f64> {
     let count = ring.tetrahedra.len();
     let [a, b] = ring.edge;
     let points = &ring.points;
     let coordinates = ring.points_of();
     let turn = signed(points, [a, b, 0, 1]).signum();
+    let radius = |nodes: [usize; 4]| circumradius(nodes.map(|node| &coordinates[node])).value();
+    let cap = ring
+        .tetrahedra
+        .iter()
+        .map(|&nodes| radius(nodes))
+        .filter(|radius| radius.is_finite())
+        .fold(limit, f64::max);
     let size: f64 = ring
         .tetrahedra
         .iter()
@@ -107,9 +117,11 @@ fn best_by_trying_all(ring: &Ring) -> Option<f64> {
                 .iter()
                 .flat_map(|&[i, k, j]| [[i, k, j, b], [i, j, k, a]])
                 .collect();
-            let fits = tetrahedra
-                .iter()
-                .all(|&nodes| signed(points, nodes).signum() == turn);
+            let fits = tetrahedra.iter().all(|&nodes| {
+                signed(points, nodes).signum() == turn
+                    && radius(nodes).is_finite()
+                    && radius(nodes) <= cap
+            });
             let filled: f64 = tetrahedra
                 .iter()
                 .map(|&nodes| signed(points, nodes).abs())
@@ -129,7 +141,7 @@ fn best_by_trying_all(ring: &Ring) -> Option<f64> {
 #[test]
 fn the_removal_of_an_edge_is_the_best_of_all_the_ways_to_fill_the_space_around_it() {
     let mut random = Lcg(7);
-    let (mut removed, mut refused) = (0, 0);
+    let (mut removed, mut refused, mut bitten) = (0, 0, 0);
     for case in 0..400 {
         let count = 3 + case % (MAX_RING - 2);
         let ring = ring(
@@ -138,54 +150,66 @@ fn the_removal_of_an_edge_is_the_best_of_all_the_ways_to_fill_the_space_around_i
             [0.0, 0.5, 1.0, 1.6][case % 4],
             &mut random,
         );
-        let angles = angles(&ring);
-        let worst = ring.worst(&angles);
-        let coordinates = ring.points_of();
-        let tetrahedra = Tetrahedra::new(ring.tetrahedra.clone()).unwrap();
-        let before = angles
-            .iter()
-            .map(|angle| angle.in_degrees())
-            .fold(f64::INFINITY, f64::min);
-        let expected = best_by_trying_all(&ring).filter(|&best| best > before + 0.01);
-        let found = tetrahedra.remove_edge(&coordinates, &angles, worst, ring.edge);
-        match (found, expected) {
-            (None, None) => refused += 1,
-            (Some(flip), Some(best)) => {
-                removed += 1;
-                assert_eq!(flip.old.len(), count, "case {case}");
-                assert_eq!(flip.new.len(), 2 * (count - 2), "case {case}");
-                assert!(
-                    (flip.gain.in_degrees() - (best - before)).abs() < 1e-7,
-                    "case {case}: {} against {}",
-                    flip.gain.in_degrees(),
-                    best - before
-                );
-                let sign = signed(&ring.points, ring.tetrahedra[0]).signum();
-                assert!(
-                    flip.new
+        let mut outcomes = Vec::new();
+        for limit in [f64::INFINITY, 0.0] {
+            let angles = angles(&ring);
+            let worst = ring.worst(&angles);
+            let coordinates = ring.points_of();
+            let tetrahedra = Tetrahedra::new(ring.tetrahedra.clone()).unwrap();
+            let before = angles
+                .iter()
+                .map(|angle| angle.in_degrees())
+                .fold(f64::INFINITY, f64::min);
+            let expected = best_by_trying_all(&ring, limit).filter(|&best| best > before + 0.01);
+            outcomes.push(expected.map(f64::to_bits));
+            let found = tetrahedra.remove_edge(
+                &coordinates,
+                &angles,
+                worst,
+                ring.edge,
+                Length::meters(limit),
+            );
+            match (found, expected) {
+                (None, None) => refused += 1,
+                (Some(flip), Some(best)) => {
+                    removed += 1;
+                    assert_eq!(flip.old.len(), count, "case {case}");
+                    assert_eq!(flip.new.len(), 2 * (count - 2), "case {case}");
+                    assert!(
+                        (flip.gain.in_degrees() - (best - before)).abs() < 1e-7,
+                        "case {case}: {} against {}",
+                        flip.gain.in_degrees(),
+                        best - before
+                    );
+                    let sign = signed(&ring.points, ring.tetrahedra[0]).signum();
+                    assert!(
+                        flip.new
+                            .iter()
+                            .all(|&nodes| signed(&ring.points, nodes).signum() == sign),
+                        "case {case}"
+                    );
+                    let size: f64 = flip
+                        .new
                         .iter()
-                        .all(|&nodes| signed(&ring.points, nodes).signum() == sign),
-                    "case {case}"
-                );
-                let size: f64 = flip
-                    .new
-                    .iter()
-                    .map(|&nodes| signed(&ring.points, nodes).abs())
-                    .sum();
-                let old: f64 = ring
-                    .tetrahedra
-                    .iter()
-                    .map(|&nodes| signed(&ring.points, nodes).abs())
-                    .sum();
-                assert!((size - old).abs() < 1e-9 * old, "case {case}");
+                        .map(|&nodes| signed(&ring.points, nodes).abs())
+                        .sum();
+                    let old: f64 = ring
+                        .tetrahedra
+                        .iter()
+                        .map(|&nodes| signed(&ring.points, nodes).abs())
+                        .sum();
+                    assert!((size - old).abs() < 1e-9 * old, "case {case}");
+                }
+                (found, expected) => panic!(
+                    "case {case}, {count} around: found {}, expected {expected:?}",
+                    found.is_some()
+                ),
             }
-            (found, expected) => panic!(
-                "case {case}, {count} around: found {}, expected {expected:?}",
-                found.is_some()
-            ),
         }
+        bitten += usize::from(outcomes[0] != outcomes[1]);
     }
     assert!(removed > 50 && refused > 50, "{removed} and {refused}");
+    assert!(bitten > 10 && bitten < 200, "{bitten}");
 }
 
 #[test]
@@ -194,7 +218,13 @@ fn an_edge_with_more_tetrahedra_around_it_than_the_most_is_not_removed() {
     let ring = ring(MAX_RING + 1, 0.2, 0.5, &mut random);
     let angles = angles(&ring);
     let tetrahedra = Tetrahedra::new(ring.tetrahedra.clone()).unwrap();
-    let found = tetrahedra.remove_edge(&ring.points_of(), &angles, ring.worst(&angles), ring.edge);
+    let found = tetrahedra.remove_edge(
+        &ring.points_of(),
+        &angles,
+        ring.worst(&angles),
+        ring.edge,
+        Length::meters(f64::INFINITY),
+    );
     assert!(found.is_none());
 }
 
@@ -208,7 +238,7 @@ fn an_edge_is_removed_from_the_worst_tetrahedron_around_it_and_from_no_other() {
                 .iter()
                 .map(|angle| angle.in_degrees())
                 .fold(f64::INFINITY, f64::min);
-            best_by_trying_all(ring).is_some_and(|best| best > before + 0.01)
+            best_by_trying_all(ring, f64::INFINITY).is_some_and(|best| best > before + 0.01)
         })
         .unwrap();
     let angles = angles(&ring);
@@ -217,13 +247,25 @@ fn an_edge_is_removed_from_the_worst_tetrahedron_around_it_and_from_no_other() {
     let worst = ring.worst(&angles);
     assert!(
         tetrahedra
-            .remove_edge(&coordinates, &angles, worst, ring.edge)
+            .remove_edge(
+                &coordinates,
+                &angles,
+                worst,
+                ring.edge,
+                Length::meters(f64::INFINITY)
+            )
             .is_some()
     );
     for other in (0..5).filter(|&other| other != worst) {
         assert!(
             tetrahedra
-                .remove_edge(&coordinates, &angles, other, ring.edge)
+                .remove_edge(
+                    &coordinates,
+                    &angles,
+                    other,
+                    ring.edge,
+                    Length::meters(f64::INFINITY)
+                )
                 .is_none()
         );
     }
@@ -235,7 +277,13 @@ fn an_edge_on_the_boundary_is_not_removed() {
     let ring = ring(4, 0.2, 0.0, &mut random);
     let angles = angles(&ring);
     let tetrahedra = Tetrahedra::new(ring.tetrahedra[..3].to_vec()).unwrap();
-    let found = tetrahedra.remove_edge(&ring.points_of(), &angles, 0, ring.edge);
+    let found = tetrahedra.remove_edge(
+        &ring.points_of(),
+        &angles,
+        0,
+        ring.edge,
+        Length::meters(f64::INFINITY),
+    );
     assert!(found.is_none());
 }
 
@@ -291,8 +339,13 @@ fn an_edge_whose_tetrahedra_fold_back_on_each_other_is_not_removed() {
         folded += 1;
         let angles = angles(&ring);
         let tetrahedra = Tetrahedra::new(ring.tetrahedra.clone()).unwrap();
-        let found =
-            tetrahedra.remove_edge(&ring.points_of(), &angles, ring.worst(&angles), ring.edge);
+        let found = tetrahedra.remove_edge(
+            &ring.points_of(),
+            &angles,
+            ring.worst(&angles),
+            ring.edge,
+            Length::meters(f64::INFINITY),
+        );
         assert!(found.is_none(), "case {case}");
     }
     assert!(folded > 100, "{folded}");

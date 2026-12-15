@@ -16,7 +16,7 @@ const ACCURACY: f64 = 1e-6;
 /// The center and radius of the circle or sphere through `D + 1` points, in floating point.
 ///
 /// Where the points are on a line or plane, the result is not finite.
-pub(super) fn circumsphere<const D: usize>(
+pub(crate) fn circumsphere<const D: usize>(
     vertices: &[&Coordinate<D>],
 ) -> (Coordinate<D>, Quantity<Length>) {
     let origin = vertices[0];

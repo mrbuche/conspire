@@ -5,6 +5,7 @@ use super::{
     adjacency::Tetrahedra,
     dihedral::smallest,
     flip::{MARGIN, set},
+    size::{circumradius, is_within},
 };
 use crate::{
     geometry::{
@@ -13,7 +14,7 @@ use crate::{
         predicates::orient3d,
     },
     math::{Quantity, Tensor, TensorVec},
-    units::Angle,
+    units::{Angle, Length},
 };
 use core::{cmp::Ordering, iter::once};
 
@@ -33,6 +34,16 @@ pub struct InsertionReport {
     pub before: Quantity<Angle>,
     /// The smallest dihedral angle of the mesh after.
     pub after: Quantity<Angle>,
+}
+
+/// What the tetrahedra around a node that is put in may not be: with an edge shorter than the
+/// shortest there was, or, unless those they take the place of are, with a larger circumradius.
+#[derive(Clone, Copy)]
+struct Limits {
+    /// The square of the length of the shortest edge.
+    shortest: f64,
+    /// The largest circumradius.
+    size: Quantity<Length>,
 }
 
 /// A node to put in, with the tetrahedra taken out and put in around it.
@@ -73,6 +84,9 @@ impl Mesh<3> {
     /// to another. New nodes are after the others, with node labels after the largest, if the
     /// nodes are labeled.
     ///
+    /// No tetrahedron is made with a circumradius larger than the largest that the mesh has, unless
+    /// those that it takes the place of have a larger one.
+    ///
     /// The mesh must consist of tetrahedra that meet face to face.
     pub fn insert_vertices(
         &mut self,
@@ -80,7 +94,8 @@ impl Mesh<3> {
     ) -> Result<InsertionReport, MeshError> {
         let mut tetrahedra = Tetrahedra::from_mesh(self)?;
         let mut points = self.coordinates().clone();
-        let report = tetrahedra.insert(&mut points, below);
+        let size_limit = tetrahedra.largest_circumradius(&points);
+        let report = tetrahedra.insert(&mut points, below, size_limit);
         if report.inserted > 0 {
             self.put_in(points, report.inserted);
             tetrahedra.rebuild(self);
@@ -95,9 +110,13 @@ impl Tetrahedra {
         &mut self,
         points: &mut Coordinates<3>,
         below: Quantity<Angle>,
+        size_limit: Quantity<Length>,
     ) -> InsertionReport {
         let before = self.smallest(points);
-        let shortest = self.shortest_edge(points, self.slots());
+        let limits = Limits {
+            shortest: self.shortest_edge(points, self.slots()),
+            size: size_limit,
+        };
         let mut angles: Vec<Quantity<Angle>> = Vec::new();
         for slot in self.slots().collect::<Vec<_>>() {
             let corners = self.nodes(slot).map(|node| &points[node]);
@@ -115,7 +134,7 @@ impl Tetrahedra {
             if !self.is_alive(slot) || angles[slot] >= below {
                 continue;
             }
-            let Some(insertion) = self.insertion(points, &angles, slot, shortest) else {
+            let Some(insertion) = self.insertion(points, &angles, slot, limits) else {
                 continue;
             };
             let Ok(made) = self.replace(&insertion.old, &insertion.new) else {
@@ -152,7 +171,7 @@ impl Tetrahedra {
         points: &Coordinates<3>,
         angles: &[Quantity<Angle>],
         slot: usize,
-        shortest: f64,
+        limits: Limits,
     ) -> Option<Insertion> {
         let way = self.way(points, &[slot])?;
         let corners = self.nodes(slot).map(|node| &points[node]);
@@ -160,7 +179,7 @@ impl Tetrahedra {
         let edges = (0..4).flat_map(|first| (first + 1..4).map(move |second| (first, second)));
         once(middle)
             .chain(edges.map(|(first, second)| (corners[first] + corners[second]) * 0.5))
-            .filter_map(|point| self.grow(points, angles, slot, point, way, shortest))
+            .filter_map(|point| self.grow(points, angles, slot, point, way, limits))
             .reduce(|best, next| if next.gain > best.gain { next } else { best })
     }
     /// The best cavity around a point that is grown from a tetrahedron, by taking in the one
@@ -172,7 +191,7 @@ impl Tetrahedra {
         slot: usize,
         point: Coordinate<3>,
         way: Ordering,
-        shortest: f64,
+        limits: Limits,
     ) -> Option<Insertion> {
         let node = points.len();
         let at = |index: usize| {
@@ -212,7 +231,13 @@ impl Tetrahedra {
             if after > before + MARGIN
                 && best.as_ref().is_none_or(|best| after - before > best.gain)
                 && self.keeps_nodes(&cavity, &faces)
-                && self.has_no_short_edge(points, &cavity, &point, shortest)
+                && self.has_no_short_edge(points, &cavity, &point, limits.shortest)
+                && {
+                    let cap = self.cap(points, cavity.iter().copied(), limits.size);
+                    faces
+                        .iter()
+                        .all(|face| is_within(circumradius(face.corners.map(at)), cap))
+                }
             {
                 best = Some(Insertion {
                     old: cavity.clone(),
