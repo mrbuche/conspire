@@ -182,3 +182,20 @@ fn a_solid_is_meshed_by_which_side_of_its_surface_points_are_on_not_how_far() {
     assert_eq!(counting.distances.get(), 0);
     assert!(counting.sides.get() > 1000 && counting.crossings.get() > 100);
 }
+
+#[test]
+fn the_corners_of_the_box_that_is_seeded_are_nodes_of_no_element_and_can_be_taken_out() {
+    let sphere = Watertight::new(sphere(8, 16, 1.0)).unwrap();
+    let (mut mesh, _) = Delaunay::mesh(
+        &sphere,
+        &bounds([-1.0; 3], [1.0; 3]),
+        &criteria(0.5, 0.05, 2.0, 0.6, 5000),
+    )
+    .unwrap();
+    let before = mesh.number_of_nodes();
+    let elements = mesh.number_of_elements();
+    assert_eq!(mesh.remove_unused_nodes(), 8);
+    assert_eq!(mesh.number_of_nodes(), before - 8);
+    assert_eq!(mesh.number_of_elements(), elements);
+    assert_eq!(mesh.remove_unused_nodes(), 0);
+}

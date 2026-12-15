@@ -6,11 +6,75 @@ use crate::{
         Coordinates,
         mesh::{Connectivities, Connectivity, Mesh},
     },
-    math::{Tensor, TensorVec},
+    math::{Labels, Tensor, TensorVec},
 };
 use core::array::from_fn;
+use std::sync::OnceLock;
 
 impl<const D: usize> Mesh<D> {
+    /// Takes out the nodes that no element has, and returns how many there were.
+    ///
+    /// The nodes that are left keep their order, and the elements, node labels and node sets
+    /// have the new numbers of the nodes, with a node set that has none left taken out. The
+    /// blocks, the labels of the blocks and of the elements, and the side sets are as they were.
+    pub fn remove_unused_nodes(&mut self) -> usize {
+        let mut used = vec![false; self.number_of_nodes()];
+        self.iter()
+            .flat_map(Connectivity::iter)
+            .flatten()
+            .for_each(|&node| used[node] = true);
+        let removed = used.iter().filter(|&&used| !used).count();
+        if removed == 0 {
+            return 0;
+        }
+        let mut count = 0;
+        let new: Vec<usize> = used
+            .iter()
+            .map(|&used| {
+                count += usize::from(used);
+                count - usize::from(used)
+            })
+            .collect();
+        let mut coordinates = Coordinates::new();
+        self.coordinates()
+            .iter()
+            .zip(&used)
+            .filter(|&(_, &used)| used)
+            .for_each(|(coordinate, _)| coordinates.push(coordinate.clone()));
+        let node_labels = self.node_labels().map(|labels| {
+            let labels = labels.iter().zip(&used).filter(|&(_, &used)| used);
+            Labels::new(labels.map(|(&label, _)| label).collect(), count)
+        });
+        let node_sets = self
+            .node_sets()
+            .iter()
+            .filter_map(|set| set.restrict(|node| used[node].then_some(new[node])))
+            .collect::<Vec<_>>()
+            .into();
+        let blocks: Vec<Connectivity> = self
+            .iter()
+            .map(|block| {
+                let elements: Vec<&[usize]> = block.iter().collect();
+                let mut renumbered = subset(block, &elements, &mut |node| new[node]);
+                if let Some(labels) = block.element_labels() {
+                    renumbered.label_elements(labels.to_vec());
+                }
+                renumbered
+            })
+            .collect();
+        let side_sets = self.side_sets().clone();
+        self.connectivities = match self.block_labels() {
+            Some(labels) => (blocks, labels.to_vec()).into(),
+            None => blocks.into(),
+        };
+        self.coordinates = coordinates;
+        self.node_labels = node_labels;
+        self.node_sets = node_sets;
+        self.nodes_elements = OnceLock::new();
+        self.nodes_nodes = OnceLock::new();
+        self.set_side_sets(side_sets);
+        removed
+    }
     pub(crate) fn retain_elements(
         &mut self,
         mut keep: impl FnMut(usize, &[usize], &Coordinates<D>) -> bool,

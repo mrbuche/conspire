@@ -96,6 +96,9 @@ impl Delaunay<3> {
     /// The boundary of the mesh is the triangles that the surface passes through. It has the
     /// topology of the surface if the points are dense enough against its features, which the
     /// criteria are, and the seed finds all of it. The mesh is empty if the solid is not found.
+    ///
+    /// The corners of the box around the solid that is seeded are nodes of no element, as for
+    /// [`carve`](Self::carve), which [`remove_unused_nodes`](Mesh::remove_unused_nodes) takes out.
     pub fn mesh(
         solid: &impl SolidOracle,
         bounds: &[Coordinate<3>; 2],

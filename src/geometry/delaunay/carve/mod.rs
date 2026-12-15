@@ -24,6 +24,10 @@ impl Delaunay<3> {
     /// thin part can be lost, a gap bridged, and faces left that are not near the surface. A
     /// tetrahedron so flat that its circumcenter is not found to be the same distance from its nodes,
     /// to within rounding, is outside.
+    ///
+    /// The points that no tetrahedron kept has, such as the corners of the box around a solid
+    /// that is seeded, are nodes that no element has, which are there for node `i` to be point
+    /// `i`, and which [`remove_unused_nodes`](Mesh::remove_unused_nodes) takes out.
     pub fn carve(&self, solid: &impl SolidOracle) -> Mesh<3> {
         self.keep(|delaunay, element| delaunay.circumcenter_is_inside(element, solid))
     }
