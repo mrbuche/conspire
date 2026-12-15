@@ -1,20 +1,22 @@
 #[cfg(test)]
 mod test;
 
-use super::{adjacency::Tetrahedra, dihedral::smallest, removal::MAX_RING, size::Bounds};
+use super::{
+    adjacency::Tetrahedra,
+    change::{Change, MARGIN, is_worst, orientation, set},
+    dihedral::smallest,
+    removal::MAX_RING,
+    size::Bounds,
+};
 use crate::{
     geometry::{
         Coordinates,
         mesh::{Mesh, MeshError},
-        predicates::orient3d,
     },
     math::Quantity,
     units::Angle,
 };
 use core::cmp::Ordering;
-
-/// How much better the smallest dihedral angle must get for a flip, so that flips do not cycle.
-pub(super) const MARGIN: Quantity<Angle> = Angle::degrees(0.01);
 
 /// The tetrahedra with a smaller smallest dihedral angle than this are those that changes are tried from.
 pub(super) const SEEDS_BELOW: Quantity<Angle> = Angle::degrees(30.0);
@@ -78,13 +80,6 @@ impl Mesh<3> {
         }
         Ok(report)
     }
-}
-
-/// A change of tetrahedra into others, and how much better the worst of them is.
-pub(super) struct Flip {
-    pub(super) old: Vec<usize>,
-    pub(super) new: Vec<[usize; 4]>,
-    pub(super) gain: Quantity<Angle>,
 }
 
 impl Tetrahedra {
@@ -177,10 +172,10 @@ impl Tetrahedra {
         angles: &[Quantity<Angle>],
         slot: usize,
         bounds: Bounds,
-    ) -> Option<Flip> {
+    ) -> Option<Change> {
         let corners = self.nodes(slot);
-        let mut best: Option<Flip> = None;
-        let mut consider = |flip: Option<Flip>| {
+        let mut best: Option<Change> = None;
+        let mut consider = |flip: Option<Change>| {
             if let Some(flip) = flip
                 && flip.gain > MARGIN
                 && best.as_ref().is_none_or(|best| flip.gain > best.gain)
@@ -213,7 +208,7 @@ impl Tetrahedra {
         slot: usize,
         opposite: usize,
         bounds: Bounds,
-    ) -> Option<Flip> {
+    ) -> Option<Change> {
         let across = self.neighbor(slot, opposite)?;
         if !is_worst(angles, slot, [slot, across]) {
             return None;
@@ -244,23 +239,6 @@ impl Tetrahedra {
             ],
         )
     }
-    /// The way that the tetrahedra are turned, if they are all one way, with volume, and none is
-    /// frozen, and they are all of one group.
-    pub(super) fn way(&self, points: &Coordinates<3>, old: &[usize]) -> Option<Ordering> {
-        let group = self.group(old[0]);
-        if old
-            .iter()
-            .any(|&slot| self.is_frozen(slot) || self.group(slot) != group)
-        {
-            return None;
-        }
-        let way = orientation(points, self.nodes(old[0]));
-        (way != Ordering::Equal
-            && old
-                .iter()
-                .all(|&slot| orientation(points, self.nodes(slot)) == way))
-        .then_some(way)
-    }
     /// The flip that takes out `old` and puts in `new`, with each of the new tetrahedra turned
     /// to the way that the old ones are, if they all are one way and can be flipped.
     fn flip_of(
@@ -270,7 +248,7 @@ impl Tetrahedra {
         bounds: Bounds,
         old: Vec<usize>,
         mut new: Vec<[usize; 4]>,
-    ) -> Option<Flip> {
+    ) -> Option<Change> {
         let way = self.way(points, &old)?;
         for corners in &mut new {
             match orientation(points, *corners) {
@@ -298,40 +276,12 @@ impl Tetrahedra {
         {
             return None;
         }
-        Some(Flip {
+        Some(Change {
             old,
             new,
             gain: after - before,
         })
     }
-}
-
-/// Sets the angle of a slot, which is one that is not yet in the list if it is a new one.
-pub(super) fn set(angles: &mut Vec<Quantity<Angle>>, slot: usize, angle: Quantity<Angle>) {
-    if slot >= angles.len() {
-        angles.resize(slot + 1, angle);
-    }
-    angles[slot] = angle;
-}
-
-/// Whether a slot has the smallest angle of those in `among`, the lowest of them if they are
-/// equal, so that each set of tetrahedra is tried from one of them and not from each.
-pub(super) fn is_worst(
-    angles: &[Quantity<Angle>],
-    slot: usize,
-    among: impl AsRef<[usize]>,
-) -> bool {
-    among.as_ref().iter().all(|&other| {
-        angles[slot]
-            .value()
-            .total_cmp(&angles[other].value())
-            .then(slot.cmp(&other))
-            .is_le()
-    })
-}
-
-pub(super) fn orientation(points: &Coordinates<3>, [a, b, c, d]: [usize; 4]) -> Ordering {
-    orient3d(&points[a], &points[b], &points[c], &points[d])
 }
 
 /// Whether the segment from `from` to `to` crosses the inside of the triangle, with the two

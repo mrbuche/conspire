@@ -2,6 +2,7 @@
 mod test;
 
 mod adjacency;
+mod change;
 mod dihedral;
 mod flip;
 mod improvement;

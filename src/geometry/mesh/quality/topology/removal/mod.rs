@@ -3,8 +3,8 @@ mod test;
 
 use super::{
     adjacency::Tetrahedra,
+    change::{Change, MARGIN, is_worst, orientation},
     dihedral::smallest,
-    flip::{Flip, MARGIN, is_worst, orientation},
     size::{Bounds, Caps},
 };
 use crate::{geometry::Coordinates, math::Quantity, units::Angle};
@@ -24,7 +24,7 @@ impl Tetrahedra {
         slot: usize,
         edge: [usize; 2],
         bounds: Bounds,
-    ) -> Option<Flip> {
+    ) -> Option<Change> {
         let ring = self.ring(slot, edge, MAX_RING)?;
         if !is_worst(angles, slot, &ring) {
             return None;
@@ -89,7 +89,7 @@ impl Tetrahedra {
                 pending.push((middle, last));
             }
         }
-        Some(Flip {
+        Some(Change {
             old: ring,
             new,
             gain: after - before,
