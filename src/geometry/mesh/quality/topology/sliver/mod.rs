@@ -57,7 +57,9 @@ impl Mesh<3> {
 }
 
 impl Tetrahedra {
-    fn remove_slivers(
+    /// Takes out flat tetrahedra on the surface that the surface can move no farther than
+    /// `tolerance` for, which have a smallest dihedral angle under `below`, worst first.
+    pub(super) fn remove_slivers(
         &mut self,
         points: &Coordinates<3>,
         tolerance: Quantity<Length>,

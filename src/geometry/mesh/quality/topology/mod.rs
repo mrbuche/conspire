@@ -4,11 +4,13 @@ mod test;
 mod adjacency;
 mod dihedral;
 mod flip;
+mod improvement;
 mod insertion;
 mod removal;
 mod sliver;
 
 pub use flip::FlipReport;
+pub use improvement::{Improvement, ImprovementReport};
 pub use insertion::InsertionReport;
 pub use sliver::SliverReport;
 

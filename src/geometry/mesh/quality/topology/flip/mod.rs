@@ -17,10 +17,10 @@ use core::cmp::Ordering;
 pub(super) const MARGIN: Quantity<Angle> = Angle::degrees(0.01);
 
 /// The tetrahedra with a smaller smallest dihedral angle than this are those that changes are tried from.
-const SEEDS_BELOW: Quantity<Angle> = Angle::degrees(30.0);
+pub(super) const SEEDS_BELOW: Quantity<Angle> = Angle::degrees(30.0);
 
 /// How many flips are made for each tetrahedron before the rest are left.
-const FLIPS_PER_TETRAHEDRON: usize = 10;
+pub(super) const FLIPS_PER_TETRAHEDRON: usize = 10;
 
 /// What [`Mesh::flip_tetrahedra`] did.
 #[derive(Debug, PartialEq)]

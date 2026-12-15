@@ -12,7 +12,7 @@ use crate::{
         mesh::{Mesh, MeshError},
         predicates::orient3d,
     },
-    math::{Labels, Quantity, Tensor, TensorVec},
+    math::{Quantity, Tensor, TensorVec},
     units::Angle,
 };
 use core::{cmp::Ordering, iter::once};
@@ -82,14 +82,7 @@ impl Mesh<3> {
         let mut points = self.coordinates().clone();
         let report = tetrahedra.insert(&mut points, below);
         if report.inserted > 0 {
-            if let Some(labels) = &self.node_labels {
-                let mut labels = labels.as_slice().to_vec();
-                let largest = labels.iter().copied().max().unwrap_or(0);
-                labels.extend((1..=report.inserted).map(|new| largest + new));
-                let number = labels.len();
-                self.node_labels = Some(Labels::new(labels, number));
-            }
-            self.coordinates = points;
+            self.put_in(points, report.inserted);
             tetrahedra.rebuild(self);
         }
         Ok(report)
@@ -98,7 +91,11 @@ impl Mesh<3> {
 
 impl Tetrahedra {
     /// Puts in nodes from the tetrahedra under an angle, worst first, and returns what was done.
-    fn insert(&mut self, points: &mut Coordinates<3>, below: Quantity<Angle>) -> InsertionReport {
+    pub(super) fn insert(
+        &mut self,
+        points: &mut Coordinates<3>,
+        below: Quantity<Angle>,
+    ) -> InsertionReport {
         let before = self.smallest(points);
         let shortest = self.shortest_edge(points, self.slots());
         let mut angles: Vec<Quantity<Angle>> = Vec::new();
