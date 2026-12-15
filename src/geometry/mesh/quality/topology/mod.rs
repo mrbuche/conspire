@@ -4,10 +4,12 @@ mod test;
 mod adjacency;
 mod dihedral;
 mod flip;
+mod insertion;
 mod removal;
 mod sliver;
 
 pub use flip::FlipReport;
+pub use insertion::InsertionReport;
 pub use sliver::SliverReport;
 
 use crate::{

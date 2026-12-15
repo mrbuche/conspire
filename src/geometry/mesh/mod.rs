@@ -34,7 +34,7 @@ pub use self::{
     fit::Fitting,
     quality::{
         metrics::Verdict,
-        topology::{FlipReport, SliverReport},
+        topology::{FlipReport, InsertionReport, SliverReport},
     },
     read::Input,
     remesh::{AnisotropicSizing, IsotropicSizing, Remeshing, RemeshingMetric},
