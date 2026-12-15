@@ -55,7 +55,9 @@ impl Mesh<3> {
     /// more nodes are put in than there are of them. For each, points at its middle
     /// and at the middles of its edges are tried. The tetrahedra around a point are grown into a
     /// cavity, and the cavity is filled by the tetrahedra that join its faces to the point, if
-    /// the worst of those is better than the worst of those taken out. The surface is left as it
+    /// the worst of those is better than the worst of those taken out. This is how a point is put
+    /// into a Delaunay triangulation,[^1]<sup>,</sup>[^2] except that the cavity is grown by the tetrahedra
+    /// that it would make, and not by whether the point is inside their spheres. The surface is left as it
     /// is and no node is taken out, and no edge is made that is shorter than the shortest there was.
     /// A cavity does not take in a tetrahedron that a side set names, or cross from one block of
     /// the mesh to another. New nodes are after the others, with node labels after the largest,
@@ -65,6 +67,9 @@ impl Mesh<3> {
     /// those that it takes the place of have a larger one.
     ///
     /// The mesh must consist of tetrahedra that meet face to face.
+    ///
+    /// [^1]: A. Bowyer, [Comput. J. **24**, 162 (1981)](https://doi.org/10.1093/comjnl/24.2.162).
+    /// [^2]: D. F. Watson, [Comput. J. **24**, 167 (1981)](https://doi.org/10.1093/comjnl/24.2.167).
     pub fn insert_vertices(
         &mut self,
         below: Quantity<Angle>,

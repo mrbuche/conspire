@@ -80,12 +80,14 @@ impl Improvement {
         self.size_limit = Some(limit);
         self
     }
-    /// No tetrahedron is made with a circumradius larger than this many times its shortest edge,
+    /// No tetrahedron is made with a circumradius larger than this many times its shortest edge,[^1]
     /// unless those that it takes the place of have a larger one.
     ///
     /// Without it, nothing is done about that, which can leave tetrahedra over the ratio that the
     /// mesh was made to have. Setting it to the ratio that the mesh was made to have keeps that
     /// ratio, and can cost some of the smallest dihedral angle that is gained.
+    ///
+    /// [^1]: J. R. Shewchuk, [Proc. 14th Symp. Comput. Geom., 86 (1998)](https://doi.org/10.1145/276884.276894).
     pub fn radius_edge_limit(mut self, limit: f64) -> Self {
         self.radius_edge_limit = Some(limit);
         self

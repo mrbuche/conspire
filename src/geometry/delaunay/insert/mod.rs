@@ -33,7 +33,7 @@ where
         }
     }
     /// Adds a node by replacing the simplices whose balls hold its point with ones that join the
-    /// point to the faces around them,[^1][^2] returning one of those.
+    /// point to the faces around them,[^1]<sup>,</sup>[^2] returning one of those.
     ///
     /// [^1]: A. Bowyer, [Comput. J. **24**, 162 (1981)](https://doi.org/10.1093/comjnl/24.2.162).
     /// [^2]: D. F. Watson, [Comput. J. **24**, 167 (1981)](https://doi.org/10.1093/comjnl/24.2.167).

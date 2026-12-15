@@ -46,10 +46,10 @@ impl Mesh<3> {
     /// changed, taking the worst tetrahedra first, until there is no such change, and returns
     /// what was done.
     ///
-    /// Two tetrahedra that share a face become three that share an edge. Three to seven that
+    /// Two tetrahedra that share a face become three that share an edge.[^1] Three to seven that
     /// share an edge are taken out, and put back as the tetrahedra on the triangles of the
     /// nodes around the edge, cut in the way that has the largest smallest dihedral angle, which
-    /// for three is two tetrahedra that share a face. A change is made only if the new
+    /// for three is two tetrahedra that share a face.[^2] A change is made only if the new
     /// tetrahedra fill the space of the old ones, so the faces around them, and the nodes, are
     /// left as they are. Changes are tried from the tetrahedra with a smallest dihedral angle
     /// under thirty degrees. A tetrahedron is left as it is if a side set names it, and a change
@@ -63,6 +63,9 @@ impl Mesh<3> {
     /// those that it takes the place of have a larger one.
     ///
     /// The mesh must consist of tetrahedra that meet face to face.
+    ///
+    /// [^1]: B. Joe, [SIAM J. Sci. Comput. **16**, 1292 (1995)](https://doi.org/10.1137/0916075).
+    /// [^2]: L. A. Freitag and C. Ollivier-Gooch, [Int. J. Numer. Methods Eng. **40**, 3979 (1997)](https://doi.org/10.1002/(SICI)1097-0207(19971115)40:21%3C3979::AID-NME251%3E3.0.CO;2-9).
     pub fn flip_tetrahedra(&mut self) -> Result<FlipReport, MeshError> {
         self.flip_below(SEEDS_BELOW)
     }

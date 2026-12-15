@@ -26,7 +26,7 @@ pub struct SliverReport {
 }
 
 impl Mesh<3> {
-    /// Takes out flat tetrahedra on the surface of the mesh, which changes the triangles of the
+    /// Takes out the slivers on the surface of the mesh,[^1] which changes the triangles of the
     /// surface, and returns what was done.
     ///
     /// A tetrahedron is taken out if it has two faces on the surface and no other edge on it, so
@@ -39,6 +39,8 @@ impl Mesh<3> {
     /// block. The worst tetrahedra are taken first.
     ///
     /// The mesh must consist of tetrahedra that meet face to face.
+    ///
+    /// [^1]: S.-W. Cheng, T. K. Dey, H. Edelsbrunner, M. A. Facello and S.-H. Teng, [J. ACM **47**, 883 (2000)](https://doi.org/10.1145/355483.355487).
     pub fn remove_surface_slivers(
         &mut self,
         tolerance: Quantity<Length>,

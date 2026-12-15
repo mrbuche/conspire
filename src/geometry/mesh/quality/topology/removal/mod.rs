@@ -17,6 +17,11 @@ pub(super) const MAX_RING: usize = 7;
 impl Tetrahedra {
     /// The removal of an edge, with tetrahedra on the best triangulation of the nodes around it put
     /// in place of those around it, if one is better, tried only from the worst of those.
+    ///
+    /// The best triangulation is found by dynamic programming over the triangles on the nodes in
+    /// order around the edge, as for the triangulation of a polygon.[^1]
+    ///
+    /// [^1]: G. T. Klincsek, [Ann. Discrete Math. **9**, 121 (1980)](https://doi.org/10.1016/S0167-5060(08)70044-X).
     pub(super) fn remove_edge(
         &self,
         points: &Coordinates<3>,
