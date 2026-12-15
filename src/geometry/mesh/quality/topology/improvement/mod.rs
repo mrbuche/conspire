@@ -13,6 +13,7 @@ use crate::{
         Coordinates,
         mesh::{Mesh, MeshError},
     },
+    hash::FxHashSet,
     math::{Labels, Quantity},
     units::{Angle, Length},
 };
@@ -160,8 +161,9 @@ impl Mesh<3> {
     ///    [angle](Improvement::insertion_angle).
     /// 4. [`flip_tetrahedra`](Mesh::flip_tetrahedra) again.
     ///
-    /// Those give the meshes that this does if they are called in that order, but make the mesh
-    /// again after each, and each says what it does and what it keeps.
+    /// Calling those in that order does much the same, but makes the mesh again after each, so
+    /// the size limit is found again for each, and equal angles can be broken the other way
+    /// because the tetrahedra are renumbered. Each says what it does and what it keeps.
     ///
     /// The mesh must consist of tetrahedra that meet face to face.
     pub fn improve_tetrahedra(
@@ -190,6 +192,7 @@ impl Mesh<3> {
                 .unwrap_or_else(|| tetrahedra.largest_circumradius(&points)),
             ratio: settings.radius_edge_limit,
         };
+        let mut touched = FxHashSet::default();
         for _ in 0..settings.rounds {
             let flips = tetrahedra.flip(
                 &points,
@@ -200,8 +203,13 @@ impl Mesh<3> {
             );
             let mut changed = report.add_flips(&flips);
             if let Some(distance) = settings.sliver_distance {
-                let slivers =
-                    tetrahedra.remove_slivers(&points, &angles, distance, settings.sliver_angle);
+                let slivers = tetrahedra.remove_slivers(
+                    &points,
+                    &angles,
+                    distance,
+                    settings.sliver_angle,
+                    &mut touched,
+                );
                 changed += report.add_slivers(&slivers);
             }
             let inserted =

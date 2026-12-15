@@ -565,3 +565,12 @@ fn a_mesh_with_the_numbers_of_its_elements_for_labels_is_flipped_as_one_without_
         assert_eq!(labels.len(), tetrahedra(&numbered).len());
     }
 }
+
+#[test]
+fn a_side_set_that_names_an_element_that_the_mesh_does_not_have_is_left_as_it_is() {
+    let mut mesh = bipyramid(0.1, false);
+    mesh.set_side_sets(SideSets::from(vec![SideSet::new(vec![(7, 0)])]));
+    assert_eq!(mesh.flip_below(everywhere()).unwrap().two_to_three, 1);
+    let sides = mesh.side_sets().iter().next().unwrap().sides().to_vec();
+    assert_eq!(sides, vec![(7, 0)]);
+}

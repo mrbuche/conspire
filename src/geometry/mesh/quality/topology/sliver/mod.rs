@@ -46,7 +46,13 @@ impl Mesh<3> {
     ) -> Result<SliverReport, MeshError> {
         let mut tetrahedra = Tetrahedra::from_mesh(self)?;
         let angles = tetrahedra.angles(self.coordinates());
-        let report = tetrahedra.remove_slivers(self.coordinates(), &angles, tolerance, below);
+        let report = tetrahedra.remove_slivers(
+            self.coordinates(),
+            &angles,
+            tolerance,
+            below,
+            &mut FxHashSet::default(),
+        );
         if report.removed > 0 {
             tetrahedra.rebuild(self);
         }
@@ -63,6 +69,7 @@ impl Tetrahedra {
         angles: &[Quantity<Angle>],
         tolerance: Quantity<Length>,
         below: Quantity<Angle>,
+        touched: &mut FxHashSet<usize>,
     ) -> SliverReport {
         let before = self.smallest(angles);
         let mut surface = self.surface_edges();
@@ -72,7 +79,6 @@ impl Tetrahedra {
             .filter(|&(angle, _)| angle < below.value())
             .collect();
         candidates.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        let mut touched = FxHashSet::default();
         let (mut removed, mut moved) = (0, Length::meters(0.0));
         for (_, slot) in candidates {
             let corners = self.nodes(slot);

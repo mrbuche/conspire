@@ -47,6 +47,15 @@ pub(super) fn smallest(points: [&Coordinate<3>; 4]) -> Quantity<Angle> {
     })
 }
 
+/// The largest dihedral angle of a tetrahedron, which is a half turn where a face of it has no area.
+pub(super) fn largest(points: [&Coordinate<3>; 4]) -> Quantity<Angle> {
+    dihedral_angles(points).map_or(Angle::radians(PI), |angles| {
+        angles
+            .into_iter()
+            .fold(Angle::radians(f64::NEG_INFINITY), Quantity::max)
+    })
+}
+
 /// The direction of the face opposite a node, away from the node, if the face has an area.
 ///
 /// Which way it points is found from the way that the nodes are turned, which is exact, and not

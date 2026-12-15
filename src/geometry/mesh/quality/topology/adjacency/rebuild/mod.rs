@@ -33,10 +33,16 @@ impl Tetrahedra {
                 block
             })
             .collect();
+        let original = mesh.number_of_elements();
         let side_sets = mesh
             .side_sets()
             .iter()
-            .filter_map(|set| set.restrict(|(slot, face)| Some((element[slot], face))))
+            .filter_map(|set| {
+                set.restrict(|(slot, face)| match element.get(slot) {
+                    Some(&new) if slot < original => (new != NONE).then_some((new, face)),
+                    _ => Some((slot, face)),
+                })
+            })
             .collect::<Vec<_>>();
         mesh.connectivities = match mesh.block_labels() {
             Some(labels) => (blocks, labels.to_vec()).into(),

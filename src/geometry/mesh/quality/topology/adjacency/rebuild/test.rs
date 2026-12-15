@@ -73,3 +73,30 @@ fn the_tetrahedra_put_in_are_in_the_block_of_those_taken_out_with_the_labels_of_
     assert_eq!(sides[0], (3, 0));
     assert_eq!(rebuilt.side_sets().iter().next().unwrap().label(), Some(7));
 }
+
+#[test]
+fn side_sets_naming_elements_that_were_not_there_are_left_as_they_were_and_others_follow() {
+    let mut rebuilt = mesh();
+    rebuilt.set_side_sets(SideSets::from(vec![SideSet::new(vec![
+        (2, 0),
+        (3, 2),
+        (99, 1),
+    ])]));
+    let mut tetrahedra = Tetrahedra::from_mesh(&rebuilt).unwrap();
+    tetrahedra
+        .replace(&[0, 1], &[[0, 1, 3, 4], [1, 2, 3, 4], [2, 0, 3, 4]])
+        .unwrap();
+    tetrahedra.rebuild(&mut rebuilt);
+    let sides = rebuilt.side_sets().iter().next().unwrap().sides().to_vec();
+    assert_eq!(sides, vec![(3, 0), (3, 2), (99, 1)]);
+}
+
+#[test]
+fn a_side_that_names_an_element_that_is_gone_is_not_in_the_side_sets_after() {
+    let mut rebuilt = mesh();
+    let mut tetrahedra = Tetrahedra::from_mesh(&rebuilt).unwrap();
+    tetrahedra.remove(0);
+    tetrahedra.rebuild(&mut rebuilt);
+    let sides = rebuilt.side_sets().iter().next().unwrap().sides().to_vec();
+    assert_eq!(sides, vec![(1, 0)]);
+}

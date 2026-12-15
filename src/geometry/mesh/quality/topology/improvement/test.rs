@@ -445,3 +445,47 @@ fn with_a_limit_on_the_ratio_no_tetrahedron_is_made_with_a_larger_one() {
     assert!(report.inserted > 0);
     assert_eq!(over_ratio(&kept, 2.0), 0);
 }
+
+fn slivers_that_share_a_node() -> Mesh<3> {
+    let points = |shift: f64| -> Vec<[f64; 3]> {
+        vec![
+            [shift, 1.0, 0.0],
+            [shift, -1.0, 0.0],
+            [shift + 1.0, 0.0, 0.1],
+            [shift - 1.0, 0.0, 0.1],
+            [shift, 0.0, -1.0],
+        ]
+    };
+    let mut all = points(0.0);
+    all.extend(points(2.0));
+    let tetrahedra = vec![
+        [0, 1, 2, 3],
+        [0, 1, 2, 4],
+        [0, 1, 3, 4],
+        [5, 6, 7, 2],
+        [5, 6, 7, 9],
+        [5, 6, 2, 9],
+    ];
+    (
+        vec![Connectivity::Tetrahedral(tetrahedra.into())],
+        all.into(),
+    )
+        .into()
+}
+
+#[test]
+fn slivers_that_share_a_node_are_not_both_taken_out_however_many_rounds_there_are() {
+    for rounds in [1, 3] {
+        let mut mesh = slivers_that_share_a_node();
+        let report = mesh
+            .improve_tetrahedra(
+                Improvement::new()
+                    .insertion_angle(degrees(0.0))
+                    .sliver_angle(degrees(20.0))
+                    .sliver_distance(Length::meters(1.0))
+                    .rounds(rounds),
+            )
+            .unwrap();
+        assert_eq!(report.slivers_removed, 1, "{rounds} rounds: {report:?}");
+    }
+}

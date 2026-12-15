@@ -68,7 +68,9 @@ impl Tetrahedra {
         tetrahedra.labeled = labeled;
         for set in mesh.side_sets() {
             for &(element, _) in set.sides() {
-                tetrahedra.frozen[element] = true;
+                if let Some(frozen) = tetrahedra.frozen.get_mut(element) {
+                    *frozen = true;
+                }
             }
         }
         Ok(tetrahedra)

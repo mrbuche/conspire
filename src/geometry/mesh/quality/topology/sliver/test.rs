@@ -1,3 +1,4 @@
+use super::super::adjacency::Tetrahedra;
 use crate::{
     geometry::{
         Coordinates,
@@ -5,6 +6,7 @@ use crate::{
         mesh::{Connectivity, Mesh, SideSet, SideSets},
         predicates::test::Lcg,
     },
+    hash::FxHashSet,
     math::{Quantity, Tensor},
     units::{Angle, Length},
 };
@@ -289,4 +291,21 @@ fn taking_them_out_of_a_delaunay_mesh_keeps_the_surface_closed_and_every_node() 
         assert!(report.after >= report.before, "seed {seed}");
     }
     assert!(total > 10, "{total}");
+}
+
+#[test]
+fn a_sliver_that_shares_a_node_with_one_taken_out_is_left_by_every_call_that_has_the_same_set() {
+    let mesh = two(2.0, [0.1, 0.1]);
+    let points = mesh.coordinates();
+    let mut tetrahedra = Tetrahedra::from_mesh(&mesh).unwrap();
+    let angles = tetrahedra.angles(points);
+    let mut take = |touched: &mut FxHashSet<usize>| {
+        tetrahedra
+            .remove_slivers(points, &angles, length(1.0), degrees(20.0), touched)
+            .removed
+    };
+    let mut touched = FxHashSet::default();
+    assert_eq!(take(&mut touched), 1);
+    assert_eq!(take(&mut touched), 0);
+    assert_eq!(take(&mut FxHashSet::default()), 1);
 }

@@ -17,7 +17,10 @@ pub use insertion::InsertionReport;
 pub use sliver::SliverReport;
 
 use crate::{
-    geometry::mesh::{Connectivity, Mesh, MeshError},
+    geometry::{
+        Coordinate,
+        mesh::{Connectivity, Mesh, MeshError},
+    },
     math::Quantity,
     units::Angle,
 };
@@ -27,35 +30,19 @@ impl Mesh<3> {
     ///
     /// A tetrahedron with a face of no area has the angle zero.
     pub fn minimum_dihedral_angles(&self) -> Result<Vec<Quantity<Angle>>, MeshError> {
-        Ok(self
-            .dihedral_angles()?
-            .into_iter()
-            .map(|angles| {
-                angles.map_or(Angle::radians(0.0), |angles| {
-                    angles
-                        .into_iter()
-                        .fold(Angle::radians(f64::INFINITY), Quantity::min)
-                })
-            })
-            .collect())
+        self.angles_of_tetrahedra(dihedral::smallest)
     }
     /// The largest dihedral angle of each tetrahedron, in element order.
     ///
     /// A tetrahedron with a face of no area has the angle of a half turn.
     pub fn maximum_dihedral_angles(&self) -> Result<Vec<Quantity<Angle>>, MeshError> {
-        Ok(self
-            .dihedral_angles()?
-            .into_iter()
-            .map(|angles| {
-                angles.map_or(Angle::degrees(180.0), |angles| {
-                    angles
-                        .into_iter()
-                        .fold(Angle::radians(f64::NEG_INFINITY), Quantity::max)
-                })
-            })
-            .collect())
+        self.angles_of_tetrahedra(dihedral::largest)
     }
-    fn dihedral_angles(&self) -> Result<Vec<Option<[Quantity<Angle>; 6]>>, MeshError> {
+    /// An angle of each tetrahedron, in element order.
+    fn angles_of_tetrahedra(
+        &self,
+        angle: fn([&Coordinate<3>; 4]) -> Quantity<Angle>,
+    ) -> Result<Vec<Quantity<Angle>>, MeshError> {
         let coordinates = self.coordinates();
         let mut angles = Vec::with_capacity(self.number_of_elements());
         for block in self.iter() {
@@ -65,7 +52,7 @@ impl Mesh<3> {
             angles.extend(
                 block
                     .iter()
-                    .map(|nodes| dihedral::dihedral_angles(nodes.map(|node| &coordinates[node]))),
+                    .map(|nodes| angle(nodes.map(|node| &coordinates[node]))),
             );
         }
         Ok(angles)
