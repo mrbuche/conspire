@@ -32,7 +32,7 @@ impl Exact {
     }
     fn rounded(&self) -> Coordinate<3> {
         let [a, b] = &self.ends;
-        from_fn(|axis| a[axis].value() + self.fraction * (b[axis].value() - a[axis].value())).into()
+        a + &(b - a) * self.fraction
     }
 }
 
@@ -129,8 +129,7 @@ fn a_point_of_an_edge_is_exactly_on_the_plane_of_a_face() {
             ),
             Ordering::Equal
         );
-        let rounded =
-            from_fn(|axis| b[axis].value() + fraction * (c[axis].value() - b[axis].value())).into();
+        let rounded = &b + &(&c - &b) * fraction;
         misled += usize::from(orient3d(&a, &b, &c, &rounded) != Ordering::Equal);
     });
     assert!(misled > 0);
@@ -170,9 +169,8 @@ fn a_level_face_is_exactly_level() {
 fn cospherical_points_are_ordered_as_given_ones_are() {
     let corners: [Coordinate<3>; 8] =
         from_fn(|corner| from_fn(|axis| ((corner >> axis) & 1) as f64).into());
-    let around: [[Coordinate<3>; 2]; 8] = from_fn(|corner| {
-        [-0.25, 0.25].map(|step| from_fn(|axis| corners[corner][axis].value() + step).into())
-    });
+    let around: [[Coordinate<3>; 2]; 8] =
+        from_fn(|corner| [-0.25, 0.25].map(|step| &corners[corner] + &Coordinate::from([step; 3])));
     let halfway: [Placed; 8] = from_fn(|corner| Placed::Between {
         ends: [&around[corner][0], &around[corner][1]],
         fraction: 0.5,
@@ -222,12 +220,7 @@ fn points_nearly_on_a_plane_or_a_sphere_are_decided_as_given_ones_are() {
     (0..500).for_each(|_| {
         let [a, b, c] = from_fn(|_| point(random.unit(), random.unit(), random.unit()));
         let (s, t) = (random.unit(), random.unit());
-        let d = from_fn(|axis| {
-            a[axis].value()
-                + s * (b[axis].value() - a[axis].value())
-                + t * (c[axis].value() - a[axis].value())
-        })
-        .into();
+        let d = &a + &(&b - &a) * s + &(&c - &a) * t;
         let expected = orient3d(&a, &b, &c, &d);
         assert_eq!(
             orient3d_placed(still(&a), still(&b), still(&c), still(&d)),

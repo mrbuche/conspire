@@ -3,10 +3,11 @@ use super::{
         super::{Delaunay, Predicates},
         Boundary, Constraints,
         shells::{FACES, Shell},
-        test::{bent, delaunay, schonhardt, surface, torus},
+        test::{bent, delaunay, schonhardt, surface, torus, turned},
     },
     rotated,
 };
+use crate::units::Angle;
 use crate::{
     geometry::{Coordinate, Coordinates, mesh::Watertight, predicates::test::Lcg},
     hash::{FxHashMap, FxHashSet},
@@ -323,25 +324,16 @@ fn filled_whole(solid: &Watertight) -> bool {
 
 #[test]
 fn a_surface_whose_segments_are_split_is_filled_from_its_triangles() {
-    let missing = [schonhardt(), bent(), torus(7, 4), slit(), turned(&bent())]
-        .iter()
-        .map(filled_whole)
-        .filter(|&missing| missing)
-        .count();
+    let missing = [
+        schonhardt(),
+        bent(),
+        torus(7, 4),
+        slit(),
+        turned(&bent(), Angle::radians(0.37)),
+    ]
+    .iter()
+    .map(filled_whole)
+    .filter(|&missing| missing)
+    .count();
     assert!(missing > 0);
-}
-
-fn turned(solid: &Watertight) -> Watertight {
-    let (sine, cosine) = 0.37_f64.sin_cos();
-    let points: Vec<[f64; 3]> = solid
-        .mesh()
-        .coordinates()
-        .iter()
-        .map(|point| {
-            let [x, y, z] = [0, 1, 2].map(|axis| point[axis].value());
-            let (x, y) = (cosine * x - sine * y, sine * x + cosine * y);
-            [x, cosine * y - sine * z, sine * y + cosine * z]
-        })
-        .collect();
-    surface(&points, solid.faces())
 }

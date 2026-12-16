@@ -2,10 +2,11 @@ use super::{
     super::{
         super::{Delaunay, Predicates},
         Boundary, Constraints,
-        test::{bent, delaunay, schonhardt, surface, torus},
+        test::{bent, delaunay, schonhardt, surface, torus, turned},
     },
     Splits, sides,
 };
+use crate::units::Angle;
 use crate::{
     geometry::mesh::{
         Watertight,
@@ -33,21 +34,6 @@ fn pyramid() -> Watertight {
             [3, 0, 4],
         ],
     )
-}
-
-fn turned(solid: &Watertight) -> Watertight {
-    let (sine, cosine) = 0.37_f64.sin_cos();
-    let points: Vec<[f64; 3]> = solid
-        .mesh()
-        .coordinates()
-        .iter()
-        .map(|point| {
-            let [x, y, z] = [0, 1, 2].map(|axis| point[axis].value());
-            let (x, y) = (cosine * x - sine * y, sine * x + cosine * y);
-            [x, cosine * y - sine * z, sine * y + cosine * z]
-        })
-        .collect();
-    surface(&points, solid.faces())
 }
 
 fn sorted(mut triangle: [usize; 3]) -> [usize; 3] {
@@ -161,13 +147,17 @@ fn facets_are_triangulated_with_their_split_segments() {
         watertight(cuboid([0.0; 3], [1.0, 2.0, 3.0])),
     ] {
         triangulated(&solid);
-        triangulated(&turned(&solid));
+        triangulated(&turned(&solid, Angle::radians(0.37)));
     }
 }
 
 #[test]
 fn a_split_segment_is_there_and_its_facets_are_told_by_their_triangles() {
-    for solid in [schonhardt(), turned(&schonhardt()), torus(12, 6)] {
+    for solid in [
+        schonhardt(),
+        turned(&schonhardt(), Angle::radians(0.37)),
+        torus(12, 6),
+    ] {
         let (delaunay, total) = triangulated(&solid);
         let conformity = delaunay.conformity(&solid);
         assert!(conformity.segments.is_empty());

@@ -8,10 +8,13 @@ use crate::{
         },
         predicates::orient3d,
     },
-    math::{CrossProduct, Tensor},
+    math::{CrossProduct, Quantity, Reference, Tensor, TensorRank2},
+    units::Angle,
 };
 use alloc::collections::BTreeSet;
 use core::{cmp::Ordering, f64::consts::TAU};
+
+type Rotation = TensorRank2<3, Reference, Reference>;
 
 pub(super) fn surface(points: &[[f64; 3]], faces: &[[usize; 3]]) -> Watertight {
     let coordinates: Coordinates<3> = points.iter().map(|&point| point.into()).collect();
@@ -71,6 +74,19 @@ pub(super) fn torus(around: usize, across: usize) -> Watertight {
         })
         .collect();
     surface(&points, &faces)
+}
+
+pub(super) fn turned(solid: &Watertight, angle: Quantity<Angle>) -> Watertight {
+    let (sine, cosine) = (angle.sin().value(), angle.cos().value());
+    let about_z: Rotation = [[cosine, -sine, 0.0], [sine, cosine, 0.0], [0.0, 0.0, 1.0]].into();
+    let about_x: Rotation = [[1.0, 0.0, 0.0], [0.0, cosine, -sine], [0.0, sine, cosine]].into();
+    let points: Coordinates<3> = solid
+        .mesh()
+        .coordinates()
+        .iter()
+        .map(|point| &about_x * (&about_z * point))
+        .collect();
+    watertight((solid.faces().to_vec(), points).into())
 }
 
 pub(super) fn delaunay(solid: &Watertight) -> Delaunay<3> {

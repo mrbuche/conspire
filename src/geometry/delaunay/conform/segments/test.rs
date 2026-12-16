@@ -2,10 +2,11 @@ use super::{
     super::{
         super::{Delaunay, Predicates},
         Constraints,
-        test::{bent, delaunay, schonhardt, surface, tetrahedron, torus},
+        test::{bent, delaunay, schonhardt, surface, tetrahedron, torus, turned},
     },
     Boundary, ConformReport, Piece, on_shell, sharp_corners,
 };
+use crate::units::Angle;
 use crate::{
     geometry::{
         Coordinate, Coordinates,
@@ -151,20 +152,7 @@ fn a_segment_with_a_node_on_its_sphere_is_not_split() {
 #[test]
 fn a_turned_right_corner_needs_no_points_though_rounding_moves_it() {
     (1..40).for_each(|turn| {
-        let (sine, cosine) = (0.37 * turn as f64).sin_cos();
-        let points: Vec<[f64; 3]> = [
-            [0.0, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0],
-            [0.0, 0.0, 1.0],
-        ]
-        .iter()
-        .map(|&[x, y, z]| {
-            let (x, y) = (cosine * x - sine * y, sine * x + cosine * y);
-            [x, cosine * y - sine * z, sine * y + cosine * z]
-        })
-        .collect();
-        let solid = surface(&points, &[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]);
+        let solid = turned(&tetrahedron(), Angle::radians(0.37 * turn as f64));
         assert_eq!(split(&solid), 0, "turn {turn}")
     })
 }
@@ -313,25 +301,9 @@ fn a_triangulation_of_other_points_is_not_conformed() {
     );
 }
 
-fn turned_blunt() -> Watertight {
-    let solid = blunt();
-    let (sine, cosine) = 0.37_f64.sin_cos();
-    let points: Vec<[f64; 3]> = solid
-        .mesh()
-        .coordinates()
-        .iter()
-        .map(|point| {
-            let [x, y, z] = [0, 1, 2].map(|axis| point[axis].value());
-            let (x, y) = (cosine * x - sine * y, sine * x + cosine * y);
-            [x, cosine * y - sine * z, sine * y + cosine * z]
-        })
-        .collect();
-    surface(&points, solid.faces())
-}
-
 #[test]
 fn a_split_point_is_exactly_on_its_segment_though_its_coordinates_are_not() {
-    let solid = turned_blunt();
+    let solid = turned(&blunt(), Angle::radians(0.37));
     let mut delaunay = delaunay(&solid);
     let report = delaunay.conform(&solid, Boundary::Exact, 10_000).unwrap();
     assert!(report.added > 0);
@@ -359,7 +331,7 @@ fn a_split_point_is_exactly_on_its_segment_though_its_coordinates_are_not() {
 
 #[test]
 fn points_inserted_after_splitting_leave_the_triangulation_delaunay() {
-    let solid = turned_blunt();
+    let solid = turned(&blunt(), Angle::radians(0.37));
     let mut delaunay = delaunay(&solid);
     delaunay.conform(&solid, Boundary::Exact, 10_000).unwrap();
     let points = delaunay.points();
