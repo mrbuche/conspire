@@ -1,0 +1,349 @@
+use super::{super::Delaunay, Conformity, Constraints};
+use crate::{
+    geometry::{
+        Coordinates,
+        mesh::{
+            Watertight,
+            test::{cuboid, sphere, watertight},
+        },
+        predicates::orient3d,
+    },
+    math::{CrossProduct, Tensor},
+};
+use alloc::collections::BTreeSet;
+use core::{cmp::Ordering, f64::consts::TAU};
+
+fn surface(points: &[[f64; 3]], faces: &[[usize; 3]]) -> Watertight {
+    let coordinates: Coordinates<3> = points.iter().map(|&point| point.into()).collect();
+    watertight((faces.to_vec(), coordinates).into())
+}
+
+fn tetrahedron() -> Watertight {
+    surface(
+        &[
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+        ],
+        &[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]],
+    )
+}
+
+fn schonhardt() -> Watertight {
+    let corner = |turn: f64, height: f64| [turn.cos(), turn.sin(), height];
+    let points: Vec<[f64; 3]> = [(0.0, 0.0), (TAU / 12.0, 1.0)]
+        .iter()
+        .flat_map(|&(twist, height)| {
+            (0..3).map(move |i| corner(twist + TAU * i as f64 / 3.0, height))
+        })
+        .collect();
+    let mut faces = vec![[0, 2, 1], [3, 4, 5]];
+    (0..3).for_each(|i| {
+        let j = (i + 1) % 3;
+        faces.push([i, j, 3 + j]);
+        faces.push([i, 3 + j, 3 + i]);
+    });
+    surface(&points, &faces)
+}
+
+fn torus(around: usize, across: usize) -> Watertight {
+    let points: Vec<[f64; 3]> = (0..around)
+        .flat_map(|i| {
+            (0..across).map(move |j| {
+                let (u, v) = (
+                    TAU * i as f64 / around as f64,
+                    TAU * j as f64 / across as f64,
+                );
+                let ring = 1.0 + 0.35 * v.cos();
+                [ring * u.cos(), ring * u.sin(), 0.35 * v.sin()]
+            })
+        })
+        .collect();
+    let node = |i: usize, j: usize| (i % around) * across + j % across;
+    let faces: Vec<[usize; 3]> = (0..around)
+        .flat_map(|i| (0..across).map(move |j| (i, j)))
+        .flat_map(|(i, j)| {
+            [
+                [node(i, j), node(i + 1, j), node(i + 1, j + 1)],
+                [node(i, j), node(i + 1, j + 1), node(i, j + 1)],
+            ]
+        })
+        .collect();
+    surface(&points, &faces)
+}
+
+fn delaunay(solid: &Watertight) -> Delaunay<3> {
+    Delaunay::try_from(solid.mesh().coordinates().clone()).unwrap()
+}
+
+fn has(delaunay: &Delaunay<3>, nodes: &[usize]) -> bool {
+    (0..delaunay.number_of_elements()).any(|element| {
+        let element = delaunay.element(element);
+        nodes.iter().all(|node| element.contains(node))
+    })
+}
+
+fn area(delaunay: &Delaunay<3>, triangle: [usize; 3]) -> f64 {
+    let [a, b, c] = triangle.map(|node| &delaunay.points()[node]);
+    (b - a).cross(c - a).norm().value() / 2.0
+}
+
+fn filled(delaunay: &Delaunay<3>, triangles: &[[usize; 3]]) -> bool {
+    let points = delaunay.points();
+    let [a, b, c] = triangles[0].map(|node| &points[node]);
+    let normal = (b - a).cross(c - a);
+    let mut faces = BTreeSet::new();
+    (0..delaunay.number_of_elements()).for_each(|element| {
+        let [p, q, r, s] = delaunay.element(element);
+        [[p, q, r], [p, q, s], [p, r, s], [q, r, s]]
+            .into_iter()
+            .for_each(|mut face| {
+                face.sort_unstable();
+                if face
+                    .iter()
+                    .all(|&node| orient3d(a, b, c, &points[node]) == Ordering::Equal)
+                {
+                    let [x, y, z] = face.map(|node| &points[node]);
+                    let middle = (x + y) * (1.0 / 3.0) + z * (1.0 / 3.0);
+                    let inside = triangles.iter().any(|triangle| {
+                        let [u, v, w] = triangle.map(|node| &points[node]);
+                        [(u, v), (v, w), (w, u)].iter().all(|&(from, to)| {
+                            let side = (to - from).cross(&middle - from) * &normal;
+                            let turn = (v - u).cross(w - u) * &normal;
+                            side.value() * turn.value() >= 0.0
+                        })
+                    });
+                    if inside {
+                        faces.insert(face);
+                    }
+                }
+            })
+    });
+    let found: f64 = faces.iter().map(|&face| area(delaunay, face)).sum();
+    let wanted: f64 = triangles.iter().map(|&face| area(delaunay, face)).sum();
+    (found - wanted).abs() < 1e-9 * wanted
+}
+
+fn check(solid: &Watertight) -> Conformity {
+    let delaunay = delaunay(solid);
+    let conformity = delaunay.conformity(solid);
+    let constraints = constraints(solid);
+    constraints.segments.iter().for_each(|segment| {
+        assert_eq!(
+            conformity.segments.contains(segment),
+            !has(&delaunay, segment),
+            "{segment:?}"
+        )
+    });
+    constraints.facets.iter().for_each(|facet| {
+        assert_eq!(
+            conformity.facets.contains(&facet.triangles),
+            !filled(&delaunay, &facet.triangles),
+            "{:?}",
+            facet.triangles
+        )
+    });
+    let points = delaunay.points();
+    conformity.segments.iter().for_each(|segment| {
+        let [a, b] = segment.map(|node| &points[node]);
+        let center = (a + b) * 0.5;
+        let radius = (a - b).norm().value() / 2.0;
+        assert!(
+            points.iter().enumerate().any(|(node, point)| {
+                !segment.contains(&node)
+                    && (point - &center).norm().value() <= radius * (1.0 + 1e-12)
+            }),
+            "{segment:?}"
+        )
+    });
+    conformity
+}
+
+fn constraints(solid: &Watertight) -> Constraints {
+    Constraints::of(solid.faces(), solid.mesh().coordinates())
+}
+
+fn bent() -> Watertight {
+    let outline = [
+        [0.0, 0.0],
+        [2.0, 0.0],
+        [2.0, 1.0],
+        [1.0, 1.0],
+        [1.0, 2.0],
+        [0.0, 2.0],
+    ];
+    let points: Vec<[f64; 3]> = [0.0, 0.75]
+        .iter()
+        .flat_map(|&z| outline.iter().map(move |&[x, y]| [x, y, z]))
+        .collect();
+    let mut faces = Vec::new();
+    [[3, 0, 1], [3, 1, 2], [3, 4, 5], [3, 5, 0]]
+        .iter()
+        .for_each(|&[a, b, c]| {
+            faces.push([a, c, b]);
+            faces.push([a + 6, b + 6, c + 6]);
+        });
+    (0..6).for_each(|i| {
+        let j = (i + 1) % 6;
+        faces.push([i, j, j + 6]);
+        faces.push([i, j + 6, i + 6]);
+    });
+    surface(&points, &faces)
+}
+
+#[test]
+fn a_box_has_six_facets_and_twelve_segments() {
+    let constraints = constraints(&watertight(cuboid([0.0; 3], [1.0; 3])));
+    assert_eq!(constraints.facets.len(), 6);
+    assert!(
+        constraints
+            .facets
+            .iter()
+            .all(|facet| facet.triangles.len() == 2)
+    );
+    assert_eq!(constraints.segments.len(), 12);
+    assert!(constraints.segments.is_sorted_by(|a, b| a < b));
+    assert!(constraints.segments.iter().all(|[a, b]| a < b));
+}
+
+#[test]
+fn the_ends_of_a_bent_prism_are_one_facet_each() {
+    let constraints = constraints(&bent());
+    assert_eq!(constraints.facets.len(), 8);
+    assert_eq!(constraints.segments.len(), 18);
+    let mut sizes: Vec<usize> = constraints
+        .facets
+        .iter()
+        .map(|facet| facet.triangles.len())
+        .collect();
+    sizes.sort_unstable();
+    assert_eq!(sizes, [2, 2, 2, 2, 2, 2, 4, 4]);
+}
+
+#[test]
+fn a_tetrahedron_is_conforming() {
+    assert!(check(&tetrahedron()).is_conforming());
+}
+
+#[test]
+fn a_box_is_conforming_whichever_diagonals_its_faces_were_given() {
+    assert!(check(&watertight(cuboid([0.0; 3], [1.0, 2.0, 3.0]))).is_conforming());
+}
+
+#[test]
+fn a_bent_prism_is_conforming_though_tetrahedra_fill_the_notch() {
+    assert!(check(&bent()).is_conforming());
+}
+
+#[test]
+fn a_point_by_a_face_takes_that_facet_alone() {
+    let solid = tetrahedron();
+    let mut delaunay = delaunay(&solid);
+    delaunay
+        .insert([1.0 / 3.0, 1.0 / 3.0, -0.01].into())
+        .unwrap();
+    let conformity = delaunay.conformity(&solid);
+    assert_eq!(conformity.facets, [vec![[0, 1, 2]]]);
+    assert!(conformity.segments.is_empty());
+    assert!(!conformity.is_conforming());
+}
+
+#[test]
+fn a_point_by_a_face_of_a_box_takes_the_whole_facet() {
+    let solid = watertight(cuboid([0.0; 3], [1.0; 3]));
+    let mut delaunay = delaunay(&solid);
+    delaunay.insert([0.5, 0.5, -0.01].into()).unwrap();
+    let conformity = delaunay.conformity(&solid);
+    assert!(conformity.segments.is_empty());
+    assert_eq!(conformity.facets.len(), 1);
+    assert_eq!(conformity.facets[0].len(), 2);
+    let corners = delaunay.points();
+    assert!(
+        conformity.facets[0]
+            .iter()
+            .flatten()
+            .all(|&node| corners[node][2].value() == 0.0)
+    );
+}
+
+#[test]
+fn a_hole_in_the_middle_of_a_facet_is_missing_it_though_its_outline_is_there() {
+    let faces = [
+        [0, 5, 1],
+        [0, 4, 5],
+        [1, 6, 2],
+        [1, 5, 6],
+        [2, 4, 0],
+        [2, 6, 4],
+        [4, 6, 5],
+        [0, 1, 3],
+        [0, 3, 2],
+        [1, 2, 3],
+    ];
+    let solid = surface(
+        &[
+            [0.0, 0.0, 0.0],
+            [6.0, 0.0, 0.0],
+            [0.0, 6.0, 0.0],
+            [0.0, 0.0, 6.0],
+            [1.5, 1.5, 0.0],
+            [3.0, 1.5, 0.0],
+            [1.5, 3.0, 0.0],
+        ],
+        &faces,
+    );
+    let mut delaunay = delaunay(&solid);
+    assert!(delaunay.conformity(&solid).is_conforming());
+    delaunay.insert([2.0, 2.0, -0.05].into()).unwrap();
+    let conformity = delaunay.conformity(&solid);
+    assert!(conformity.segments.is_empty());
+    assert_eq!(conformity.facets.len(), 1);
+    assert_eq!(conformity.facets[0].len(), 7);
+    assert!(!filled(&delaunay, &conformity.facets[0]));
+}
+
+#[test]
+fn a_schonhardt_polyhedron_is_missing_a_reflex_edge() {
+    let conformity = check(&schonhardt());
+    assert!(!conformity.segments.is_empty());
+    assert!(!conformity.facets.is_empty());
+    assert!(
+        conformity
+            .segments
+            .iter()
+            .all(|segment| [[0, 4], [1, 5], [2, 3]].contains(segment)),
+        "{:?}",
+        conformity.segments
+    );
+}
+
+#[test]
+fn a_sphere_and_a_coarse_torus_are_reported_as_the_tetrahedra_have_them() {
+    check(&watertight(sphere(5, 8, 1.0)));
+    let conformity = check(&torus(12, 6));
+    assert!(!conformity.facets.is_empty());
+}
+
+#[test]
+#[should_panic(expected = "the points do not begin with the nodes of the surface")]
+fn a_triangulation_of_other_points_is_refused() {
+    let moved = surface(
+        &[
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 2.0],
+        ],
+        &[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]],
+    );
+    delaunay(&tetrahedron()).conformity(&moved);
+}
+
+#[test]
+#[should_panic(expected = "the points do not begin with the nodes of the surface")]
+fn a_triangulation_of_only_some_of_the_nodes_is_refused() {
+    let solid = watertight(cuboid([0.0; 3], [1.0; 3]));
+    let some: Coordinates<3> = solid.mesh().coordinates().iter().take(5).cloned().collect();
+    Delaunay::try_from(some).unwrap().conformity(&solid);
+}
