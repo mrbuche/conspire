@@ -228,7 +228,11 @@ fn came_to(
 type CameTo = ((usize, usize, usize), (usize, usize, u64));
 
 fn is_what_it_was(came: CameTo, optimized: CameTo, unoptimized: CameTo) {
-    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+    if cfg!(all(
+        target_os = "linux",
+        target_arch = "x86_64",
+        not(coverage)
+    )) {
         assert_eq!(
             came,
             if cfg!(debug_assertions) {

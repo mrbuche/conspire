@@ -30,6 +30,9 @@ sph = ['constitutive', 'geometry']
 std = []
 vem = ['constitutive', 'geometry']
 
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage)'] }
+
 [lints.clippy]
 undocumented_unsafe_blocks = "warn"
 

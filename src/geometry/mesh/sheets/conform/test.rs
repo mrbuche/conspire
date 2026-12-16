@@ -132,6 +132,7 @@ fn a_ball_in_a_box_is_conformed_without_losing_quality_or_volume() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore)]
 fn two_overlapping_balls_in_a_box_are_conformed_along_the_triple_line() {
     let (mesh, _) = conformed(box_with_two_balls, 24);
     assert_eq!(mesh.block_labels(), Some(&[0, 1, 2][..]));
@@ -142,6 +143,7 @@ fn two_overlapping_balls_in_a_box_are_conformed_along_the_triple_line() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore)]
 fn a_ball_on_a_graded_dual_mesh_is_conformed_as_well_as_on_a_uniform_one() {
     let (mesh, originals) = conformed_dual(10.0);
     assert_eq!(mesh.block_labels(), Some(&[0, 1][..]));
@@ -180,6 +182,7 @@ fn partitioned(solids: fn() -> Vec<Watertight>, n: usize) -> Mesh<3> {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore)]
 fn three_layers_on_each_side_of_a_ball_open_without_losing_quality_or_volume() {
     let mesh = layered(partitioned(box_with_one_ball, 12), box_with_one_ball);
     assert_eq!(
@@ -193,6 +196,7 @@ fn three_layers_on_each_side_of_a_ball_open_without_losing_quality_or_volume() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore)]
 fn three_layers_open_along_the_triple_line_of_two_overlapping_balls() {
     let mesh = layered(partitioned(box_with_two_balls, 24), box_with_two_balls);
     assert!(least_quality(&mesh) > 0.05);
@@ -202,6 +206,7 @@ fn three_layers_open_along_the_triple_line_of_two_overlapping_balls() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore)]
 fn three_layers_open_on_a_graded_dual_mesh() {
     let mesh = layered(dual_ball(10.0), box_with_one_ball);
     assert!(least_quality(&mesh) > 0.2);
@@ -209,6 +214,7 @@ fn three_layers_open_on_a_graded_dual_mesh() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore)]
 fn three_layers_of_tetrahedra_open_without_losing_volume() {
     let mesh = Mesh::from_partition_tets(
         &Partition::new(box_with_one_ball()),
@@ -257,6 +263,7 @@ fn a_ball_in_a_box_of_tetrahedra_is_conformed_without_losing_quality_or_volume()
 }
 
 #[test]
+#[cfg_attr(coverage, ignore)]
 fn two_overlapping_balls_in_a_box_of_tetrahedra_are_conformed_along_the_triple_line() {
     let (mesh, _) = conformed_tets(box_with_two_balls, 12);
     assert_eq!(mesh.block_labels(), Some(&[0, 1, 2][..]));
@@ -267,6 +274,7 @@ fn two_overlapping_balls_in_a_box_of_tetrahedra_are_conformed_along_the_triple_l
 }
 
 #[test]
+#[cfg_attr(coverage, ignore)]
 fn a_ball_on_a_graded_tetrahedral_mesh_is_conformed_as_well_as_on_a_uniform_one() {
     let (background, _) = Interfaces::new(box_with_one_ball())
         .unwrap()
@@ -332,6 +340,7 @@ fn elements(mesh: &Mesh<3>) -> Vec<Vec<usize>> {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore)]
 fn conforming_to_one_material_is_the_buffer() {
     let given = watertight(sphere(12, 16, 1.0));
     let interfaces = Interfaces::new(vec![watertight(sphere(12, 16, 1.0))]).unwrap();
@@ -369,6 +378,7 @@ fn ball_through_a_box() -> Vec<Watertight> {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore)]
 fn a_trimmed_background_is_conformed_inside_and_out() {
     let interfaces = Interfaces::new(ball_through_a_box()).unwrap();
     let exterior = interfaces.exterior().unwrap();
@@ -416,6 +426,7 @@ fn a_staircase_around_a_ball_is_conformed_to_its_surface_with_layers_inside_it()
 }
 
 #[test]
+#[cfg_attr(coverage, ignore)]
 fn the_interface_of_two_overlapping_balls_is_conformed_where_it_meets_the_outside() {
     let mesh = layered(partitioned(lone_balls, 24), lone_balls);
     assert!(least_quality(&mesh) > 0.05);
@@ -423,6 +434,7 @@ fn the_interface_of_two_overlapping_balls_is_conformed_where_it_meets_the_outsid
 }
 
 #[test]
+#[cfg_attr(coverage, ignore)]
 fn a_staircase_of_tetrahedra_around_a_ball_is_conformed_to_its_surface() {
     let mesh = Mesh::from_partition_tets(
         &Partition::new(lone_ball()),
