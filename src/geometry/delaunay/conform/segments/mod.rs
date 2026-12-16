@@ -3,9 +3,10 @@ mod test;
 
 use super::{Constraints, Delaunay};
 use crate::{
-    geometry::mesh::Watertight,
-    hash::FxHashMap,
-    math::{Tensor, TensorVec},
+    geometry::{Coordinate, Coordinates, mesh::Watertight},
+    hash::{FxHashMap, FxHashSet},
+    math::{Quantity, Tensor, TensorVec},
+    units::Length,
 };
 use core::array::from_fn;
 
@@ -13,6 +14,10 @@ use core::array::from_fn;
 /// the distance from the sphere against the square of the length, so that a point on the sphere,
 /// as at a right angle, is not moved inside by rounding.
 const INSIDE: f64 = 1e-12;
+
+/// How far the cosine of the angle between two segments has to be above zero for their corner to
+/// be sharp, so that rounding does not make a right angle sharp.
+const SHARP: f64 = 1e-12;
 
 /// What [`Delaunay::conform`] did.
 #[derive(Debug, PartialEq)]
@@ -23,6 +28,49 @@ pub struct ConformReport {
     /// spheres have no point inside them, by their nodes in increasing order, which there are
     /// none of unless the limit on points was reached or no point could be added.
     pub unrecovered: Vec<[usize; 2]>,
+    /// The length of the shortest part that any segment was left in.
+    pub shortest: Quantity<Length>,
+}
+
+/// The nodes where two of the segments meet at less than a right angle.
+fn sharp_corners(pieces: &[Piece], points: &Coordinates<3>) -> FxHashSet<usize> {
+    let mut meeting: FxHashMap<usize, Vec<usize>> = FxHashMap::default();
+    pieces
+        .iter()
+        .map(|piece| piece.segment)
+        .collect::<FxHashSet<_>>()
+        .into_iter()
+        .for_each(|[a, b]| {
+            meeting.entry(a).or_default().push(b);
+            meeting.entry(b).or_default().push(a);
+        });
+    meeting
+        .into_iter()
+        .filter(|(corner, others)| {
+            let arms = others
+                .iter()
+                .map(|&other| &points[other] - &points[*corner])
+                .collect::<Vec<_>>();
+            arms.iter().enumerate().any(|(index, arm)| {
+                arms[index + 1..]
+                    .iter()
+                    .any(|next| arm * next > arm.norm() * next.norm() * SHARP)
+            })
+        })
+        .map(|(corner, _)| corner)
+        .collect()
+}
+
+/// The point on a piece from a sharp corner at a distance from it that is a power of two, between
+/// a third and two thirds of the length of the piece.
+///
+/// Parts of different segments that leave a corner then come to have the same length, and no
+/// point of one is inside the diametral sphere of another.
+fn on_shell(corner: &Coordinate<3>, other: &Coordinate<3>) -> Coordinate<3> {
+    let along = other - corner;
+    let length = along.norm().value();
+    let radius = (length / 1.5).log2().floor().exp2();
+    corner + &along * (radius / length)
 }
 
 /// A part of a segment.
@@ -39,13 +87,15 @@ impl Delaunay<3> {
     /// is reached, where node `i` of the surface is point `i`.[^1]
     ///
     /// A segment is an edge between two [facets](super::Conformity). A part of one that is not an
-    /// edge, or that has a point inside its sphere, is split at its midpoint. The facets are
-    /// not recovered.
+    /// edge, or that has a point inside its sphere, is split at its midpoint, unless one of its
+    /// ends and not the other is a corner where segments meet at less than a right angle, where it
+    /// is split at a distance from that corner that is a power of two, so that the parts around
+    /// the corner do not go on encroaching each other.[^2] The facets are not recovered.
     ///
-    /// Where segments meet at a small angle, their parts can go on encroaching each other, so that
-    /// only the limit ends it. Elements are renumbered, and the new points follow the others.
+    /// Elements are renumbered, and the new points follow the others.
     ///
     /// [^1]: J. R. Shewchuk, [Proc. 14th Symp. Comput. Geom., 86 (1998)](https://doi.org/10.1145/276884.276894).
+    /// [^2]: J. Ruppert, [J. Algorithms **18**, 548 (1995)](https://doi.org/10.1006/jagm.1995.1021).
     ///
     /// # Panics
     ///
@@ -69,11 +119,25 @@ impl Delaunay<3> {
             .collect::<Vec<_>>();
         unrecovered.sort_unstable();
         unrecovered.dedup();
-        ConformReport { added, unrecovered }
+        let shortest = pieces
+            .iter()
+            .map(|piece| {
+                let [a, b] = piece.ends;
+                (&self.points[a] - &self.points[b]).norm()
+            })
+            .fold(Quantity::new(f64::INFINITY), |shortest, length| {
+                if length < shortest { length } else { shortest }
+            });
+        ConformReport {
+            added,
+            unrecovered,
+            shortest,
+        }
     }
     /// Splits the pieces that are encroached, in rounds, returning the number of points added.
     pub(super) fn split_pieces(&mut self, pieces: &mut Vec<Piece>, points: usize) -> usize {
         let mut added = 0;
+        let sharp = sharp_corners(pieces, &self.points);
         loop {
             let before = added;
             let mut hint = 0;
@@ -83,8 +147,12 @@ impl Delaunay<3> {
                 }
                 let [a, b] = pieces[index].ends;
                 let node = self.points.len();
-                let middle = (&self.points[a] + &self.points[b]) * 0.5;
-                self.points.push(middle);
+                let split = match (sharp.contains(&a), sharp.contains(&b)) {
+                    (true, false) => on_shell(&self.points[a], &self.points[b]),
+                    (false, true) => on_shell(&self.points[b], &self.points[a]),
+                    _ => (&self.points[a] + &self.points[b]) * 0.5,
+                };
+                self.points.push(split);
                 match self.add(node, hint) {
                     Ok(simplex) => {
                         hint = simplex;
