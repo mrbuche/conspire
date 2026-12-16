@@ -1,9 +1,9 @@
 #[cfg(test)]
 mod test;
 
-use super::{Constraints, Delaunay};
+use super::{Boundary, Constraints, Delaunay};
 use crate::{
-    geometry::{Coordinate, Coordinates, mesh::Watertight},
+    geometry::{Coordinate, Coordinates, delaunay::DelaunayError, mesh::Watertight},
     hash::{FxHashMap, FxHashSet},
     math::{Quantity, Tensor, TensorVec},
     units::Length,
@@ -96,11 +96,15 @@ impl Delaunay<3> {
     ///
     /// [^1]: J. R. Shewchuk, [Proc. 14th Symp. Comput. Geom., 86 (1998)](https://doi.org/10.1145/276884.276894).
     /// [^2]: J. Ruppert, [J. Algorithms **18**, 548 (1995)](https://doi.org/10.1006/jagm.1995.1021).
-    ///
-    /// # Panics
-    ///
-    /// If the points do not begin with the nodes of the surface.
-    pub fn conform(&mut self, surface: &Watertight, points: usize) -> ConformReport {
+    pub fn conform(
+        &mut self,
+        surface: &Watertight,
+        boundary: Boundary,
+        points: usize,
+    ) -> Result<ConformReport, DelaunayError> {
+        if boundary == Boundary::Features {
+            return Err(DelaunayError::Unsupported);
+        }
         self.assert_begins_with(surface);
         let constraints = Constraints::of(surface.faces(), surface.mesh().coordinates());
         let mut pieces = constraints
@@ -128,11 +132,11 @@ impl Delaunay<3> {
             .fold(Quantity::new(f64::INFINITY), |shortest, length| {
                 if length < shortest { length } else { shortest }
             });
-        ConformReport {
+        Ok(ConformReport {
             added,
             unrecovered,
             shortest,
-        }
+        })
     }
     /// Splits the pieces that are encroached, in rounds, returning the number of points added.
     pub(super) fn split_pieces(&mut self, pieces: &mut Vec<Piece>, points: usize) -> usize {

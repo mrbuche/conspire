@@ -6,7 +6,7 @@ use core::{
     fmt::{self, Debug, Display, Formatter},
 };
 
-/// Why points have no triangulation.
+/// Why points have no triangulation, or a triangulation cannot be made to keep a surface.
 #[derive(PartialEq)]
 pub enum DelaunayError {
     /// A point, by its index, has a coordinate that is not finite.
@@ -16,6 +16,8 @@ pub enum DelaunayError {
     /// Two points, by their indices, are the same. For a point that `insert`
     /// refused, the second is the index it would have had.
     Duplicate([usize; 2]),
+    /// What was asked to be kept of a surface is not supported yet.
+    Unsupported,
 }
 
 impl Display for DelaunayError {
@@ -24,6 +26,7 @@ impl Display for DelaunayError {
             Self::NonFinite(point) => write!(f, "Point {point} is not finite."),
             Self::Flat => write!(f, "The points all lie on one line or in one plane."),
             Self::Duplicate([a, b]) => write!(f, "Points {a} and {b} are the same."),
+            Self::Unsupported => write!(f, "That kind of boundary is not supported yet."),
         }
     }
 }

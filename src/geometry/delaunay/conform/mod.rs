@@ -18,6 +18,15 @@ use crate::{
 use alloc::collections::{BTreeMap, BTreeSet};
 use core::{array::from_fn, cmp::Ordering};
 
+/// What [`Delaunay::conform`] is to keep of a surface.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Boundary {
+    /// Every segment and flat facet of the surface.
+    Exact,
+    /// The sharp edges and flat faces of the surface, with smooth parts within a tolerance.
+    Features,
+}
+
 /// What of a surface a Delaunay triangulation does not have, as found by
 /// [`conformity`](Delaunay::conformity).
 ///

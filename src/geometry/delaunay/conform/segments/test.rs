@@ -3,12 +3,12 @@ use super::{
         Constraints,
         test::{bent, delaunay, schonhardt, surface, tetrahedron, torus},
     },
-    ConformReport, Piece, on_shell, sharp_corners,
+    Boundary, ConformReport, Piece, on_shell, sharp_corners,
 };
 use crate::{
     geometry::{
         Coordinate,
-        delaunay::test::check,
+        delaunay::{DelaunayError, test::check},
         mesh::{
             Watertight,
             test::{cuboid, sphere, watertight},
@@ -212,7 +212,7 @@ fn the_shortest_part_of_a_segment_is_reported() {
         .iter()
         .map(|&[a, b]| (&points[a] - &points[b]).norm().value())
         .fold(f64::INFINITY, f64::min);
-    let report = delaunay.conform(&solid, 10_000);
+    let report = delaunay.conform(&solid, Boundary::Exact, 10_000).unwrap();
     assert!(report.unrecovered.is_empty());
     assert!(report.shortest > Quantity::new(input / 16.0));
     assert!(report.shortest < Quantity::new(input));
@@ -223,7 +223,7 @@ fn a_point_that_is_not_of_the_surface_splits_the_segments_it_encroaches() {
     let solid = watertight(cuboid([0.0; 3], [1.0; 3]));
     let mut delaunay = delaunay(&solid);
     delaunay.insert([0.5, 0.1, 0.1].into()).unwrap();
-    let report = delaunay.conform(&solid, 1000);
+    let report = delaunay.conform(&solid, Boundary::Exact, 1000).unwrap();
     assert!(report.added > 0);
     assert!(report.unrecovered.is_empty());
 }
@@ -233,7 +233,7 @@ fn a_surface_that_conforms_is_left_as_it_is() {
     let solid = watertight(cuboid([0.0; 3], [1.0; 3]));
     let mut delaunay = delaunay(&solid);
     assert_eq!(
-        delaunay.conform(&solid, 1000),
+        delaunay.conform(&solid, Boundary::Exact, 1000).unwrap(),
         ConformReport {
             added: 0,
             unrecovered: vec![],
@@ -249,7 +249,7 @@ fn a_segment_that_is_not_an_edge_is_unrecovered_until_it_is_split() {
     let mut delaunay = delaunay(&solid);
     let missing = delaunay.conformity(&solid).segments;
     assert!(!missing.is_empty());
-    let report = delaunay.conform(&solid, 0);
+    let report = delaunay.conform(&solid, Boundary::Exact, 0).unwrap();
     assert_eq!(report.added, 0);
     assert!(
         missing
@@ -262,7 +262,7 @@ fn a_segment_that_is_not_an_edge_is_unrecovered_until_it_is_split() {
 fn the_limit_on_points_is_kept_and_what_it_leaves_is_reported() {
     let solid = torus(12, 6);
     let mut limited = delaunay(&solid);
-    let report = limited.conform(&solid, 3);
+    let report = limited.conform(&solid, Boundary::Exact, 3).unwrap();
     assert_eq!(report.added, 3);
     assert!(!report.unrecovered.is_empty());
     assert!(report.unrecovered.is_sorted_by(|a, b| a < b));
@@ -271,7 +271,22 @@ fn the_limit_on_points_is_kept_and_what_it_leaves_is_reported() {
 }
 
 #[test]
+fn keeping_only_features_is_not_supported_and_adds_nothing() {
+    let solid = torus(12, 6);
+    let mut delaunay = delaunay(&solid);
+    assert_eq!(
+        delaunay.conform(&solid, Boundary::Features, 1000),
+        Err(DelaunayError::Unsupported)
+    );
+    assert_eq!(delaunay.points().len(), solid.mesh().coordinates().len());
+}
+
+#[test]
 #[should_panic(expected = "the points do not begin with the nodes of the surface")]
 fn a_triangulation_of_other_points_is_not_conformed() {
-    delaunay(&tetrahedron()).conform(&watertight(cuboid([0.0; 3], [1.0; 3])), 10);
+    let _ = delaunay(&tetrahedron()).conform(
+        &watertight(cuboid([0.0; 3], [1.0; 3])),
+        Boundary::Exact,
+        10,
+    );
 }
