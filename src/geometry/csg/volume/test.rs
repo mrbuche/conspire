@@ -3,7 +3,10 @@ use crate::{
     geometry::{
         Coordinate, Coordinates,
         csg::{Cuboid, Cylinder, Sphere},
-        mesh::test::solid,
+        mesh::{
+            Watertight,
+            test::{solid, sphere},
+        },
         solid::{Partition, SolidOracle},
     },
     math::{
@@ -170,4 +173,46 @@ fn a_union_of_unions_is_a_union() -> Result<(), AssertionError> {
             .eq_within_tols(nested.signed_distance(query), &flat.signed_distance(query))?;
     }
     Ok(())
+}
+
+#[test]
+fn a_surface_in_a_volume_finds_the_side_and_the_crossing_as_the_surface_does() {
+    let surface = || Watertight::new(sphere(8, 16, 1.0)).unwrap();
+    let (bare, wrapped) = (surface(), Volume::from(surface()));
+    let bits = |point: &Coordinate<3>| {
+        (0..3)
+            .map(|k| point[k].value().to_bits())
+            .collect::<Vec<_>>()
+    };
+    let inner = point([0.05, -0.02, 0.01]);
+    let (mut inside, mut crossings) = (0, 0);
+    for outer in grid().iter() {
+        assert_eq!(bare.inside(outer), wrapped.inside(outer));
+        inside += bare.inside(outer) as usize;
+        if !bare.inside(outer) {
+            let resolution = length(1e-3);
+            assert_eq!(
+                bits(&bare.crossing(&inner, outer, resolution)),
+                bits(&wrapped.crossing(&inner, outer, resolution))
+            );
+            crossings += 1;
+        }
+    }
+    assert!(inside > 0 && crossings > 0)
+}
+
+#[test]
+fn a_union_of_volumes_is_inside_where_any_of_them_is() {
+    let union = Volume::union(vec![
+        Volume::from(Sphere::new(point([0.0; 3]), length(0.8)).unwrap()),
+        Volume::from(Cuboid::new(point([0.3; 3]), point([1.1; 3])).unwrap()),
+    ]);
+    let zero = Quantity::default();
+    let mut sides = [0; 2];
+    for point in grid().iter() {
+        let side = union.inside(point);
+        assert_eq!(side, union.signed_distance(point) < zero);
+        sides[side as usize] += 1;
+    }
+    assert!(sides.iter().all(|&count| count > 0))
 }

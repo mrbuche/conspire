@@ -53,6 +53,25 @@ impl SolidOracle for Volume {
             Self::Union(solid) => solid.signed_distance(point),
         }
     }
+    fn inside(&self, point: &Coordinate<3>) -> bool {
+        match self {
+            Self::Primitive(solid) => solid.inside(point),
+            Self::Surface(solid) => solid.inside(point),
+            Self::Union(solid) => solid.inside(point),
+        }
+    }
+    fn crossing(
+        &self,
+        inside: &Coordinate<3>,
+        outside: &Coordinate<3>,
+        resolution: Quantity<Length>,
+    ) -> Coordinate<3> {
+        match self {
+            Self::Primitive(solid) => solid.crossing(inside, outside, resolution),
+            Self::Surface(solid) => solid.crossing(inside, outside, resolution),
+            Self::Union(solid) => solid.crossing(inside, outside, resolution),
+        }
+    }
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         match self {
             Self::Primitive(solid) => solid.project(point),

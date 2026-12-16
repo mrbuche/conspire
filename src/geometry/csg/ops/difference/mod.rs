@@ -28,6 +28,10 @@ impl<A: SolidOracle, B: SolidOracle> SolidOracle for Difference<A, B> {
             .signed_distance(point)
             .max(-self.inner.signed_distance(point))
     }
+    /// A point on the surface of the inner solid is inside, as it is not inside the inner solid.
+    fn inside(&self, point: &Coordinate<3>) -> bool {
+        self.outer.inside(point) && !self.inner.inside(point)
+    }
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         let zero = Quantity::default();
         nearest_surviving(

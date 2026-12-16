@@ -71,6 +71,31 @@ impl SolidOracle for Primitive {
             Self::Torus(primitive) => primitive.signed_distance(point),
         }
     }
+    fn inside(&self, point: &Coordinate<3>) -> bool {
+        match self {
+            Self::Cone(primitive) => primitive.inside(point),
+            Self::Cuboid(primitive) => primitive.inside(point),
+            Self::Cylinder(primitive) => primitive.inside(point),
+            Self::Ellipsoid(primitive) => primitive.inside(point),
+            Self::Sphere(primitive) => primitive.inside(point),
+            Self::Torus(primitive) => primitive.inside(point),
+        }
+    }
+    fn crossing(
+        &self,
+        inside: &Coordinate<3>,
+        outside: &Coordinate<3>,
+        resolution: Quantity<Length>,
+    ) -> Coordinate<3> {
+        match self {
+            Self::Cone(primitive) => primitive.crossing(inside, outside, resolution),
+            Self::Cuboid(primitive) => primitive.crossing(inside, outside, resolution),
+            Self::Cylinder(primitive) => primitive.crossing(inside, outside, resolution),
+            Self::Ellipsoid(primitive) => primitive.crossing(inside, outside, resolution),
+            Self::Sphere(primitive) => primitive.crossing(inside, outside, resolution),
+            Self::Torus(primitive) => primitive.crossing(inside, outside, resolution),
+        }
+    }
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         match self {
             Self::Cone(primitive) => primitive.project(point),

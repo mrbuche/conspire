@@ -1,4 +1,5 @@
 use super::UnionAll;
+use crate::geometry::csg::ops::test::{Probe, sides_are_the_signs_of_the_distances};
 use crate::{
     geometry::{
         Coordinate,
@@ -53,4 +54,19 @@ fn the_empty_union_is_the_empty_set() {
     let point = Coordinate::from([0.5; 3]);
     assert!(oracle.signed_distance(&point).value().is_infinite());
     assert!(oracle.project(&point).is_none());
+}
+
+#[test]
+fn a_point_is_inside_the_union_of_solids_if_it_is_inside_any_without_a_distance_being_found() {
+    let oracle = UnionAll::new(vec![
+        Probe::new([0.0; 3], 0.5),
+        Probe::new([0.7; 3], 0.4),
+        Probe::new([0.0, 0.7, 0.0], 0.3),
+    ]);
+    sides_are_the_signs_of_the_distances(&oracle, || {
+        (
+            oracle.0.iter().map(|probe| probe.distances.get()).sum(),
+            oracle.0.iter().map(|probe| probe.sides.get()).sum(),
+        )
+    });
 }
