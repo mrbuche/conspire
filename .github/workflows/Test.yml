@@ -57,7 +57,6 @@ jobs:
         features:
           - io
           - math
-          - geometry
           - mechanics
           - physics
           - constitutive

@@ -134,11 +134,7 @@ fn refining_the_surface_adds_the_points_that_it_did_when_all_were_scanned_in_eac
     let mut delaunay = Delaunay::try_from(coordinates(&random_ball())).unwrap();
     let report = delaunay.refine_surface(&ball, &criteria(25.0, 0.3, 0.02, 10_000));
     let came = ((report.added, report.rounds), fingerprint(&delaunay));
-    if cfg!(all(
-        target_os = "linux",
-        target_arch = "x86_64",
-        not(coverage)
-    )) {
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
         assert_eq!(
             came,
             if cfg!(debug_assertions) {
