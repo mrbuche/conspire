@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod test;
 
+#[cfg_attr(not(test), expect(dead_code))]
+mod crossed;
 mod facets;
 mod segments;
 
@@ -46,6 +48,16 @@ impl Conformity {
     pub fn is_conforming(&self) -> bool {
         self.segments.is_empty() && self.facets.is_empty()
     }
+}
+
+/// What a triangulation does not have of the constraints.
+pub(super) struct Absent {
+    /// The segments not made up of edges.
+    segments: Vec<[usize; 2]>,
+    /// The parts of those segments that are not edges.
+    pub(super) pieces: FxHashSet<[usize; 2]>,
+    /// For each facet, its triangles that are not faces.
+    pub(super) facets: Vec<Vec<[usize; 3]>>,
 }
 
 /// The segments and facets that a triangulation is to have.
@@ -167,6 +179,19 @@ impl Delaunay<3> {
     }
     /// The constraints that the tetrahedra do not have.
     pub(super) fn missing(&self, constraints: &Constraints) -> Conformity {
+        let Absent {
+            segments, facets, ..
+        } = self.absent(constraints);
+        Conformity {
+            segments,
+            facets: facets
+                .into_iter()
+                .filter(|missing| !missing.is_empty())
+                .collect(),
+        }
+    }
+    /// The parts of the constraints that the tetrahedra do not have.
+    pub(super) fn absent(&self, constraints: &Constraints) -> Absent {
         let splits = self.splits_by_segment();
         let pieces = |&[a, b]: &[usize; 2]| -> Vec<[usize; 2]> {
             let mut nodes = vec![a];
@@ -205,23 +230,25 @@ impl Delaunay<3> {
                     faces.remove(face);
                 });
         });
-        Conformity {
-            segments: constraints
-                .segments
-                .iter()
-                .copied()
-                .filter(|segment| pieces(segment).iter().any(|piece| edges.contains(piece)))
-                .collect(),
-            facets: facets
-                .into_iter()
-                .map(|triangles| {
-                    triangles
-                        .into_iter()
-                        .filter(|triangle| faces.contains(triangle))
-                        .collect::<Vec<_>>()
-                })
-                .filter(|missing| !missing.is_empty())
-                .collect(),
+        let segments = constraints
+            .segments
+            .iter()
+            .copied()
+            .filter(|segment| pieces(segment).iter().any(|piece| edges.contains(piece)))
+            .collect();
+        let facets = facets
+            .into_iter()
+            .map(|triangles| {
+                triangles
+                    .into_iter()
+                    .filter(|triangle| faces.contains(triangle))
+                    .collect()
+            })
+            .collect();
+        Absent {
+            segments,
+            pieces: edges,
+            facets,
         }
     }
 }
