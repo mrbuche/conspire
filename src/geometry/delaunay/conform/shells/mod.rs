@@ -15,7 +15,7 @@ pub(super) struct Shell {
 }
 
 /// The nodes of the face opposite each slot of a tetrahedron, turned toward the node in the slot.
-const FACES: [[usize; 3]; 4] = [[1, 3, 2], [0, 2, 3], [0, 3, 1], [0, 1, 2]];
+pub(super) const FACES: [[usize; 3]; 4] = [[1, 3, 2], [0, 2, 3], [0, 3, 1], [0, 1, 2]];
 
 fn reversed([a, b, c]: [usize; 3]) -> [usize; 3] {
     [a, c, b]

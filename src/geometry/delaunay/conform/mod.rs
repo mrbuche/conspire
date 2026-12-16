@@ -7,6 +7,8 @@ mod facets;
 mod segments;
 #[cfg_attr(not(test), expect(dead_code))]
 mod shells;
+#[cfg_attr(not(test), expect(dead_code))]
+mod wrap;
 
 pub use segments::ConformReport;
 
