@@ -1,21 +1,18 @@
 #[cfg(test)]
 mod test;
 
+mod facets;
 mod segments;
 
 pub use segments::ConformReport;
 
 use super::Delaunay;
 use crate::{
-    geometry::{
-        Coordinate, Coordinates,
-        mesh::Watertight,
-        predicates::{orient2d_planar, orient3d},
-    },
-    hash::{FxHashMap, FxHashSet},
-    math::{CrossProduct, Tensor},
+    geometry::{Coordinates, mesh::Watertight, predicates::orient3d},
+    hash::FxHashSet,
+    math::Tensor,
 };
-use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::collections::BTreeMap;
 use core::{array::from_fn, cmp::Ordering};
 
 /// What [`Delaunay::conform`] is to keep of a surface.
@@ -32,13 +29,15 @@ pub enum Boundary {
 ///
 /// A facet of a surface is a set of its triangles that lie in one plane, joined across their
 /// edges, and as large as it can be, such as a face of a box. A segment is an edge between two
-/// facets. The edges inside a facet are not asked for.
+/// facets. The edges inside a facet are not asked for: a facet is to be made up of the triangles
+/// of its constrained Delaunay triangulation, which has the points that split its segments.
 #[derive(Debug, PartialEq)]
 pub struct Conformity {
-    /// The segments that no tetrahedron has, by their nodes in increasing order.
+    /// The segments that are not made up of edges of tetrahedra, by their nodes in increasing
+    /// order.
     pub segments: Vec<[usize; 2]>,
-    /// The facets that are not made up of faces of tetrahedra, each as its triangles in the
-    /// surface, by their nodes in increasing order.
+    /// For each facet that is not made up of faces of tetrahedra, those of its triangles that
+    /// are not, by their nodes in increasing order.
     pub facets: Vec<Vec<[usize; 3]>>,
 }
 
@@ -59,12 +58,8 @@ pub(super) struct Constraints {
 
 /// The triangles of a surface that lie in one plane and are joined across their edges.
 pub(super) struct Facet {
-    /// The triangles, each by its three nodes in increasing order, in increasing order.
+    /// The triangles, turning as in the surface, in increasing order of their nodes.
     pub(super) triangles: Vec<[usize; 3]>,
-    /// The segments that bound it.
-    boundary: FxHashSet<[usize; 2]>,
-    /// The axis along which its normal is largest, which is left out to see it in two dimensions.
-    axis: usize,
 }
 
 /// The three edges of a triangle with its nodes in increasing order.
@@ -72,26 +67,21 @@ fn edges([a, b, c]: [usize; 3]) -> [[usize; 2]; 3] {
     [[a, b], [a, c], [b, c]]
 }
 
-/// A point seen along an axis.
-fn planar(point: &Coordinate<3>, axis: usize) -> [f64; 2] {
-    [point[(axis + 1) % 3].value(), point[(axis + 2) % 3].value()]
-}
-
 impl Constraints {
     /// The segments and facets of a closed surface, from its faces and the points that are their
     /// nodes. Whether faces lie in one plane is decided exactly, so faces that rounding has
     /// moved off a plane are separate facets.
     pub(super) fn of(faces: &[[usize; 3]], points: &Coordinates<3>) -> Self {
-        let triangles: Vec<[usize; 3]> = faces
+        let (triangles, turned): (Vec<[usize; 3]>, Vec<[usize; 3]>) = faces
             .iter()
             .map(|&face| {
                 let mut nodes = face;
                 nodes.sort_unstable();
-                nodes
+                (nodes, face)
             })
-            .collect::<BTreeSet<_>>()
+            .collect::<BTreeMap<_, _>>()
             .into_iter()
-            .collect();
+            .unzip();
         let mut sharing = BTreeMap::<[usize; 2], Vec<usize>>::new();
         triangles.iter().enumerate().for_each(|(index, &triangle)| {
             edges(triangle)
@@ -127,15 +117,8 @@ impl Constraints {
                 })
             }
             members.sort_unstable();
-            let [a, b, c] = triangles[first].map(|node| &points[node]);
-            let normal = (b - a).cross(c - a);
-            let axis = (0..3)
-                .max_by(|&i, &j| normal[i].value().abs().total_cmp(&normal[j].value().abs()))
-                .expect("there are axes");
             facets.push(Facet {
-                triangles: members.iter().map(|&member| triangles[member]).collect(),
-                boundary: FxHashSet::default(),
-                axis,
+                triangles: members.iter().map(|&member| turned[member]).collect(),
             })
         });
         let segments: Vec<[usize; 2]> = sharing
@@ -143,44 +126,9 @@ impl Constraints {
             .filter(|(_, sharing)| {
                 sharing.len() != 2 || facet_of[sharing[0]] != facet_of[sharing[1]]
             })
-            .map(|(edge, sharing)| {
-                sharing.iter().for_each(|&triangle| {
-                    facets[facet_of[triangle]].boundary.insert(edge);
-                });
-                edge
-            })
+            .map(|(edge, _)| edge)
             .collect();
         Self { segments, facets }
-    }
-}
-
-impl Facet {
-    /// Whether a point in the plane of the facet, not on an edge of its triangles, is in it.
-    fn contains(&self, point: &Coordinate<3>, points: &Coordinates<3>) -> bool {
-        let point = planar(point, self.axis);
-        self.triangles.iter().any(|triangle| {
-            let [a, b, c] = triangle.map(|node| planar(&points[node], self.axis));
-            let sides = [
-                orient2d_planar(a, b, point),
-                orient2d_planar(b, c, point),
-                orient2d_planar(c, a, point),
-            ];
-            !(sides.contains(&Ordering::Less) && sides.contains(&Ordering::Greater))
-        })
-    }
-    /// Whether faces in its plane and in it cover it, which they do if each of its segments is
-    /// an edge of one of them and each other edge of theirs is an edge of two.
-    fn covered_by(&self, faces: &FxHashSet<[usize; 3]>) -> bool {
-        let mut counts = FxHashMap::<[usize; 2], usize>::default();
-        faces.iter().for_each(|&face| {
-            edges(face)
-                .into_iter()
-                .for_each(|edge| *counts.entry(edge).or_default() += 1)
-        });
-        self.boundary.iter().all(|edge| counts.contains_key(edge))
-            && counts
-                .iter()
-                .all(|(edge, &count)| count == if self.boundary.contains(edge) { 1 } else { 2 })
     }
 }
 
@@ -188,8 +136,9 @@ impl Delaunay<3> {
     /// The segments and facets of the surface that the tetrahedra do not have, where node `i` of
     /// the surface is point `i`, and any points after those of the surface are not of it.
     ///
-    /// A facet is there if faces of tetrahedra whose nodes are its own cover it, whichever edges
-    /// they have inside it. Its triangles are taken to lie in one plane only if they do so
+    /// A segment is taken with the points that [`conform`](Self::conform) split it by, and a facet
+    /// is there if each triangle of its constrained Delaunay triangulation,[^1] which has those
+    /// points, is a face of a tetrahedron. Its triangles are taken to lie in one plane only if they do so
     /// exactly, so a flat part of a surface whose nodes rounding has moved off a plane, such as a
     /// face of a box that has been turned, can be several facets, and the edges between them
     /// segments.
@@ -197,6 +146,8 @@ impl Delaunay<3> {
     /// # Panics
     ///
     /// If the points do not begin with the nodes of the surface.
+    ///
+    /// [^1]: C. L. Lawson, [Mathematical Software III, 161 (1977)](https://doi.org/10.1016/B978-0-12-587260-7.50011-X).
     pub fn conformity(&self, surface: &Watertight) -> Conformity {
         self.assert_begins_with(surface);
         let nodes = surface.mesh().coordinates();
@@ -216,45 +167,42 @@ impl Delaunay<3> {
     }
     /// The constraints that the tetrahedra do not have.
     pub(super) fn missing(&self, constraints: &Constraints) -> Conformity {
-        let mut segments: FxHashSet<[usize; 2]> = constraints.segments.iter().copied().collect();
-        let mut facets_of = FxHashMap::<usize, BTreeSet<usize>>::default();
-        constraints
+        let splits = self.splits_by_segment();
+        let pieces = |&[a, b]: &[usize; 2]| -> Vec<[usize; 2]> {
+            let mut nodes = vec![a];
+            nodes.extend(splits.get(&[a, b]).into_iter().flatten());
+            nodes.push(b);
+            nodes
+                .windows(2)
+                .map(|ends| [ends[0].min(ends[1]), ends[0].max(ends[1])])
+                .collect()
+        };
+        let facets: Vec<Vec<[usize; 3]>> = constraints
             .facets
             .iter()
-            .enumerate()
-            .for_each(|(index, facet)| {
-                facet.triangles.iter().flatten().for_each(|&node| {
-                    facets_of.entry(node).or_default().insert(index);
-                })
-            });
-        let mut faces = vec![FxHashSet::default(); constraints.facets.len()];
+            .map(|facet| {
+                let mut triangles = self.facet_triangles(facet, &splits);
+                triangles.iter_mut().for_each(|nodes| nodes.sort_unstable());
+                triangles.sort_unstable();
+                triangles
+            })
+            .collect();
+        let mut edges: FxHashSet<[usize; 2]> =
+            constraints.segments.iter().flat_map(pieces).collect();
+        let mut faces: FxHashSet<[usize; 3]> = facets.iter().flatten().copied().collect();
         (0..self.elements).for_each(|element| {
             let mut nodes: [usize; 4] = from_fn(|slot| self.nodes(element)[slot]);
             nodes.sort_unstable();
             let [a, b, c, d] = nodes;
             [[a, b], [a, c], [a, d], [b, c], [b, d], [c, d]]
                 .iter()
-                .for_each(|segment| {
-                    segments.remove(segment);
+                .for_each(|edge| {
+                    edges.remove(edge);
                 });
             [[a, b, c], [a, b, d], [a, c, d], [b, c, d]]
-                .into_iter()
+                .iter()
                 .for_each(|face| {
-                    let [Some(first), Some(second), Some(third)] =
-                        face.map(|node| facets_of.get(&node))
-                    else {
-                        return;
-                    };
-                    first
-                        .iter()
-                        .filter(|&index| second.contains(index) && third.contains(index))
-                        .for_each(|&index| {
-                            let [a, b, c] = face.map(|node| &self.points[node]);
-                            let middle = (a + b) * (1.0 / 3.0) + c * (1.0 / 3.0);
-                            if constraints.facets[index].contains(&middle, &self.points) {
-                                faces[index].insert(face);
-                            }
-                        })
+                    faces.remove(face);
                 });
         });
         Conformity {
@@ -262,14 +210,17 @@ impl Delaunay<3> {
                 .segments
                 .iter()
                 .copied()
-                .filter(|segment| segments.contains(segment))
+                .filter(|segment| pieces(segment).iter().any(|piece| edges.contains(piece)))
                 .collect(),
-            facets: constraints
-                .facets
-                .iter()
-                .zip(&faces)
-                .filter(|(facet, faces)| !facet.covered_by(faces))
-                .map(|(facet, _)| facet.triangles.clone())
+            facets: facets
+                .into_iter()
+                .map(|triangles| {
+                    triangles
+                        .into_iter()
+                        .filter(|triangle| faces.contains(triangle))
+                        .collect::<Vec<_>>()
+                })
+                .filter(|missing| !missing.is_empty())
                 .collect(),
         }
     }
