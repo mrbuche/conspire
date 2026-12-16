@@ -1,6 +1,10 @@
 #[cfg(test)]
 mod test;
 
+mod segments;
+
+pub use segments::ConformReport;
+
 use super::Delaunay;
 use crate::{
     geometry::{
@@ -79,7 +83,7 @@ impl Constraints {
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect();
-        let mut sharing: BTreeMap<[usize; 2], Vec<usize>> = BTreeMap::new();
+        let mut sharing = BTreeMap::<[usize; 2], Vec<usize>>::new();
         triangles.iter().enumerate().for_each(|(index, &triangle)| {
             edges(triangle)
                 .into_iter()
@@ -185,6 +189,12 @@ impl Delaunay<3> {
     ///
     /// If the points do not begin with the nodes of the surface.
     pub fn conformity(&self, surface: &Watertight) -> Conformity {
+        self.assert_begins_with(surface);
+        let nodes = surface.mesh().coordinates();
+        self.missing(&Constraints::of(surface.faces(), nodes))
+    }
+    /// Panics unless the points begin with the nodes of the surface.
+    fn assert_begins_with(&self, surface: &Watertight) {
         let nodes = surface.mesh().coordinates();
         assert!(
             nodes.len() <= self.points.len()
@@ -194,7 +204,6 @@ impl Delaunay<3> {
                     .all(|(node, point)| (0..3).all(|axis| node[axis] == point[axis])),
             "the points do not begin with the nodes of the surface"
         );
-        self.missing(&Constraints::of(surface.faces(), nodes))
     }
     /// The constraints that the tetrahedra do not have.
     pub(super) fn missing(&self, constraints: &Constraints) -> Conformity {

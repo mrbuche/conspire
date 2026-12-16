@@ -13,12 +13,12 @@ use crate::{
 use alloc::collections::BTreeSet;
 use core::{cmp::Ordering, f64::consts::TAU};
 
-fn surface(points: &[[f64; 3]], faces: &[[usize; 3]]) -> Watertight {
+pub(super) fn surface(points: &[[f64; 3]], faces: &[[usize; 3]]) -> Watertight {
     let coordinates: Coordinates<3> = points.iter().map(|&point| point.into()).collect();
     watertight((faces.to_vec(), coordinates).into())
 }
 
-fn tetrahedron() -> Watertight {
+pub(super) fn tetrahedron() -> Watertight {
     surface(
         &[
             [0.0, 0.0, 0.0],
@@ -30,7 +30,7 @@ fn tetrahedron() -> Watertight {
     )
 }
 
-fn schonhardt() -> Watertight {
+pub(super) fn schonhardt() -> Watertight {
     let corner = |turn: f64, height: f64| [turn.cos(), turn.sin(), height];
     let points: Vec<[f64; 3]> = [(0.0, 0.0), (TAU / 12.0, 1.0)]
         .iter()
@@ -47,7 +47,7 @@ fn schonhardt() -> Watertight {
     surface(&points, &faces)
 }
 
-fn torus(around: usize, across: usize) -> Watertight {
+pub(super) fn torus(around: usize, across: usize) -> Watertight {
     let points: Vec<[f64; 3]> = (0..around)
         .flat_map(|i| {
             (0..across).map(move |j| {
@@ -73,7 +73,7 @@ fn torus(around: usize, across: usize) -> Watertight {
     surface(&points, &faces)
 }
 
-fn delaunay(solid: &Watertight) -> Delaunay<3> {
+pub(super) fn delaunay(solid: &Watertight) -> Delaunay<3> {
     Delaunay::try_from(solid.mesh().coordinates().clone()).unwrap()
 }
 
@@ -164,7 +164,7 @@ fn constraints(solid: &Watertight) -> Constraints {
     Constraints::of(solid.faces(), solid.mesh().coordinates())
 }
 
-fn bent() -> Watertight {
+pub(super) fn bent() -> Watertight {
     let outline = [
         [0.0, 0.0],
         [2.0, 0.0],
