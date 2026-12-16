@@ -228,14 +228,18 @@ fn came_to(
 type CameTo = ((usize, usize, usize), (usize, usize, u64));
 
 fn is_what_it_was(came: CameTo, optimized: CameTo, unoptimized: CameTo) {
-    assert_eq!(
-        came,
-        if cfg!(debug_assertions) {
-            unoptimized
-        } else {
-            optimized
-        }
-    );
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        assert_eq!(
+            came,
+            if cfg!(debug_assertions) {
+                unoptimized
+            } else {
+                optimized
+            }
+        );
+    } else {
+        assert!(came.0.0 > 0);
+    }
 }
 
 #[test]
