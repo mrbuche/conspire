@@ -44,8 +44,12 @@ where
     /// The simplices that adding a node would replace, found from the simplex near it that the
     /// walk starts from.
     pub(super) fn cavity(&self, node: usize, hint: usize) -> Result<Cavity, DelaunayError> {
+        self.cavity_from(node, self.walk(&self.points[node], hint))
+    }
+    /// The simplices that adding a node would replace, found from the simplex that the walk to
+    /// its point ends at, for when that is known already.
+    pub(super) fn cavity_from(&self, node: usize, start: usize) -> Result<Cavity, DelaunayError> {
         let point = self.points[node].clone();
-        let start = self.walk(&point, hint);
         if let Some(&other) = self.nodes(start).iter().find(|&&other| {
             other != INFINITE && (0..D).all(|axis| self.points[other][axis] == point[axis])
         }) {

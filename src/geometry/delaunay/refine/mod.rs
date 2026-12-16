@@ -197,12 +197,16 @@ where
         destroyed: &mut FxHashSet<[usize; 4]>,
         inside: &impl Fn(&Self, usize) -> bool,
     ) -> Outcome {
-        if !finite(&center) || !inside(self, self.walk(&center, hint)) {
+        if !finite(&center) {
+            return Outcome::Skipped;
+        }
+        let start = self.walk(&center, hint);
+        if !inside(self, start) {
             return Outcome::Skipped;
         }
         let node = self.points.len();
         self.points.push(center.clone());
-        let outcome = match self.cavity(node, hint) {
+        let outcome = match self.cavity_from(node, start) {
             Err(_) => Outcome::Skipped,
             Ok(cavity) if !self.holds(&cavity, &nodes[..=D]) => Outcome::Skipped,
             Ok(cavity) if self.crowds(&cavity, &center, inside) => Outcome::Skipped,

@@ -1,6 +1,6 @@
 use super::{INFINITE, Outcome, Predicates, Refinement, RefinementReport, encroached};
 use crate::geometry::{
-    Coordinates,
+    Coordinate, Coordinates,
     delaunay::{
         Delaunay, DelaunayError,
         quality::{circumsphere, radius_edge_ratio},
@@ -217,6 +217,26 @@ fn a_simplex_is_held_by_the_cavity_of_a_point_only_where_the_point_is_near() {
             .iter()
             .all(|&simplex| delaunay.infinite(simplex).is_none())
     )
+}
+
+#[test]
+fn the_cavity_found_from_where_the_walk_ends_is_the_cavity_found_from_any_hint() {
+    let points: Vec<[f64; 2]> = (0..25)
+        .map(|node| [(node / 5) as f64, (node % 5) as f64])
+        .collect();
+    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let node = delaunay.points().len();
+    let point: Coordinate<2> = [3.3, 1.6].into();
+    delaunay.points.push(point.clone());
+    let last = delaunay.len() - 1;
+    for hint in [0, delaunay.len() / 2, last] {
+        let start = delaunay.walk(&point, hint);
+        let from_hint = delaunay.cavity(node, hint).unwrap();
+        let from_start = delaunay.cavity_from(node, start).unwrap();
+        assert!(!from_hint.simplices.is_empty());
+        assert_eq!(from_hint.simplices, from_start.simplices);
+        assert!(from_start.simplices.contains(&start));
+    }
 }
 
 fn above_size<const D: usize>(delaunay: &Delaunay<D>, size: f64) -> usize
