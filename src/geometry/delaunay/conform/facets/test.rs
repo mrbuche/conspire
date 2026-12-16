@@ -6,6 +6,7 @@ use super::{
     },
     Splits, sides,
 };
+use crate::math::assert::AssertionError;
 use crate::units::Angle;
 use crate::{
     geometry::mesh::{
@@ -51,9 +52,9 @@ fn area(delaunay: &Delaunay<3>, triangles: &[[usize; 3]]) -> f64 {
         .sum()
 }
 
-fn triangulated(solid: &Watertight) -> (Delaunay<3>, usize) {
-    let mut delaunay = delaunay(solid);
-    let report = delaunay.conform(solid, Boundary::Exact, 10_000).unwrap();
+fn triangulated(solid: &Watertight) -> Result<(Delaunay<3>, usize), AssertionError> {
+    let mut delaunay = delaunay(solid)?;
+    let report = delaunay.conform(solid, Boundary::Exact, 10_000)?;
     assert!(report.unrecovered.is_empty());
     let splits: Splits = delaunay.splits_by_segment();
     let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
@@ -68,7 +69,7 @@ fn triangulated(solid: &Watertight) -> (Delaunay<3>, usize) {
             pieces.insert([ends[0].min(ends[1]), ends[0].max(ends[1])]);
         })
     });
-    constraints.facets.iter().for_each(|facet| {
+    for facet in constraints.facets.iter() {
         let triangles = delaunay.facet_triangles(facet, &splits);
         total += triangles.len();
         let whole = area(&delaunay, &facet.triangles);
@@ -92,16 +93,19 @@ fn triangulated(solid: &Watertight) -> (Delaunay<3>, usize) {
                     (node, &points[node])
                 }) != core::cmp::Ordering::Equal
             })
-            .unwrap();
-        triangles.iter().for_each(|&triangle| {
+            .ok_or("every node is in the plane of the facet")?;
+        for &triangle in triangles.iter() {
             let [a, b, c] = triangle;
             let side = delaunay.orient_nodes(|slot| {
                 let node = [a, b, c, off][slot];
                 (node, &points[node])
             });
-            triangles.iter().for_each(|&other| {
+            for &other in triangles.iter() {
                 if other.iter().filter(|node| triangle.contains(node)).count() == 2 {
-                    let &apex = other.iter().find(|node| !triangle.contains(node)).unwrap();
+                    let &apex = other
+                        .iter()
+                        .find(|node| !triangle.contains(node))
+                        .ok_or("a neighboring triangle has no apex")?;
                     assert_ne!(
                         delaunay.ball_nodes(|slot| {
                             let node = [a, b, c, off, apex][slot];
@@ -111,34 +115,36 @@ fn triangulated(solid: &Watertight) -> (Delaunay<3>, usize) {
                         "{apex} is in the circle of {triangle:?}"
                     )
                 }
-            })
-        })
-    });
+            }
+        }
+    }
+
     assert_eq!(outlines, pieces);
-    (delaunay, total)
+    Ok((delaunay, total))
 }
 
 #[test]
-fn a_diagonal_that_is_not_delaunay_is_flipped() {
+fn a_diagonal_that_is_not_delaunay_is_flipped() -> Result<(), AssertionError> {
     let solid = pyramid();
     let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
     let base = constraints
         .facets
         .iter()
         .find(|facet| facet.triangles.len() == 2)
-        .unwrap();
-    let mut triangles: Vec<[usize; 3]> = delaunay(&solid)
+        .ok_or("the base is not one facet")?;
+    let mut triangles: Vec<[usize; 3]> = delaunay(&solid)?
         .facet_triangles(base, &Splits::default())
         .into_iter()
         .map(sorted)
         .collect();
     triangles.sort_unstable();
     assert_eq!(triangles, [[0, 1, 3], [1, 2, 3]]);
-    assert!(delaunay(&solid).conformity(&solid).is_conforming());
+    assert!(delaunay(&solid)?.conformity(&solid).is_conforming());
+    Ok(())
 }
 
 #[test]
-fn facets_are_triangulated_with_their_split_segments() {
+fn facets_are_triangulated_with_their_split_segments() -> Result<(), AssertionError> {
     for solid in [
         pyramid(),
         bent(),
@@ -146,19 +152,21 @@ fn facets_are_triangulated_with_their_split_segments() {
         torus(12, 6),
         watertight(cuboid([0.0; 3], [1.0, 2.0, 3.0])),
     ] {
-        triangulated(&solid);
-        triangulated(&turned(&solid, Angle::radians(0.37)));
+        triangulated(&solid)?;
+        triangulated(&turned(&solid, Angle::radians(0.37)))?;
     }
+    Ok(())
 }
 
 #[test]
-fn a_split_segment_is_there_and_its_facets_are_told_by_their_triangles() {
+fn a_split_segment_is_there_and_its_facets_are_told_by_their_triangles()
+-> Result<(), AssertionError> {
     for solid in [
         schonhardt(),
         turned(&schonhardt(), Angle::radians(0.37)),
         torus(12, 6),
     ] {
-        let (delaunay, total) = triangulated(&solid);
+        let (delaunay, total) = triangulated(&solid)?;
         let conformity = delaunay.conformity(&solid);
         assert!(conformity.segments.is_empty());
         let faces: BTreeSet<[usize; 3]> = (0..delaunay.number_of_elements())
@@ -182,4 +190,5 @@ fn a_split_segment_is_there_and_its_facets_are_told_by_their_triangles() {
         assert_eq!(reported, missing);
         assert!(reported.len() < total);
     }
+    Ok(())
 }

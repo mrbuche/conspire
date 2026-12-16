@@ -10,6 +10,7 @@ use crate::geometry::mesh::{
     Watertight,
     test::{cuboid, watertight},
 };
+use crate::math::assert::AssertionError;
 use alloc::collections::BTreeSet;
 use core::cmp::Ordering;
 
@@ -72,20 +73,19 @@ fn check(delaunay: &Delaunay<3>, solid: &Watertight) -> Vec<Crossed> {
 }
 
 #[test]
-fn a_point_by_a_face_has_tetrahedra_that_pass_through_it() {
+fn a_point_by_a_face_has_tetrahedra_that_pass_through_it() -> Result<(), AssertionError> {
     let solid = tetrahedron();
-    let mut delaunay = delaunay(&solid);
+    let mut delaunay = delaunay(&solid)?;
     assert!(check(&delaunay, &solid).is_empty());
-    delaunay
-        .insert([1.0 / 3.0, 1.0 / 3.0, -0.01].into())
-        .unwrap();
+    delaunay.insert([1.0 / 3.0, 1.0 / 3.0, -0.01].into())?;
     let crossed = check(&delaunay, &solid);
     assert_eq!(crossed.len(), 1);
     assert_eq!(crossed[0].triangles, [[0, 1, 2]]);
+    Ok(())
 }
 
 #[test]
-fn a_facet_that_is_passed_through_in_two_places_has_two_parts() {
+fn a_facet_that_is_passed_through_in_two_places_has_two_parts() -> Result<(), AssertionError> {
     let side = 5;
     let node = |i: usize, j: usize| i * side + j;
     let apex = side * side;
@@ -106,44 +106,47 @@ fn a_facet_that_is_passed_through_in_two_places_has_two_parts() {
         faces.push([node(last, i), node(last, i + 1), apex]);
     });
     let solid = surface(&points, &faces);
-    let mut delaunay = delaunay(&solid);
-    [[0.6, 0.4, -0.05], [3.4, 3.6, -0.05]]
-        .into_iter()
-        .for_each(|point| {
-            delaunay.insert(point.into()).unwrap();
-        });
+    let mut delaunay = delaunay(&solid)?;
+    for point in [[0.6, 0.4, -0.05], [3.4, 3.6, -0.05]].into_iter() {
+        delaunay.insert(point.into())?;
+    }
+
     let crossed = check(&delaunay, &solid);
     assert_eq!(crossed.len(), 2);
     assert_eq!(crossed[0].facet, crossed[1].facet);
+    Ok(())
 }
 
 #[test]
-fn points_by_the_faces_of_a_box_have_tetrahedra_that_pass_through_them() {
+fn points_by_the_faces_of_a_box_have_tetrahedra_that_pass_through_them()
+-> Result<(), AssertionError> {
     let solid = watertight(cuboid([0.0; 3], [1.0, 2.0, 3.0]));
-    let mut delaunay = delaunay(&solid);
-    [[0.5, 1.0, -0.01], [1.01, 0.5, 1.5], [0.3, 0.7, 2.99]]
-        .into_iter()
-        .for_each(|point| {
-            delaunay.insert(point.into()).unwrap();
-        });
+    let mut delaunay = delaunay(&solid)?;
+    for point in [[0.5, 1.0, -0.01], [1.01, 0.5, 1.5], [0.3, 0.7, 2.99]].into_iter() {
+        delaunay.insert(point.into())?;
+    }
+
     assert!(!check(&delaunay, &solid).is_empty());
+    Ok(())
 }
 
 #[test]
-fn surfaces_whose_segments_are_split_have_what_passes_through_their_facets() {
+fn surfaces_whose_segments_are_split_have_what_passes_through_their_facets()
+-> Result<(), AssertionError> {
     let mut found = 0;
     for solid in [schonhardt(), torus(7, 4)] {
-        let mut delaunay = delaunay(&solid);
-        delaunay.conform(&solid, Boundary::Exact, 10_000).unwrap();
+        let mut delaunay = delaunay(&solid)?;
+        delaunay.conform(&solid, Boundary::Exact, 10_000)?;
         found += check(&delaunay, &solid).len();
     }
     assert!(found > 0);
+    Ok(())
 }
 
 #[test]
-fn a_facet_with_a_segment_missing_is_left_out() {
+fn a_facet_with_a_segment_missing_is_left_out() -> Result<(), AssertionError> {
     let solid = schonhardt();
-    let delaunay = delaunay(&solid);
+    let delaunay = delaunay(&solid)?;
     let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
     let absent = delaunay.absent(&constraints);
     assert!(!absent.pieces.is_empty());
@@ -154,10 +157,11 @@ fn a_facet_with_a_segment_missing_is_left_out() {
                 .all(|edge| !absent.pieces.contains(edge))
         })
     }));
+    Ok(())
 }
 
 #[test]
-fn triangles_on_the_two_sides_of_an_edge_are_passed_through_apart() {
+fn triangles_on_the_two_sides_of_an_edge_are_passed_through_apart() -> Result<(), AssertionError> {
     let solid = surface(
         &[
             [0.0, 0.0, 0.0],
@@ -175,12 +179,11 @@ fn triangles_on_the_two_sides_of_an_edge_are_passed_through_apart() {
             [3, 0, 4],
         ],
     );
-    let mut delaunay = delaunay(&solid);
-    [[1.0, -3.0, -0.1], [1.0, 3.0, -0.1]]
-        .into_iter()
-        .for_each(|point| {
-            delaunay.insert(point.into()).unwrap();
-        });
+    let mut delaunay = delaunay(&solid)?;
+    for point in [[1.0, -3.0, -0.1], [1.0, 3.0, -0.1]].into_iter() {
+        delaunay.insert(point.into())?;
+    }
+
     assert!(
         (0..delaunay.number_of_elements()).any(|element| {
             let element = delaunay.element(element);
@@ -191,4 +194,5 @@ fn triangles_on_the_two_sides_of_an_edge_are_passed_through_apart() {
     let crossed = check(&delaunay, &solid);
     let triangles: Vec<_> = crossed.iter().map(|part| part.triangles.clone()).collect();
     assert_eq!(triangles, [vec![[0, 1, 2]], vec![[0, 2, 3]]]);
+    Ok(())
 }

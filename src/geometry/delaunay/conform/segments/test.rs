@@ -6,6 +6,7 @@ use super::{
     },
     Boundary, ConformReport, Piece, on_shell, sharp_corners,
 };
+use crate::math::assert::AssertionError;
 use crate::units::Angle;
 use crate::{
     geometry::{
@@ -46,26 +47,27 @@ fn blunt() -> Watertight {
     )
 }
 
-fn empty_balls(delaunay: &Delaunay<3>) {
-    (0..delaunay.elements).for_each(|element| {
-        delaunay.neighbors(element).iter().for_each(|&neighbor| {
+fn empty_balls(delaunay: &Delaunay<3>) -> Result<(), AssertionError> {
+    for element in 0..delaunay.elements {
+        for &neighbor in delaunay.neighbors(element).iter() {
             if delaunay.infinite(neighbor).is_none() {
                 let &opposite = delaunay
                     .nodes(neighbor)
                     .iter()
                     .find(|node| !delaunay.nodes(element).contains(node))
-                    .unwrap();
+                    .ok_or("a neighbor has no node of its own")?;
                 assert!(
                     !delaunay.conflicts(element, opposite, &delaunay.points[opposite]),
                     "{opposite} is in the ball of {element}"
                 )
             }
-        })
-    })
+        }
+    }
+    Ok(())
 }
 
-fn split(solid: &Watertight) -> usize {
-    let mut delaunay = delaunay(solid);
+fn split(solid: &Watertight) -> Result<usize, AssertionError> {
+    let mut delaunay = delaunay(solid)?;
     let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
     let mut pieces: Vec<Piece> = constraints
         .segments
@@ -80,8 +82,8 @@ fn split(solid: &Watertight) -> usize {
     assert!(added < 10_000);
     assert_eq!(delaunay.points().len(), before + added);
     assert_eq!(pieces.len(), constraints.segments.len() + added);
-    check(&delaunay);
-    empty_balls(&delaunay);
+    check(&delaunay)?;
+    empty_balls(&delaunay)?;
     let points = delaunay.points();
     let length = |[a, b]: [usize; 2]| (&points[a] - &points[b]).norm().value();
     pieces.iter().for_each(|piece| {
@@ -130,31 +132,35 @@ fn split(solid: &Watertight) -> usize {
             )
         })
     });
-    added
+    Ok(added)
 }
 
 #[test]
-fn a_box_and_a_tetrahedron_with_a_right_corner_need_no_points() {
-    assert_eq!(split(&watertight(cuboid([0.0; 3], [1.0, 2.0, 3.0]))), 0);
-    assert_eq!(split(&tetrahedron()), 0);
+fn a_box_and_a_tetrahedron_with_a_right_corner_need_no_points() -> Result<(), AssertionError> {
+    assert_eq!(split(&watertight(cuboid([0.0; 3], [1.0, 2.0, 3.0])))?, 0);
+    assert_eq!(split(&tetrahedron())?, 0);
+    Ok(())
 }
 
 #[test]
-fn a_segment_with_a_node_in_its_sphere_is_split() {
-    assert!(split(&blunt()) > 0);
+fn a_segment_with_a_node_in_its_sphere_is_split() -> Result<(), AssertionError> {
+    assert!(split(&blunt())? > 0);
+    Ok(())
 }
 
 #[test]
-fn a_segment_with_a_node_on_its_sphere_is_not_split() {
-    assert_eq!(split(&bent()), 0);
+fn a_segment_with_a_node_on_its_sphere_is_not_split() -> Result<(), AssertionError> {
+    assert_eq!(split(&bent())?, 0);
+    Ok(())
 }
 
 #[test]
-fn a_turned_right_corner_needs_no_points_though_rounding_moves_it() {
-    (1..40).for_each(|turn| {
+fn a_turned_right_corner_needs_no_points_though_rounding_moves_it() -> Result<(), AssertionError> {
+    for turn in 1..40 {
         let solid = turned(&tetrahedron(), Angle::radians(0.37 * turn as f64));
-        assert_eq!(split(&solid), 0, "turn {turn}")
-    })
+        assert_eq!(split(&solid)?, 0, "turn {turn}")
+    }
+    Ok(())
 }
 
 fn corners(solid: &Watertight) -> Vec<usize> {
@@ -206,44 +212,48 @@ fn a_split_from_a_sharp_corner_is_a_power_of_two_from_it() {
 }
 
 #[test]
-fn surfaces_with_sharp_corners_have_their_segments_split_to_edges() {
-    assert!(split(&torus(12, 6)) < 1000);
-    assert!(split(&schonhardt()) < 100);
-    assert!(split(&watertight(sphere(5, 8, 1.0))) < 1000);
+fn surfaces_with_sharp_corners_have_their_segments_split_to_edges() -> Result<(), AssertionError> {
+    assert!(split(&torus(12, 6))? < 1000);
+    assert!(split(&schonhardt())? < 100);
+    assert!(split(&watertight(sphere(5, 8, 1.0)))? < 1000);
+    Ok(())
 }
 
 #[test]
-fn the_shortest_part_of_a_segment_is_reported() {
+fn the_shortest_part_of_a_segment_is_reported() -> Result<(), AssertionError> {
     let solid = torus(12, 6);
-    let mut delaunay = delaunay(&solid);
+    let mut delaunay = delaunay(&solid)?;
     let segments = Constraints::of(solid.faces(), solid.mesh().coordinates()).segments;
     let points = solid.mesh().coordinates();
     let input = segments
         .iter()
         .map(|&[a, b]| (&points[a] - &points[b]).norm().value())
         .fold(f64::INFINITY, f64::min);
-    let report = delaunay.conform(&solid, Boundary::Exact, 10_000).unwrap();
+    let report = delaunay.conform(&solid, Boundary::Exact, 10_000)?;
     assert!(report.unrecovered.is_empty());
     assert!(report.shortest > Quantity::new(input / 16.0));
     assert!(report.shortest < Quantity::new(input));
+    Ok(())
 }
 
 #[test]
-fn a_point_that_is_not_of_the_surface_splits_the_segments_it_encroaches() {
+fn a_point_that_is_not_of_the_surface_splits_the_segments_it_encroaches()
+-> Result<(), AssertionError> {
     let solid = watertight(cuboid([0.0; 3], [1.0; 3]));
-    let mut delaunay = delaunay(&solid);
-    delaunay.insert([0.5, 0.1, 0.1].into()).unwrap();
-    let report = delaunay.conform(&solid, Boundary::Exact, 1000).unwrap();
+    let mut delaunay = delaunay(&solid)?;
+    delaunay.insert([0.5, 0.1, 0.1].into())?;
+    let report = delaunay.conform(&solid, Boundary::Exact, 1000)?;
     assert!(report.added > 0);
     assert!(report.unrecovered.is_empty());
+    Ok(())
 }
 
 #[test]
-fn a_surface_that_conforms_is_left_as_it_is() {
+fn a_surface_that_conforms_is_left_as_it_is() -> Result<(), AssertionError> {
     let solid = watertight(cuboid([0.0; 3], [1.0; 3]));
-    let mut delaunay = delaunay(&solid);
+    let mut delaunay = delaunay(&solid)?;
     assert_eq!(
-        delaunay.conform(&solid, Boundary::Exact, 1000).unwrap(),
+        delaunay.conform(&solid, Boundary::Exact, 1000)?,
         ConformReport {
             added: 0,
             unrecovered: vec![],
@@ -251,50 +261,54 @@ fn a_surface_that_conforms_is_left_as_it_is() {
         }
     );
     assert_eq!(delaunay.points().len(), 8);
+    Ok(())
 }
 
 #[test]
-fn a_segment_that_is_not_an_edge_is_unrecovered_until_it_is_split() {
+fn a_segment_that_is_not_an_edge_is_unrecovered_until_it_is_split() -> Result<(), AssertionError> {
     let solid = schonhardt();
-    let mut delaunay = delaunay(&solid);
+    let mut delaunay = delaunay(&solid)?;
     let missing = delaunay.conformity(&solid).segments;
     assert!(!missing.is_empty());
-    let report = delaunay.conform(&solid, Boundary::Exact, 0).unwrap();
+    let report = delaunay.conform(&solid, Boundary::Exact, 0)?;
     assert_eq!(report.added, 0);
     assert!(
         missing
             .iter()
             .all(|segment| report.unrecovered.contains(segment))
     );
+    Ok(())
 }
 
 #[test]
-fn the_limit_on_points_is_kept_and_what_it_leaves_is_reported() {
+fn the_limit_on_points_is_kept_and_what_it_leaves_is_reported() -> Result<(), AssertionError> {
     let solid = torus(12, 6);
-    let mut limited = delaunay(&solid);
-    let report = limited.conform(&solid, Boundary::Exact, 3).unwrap();
+    let mut limited = delaunay(&solid)?;
+    let report = limited.conform(&solid, Boundary::Exact, 3)?;
     assert_eq!(report.added, 3);
     assert!(!report.unrecovered.is_empty());
     assert!(report.unrecovered.is_sorted_by(|a, b| a < b));
-    check(&limited);
+    check(&limited)?;
     assert_eq!(limited.points().len(), solid.mesh().coordinates().len() + 3);
+    Ok(())
 }
 
 #[test]
-fn keeping_only_features_is_not_supported_and_adds_nothing() {
+fn keeping_only_features_is_not_supported_and_adds_nothing() -> Result<(), AssertionError> {
     let solid = torus(12, 6);
-    let mut delaunay = delaunay(&solid);
+    let mut delaunay = delaunay(&solid)?;
     assert_eq!(
         delaunay.conform(&solid, Boundary::Features, 1000),
         Err(DelaunayError::Unsupported)
     );
     assert_eq!(delaunay.points().len(), solid.mesh().coordinates().len());
+    Ok(())
 }
 
 #[test]
 #[should_panic(expected = "the points do not begin with the nodes of the surface")]
 fn a_triangulation_of_other_points_is_not_conformed() {
-    let _ = delaunay(&tetrahedron()).conform(
+    let _ = delaunay(&tetrahedron()).unwrap().conform(
         &watertight(cuboid([0.0; 3], [1.0; 3])),
         Boundary::Exact,
         10,
@@ -302,16 +316,19 @@ fn a_triangulation_of_other_points_is_not_conformed() {
 }
 
 #[test]
-fn a_split_point_is_exactly_on_its_segment_though_its_coordinates_are_not() {
+fn a_split_point_is_exactly_on_its_segment_though_its_coordinates_are_not()
+-> Result<(), AssertionError> {
     let solid = turned(&blunt(), Angle::radians(0.37));
-    let mut delaunay = delaunay(&solid);
-    let report = delaunay.conform(&solid, Boundary::Exact, 10_000).unwrap();
+    let mut delaunay = delaunay(&solid)?;
+    let report = delaunay.conform(&solid, Boundary::Exact, 10_000)?;
     assert!(report.added > 0);
     let points = delaunay.points();
     let inputs = solid.mesh().coordinates().len();
     let mut off = 0;
-    (inputs..points.len()).for_each(|node| {
-        let [a, b] = delaunay.splits[node].unwrap().ends;
+    for node in inputs..points.len() {
+        let [a, b] = delaunay.splits[node]
+            .ok_or("an added point splits nothing")?
+            .ends;
         (0..inputs).for_each(|other| {
             assert_eq!(
                 delaunay.orient_nodes(|slot| {
@@ -324,16 +341,19 @@ fn a_split_point_is_exactly_on_its_segment_though_its_coordinates_are_not() {
                 orient3d(&points[a], &points[b], &points[node], &points[other]) != Ordering::Equal,
             );
         })
-    });
+    }
+
     assert!(off > 0);
-    empty_balls(&delaunay);
+    empty_balls(&delaunay)?;
+    Ok(())
 }
 
 #[test]
-fn points_inserted_after_splitting_leave_the_triangulation_delaunay() {
+fn points_inserted_after_splitting_leave_the_triangulation_delaunay() -> Result<(), AssertionError>
+{
     let solid = turned(&blunt(), Angle::radians(0.37));
-    let mut delaunay = delaunay(&solid);
-    delaunay.conform(&solid, Boundary::Exact, 10_000).unwrap();
+    let mut delaunay = delaunay(&solid)?;
+    delaunay.conform(&solid, Boundary::Exact, 10_000)?;
     let points = delaunay.points();
     let inside: Vec<Coordinate<3>> = (0..delaunay.number_of_elements())
         .step_by(7)
@@ -346,19 +366,21 @@ fn points_inserted_after_splitting_leave_the_triangulation_delaunay() {
                 })
         })
         .collect();
-    inside.into_iter().for_each(|point| {
-        delaunay.insert(point).unwrap();
-    });
-    check(&delaunay);
-    empty_balls(&delaunay);
+    for point in inside.into_iter() {
+        delaunay.insert(point)?;
+    }
+
+    check(&delaunay)?;
+    empty_balls(&delaunay)?;
+    Ok(())
 }
 
 #[test]
-fn a_split_that_falls_on_a_point_is_not_made() {
+fn a_split_that_falls_on_a_point_is_not_made() -> Result<(), AssertionError> {
     let solid = blunt();
-    let mut delaunay = delaunay(&solid);
-    delaunay.insert([5.0, 0.0, 0.0].into()).unwrap();
-    let report = delaunay.conform(&solid, Boundary::Exact, 10_000).unwrap();
+    let mut delaunay = delaunay(&solid)?;
+    delaunay.insert([5.0, 0.0, 0.0].into())?;
+    let report = delaunay.conform(&solid, Boundary::Exact, 10_000)?;
     assert!(report.unrecovered.contains(&[0, 1]));
     (0..delaunay.points().len()).for_each(|node| {
         if let Some(Some(split)) = delaunay.splits.get(node) {
@@ -369,12 +391,13 @@ fn a_split_that_falls_on_a_point_is_not_made() {
         }
     });
     assert!(delaunay.splits.len() <= delaunay.points().len());
-    check(&delaunay);
-    empty_balls(&delaunay);
+    check(&delaunay)?;
+    empty_balls(&delaunay)?;
+    Ok(())
 }
 
 #[test]
-fn a_split_measured_from_the_second_end_is_a_power_of_two_from_it() {
+fn a_split_measured_from_the_second_end_is_a_power_of_two_from_it() -> Result<(), AssertionError> {
     let solid = surface(
         &[
             [0.0, 0.0, 0.0],
@@ -384,8 +407,8 @@ fn a_split_measured_from_the_second_end_is_a_power_of_two_from_it() {
         ],
         &[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]],
     );
-    let mut delaunay = delaunay(&solid);
-    delaunay.insert([1.75, 0.2, 0.2].into()).unwrap();
+    let mut delaunay = delaunay(&solid)?;
+    delaunay.insert([1.75, 0.2, 0.2].into())?;
     let mut pieces: Vec<Piece> = Constraints::of(solid.faces(), solid.mesh().coordinates())
         .segments
         .into_iter()
@@ -398,10 +421,12 @@ fn a_split_measured_from_the_second_end_is_a_power_of_two_from_it() {
     assert_eq!(delaunay.split_pieces(&mut pieces, 1), 1);
     let points = delaunay.points();
     assert_eq!((&points[1] - &points[5]).norm().value(), 2.0);
+    Ok(())
 }
 
 #[test]
-fn a_split_exactly_at_a_point_that_it_does_not_round_to_is_not_made() {
+fn a_split_exactly_at_a_point_that_it_does_not_round_to_is_not_made() -> Result<(), AssertionError>
+{
     let large = 2.0_f64.powi(53);
     let points: Vec<Coordinate<3>> = [
         [large, 0.0, 0.0],
@@ -412,12 +437,13 @@ fn a_split_exactly_at_a_point_that_it_does_not_round_to_is_not_made() {
     ]
     .map(Into::into)
     .to_vec();
-    let mut delaunay = Delaunay::try_from(Coordinates::from(points)).unwrap();
+    let mut delaunay = Delaunay::try_from(Coordinates::from(points))?;
     let mut pieces = vec![Piece {
         ends: [0, 1],
         segment: [0, 1],
     }];
     assert_eq!(delaunay.split_pieces(&mut pieces, 10), 0);
     assert_eq!(delaunay.points().len(), 5);
-    check(&delaunay);
+    check(&delaunay)?;
+    Ok(())
 }

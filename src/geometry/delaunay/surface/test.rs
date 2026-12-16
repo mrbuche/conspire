@@ -6,6 +6,7 @@ use super::super::{
     refine::key,
     test::coordinates,
 };
+use crate::math::assert::AssertionError;
 use crate::{
     geometry::{
         Coordinate, Direction,
@@ -22,14 +23,13 @@ use core::{
     sync::atomic::{AtomicUsize, Ordering::Relaxed},
 };
 
-pub(in super::super) fn torus() -> Torus {
-    Torus::new(
+pub(in super::super) fn torus() -> Result<Torus, AssertionError> {
+    Ok(Torus::new(
         [0.0; 3].into(),
         Direction::const_from([0.0, 0.0, 1.0]),
         Length::meters(1.0),
         Length::meters(0.35),
-    )
-    .unwrap()
+    )?)
 }
 
 pub(in super::super) fn distance(a: &[f64; 3], b: &[f64; 3]) -> f64 {
@@ -40,10 +40,11 @@ pub(in super::super) fn distance(a: &[f64; 3], b: &[f64; 3]) -> f64 {
 }
 
 #[test]
-fn the_surface_facets_are_the_carved_boundary_but_for_the_hull_and_the_flat() {
-    let torus = torus();
+fn the_surface_facets_are_the_carved_boundary_but_for_the_hull_and_the_flat()
+-> Result<(), AssertionError> {
+    let torus = torus()?;
     let points = even_torus(1.0, 0.35, 0.07);
-    let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let delaunay = Delaunay::try_from(coordinates(&points))?;
     let found = delaunay.surface_facets(&torus);
     let facets: BTreeSet<[usize; 3]> = found.iter().map(|facet| facet.nodes).collect();
     assert_eq!(found.len(), facets.len());
@@ -81,13 +82,15 @@ fn the_surface_facets_are_the_carved_boundary_but_for_the_hull_and_the_flat() {
     let left_out: BTreeSet<[usize; 3]> = carved.intersection(&(&hull | &flat)).copied().collect();
     assert!(!left_out.is_empty());
     assert_eq!(&facets | &left_out, carved);
+    Ok(())
 }
 
 #[test]
-fn the_ball_of_each_surface_facet_is_on_the_surface_through_its_nodes_and_empty() {
-    let torus = torus();
+fn the_ball_of_each_surface_facet_is_on_the_surface_through_its_nodes_and_empty()
+-> Result<(), AssertionError> {
+    let torus = torus()?;
     let points = even_torus(1.0, 0.35, 0.1);
-    let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let delaunay = Delaunay::try_from(coordinates(&points))?;
     let facets = delaunay.surface_facets(&torus);
     assert!(facets.len() > 900);
     facets.iter().for_each(|facet| {
@@ -106,17 +109,19 @@ fn the_ball_of_each_surface_facet_is_on_the_surface_through_its_nodes_and_empty(
             "{nearest} against {radius}"
         );
     });
+    Ok(())
 }
 
 #[test]
-fn a_solid_that_holds_every_point_or_none_has_no_surface_facets() {
-    let all = Sphere::new([0.0; 3].into(), Length::meters(10.0)).unwrap();
-    let none = Sphere::new([100.0; 3].into(), Length::meters(1.0)).unwrap();
+fn a_solid_that_holds_every_point_or_none_has_no_surface_facets() -> Result<(), AssertionError> {
+    let all = Sphere::new([0.0; 3].into(), Length::meters(10.0))?;
+    let none = Sphere::new([100.0; 3].into(), Length::meters(1.0))?;
     let mut points = fibonacci(100);
     points.extend(lattice(1.0, 0.5, |_| true));
-    let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let delaunay = Delaunay::try_from(coordinates(&points))?;
     assert!(delaunay.surface_facets(&all).is_empty());
     assert!(delaunay.surface_facets(&none).is_empty());
+    Ok(())
 }
 
 pub(in super::super) fn position(delaunay: &Delaunay<3>, node: usize) -> [f64; 3] {
@@ -185,14 +190,16 @@ pub(in super::super) fn random_ball() -> Vec<[f64; 3]> {
 }
 
 #[test]
-fn the_offset_of_a_surface_facet_is_the_distance_between_the_centers_of_its_circle_and_ball() {
-    let torus = torus();
+fn the_offset_of_a_surface_facet_is_the_distance_between_the_centers_of_its_circle_and_ball()
+-> Result<(), AssertionError> {
+    let torus = torus()?;
     let points = even_torus(1.0, 0.35, 0.1);
-    let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let delaunay = Delaunay::try_from(coordinates(&points))?;
     delaunay.surface_facets(&torus).iter().for_each(|facet| {
         let wanted = offset(&delaunay, facet);
         assert!((facet.offset.value() - wanted).abs() < 1e-6 * facet.radius.value());
     });
+    Ok(())
 }
 
 struct Asked<'a, S> {
@@ -222,10 +229,11 @@ impl<S: SolidOracle> SolidOracle for Asked<'_, S> {
 }
 
 #[test]
-fn the_solid_is_not_asked_where_a_circumcenter_is_on_the_line_of_the_ball_centers() {
-    let torus = torus();
+fn the_solid_is_not_asked_where_a_circumcenter_is_on_the_line_of_the_ball_centers()
+-> Result<(), AssertionError> {
+    let torus = torus()?;
     let points = even_torus(1.0, 0.35, 0.1);
-    let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let delaunay = Delaunay::try_from(coordinates(&points))?;
     let asking = Asked {
         solid: &torus,
         asked: Count::new(0),
@@ -239,13 +247,15 @@ fn the_solid_is_not_asked_where_a_circumcenter_is_on_the_line_of_the_ball_center
         .count();
     assert!(facets.len() > 500, "{}", facets.len());
     assert_eq!(asking.asked.get(), sides);
+    Ok(())
 }
 
 #[test]
-fn the_solid_is_asked_where_a_circumcenter_is_a_little_off_the_line_of_the_ball_centers() {
-    let torus = torus();
+fn the_solid_is_asked_where_a_circumcenter_is_a_little_off_the_line_of_the_ball_centers()
+-> Result<(), AssertionError> {
+    let torus = torus()?;
     let points = even_torus(1.0, 0.35, 0.1);
-    let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let delaunay = Delaunay::try_from(coordinates(&points))?;
     let facet = delaunay.surface_facets(&torus).remove(0);
     let [a, b, c] = facet.nodes.map(|node| &delaunay.points[node]);
     let (u, v) = (b - a, c - a);
@@ -259,13 +269,15 @@ fn the_solid_is_asked_where_a_circumcenter_is_a_little_off_the_line_of_the_ball_
             .surface_ball(&facet.nodes, &(&far + &off), &farther, &torus)
             .is_none()
     );
+    Ok(())
 }
 
 #[test]
-fn a_ball_is_not_found_where_the_surface_is_not_between_the_circumcenters() {
-    let torus = torus();
+fn a_ball_is_not_found_where_the_surface_is_not_between_the_circumcenters()
+-> Result<(), AssertionError> {
+    let torus = torus()?;
     let points = even_torus(1.0, 0.35, 0.1);
-    let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let delaunay = Delaunay::try_from(coordinates(&points))?;
     let facet = delaunay.surface_facets(&torus).remove(0);
     let (near, far, farther): (Coordinate<3>, Coordinate<3>, Coordinate<3>) = (
         [0.0, 0.0, 0.0].into(),
@@ -282,6 +294,7 @@ fn a_ball_is_not_found_where_the_surface_is_not_between_the_circumcenters() {
             .surface_ball(&facet.nodes, &near, &near, &torus)
             .is_none()
     );
+    Ok(())
 }
 
 pub(in super::super) struct Counting<'a, S> {

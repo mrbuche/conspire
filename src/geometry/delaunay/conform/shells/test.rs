@@ -7,6 +7,7 @@ use super::{
     },
     FACES, Shell,
 };
+use crate::math::assert::AssertionError;
 use crate::{
     geometry::mesh::{
         Watertight,
@@ -113,8 +114,9 @@ fn parts(delaunay: &Delaunay<3>, solid: &Watertight) -> usize {
 }
 
 #[test]
-fn each_face_of_a_tetrahedron_is_turned_toward_the_node_it_is_across_from() {
-    let delaunay = delaunay(&tetrahedron());
+fn each_face_of_a_tetrahedron_is_turned_toward_the_node_it_is_across_from()
+-> Result<(), AssertionError> {
+    let delaunay = delaunay(&tetrahedron())?;
     let nodes = delaunay.nodes(0);
     FACES.iter().enumerate().for_each(|(slot, face)| {
         let ordered = [face[0], face[1], face[2], slot].map(|slot| nodes[slot]);
@@ -122,41 +124,40 @@ fn each_face_of_a_tetrahedron_is_turned_toward_the_node_it_is_across_from() {
             delaunay.orient_nodes(|slot| (ordered[slot], &delaunay.points()[ordered[slot]])),
             Ordering::Greater
         )
-    })
+    });
+    Ok(())
 }
 
 #[test]
-fn the_shells_on_the_two_sides_of_a_blocked_face_are_closed_and_fill_what_is_taken_out() {
+fn the_shells_on_the_two_sides_of_a_blocked_face_are_closed_and_fill_what_is_taken_out()
+-> Result<(), AssertionError> {
     let solid = tetrahedron();
-    let mut triangulation = delaunay(&solid);
-    triangulation
-        .insert([1.0 / 3.0, 1.0 / 3.0, -0.01].into())
-        .unwrap();
+    let mut triangulation = delaunay(&solid)?;
+    triangulation.insert([1.0 / 3.0, 1.0 / 3.0, -0.01].into())?;
     assert_eq!(parts(&triangulation, &solid), 1);
     let solid = watertight(cuboid([0.0; 3], [1.0, 2.0, 3.0]));
-    let mut triangulation = delaunay(&solid);
-    [[0.5, 1.0, -0.01], [1.01, 0.5, 1.5], [0.3, 0.7, 2.99]]
-        .into_iter()
-        .for_each(|point| {
-            triangulation.insert(point.into()).unwrap();
-        });
+    let mut triangulation = delaunay(&solid)?;
+    for point in [[0.5, 1.0, -0.01], [1.01, 0.5, 1.5], [0.3, 0.7, 2.99]].into_iter() {
+        triangulation.insert(point.into())?;
+    }
+
     assert!(parts(&triangulation, &solid) > 0);
+    Ok(())
 }
 
 #[test]
-fn the_shells_of_surfaces_whose_segments_are_split_are_closed() {
+fn the_shells_of_surfaces_whose_segments_are_split_are_closed() -> Result<(), AssertionError> {
     let mut found = 0;
     for solid in [schonhardt(), torus(7, 4)] {
-        let mut triangulation = delaunay(&solid);
-        triangulation
-            .conform(&solid, Boundary::Exact, 10_000)
-            .unwrap();
+        let mut triangulation = delaunay(&solid)?;
+        triangulation.conform(&solid, Boundary::Exact, 10_000)?;
         found += parts(&triangulation, &solid);
     }
     assert!(found > 0);
+    Ok(())
 }
 
-fn scattered(seed: u64) -> (Watertight, Delaunay<3>) {
+fn scattered(seed: u64) -> Result<(Watertight, Delaunay<3>), AssertionError> {
     let solid = surface(
         &[
             [0.0, 0.0, 0.0],
@@ -166,32 +167,35 @@ fn scattered(seed: u64) -> (Watertight, Delaunay<3>) {
         ],
         &[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]],
     );
-    let mut triangulation = delaunay(&solid);
+    let mut triangulation = delaunay(&solid)?;
     let mut random = Lcg(seed);
-    (0..40).for_each(|_| {
+    for _ in 0..40 {
         let point = [
             1.0 + 3.0 * random.unit(),
             1.0 + 3.0 * random.unit(),
             random.unit() - 0.5,
         ];
-        triangulation.insert(point.into()).unwrap();
-    });
-    (solid, triangulation)
+        triangulation.insert(point.into())?;
+    }
+
+    Ok((solid, triangulation))
 }
 
 #[test]
-fn the_shells_of_a_face_blocked_in_many_places_are_closed() {
-    (1..6).for_each(|seed| {
-        let (solid, triangulation) = scattered(seed);
+fn the_shells_of_a_face_blocked_in_many_places_are_closed() -> Result<(), AssertionError> {
+    for seed in 1..6 {
+        let (solid, triangulation) = scattered(seed)?;
         assert!(parts(&triangulation, &solid) > 0);
-    })
+    }
+    Ok(())
 }
 
 #[test]
-fn a_wall_within_what_is_taken_out_is_in_its_shell_turned_both_ways() {
+fn a_wall_within_what_is_taken_out_is_in_its_shell_turned_both_ways() -> Result<(), AssertionError>
+{
     let mut walled = 0;
     for seed in 1..4 {
-        let (solid, triangulation) = scattered(seed);
+        let (solid, triangulation) = scattered(seed)?;
         let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
         triangulation.crossed(&constraints).iter().for_each(|part| {
             let [a, b, c] = part.triangles[0];
@@ -233,4 +237,5 @@ fn a_wall_within_what_is_taken_out_is_in_its_shell_turned_both_ways() {
         });
     }
     assert!(walled > 0);
+    Ok(())
 }

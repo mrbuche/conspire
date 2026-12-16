@@ -1,4 +1,5 @@
 use super::Found;
+use crate::math::assert::AssertionError;
 use crate::{
     geometry::{
         csg::Sphere,
@@ -14,9 +15,9 @@ use crate::{
 };
 
 #[test]
-fn what_is_found_of_the_facets_is_not_asked_of_the_solid_again() {
-    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap();
-    let delaunay = Delaunay::try_from(coordinates(&random_ball())).unwrap();
+fn what_is_found_of_the_facets_is_not_asked_of_the_solid_again() -> Result<(), AssertionError> {
+    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0))?;
+    let delaunay = Delaunay::try_from(coordinates(&random_ball()))?;
     let counting = Counting {
         solid: &ball,
         asked: Count::new(0),
@@ -27,14 +28,16 @@ fn what_is_found_of_the_facets_is_not_asked_of_the_solid_again() {
     assert!(first.len() > 20 && asked > 1000, "{} {asked}", first.len());
     the_same(&delaunay.facets(&counting, &mut found), &first, 0.0);
     assert_eq!(counting.asked.get(), asked);
+    Ok(())
 }
 
 #[test]
-fn what_is_kept_is_what_is_found_again_after_points_are_added_without_making_the_slots_compact() {
-    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap();
+fn what_is_kept_is_what_is_found_again_after_points_are_added_without_making_the_slots_compact()
+-> Result<(), AssertionError> {
+    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0))?;
     let mut points = fibonacci(150);
     points.extend(cube());
-    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let mut delaunay = Delaunay::try_from(coordinates(&points))?;
     let mut found = Found::default();
     let settings = criteria(25.0, 0.02, 0.01, 100);
     let (mut added, mut freed) = (0, 0);
@@ -62,12 +65,14 @@ fn what_is_kept_is_what_is_found_again_after_points_are_added_without_making_the
         assert!(asked < counting.asked.get());
     }
     assert!(added > 40 && freed > 0, "{added} {freed}");
+    Ok(())
 }
 
 #[test]
-fn a_slot_made_into_another_simplex_is_not_taken_for_what_was_found_of_the_one_before() {
-    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap();
-    let mut delaunay = Delaunay::try_from(coordinates(&random_ball())).unwrap();
+fn a_slot_made_into_another_simplex_is_not_taken_for_what_was_found_of_the_one_before()
+-> Result<(), AssertionError> {
+    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0))?;
+    let mut delaunay = Delaunay::try_from(coordinates(&random_ball()))?;
     let mut found = Found::default();
     let before = delaunay.facets(&ball, &mut found);
     assert!(before.len() > 20);
@@ -82,7 +87,7 @@ fn a_slot_made_into_another_simplex_is_not_taken_for_what_was_found_of_the_one_b
         .collect();
     let node = delaunay.points.len();
     delaunay.points.push([0.0, 0.0, 0.1].into());
-    let cavity = delaunay.cavity(node, 0).unwrap();
+    let cavity = delaunay.cavity(node, 0)?;
     let held = cavity.simplices.clone();
     delaunay.fill(cavity);
     let reused: Vec<usize> = held
@@ -103,4 +108,5 @@ fn a_slot_made_into_another_simplex_is_not_taken_for_what_was_found_of_the_one_b
         "{} {changed}",
         reused.len()
     );
+    Ok(())
 }

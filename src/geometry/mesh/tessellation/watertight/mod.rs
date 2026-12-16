@@ -4,6 +4,7 @@ mod test;
 mod shell;
 
 use super::{D, NORMALIZED_DIRECTIONS, Tessellation};
+use crate::math::assert::AssertionError;
 use crate::{
     geometry::{
         Coordinate,
@@ -32,6 +33,14 @@ pub struct Defects {
     /// The lowest face of every shell oriented against its nesting, so inward where it should be
     /// outward or the reverse for a cavity.
     pub inward_shells: Vec<usize>,
+}
+
+impl From<Defects> for AssertionError {
+    fn from(error: Defects) -> Self {
+        Self {
+            message: format!("{error:?}"),
+        }
+    }
 }
 
 impl Defects {

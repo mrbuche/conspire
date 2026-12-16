@@ -1,4 +1,5 @@
 use super::{SurfaceCriteria, SurfaceReport};
+use crate::math::assert::AssertionError;
 use crate::{
     geometry::{
         delaunay::{
@@ -48,10 +49,11 @@ fn a_report_is_what_was_added_in_how_many_rounds_with_how_many_left() {
 }
 
 #[test]
-fn a_facet_is_bad_if_its_ball_is_too_large_or_it_is_too_far_from_the_surface_or_too_flat() {
-    let torus = torus();
+fn a_facet_is_bad_if_its_ball_is_too_large_or_it_is_too_far_from_the_surface_or_too_flat()
+-> Result<(), AssertionError> {
+    let torus = torus()?;
     let points = even_torus(1.0, 0.35, 0.1);
-    let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let delaunay = Delaunay::try_from(coordinates(&points))?;
     let facets = delaunay.surface_facets(&torus);
     let none = f64::INFINITY;
     facets.iter().for_each(|facet| {
@@ -72,31 +74,35 @@ fn a_facet_is_bad_if_its_ball_is_too_large_or_it_is_too_far_from_the_surface_or_
         assert!(!delaunay.is_bad(facet, &criteria(angle - 0.01, none, none, 0)));
         assert!((offset - facet.offset.value()).abs() < 1e-6 * radius);
     });
+    Ok(())
 }
 
 #[test]
-fn the_smallest_angle_of_a_triangle_is_that_found_from_its_sides_in_degrees() {
-    let torus = torus();
+fn the_smallest_angle_of_a_triangle_is_that_found_from_its_sides_in_degrees()
+-> Result<(), AssertionError> {
+    let torus = torus()?;
     let points = even_torus(1.0, 0.35, 0.1);
-    let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let delaunay = Delaunay::try_from(coordinates(&points))?;
     delaunay.surface_facets(&torus).iter().for_each(|facet| {
         assert!(
             (delaunay.smallest_angle(&facet.nodes).in_degrees() - angle(&delaunay, facet)).abs()
                 < 1e-9
         )
     });
+    Ok(())
 }
 
 #[test]
-fn the_smallest_angle_of_nodes_on_a_line_is_a_number_near_nothing() {
+fn the_smallest_angle_of_nodes_on_a_line_is_a_number_near_nothing() -> Result<(), AssertionError> {
     let mut random = Lcg(3);
     for _ in 0..200 {
         let origin: [f64; 3] = from_fn(|_| random.unit() - 0.5);
         let direction: [f64; 3] = from_fn(|_| random.unit() - 0.5);
         let mut points: Vec<[f64; 3]> = cube().collect();
         points.extend([0.1, 0.45, 0.8].map(|t| from_fn(|axis| origin[axis] + t * direction[axis])));
-        let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+        let delaunay = Delaunay::try_from(coordinates(&points))?;
         let smallest = delaunay.smallest_angle(&[8, 9, 10]).in_degrees();
         assert!(smallest.is_finite() && smallest < 1e-3);
     }
+    Ok(())
 }

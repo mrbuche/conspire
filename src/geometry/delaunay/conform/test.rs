@@ -1,4 +1,5 @@
 use super::{super::Delaunay, Conformity, Constraints};
+use crate::math::assert::AssertionError;
 use crate::{
     geometry::{
         Coordinates,
@@ -89,8 +90,8 @@ pub(super) fn turned(solid: &Watertight, angle: Quantity<Angle>) -> Watertight {
     watertight((solid.faces().to_vec(), points).into())
 }
 
-pub(super) fn delaunay(solid: &Watertight) -> Delaunay<3> {
-    Delaunay::try_from(solid.mesh().coordinates().clone()).unwrap()
+pub(super) fn delaunay(solid: &Watertight) -> Result<Delaunay<3>, AssertionError> {
+    Ok(Delaunay::try_from(solid.mesh().coordinates().clone())?)
 }
 
 fn has(delaunay: &Delaunay<3>, nodes: &[usize]) -> bool {
@@ -141,8 +142,8 @@ fn filled(delaunay: &Delaunay<3>, triangles: &[[usize; 3]]) -> bool {
     (found - wanted).abs() < 1e-9 * wanted
 }
 
-fn check(solid: &Watertight) -> Conformity {
-    let delaunay = delaunay(solid);
+fn check(solid: &Watertight) -> Result<Conformity, AssertionError> {
+    let delaunay = delaunay(solid)?;
     let conformity = delaunay.conformity(solid);
     let constraints = constraints(solid);
     constraints.segments.iter().for_each(|segment| {
@@ -179,7 +180,7 @@ fn check(solid: &Watertight) -> Conformity {
             "{segment:?}"
         )
     });
-    conformity
+    Ok(conformity)
 }
 
 fn constraints(solid: &Watertight) -> Constraints {
@@ -244,38 +245,40 @@ fn the_ends_of_a_bent_prism_are_one_facet_each() {
 }
 
 #[test]
-fn a_tetrahedron_is_conforming() {
-    assert!(check(&tetrahedron()).is_conforming());
+fn a_tetrahedron_is_conforming() -> Result<(), AssertionError> {
+    assert!(check(&tetrahedron())?.is_conforming());
+    Ok(())
 }
 
 #[test]
-fn a_box_is_conforming_whichever_diagonals_its_faces_were_given() {
-    assert!(check(&watertight(cuboid([0.0; 3], [1.0, 2.0, 3.0]))).is_conforming());
+fn a_box_is_conforming_whichever_diagonals_its_faces_were_given() -> Result<(), AssertionError> {
+    assert!(check(&watertight(cuboid([0.0; 3], [1.0, 2.0, 3.0])))?.is_conforming());
+    Ok(())
 }
 
 #[test]
-fn a_bent_prism_is_conforming_though_tetrahedra_fill_the_notch() {
-    assert!(check(&bent()).is_conforming());
+fn a_bent_prism_is_conforming_though_tetrahedra_fill_the_notch() -> Result<(), AssertionError> {
+    assert!(check(&bent())?.is_conforming());
+    Ok(())
 }
 
 #[test]
-fn a_point_by_a_face_takes_that_facet_alone() {
+fn a_point_by_a_face_takes_that_facet_alone() -> Result<(), AssertionError> {
     let solid = tetrahedron();
-    let mut delaunay = delaunay(&solid);
-    delaunay
-        .insert([1.0 / 3.0, 1.0 / 3.0, -0.01].into())
-        .unwrap();
+    let mut delaunay = delaunay(&solid)?;
+    delaunay.insert([1.0 / 3.0, 1.0 / 3.0, -0.01].into())?;
     let conformity = delaunay.conformity(&solid);
     assert_eq!(conformity.facets, [vec![[0, 1, 2]]]);
     assert!(conformity.segments.is_empty());
     assert!(!conformity.is_conforming());
+    Ok(())
 }
 
 #[test]
-fn a_point_by_a_face_of_a_box_takes_the_whole_facet() {
+fn a_point_by_a_face_of_a_box_takes_the_whole_facet() -> Result<(), AssertionError> {
     let solid = watertight(cuboid([0.0; 3], [1.0; 3]));
-    let mut delaunay = delaunay(&solid);
-    delaunay.insert([0.5, 0.5, -0.01].into()).unwrap();
+    let mut delaunay = delaunay(&solid)?;
+    delaunay.insert([0.5, 0.5, -0.01].into())?;
     let conformity = delaunay.conformity(&solid);
     assert!(conformity.segments.is_empty());
     assert_eq!(conformity.facets.len(), 1);
@@ -287,10 +290,12 @@ fn a_point_by_a_face_of_a_box_takes_the_whole_facet() {
             .flatten()
             .all(|&node| corners[node][2].value() == 0.0)
     );
+    Ok(())
 }
 
 #[test]
-fn a_hole_in_the_middle_of_a_facet_is_missing_it_though_its_outline_is_there() {
+fn a_hole_in_the_middle_of_a_facet_is_missing_it_though_its_outline_is_there()
+-> Result<(), AssertionError> {
     let faces = [
         [0, 5, 1],
         [0, 4, 5],
@@ -315,19 +320,20 @@ fn a_hole_in_the_middle_of_a_facet_is_missing_it_though_its_outline_is_there() {
         ],
         &faces,
     );
-    let mut delaunay = delaunay(&solid);
+    let mut delaunay = delaunay(&solid)?;
     assert!(delaunay.conformity(&solid).is_conforming());
-    delaunay.insert([2.0, 2.0, -0.05].into()).unwrap();
+    delaunay.insert([2.0, 2.0, -0.05].into())?;
     let conformity = delaunay.conformity(&solid);
     assert!(conformity.segments.is_empty());
     assert_eq!(conformity.facets.len(), 1);
     assert!((1..=7).contains(&conformity.facets[0].len()));
     assert!(!filled(&delaunay, &conformity.facets[0]));
+    Ok(())
 }
 
 #[test]
-fn a_schonhardt_polyhedron_is_missing_a_reflex_edge() {
-    let conformity = check(&schonhardt());
+fn a_schonhardt_polyhedron_is_missing_a_reflex_edge() -> Result<(), AssertionError> {
+    let conformity = check(&schonhardt())?;
     assert!(!conformity.segments.is_empty());
     assert!(!conformity.facets.is_empty());
     assert!(
@@ -338,13 +344,16 @@ fn a_schonhardt_polyhedron_is_missing_a_reflex_edge() {
         "{:?}",
         conformity.segments
     );
+    Ok(())
 }
 
 #[test]
-fn a_sphere_and_a_coarse_torus_are_reported_as_the_tetrahedra_have_them() {
-    check(&watertight(sphere(5, 8, 1.0)));
-    let conformity = check(&torus(12, 6));
+fn a_sphere_and_a_coarse_torus_are_reported_as_the_tetrahedra_have_them()
+-> Result<(), AssertionError> {
+    check(&watertight(sphere(5, 8, 1.0)))?;
+    let conformity = check(&torus(12, 6))?;
     assert!(!conformity.facets.is_empty());
+    Ok(())
 }
 
 #[test]
@@ -359,7 +368,7 @@ fn a_triangulation_of_other_points_is_refused() {
         ],
         &[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]],
     );
-    delaunay(&tetrahedron()).conformity(&moved);
+    delaunay(&tetrahedron()).unwrap().conformity(&moved);
 }
 
 #[test]

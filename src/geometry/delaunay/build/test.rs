@@ -2,15 +2,16 @@ use super::super::{
     Delaunay, DelaunayError, INFINITE, Predicates,
     test::{check, coordinates},
 };
+use crate::math::assert::AssertionError;
 
-fn surrounded<const D: usize>(corners: &[[f64; D]])
+fn surrounded<const D: usize>(corners: &[[f64; D]]) -> Result<(), AssertionError>
 where
     Delaunay<D>: Predicates<D>,
 {
     let mut mirrored = corners.to_vec();
     mirrored.swap(1, 2);
-    [corners.to_vec(), mirrored].iter().for_each(|corners| {
-        let delaunay = Delaunay::new(coordinates(corners)).unwrap();
+    for corners in [corners.to_vec(), mirrored].iter() {
+        let delaunay = Delaunay::new(coordinates(corners))?;
         assert_eq!(delaunay.len(), D + 2);
         assert_eq!(
             (0..delaunay.len())
@@ -18,23 +19,26 @@ where
                 .count(),
             D + 1
         );
-        check(&delaunay)
-    })
+        check(&delaunay)?
+    }
+    Ok(())
 }
 
 #[test]
-fn the_first_triangle_is_surrounded_by_three_infinite_ones() {
-    surrounded(&[[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]])
+fn the_first_triangle_is_surrounded_by_three_infinite_ones() -> Result<(), AssertionError> {
+    surrounded(&[[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]])?;
+    Ok(())
 }
 
 #[test]
-fn the_first_tetrahedron_is_surrounded_by_four_infinite_ones() {
+fn the_first_tetrahedron_is_surrounded_by_four_infinite_ones() -> Result<(), AssertionError> {
     surrounded(&[
         [0.0, 0.0, 0.0],
         [1.0, 0.0, 0.0],
         [0.0, 1.0, 0.0],
         [0.0, 0.0, 1.0],
-    ])
+    ])?;
+    Ok(())
 }
 
 #[test]

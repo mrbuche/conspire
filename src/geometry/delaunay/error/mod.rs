@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod test;
 
+use crate::math::assert::AssertionError;
 use core::{
     error::Error,
     fmt::{self, Debug, Display, Formatter},
@@ -38,3 +39,11 @@ impl Debug for DelaunayError {
 }
 
 impl Error for DelaunayError {}
+
+impl From<DelaunayError> for AssertionError {
+    fn from(error: DelaunayError) -> Self {
+        Self {
+            message: error.to_string(),
+        }
+    }
+}

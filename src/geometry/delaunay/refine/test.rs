@@ -8,6 +8,7 @@ use crate::geometry::{
     },
     predicates::test::Lcg,
 };
+use crate::math::assert::AssertionError;
 use crate::{
     hash::FxHashSet,
     math::{Quantity, Tensor, TensorVec},
@@ -51,20 +52,20 @@ fn corners<const D: usize>(lengths: [f64; D]) -> Vec<[f64; D]> {
 fn refined<const D: usize>(
     points: Vec<[f64; D]>,
     ratio: f64,
-) -> (Delaunay<D>, Vec<[f64; D]>, RefinementReport)
+) -> Result<(Delaunay<D>, Vec<[f64; D]>, RefinementReport), AssertionError>
 where
     Delaunay<D>: Predicates<D> + TryFrom<Coordinates<D>, Error = DelaunayError>,
 {
-    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let mut delaunay = Delaunay::try_from(coordinates(&points))?;
     let report = delaunay.refine(&Refinement::new(ratio, 100_000));
-    check(&delaunay);
-    (delaunay, points, report)
+    check(&delaunay)?;
+    Ok((delaunay, points, report))
 }
 
 macro_rules! refinement {
     ($name:ident, $dimension:literal, $ratio:expr, $lengths:expr, $scattered:literal, $fewer:expr) => {
         #[test]
-        fn $name() {
+        fn $name() -> Result<(), AssertionError> {
             let mut random = Lcg(5);
             let lengths: [f64; $dimension] = $lengths;
             let mut points = corners(lengths);
@@ -72,10 +73,10 @@ macro_rules! refinement {
                 from_fn(|axis| lengths[axis] * (0.05 + 0.9 * random.unit()))
             }));
             let before = {
-                let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+                let delaunay = Delaunay::try_from(coordinates(&points))?;
                 above(&delaunay, $ratio)
             };
-            let (delaunay, _, report) = refined(points.clone(), $ratio);
+            let (delaunay, _, report) = refined(points.clone(), $ratio)?;
             assert!(report.complete);
             assert!(before > 0 && report.added > 0);
             assert_eq!(delaunay.points().len(), points.len() + report.added);
@@ -87,8 +88,9 @@ macro_rules! refinement {
             });
             assert_eq!(above(&delaunay, $ratio), report.skipped);
             assert!(!$fewer || report.skipped < before);
-            let rebuilt = Delaunay::try_from(delaunay.points().clone()).unwrap();
+            let rebuilt = Delaunay::try_from(delaunay.points().clone())?;
             assert_eq!(simplices(&delaunay), simplices(&rebuilt));
+            Ok(())
         }
     };
 }
@@ -111,9 +113,9 @@ refinement!(
 );
 
 #[test]
-fn a_tall_triangle_is_left_because_its_center_is_near_a_side_of_the_hull() {
-    let mut delaunay =
-        Delaunay::try_from(coordinates(&[[0.0, 0.0], [1.0, 0.0], [0.5, 10.0]])).unwrap();
+fn a_tall_triangle_is_left_because_its_center_is_near_a_side_of_the_hull()
+-> Result<(), AssertionError> {
+    let mut delaunay = Delaunay::try_from(coordinates(&[[0.0, 0.0], [1.0, 0.0], [0.5, 10.0]]))?;
     assert!(radius_edge_ratio(&delaunay.vertices(0)) > 2f64.sqrt());
     let report = delaunay.refine(&Refinement::new(2f64.sqrt(), 10));
     assert_eq!(
@@ -125,24 +127,25 @@ fn a_tall_triangle_is_left_because_its_center_is_near_a_side_of_the_hull() {
             complete: true
         }
     );
+    Ok(())
 }
 
 #[test]
-fn a_flat_element_that_has_no_finite_center_is_left() {
+fn a_flat_element_that_has_no_finite_center_is_left() -> Result<(), AssertionError> {
     let mut delaunay = Delaunay::try_from(coordinates(&[
         [0.0, 0.0],
         [1.0, 0.0],
         [2.0, 0.0],
         [1.0, 1e-300],
-    ]))
-    .unwrap();
+    ]))?;
     let report = delaunay.refine(&Refinement::new(1.0, 10));
     assert_eq!(report.added, 0);
-    assert!(report.complete)
+    assert!(report.complete);
+    Ok(())
 }
 
 #[test]
-fn the_limits_on_points_and_rounds_are_kept() {
+fn the_limits_on_points_and_rounds_are_kept() -> Result<(), AssertionError> {
     let mut random = Lcg(9);
     let mut points = corners([10.0, 1.0, 1.0]);
     points.extend((0..40).map(|_| -> [f64; 3] {
@@ -152,22 +155,23 @@ fn the_limits_on_points_and_rounds_are_kept() {
             0.05 + 0.9 * random.unit(),
         ]
     }));
-    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let mut delaunay = Delaunay::try_from(coordinates(&points))?;
     let report = delaunay.refine(&Refinement::new(1.0, 3));
     assert_eq!((report.added, report.complete), (3, false));
     assert_eq!(delaunay.points().len(), points.len() + 3);
-    check(&delaunay);
-    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    check(&delaunay)?;
+    let mut delaunay = Delaunay::try_from(coordinates(&points))?;
     let mut settings = Refinement::new(1.0, 100_000);
     settings.rounds = 1;
     let report = delaunay.refine(&settings);
     assert_eq!((report.rounds, report.complete), (1, false));
-    assert!(report.added > 0)
+    assert!(report.added > 0);
+    Ok(())
 }
 
 #[test]
-fn nothing_is_added_where_nothing_is_above_the_ratio() {
-    let mut delaunay = Delaunay::try_from(coordinates(&corners([1.0, 1.0, 1.0]))).unwrap();
+fn nothing_is_added_where_nothing_is_above_the_ratio() -> Result<(), AssertionError> {
+    let mut delaunay = Delaunay::try_from(coordinates(&corners([1.0, 1.0, 1.0])))?;
     let report = delaunay.refine(&Refinement::new(2.0, 100));
     assert_eq!(
         report,
@@ -178,18 +182,20 @@ fn nothing_is_added_where_nothing_is_above_the_ratio() {
             complete: true
         }
     );
-    assert_eq!(delaunay.points().len(), 8)
+    assert_eq!(delaunay.points().len(), 8);
+    Ok(())
 }
 
 #[test]
-fn a_simplex_is_held_by_the_cavity_of_a_point_only_where_the_point_is_near() {
+fn a_simplex_is_held_by_the_cavity_of_a_point_only_where_the_point_is_near()
+-> Result<(), AssertionError> {
     let points: Vec<[f64; 2]> = (0..25)
         .map(|node| [(node / 5) as f64, (node % 5) as f64])
         .collect();
-    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let mut delaunay = Delaunay::try_from(coordinates(&points))?;
     let node = delaunay.points().len();
     delaunay.points.push([0.3, 0.2].into());
-    let cavity = delaunay.cavity(node, 0).unwrap();
+    let cavity = delaunay.cavity(node, 0)?;
     let sorted = |simplex: usize| {
         let mut nodes = delaunay.nodes(simplex).to_vec();
         nodes.sort_unstable();
@@ -216,27 +222,30 @@ fn a_simplex_is_held_by_the_cavity_of_a_point_only_where_the_point_is_near() {
             .simplices
             .iter()
             .all(|&simplex| delaunay.infinite(simplex).is_none())
-    )
+    );
+    Ok(())
 }
 
 #[test]
-fn the_cavity_found_from_where_the_walk_ends_is_the_cavity_found_from_any_hint() {
+fn the_cavity_found_from_where_the_walk_ends_is_the_cavity_found_from_any_hint()
+-> Result<(), AssertionError> {
     let points: Vec<[f64; 2]> = (0..25)
         .map(|node| [(node / 5) as f64, (node % 5) as f64])
         .collect();
-    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let mut delaunay = Delaunay::try_from(coordinates(&points))?;
     let node = delaunay.points().len();
     let point: Coordinate<2> = [3.3, 1.6].into();
     delaunay.points.push(point.clone());
     let last = delaunay.len() - 1;
     for hint in [0, delaunay.len() / 2, last] {
         let start = delaunay.walk(&point, hint);
-        let from_hint = delaunay.cavity(node, hint).unwrap();
-        let from_start = delaunay.cavity_from(node, start).unwrap();
+        let from_hint = delaunay.cavity(node, hint)?;
+        let from_start = delaunay.cavity_from(node, start)?;
         assert!(!from_hint.simplices.is_empty());
         assert_eq!(from_hint.simplices, from_start.simplices);
         assert!(from_start.simplices.contains(&start));
     }
+    Ok(())
 }
 
 fn above_size<const D: usize>(delaunay: &Delaunay<D>, size: f64) -> usize
@@ -251,21 +260,22 @@ where
 }
 
 #[test]
-fn a_size_that_is_no_limit_changes_nothing() {
+fn a_size_that_is_no_limit_changes_nothing() -> Result<(), AssertionError> {
     let mut random = Lcg(3);
     let mut points = corners([8.0, 1.0, 1.0]);
     points.extend((0..60).map(|_| -> [f64; 3] {
         from_fn(|axis| [8.0, 1.0, 1.0][axis] * (0.05 + 0.9 * random.unit()))
     }));
-    let mut plain = Delaunay::try_from(coordinates(&points)).unwrap();
+    let mut plain = Delaunay::try_from(coordinates(&points))?;
     let expected = plain.refine(&Refinement::new(2.0, 100_000));
-    [f64::INFINITY, f64::NAN].into_iter().for_each(|size| {
-        let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    for size in [f64::INFINITY, f64::NAN].into_iter() {
+        let mut delaunay = Delaunay::try_from(coordinates(&points))?;
         let report =
             delaunay.refine_with_size(&Refinement::new(2.0, 100_000), |_| Length::meters(size));
         assert_eq!(report, expected);
         assert_eq!(simplices(&delaunay), simplices(&plain));
-    })
+    }
+    Ok(())
 }
 
 fn square(spacing: f64) -> Vec<[f64; 2]> {
@@ -279,21 +289,23 @@ fn square(spacing: f64) -> Vec<[f64; 2]> {
 }
 
 #[test]
-fn a_constant_size_bounds_the_circumradius_of_the_elements_that_are_not_left() {
-    let mut delaunay = Delaunay::try_from(coordinates(&square(0.1))).unwrap();
+fn a_constant_size_bounds_the_circumradius_of_the_elements_that_are_not_left()
+-> Result<(), AssertionError> {
+    let mut delaunay = Delaunay::try_from(coordinates(&square(0.1)))?;
     let report = delaunay.refine_with_size(&Refinement::new(f64::INFINITY, 100_000), |_| {
         Length::meters(0.1)
     });
-    check(&delaunay);
+    check(&delaunay)?;
     assert!(report.complete && report.added > 20);
     assert_eq!(above_size(&delaunay, 0.1), report.skipped);
     assert!(report.skipped < delaunay.number_of_elements() / 4);
+    Ok(())
 }
 
 #[test]
-fn a_size_that_grows_puts_more_points_where_it_is_small() {
+fn a_size_that_grows_puts_more_points_where_it_is_small() -> Result<(), AssertionError> {
     let boundary = square(0.05);
-    let mut delaunay = Delaunay::try_from(coordinates(&boundary)).unwrap();
+    let mut delaunay = Delaunay::try_from(coordinates(&boundary))?;
     let report = delaunay.refine_with_size(&Refinement::new(f64::INFINITY, 100_000), |point| {
         Length::meters(0.05) + point[0] * 0.3
     });
@@ -307,43 +319,46 @@ fn a_size_that_grows_puts_more_points_where_it_is_small() {
         fine > 3 * coarse && coarse > 0,
         "{fine} points where it is small, {coarse} elsewhere"
     );
-    let rebuilt = Delaunay::try_from(delaunay.points().clone()).unwrap();
+    let rebuilt = Delaunay::try_from(delaunay.points().clone())?;
     assert_eq!(simplices(&delaunay), simplices(&rebuilt));
+    Ok(())
 }
 
 #[test]
-fn a_size_that_cannot_be_met_is_ended_by_the_limit_on_points() {
+fn a_size_that_cannot_be_met_is_ended_by_the_limit_on_points() -> Result<(), AssertionError> {
     let mut random = Lcg(4);
     let mut points = square(0.25);
     points.extend((0..30).map(|_| -> [f64; 2] { from_fn(|_| 0.1 + 0.8 * random.unit()) }));
-    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let mut delaunay = Delaunay::try_from(coordinates(&points))?;
     let report =
         delaunay.refine_with_size(&Refinement::new(f64::INFINITY, 10), |_| Length::meters(0.0));
     assert_eq!((report.added, report.complete), (10, false));
-    check(&delaunay);
+    check(&delaunay)?;
+    Ok(())
 }
 
 #[test]
-fn a_negative_size_cannot_be_met_either() {
+fn a_negative_size_cannot_be_met_either() -> Result<(), AssertionError> {
     for wanted in [-1.0, -0.0] {
-        let mut delaunay = Delaunay::try_from(coordinates(&square(0.25))).unwrap();
+        let mut delaunay = Delaunay::try_from(coordinates(&square(0.25)))?;
         let report = delaunay.refine_with_size(&Refinement::new(f64::INFINITY, 10), |_| {
             Length::meters(wanted)
         });
         assert_eq!((report.added, report.complete), (10, false));
-        check(&delaunay);
+        check(&delaunay)?;
     }
+    Ok(())
 }
 
 #[test]
-fn the_size_is_asked_for_at_the_center_of_the_circle_of_an_element() {
+fn the_size_is_asked_for_at_the_center_of_the_circle_of_an_element() -> Result<(), AssertionError> {
     let mut random = Lcg(6);
     let mut points = square(0.25);
     points.extend((0..30).map(|_| -> [f64; 2] { from_fn(|_| 0.1 + 0.8 * random.unit()) }));
-    let fresh = || Delaunay::try_from(coordinates(&points)).unwrap();
+    let fresh = || Delaunay::try_from(coordinates(&points));
     let mut refined = 0;
-    (0..fresh().number_of_elements()).for_each(|element| {
-        let mut delaunay = fresh();
+    for element in 0..fresh()?.number_of_elements() {
+        let mut delaunay = fresh()?;
         let wanted = delaunay.circumcenter(element);
         let report = delaunay.refine_with_size(&Refinement::new(f64::INFINITY, 1), |point| {
             let near = (point - &wanted).norm() < Length::meters(1e-12);
@@ -354,12 +369,15 @@ fn the_size_is_asked_for_at_the_center_of_the_circle_of_an_element() {
             let node = delaunay.points().len() - 1;
             assert!((&delaunay.points()[node] - &wanted).norm() < Length::meters(1e-12))
         }
-    });
-    assert!(refined > 10)
+    }
+
+    assert!(refined > 10);
+    Ok(())
 }
 
 #[test]
-fn points_on_a_sphere_are_refined_as_they_were_before_destroyed_simplices_were_skipped() {
+fn points_on_a_sphere_are_refined_as_they_were_before_destroyed_simplices_were_skipped()
+-> Result<(), AssertionError> {
     let golden = PI * (3.0 - 5f64.sqrt());
     let points: Vec<[f64; 3]> = (0..600)
         .map(|node| {
@@ -369,7 +387,7 @@ fn points_on_a_sphere_are_refined_as_they_were_before_destroyed_simplices_were_s
             [radius * angle.cos(), radius * angle.sin(), z]
         })
         .collect();
-    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let mut delaunay = Delaunay::try_from(coordinates(&points))?;
     let report = delaunay.refine(&Refinement::new(2.0, 100_000));
     assert_eq!(
         report,
@@ -381,8 +399,9 @@ fn points_on_a_sphere_are_refined_as_they_were_before_destroyed_simplices_were_s
         }
     );
     assert_eq!(delaunay.number_of_elements(), 1912);
-    check(&delaunay);
-    assert_eq!(above(&delaunay, 2.0), 0)
+    check(&delaunay)?;
+    assert_eq!(above(&delaunay, 2.0), 0);
+    Ok(())
 }
 
 #[test]
@@ -395,7 +414,8 @@ fn a_distance_that_is_not_a_number_is_taken_as_too_near() {
 }
 
 #[test]
-fn an_element_whose_center_is_not_in_its_own_sphere_is_skipped_and_nothing_is_added() {
+fn an_element_whose_center_is_not_in_its_own_sphere_is_skipped_and_nothing_is_added()
+-> Result<(), AssertionError> {
     let mut random = Lcg(3);
     let points: Vec<[f64; 2]> = (0..64)
         .map(|node| {
@@ -405,8 +425,8 @@ fn an_element_whose_center_is_not_in_its_own_sphere_is_skipped_and_nothing_is_ad
             ]
         })
         .collect();
-    let delaunay = || Delaunay::try_from(coordinates(&points)).unwrap();
-    let middle = delaunay();
+    let delaunay = || Delaunay::try_from(coordinates(&points));
+    let middle = delaunay()?;
     let nodes = |delaunay: &Delaunay<2>, element: usize| {
         let mut nodes = delaunay.nodes(element).to_vec();
         nodes.sort_unstable();
@@ -421,10 +441,10 @@ fn an_element_whose_center_is_not_in_its_own_sphere_is_skipped_and_nothing_is_ad
     let (inner, outer) = (
         (0..middle.elements)
             .min_by(|&a, &b| distance(a).total_cmp(&distance(b)))
-            .unwrap(),
+            .ok_or("there are no elements")?,
         (0..middle.elements)
             .max_by(|&a, &b| distance(a).total_cmp(&distance(b)))
-            .unwrap(),
+            .ok_or("there are no elements")?,
     );
     let key = |delaunay: &Delaunay<2>, element: usize| {
         let mut key = [INFINITE; 4];
@@ -432,8 +452,8 @@ fn an_element_whose_center_is_not_in_its_own_sphere_is_skipped_and_nothing_is_ad
         key
     };
     let center = circumsphere(&middle.vertices(inner)).0;
-    let attempt = |element: usize| {
-        let mut delaunay = delaunay();
+    let attempt = |element: usize| -> Result<_, AssertionError> {
+        let mut delaunay = delaunay()?;
         let wanted = key(&delaunay, element);
         let outcome = delaunay.refine_one(
             &wanted,
@@ -442,14 +462,15 @@ fn an_element_whose_center_is_not_in_its_own_sphere_is_skipped_and_nothing_is_ad
             &mut FxHashSet::default(),
             &|delaunay, simplex| delaunay.infinite(simplex).is_none(),
         );
-        (outcome, delaunay.points().len())
+        Ok((outcome, delaunay.points().len()))
     };
-    let (control, points_after) = attempt(inner);
+    let (control, points_after) = attempt(inner)?;
     assert!(matches!(control, Outcome::Added(_)));
     assert_eq!(points_after, points.len() + 1);
-    let (outcome, points_after) = attempt(outer);
+    let (outcome, points_after) = attempt(outer)?;
     assert!(matches!(outcome, Outcome::Skipped));
     assert_eq!(points_after, points.len());
+    Ok(())
 }
 
 fn area(delaunay: &Delaunay<2>, simplex: usize) -> f64 {
@@ -458,12 +479,12 @@ fn area(delaunay: &Delaunay<2>, simplex: usize) -> f64 {
     0.5 * (e[0] * f[1] - e[1] * f[0]).value().abs()
 }
 
-fn refined_inside_random_simplices(seed: u64) -> usize {
+fn refined_inside_random_simplices(seed: u64) -> Result<usize, AssertionError> {
     let ratio = 2f64.sqrt();
     let mut random = Lcg(seed);
     let mut points = square(0.05);
     points.extend((0..80).map(|_| -> [f64; 2] { from_fn(|_| 0.02 + 0.96 * random.unit()) }));
-    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let mut delaunay = Delaunay::try_from(coordinates(&points))?;
     let (mut left, mut right) = (FxHashSet::default(), FxHashSet::default());
     (0..delaunay.elements).for_each(|element| {
         let key = super::key(delaunay.nodes(element));
@@ -491,7 +512,7 @@ fn refined_inside_random_simplices(seed: u64) -> usize {
         |_| Quantity::new(f64::INFINITY),
         inside,
     );
-    check(&delaunay);
+    check(&delaunay)?;
     assert!(report.complete, "{report:?}");
     assert!((total(&delaunay) - area_before).abs() < 1e-12 * area_before);
     let kept = (0..delaunay.elements)
@@ -507,17 +528,22 @@ fn refined_inside_random_simplices(seed: u64) -> usize {
         .count();
     assert_eq!(inside_above, report.skipped);
     assert!((0..delaunay.elements).any(|element| !inside(&delaunay, element) && above(element)));
-    report.added
+    Ok(report.added)
 }
 
 #[test]
-fn only_the_simplices_that_are_inside_are_refined_and_the_faces_around_them_stay() {
-    let added: usize = (1..=40).map(refined_inside_random_simplices).sum();
+fn only_the_simplices_that_are_inside_are_refined_and_the_faces_around_them_stay()
+-> Result<(), AssertionError> {
+    let added = (1..=40)
+        .map(refined_inside_random_simplices)
+        .sum::<Result<usize, AssertionError>>()?;
     assert!(added > 100, "{added}");
+    Ok(())
 }
 
 #[test]
-fn a_center_near_a_face_between_inside_and_outside_is_left_though_its_cavity_is_all_inside() {
+fn a_center_near_a_face_between_inside_and_outside_is_left_though_its_cavity_is_all_inside()
+-> Result<(), AssertionError> {
     let mut delaunay = Delaunay::try_from(coordinates(&[
         [0.0, 0.0],
         [1.0, 0.0],
@@ -525,15 +551,14 @@ fn a_center_near_a_face_between_inside_and_outside_is_left_though_its_cavity_is_
         [0.5, -10.0],
         [-100.0, 5.0],
         [101.0, 5.0],
-    ]))
-    .unwrap();
+    ]))?;
     let tall = (0..delaunay.elements)
         .find(|&element| {
             let mut nodes = delaunay.nodes(element).to_vec();
             nodes.sort_unstable();
             nodes == [0, 1, 2]
         })
-        .unwrap();
+        .ok_or("there is no tall triangle")?;
     assert!(
         delaunay
             .neighbors(tall)
@@ -555,4 +580,5 @@ fn a_center_near_a_face_between_inside_and_outside_is_left_though_its_cavity_is_
             complete: true
         }
     );
+    Ok(())
 }
