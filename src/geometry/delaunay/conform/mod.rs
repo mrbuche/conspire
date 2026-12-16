@@ -5,6 +5,8 @@ mod test;
 mod crossed;
 mod facets;
 mod segments;
+#[cfg_attr(not(test), expect(dead_code))]
+mod shells;
 
 pub use segments::ConformReport;
 
