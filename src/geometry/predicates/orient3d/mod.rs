@@ -112,9 +112,13 @@ fn coplanar_by_inspection(points: [[f64; 3]; 4]) -> bool {
 
 /// The determinant in any arithmetic: exactly as an expansion, or as an estimate with its error.
 pub(super) fn value<A: Arithmetic>(a: [f64; 3], b: [f64; 3], c: [f64; 3], d: [f64; 3]) -> A {
-    let [adx, ady, adz] = from_fn(|axis| A::difference(a[axis], d[axis]));
-    let [bdx, bdy, bdz] = from_fn(|axis| A::difference(b[axis], d[axis]));
-    let [cdx, cdy, cdz] = from_fn(|axis| A::difference(c[axis], d[axis]));
+    determinant([a, b, c].map(|point| from_fn(|axis| A::difference(point[axis], d[axis]))))
+}
+
+/// The determinant of three points measured from a fourth.
+pub(super) fn determinant<A: Arithmetic>(
+    [[adx, ady, adz], [bdx, bdy, bdz], [cdx, cdy, cdz]]: [[A; 3]; 3],
+) -> A {
     let cross_z = bdx.times(&cdy).minus(cdx.times(&bdy));
     let cross_x = cdx.times(&ady).minus(adx.times(&cdy));
     let cross_y = adx.times(&bdy).minus(bdx.times(&ady));

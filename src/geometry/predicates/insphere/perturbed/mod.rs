@@ -25,18 +25,22 @@ pub fn insphere_perturbed(
     e: &Coordinate<3>,
     ranks: [usize; 5],
 ) -> Ordering {
-    insphere(a, b, c, d, e).then_with(|| tie([a, b, c, d, e], ranks))
+    insphere(a, b, c, d, e).then_with(|| tie([a, b, c, d, e], ranks, orient3d))
 }
 
 /// The sign of the perturbation, for points that are cospherical.
-fn tie(points: [&Coordinate<3>; 5], ranks: [usize; 5]) -> Ordering {
+pub(in crate::geometry::predicates) fn tie<T: Copy>(
+    points: [T; 5],
+    ranks: [usize; 5],
+    orient: impl Fn(T, T, T, T) -> Ordering,
+) -> Ordering {
     let mut order = [0, 1, 2, 3, 4];
     order.sort_unstable_by_key(|&point| ranks[point]);
     order
         .into_iter()
         .map(|lifted| {
             let [p, q, r, s] = from_fn(|i| points[i + usize::from(i >= lifted)]);
-            let cofactor = orient3d(p, q, r, s);
+            let cofactor = orient(p, q, r, s);
             if lifted % 2 == 0 {
                 cofactor.reverse()
             } else {
