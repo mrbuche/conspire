@@ -1,12 +1,13 @@
 #[cfg(test)]
 mod test;
 
-use super::{Delaunay, DelaunayError};
+use super::{Delaunay, DelaunayError, Split};
 use crate::{
     geometry::{
         Coordinate, Coordinates,
         predicates::{
-            collinear, incircle_perturbed_planar, insphere_perturbed, orient2d_planar, orient3d,
+            Placed, collinear, incircle_perturbed_planar, insphere_perturbed,
+            insphere_perturbed_placed, orient2d_planar, orient3d, orient3d_placed,
         },
     },
     math::{CrossProduct, Quantity, Tensor},
@@ -24,6 +25,12 @@ pub trait Predicates<const D: usize> {
         point: impl Fn(usize) -> &'a Coordinate<D>,
         rank: impl Fn(usize) -> usize,
     ) -> Ordering;
+    /// [`orient`](Self::orient) of points given with their nodes, where one that splits a segment
+    /// is taken to be exactly on it.
+    fn orient_nodes<'a>(&'a self, point: impl Fn(usize) -> (usize, &'a Coordinate<D>)) -> Ordering;
+    /// [`ball`](Self::ball) of points given with their nodes, which rank them, where one that
+    /// splits a segment is taken to be exactly on it.
+    fn ball_nodes<'a>(&'a self, point: impl Fn(usize) -> (usize, &'a Coordinate<D>)) -> Ordering;
     /// The nodes of a simplex of the points that is not flat.
     fn first(points: &Coordinates<D>) -> Result<Vec<usize>, DelaunayError>;
     /// The center and radius of the smallest circle or sphere through the `D` points of a face.
@@ -41,6 +48,12 @@ impl Predicates<2> for Delaunay<2> {
     ) -> Ordering {
         let [a, b, c, d] = from_fn(|slot| planar(point(slot)));
         incircle_perturbed_planar(a, b, c, d, from_fn(rank))
+    }
+    fn orient_nodes<'a>(&'a self, point: impl Fn(usize) -> (usize, &'a Coordinate<2>)) -> Ordering {
+        Self::orient(|slot| point(slot).1)
+    }
+    fn ball_nodes<'a>(&'a self, point: impl Fn(usize) -> (usize, &'a Coordinate<2>)) -> Ordering {
+        Self::ball(|slot| point(slot).1, |slot| point(slot).0)
     }
     fn first(points: &Coordinates<2>) -> Result<Vec<usize>, DelaunayError> {
         let a = &points[0];
@@ -67,6 +80,23 @@ impl Predicates<3> for Delaunay<3> {
         let [a, b, c, d, e] = from_fn(point);
         insphere_perturbed(a, b, c, d, e, from_fn(rank))
     }
+    fn orient_nodes<'a>(&'a self, point: impl Fn(usize) -> (usize, &'a Coordinate<3>)) -> Ordering {
+        if self.splits.is_empty() {
+            Self::orient(|slot| point(slot).1)
+        } else {
+            let [a, b, c, d] = from_fn(|slot| self.placed(point(slot)));
+            orient3d_placed(a, b, c, d)
+        }
+    }
+    fn ball_nodes<'a>(&'a self, point: impl Fn(usize) -> (usize, &'a Coordinate<3>)) -> Ordering {
+        if self.splits.is_empty() {
+            Self::ball(|slot| point(slot).1, |slot| point(slot).0)
+        } else {
+            let points: [_; 5] = from_fn(point);
+            let [a, b, c, d, e] = points.map(|point| self.placed(point));
+            insphere_perturbed_placed(a, b, c, d, e, points.map(|(node, _)| node))
+        }
+    }
     fn first(points: &Coordinates<3>) -> Result<Vec<usize>, DelaunayError> {
         let a = &points[0];
         let b = find(points, |point| (0..3).any(|axis| point[axis] != a[axis]))?;
@@ -82,6 +112,20 @@ impl Predicates<3> for Delaunay<3> {
         let offset = (&c * b.norm_squared() - b * c.norm_squared()).cross(normal.normalized())
             / (normal.norm() * 2.0);
         (a + &offset, offset.norm())
+    }
+}
+
+impl Delaunay<3> {
+    /// A point as the predicates are to take it, which is its coordinates unless its node splits
+    /// a segment.
+    fn placed<'a>(&'a self, (node, point): (usize, &'a Coordinate<3>)) -> Placed<'a> {
+        match self.splits.get(node).copied().flatten() {
+            Some(Split { ends, fraction }) => Placed::Between {
+                ends: ends.map(|end| &self.points[end]),
+                fraction,
+            },
+            None => Placed::Given(point),
+        }
     }
 }
 

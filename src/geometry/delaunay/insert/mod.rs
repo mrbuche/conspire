@@ -19,16 +19,17 @@ where
     /// is the half space beyond its hull face.
     pub(super) fn conflicts(&self, simplex: usize, node: usize, point: &Coordinate<D>) -> bool {
         match self.infinite(simplex) {
-            Some(slot) => match self.orientation(simplex, slot, point) {
+            Some(slot) => match self.orientation(simplex, slot, node, point) {
                 Ordering::Equal => self.conflicts(self.neighbors(simplex)[slot], node, point),
                 side => side == Ordering::Greater,
             },
             None => {
                 let nodes = self.nodes(simplex);
-                Self::ball(
-                    |slot| nodes.get(slot).map_or(point, |&other| &self.points[other]),
-                    |slot| nodes.get(slot).copied().unwrap_or(node),
-                ) == Ordering::Greater
+                self.ball_nodes(|slot| {
+                    nodes
+                        .get(slot)
+                        .map_or((node, point), |&other| (other, &self.points[other]))
+                }) == Ordering::Greater
             }
         }
     }
@@ -44,7 +45,7 @@ where
     /// The simplices that adding a node would replace, found from the simplex near it that the
     /// walk starts from.
     pub(super) fn cavity(&self, node: usize, hint: usize) -> Result<Cavity, DelaunayError> {
-        self.cavity_from(node, self.walk(&self.points[node], hint))
+        self.cavity_from(node, self.walk_to(node, &self.points[node], hint))
     }
     /// The simplices that adding a node would replace, found from the simplex that the walk to
     /// its point ends at, for when that is known already.
@@ -53,6 +54,9 @@ where
         if let Some(&other) = self.nodes(start).iter().find(|&&other| {
             other != INFINITE && (0..D).all(|axis| self.points[other][axis] == point[axis])
         }) {
+            return Err(DelaunayError::Duplicate([other.min(node), other.max(node)]));
+        }
+        if let Some(other) = self.exactly_at(node, &point, start) {
             return Err(DelaunayError::Duplicate([other.min(node), other.max(node)]));
         }
         let mut tested = FxHashMap::default();
@@ -88,6 +92,19 @@ where
             simplices: cavity,
             boundary,
         })
+    }
+    /// The node of a simplex that a node splitting a segment is exactly at, though their
+    /// coordinates differ, which is one when the point is on all the faces that meet there.
+    fn exactly_at(&self, node: usize, point: &Coordinate<D>, simplex: usize) -> Option<usize> {
+        if self.splits.get(node).is_none_or(Option::is_none) || self.infinite(simplex).is_some() {
+            return None;
+        }
+        let mut off =
+            (0..=D).filter(|&slot| self.orientation(simplex, slot, node, point) != Ordering::Equal);
+        match (off.next(), off.next()) {
+            (Some(slot), None) => Some(self.nodes(simplex)[slot]),
+            _ => None,
+        }
     }
     /// Replaces the simplices of a cavity with ones joining the node to the faces around it,
     /// returning one of those.

@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod test;
 
-use super::{Boundary, Constraints, Delaunay};
+use super::{super::Split, Boundary, Constraints, Delaunay};
 use crate::{
     geometry::{Coordinate, Coordinates, delaunay::DelaunayError, mesh::Watertight},
     hash::{FxHashMap, FxHashSet},
@@ -61,16 +61,14 @@ fn sharp_corners(pieces: &[Piece], points: &Coordinates<3>) -> FxHashSet<usize> 
         .collect()
 }
 
-/// The point on a piece from a sharp corner at a distance from it that is a power of two, between
-/// a third and two thirds of the length of the piece.
+/// How far along a piece from a sharp corner is the point at a distance from it that is a power of
+/// two, between a third and two thirds of the length of the piece.
 ///
 /// Parts of different segments that leave a corner then come to have the same length, and no
 /// point of one is inside the diametral sphere of another.
-fn on_shell(corner: &Coordinate<3>, other: &Coordinate<3>) -> Coordinate<3> {
-    let along = other - corner;
-    let length = along.norm().value();
-    let radius = (length / 1.5).log2().floor().exp2();
-    corner + &along * (radius / length)
+fn on_shell(corner: &Coordinate<3>, other: &Coordinate<3>) -> f64 {
+    let length = (other - corner).norm().value();
+    (length / 1.5).log2().floor().exp2() / length
 }
 
 /// A part of a segment.
@@ -92,10 +90,13 @@ impl Delaunay<3> {
     /// is split at a distance from that corner that is a power of two, so that the parts around
     /// the corner do not go on encroaching each other.[^2] The facets are not recovered.
     ///
-    /// Elements are renumbered, and the new points follow the others.
+    /// Elements are renumbered, and the new points follow the others. Each is taken to be exactly
+    /// on its segment by every later decision, though its coordinates, which are rounded, need not
+    /// be.[^3]
     ///
     /// [^1]: J. R. Shewchuk, [Proc. 14th Symp. Comput. Geom., 86 (1998)](https://doi.org/10.1145/276884.276894).
     /// [^2]: J. Ruppert, [J. Algorithms **18**, 548 (1995)](https://doi.org/10.1006/jagm.1995.1021).
+    /// [^3]: L. Diazzi, D. Panozzo, A. Vaxman and M. Attene, [ACM Trans. Graph. **42**, 1 (2023)](https://doi.org/10.1145/3618352).
     pub fn conform(
         &mut self,
         surface: &Watertight,
@@ -138,6 +139,18 @@ impl Delaunay<3> {
             shortest,
         })
     }
+    /// How far along its segment a node of a piece of it is.
+    fn fraction(&self, node: usize, segment: [usize; 2]) -> f64 {
+        if node == segment[0] {
+            0.0
+        } else if node == segment[1] {
+            1.0
+        } else {
+            self.splits[node]
+                .expect("a node inside a segment splits it")
+                .fraction
+        }
+    }
     /// Splits the pieces that are encroached, in rounds, returning the number of points added.
     pub(super) fn split_pieces(&mut self, pieces: &mut Vec<Piece>, points: usize) -> usize {
         let mut added = 0;
@@ -149,20 +162,34 @@ impl Delaunay<3> {
                 if added == points {
                     break;
                 }
-                let [a, b] = pieces[index].ends;
-                let node = self.points.len();
-                let split = match (sharp.contains(&a), sharp.contains(&b)) {
+                let Piece {
+                    ends: [a, b],
+                    segment,
+                } = pieces[index];
+                let local = match (sharp.contains(&a), sharp.contains(&b)) {
                     (true, false) => on_shell(&self.points[a], &self.points[b]),
-                    (false, true) => on_shell(&self.points[b], &self.points[a]),
-                    _ => (&self.points[a] + &self.points[b]) * 0.5,
+                    (false, true) => 1.0 - on_shell(&self.points[b], &self.points[a]),
+                    _ => 0.5,
                 };
+                let [from, to] = [a, b].map(|node| self.fraction(node, segment));
+                let fraction = from + (to - from) * local;
+                if fraction == from || fraction == to {
+                    continue;
+                }
+                let node = self.points.len();
+                let [start, end] = segment.map(|node| &self.points[node]);
+                let split = start + &(end - start) * fraction;
                 self.points.push(split);
+                self.splits.resize(node, None);
+                self.splits.push(Some(Split {
+                    ends: segment,
+                    fraction,
+                }));
                 match self.add(node, hint) {
                     Ok(simplex) => {
                         hint = simplex;
                         added += 1;
                         pieces[index].ends = [a, node];
-                        let segment = pieces[index].segment;
                         pieces.push(Piece {
                             ends: [b, node],
                             segment,
@@ -170,6 +197,7 @@ impl Delaunay<3> {
                     }
                     Err(_) => {
                         self.points.swap_remove(node);
+                        self.splits.pop();
                     }
                 }
             }

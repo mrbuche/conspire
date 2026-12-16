@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod test;
 
-use super::{Delaunay, Predicates, finite};
+use super::{Delaunay, INFINITE, Predicates, finite};
 use crate::geometry::Coordinate;
 use core::cmp::Ordering;
 
@@ -20,6 +20,10 @@ where
     ///
     /// [^1]: O. Devillers, S. Pion and M. Teillaud, INRIA Research Report 4120 (2001).
     pub(super) fn walk(&self, point: &Coordinate<D>, start: usize) -> usize {
+        self.walk_to(INFINITE, point, start)
+    }
+    /// [`walk`](Self::walk) to a node, or to a point that is [`INFINITE`] for not being one.
+    pub(super) fn walk_to(&self, node: usize, point: &Coordinate<D>, start: usize) -> usize {
         let start = if self.alive(start) {
             start
         } else {
@@ -35,7 +39,9 @@ where
             if self.infinite(current).is_some() {
                 return current;
             }
-            match (0..=D).find(|&slot| self.orientation(current, slot, point) == Ordering::Less) {
+            match (0..=D)
+                .find(|&slot| self.orientation(current, slot, node, point) == Ordering::Less)
+            {
                 Some(slot) => current = self.neighbors(current)[slot],
                 None => return current,
             }

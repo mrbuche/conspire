@@ -56,12 +56,12 @@ where
                     .find(|node| !nodes.contains(node))
                     .unwrap();
                 assert_eq!(
-                    delaunay.orientation(index, slot, &delaunay.points[opposite]),
+                    delaunay.orientation(index, slot, opposite, &delaunay.points[opposite]),
                     Ordering::Less
                 );
             } else {
                 assert_eq!(
-                    Delaunay::<D>::orient(|slot| &delaunay.points[nodes[slot]]),
+                    delaunay.orient_nodes(|slot| (nodes[slot], &delaunay.points[nodes[slot]])),
                     Ordering::Greater
                 );
             }
