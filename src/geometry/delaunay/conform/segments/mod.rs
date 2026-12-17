@@ -1,6 +1,9 @@
 #[cfg(test)]
 mod test;
 
+mod crowding;
+
+use self::crowding::Crowding;
 use super::{super::Split, Boundary, Constraints, Delaunay};
 use crate::{
     geometry::{Coordinate, Coordinates, delaunay::DelaunayError, mesh::Watertight},
@@ -8,7 +11,6 @@ use crate::{
     math::{Quantity, Tensor, TensorVec},
     units::Length,
 };
-use core::array::from_fn;
 
 /// How far inside the diametral sphere of a piece a point has to be to split it, as the square of
 /// the distance from the sphere against the square of the length, so that a point on the sphere,
@@ -155,10 +157,13 @@ impl Delaunay<3> {
     pub(super) fn split_pieces(&mut self, pieces: &mut Vec<Piece>, points: usize) -> usize {
         let mut added = 0;
         let sharp = sharp_corners(pieces, &self.points);
+        let mut crowding = Crowding::new(self, pieces);
+        let mut hint = 0;
         loop {
             let before = added;
-            let mut hint = 0;
-            for index in self.encroached_pieces(pieces) {
+            #[cfg(test)]
+            assert_eq!(crowding.bad(), Crowding::new(self, pieces).bad());
+            for index in crowding.bad() {
                 if added == points {
                     break;
                 }
@@ -185,15 +190,20 @@ impl Delaunay<3> {
                     ends: segment,
                     fraction,
                 }));
-                match self.add(node, hint) {
-                    Ok(simplex) => {
-                        hint = simplex;
+                match self.cavity(node, hint) {
+                    Ok(cavity) => {
+                        crowding.leave(self, &cavity.simplices);
+                        let made = self.created.len();
+                        hint = self.fill(cavity);
                         added += 1;
                         pieces[index].ends = [a, node];
                         pieces.push(Piece {
                             ends: [b, node],
                             segment,
-                        })
+                        });
+                        crowding.split(index, [a, b], node);
+                        crowding.enter(self, &self.created[made..]);
+                        self.created.truncate(made)
                     }
                     Err(_) => {
                         self.points.swap_remove(node);
@@ -202,9 +212,11 @@ impl Delaunay<3> {
                 }
             }
             if added == before {
+                if added > 0 {
+                    self.put_finite_first();
+                }
                 return added;
             }
-            self.put_finite_first();
         }
     }
     /// The pieces that are not edges, or that have a point inside their diametral spheres, in
@@ -213,43 +225,6 @@ impl Delaunay<3> {
     /// A point is inside the sphere of an edge only if one of the nodes of the tetrahedra around it
     /// is, so only those are looked at.
     fn encroached_pieces(&self, pieces: &[Piece]) -> Vec<usize> {
-        let indices = pieces
-            .iter()
-            .enumerate()
-            .map(|(index, piece)| {
-                let [a, b] = piece.ends;
-                ([a.min(b), a.max(b)], index)
-            })
-            .collect::<FxHashMap<_, _>>();
-        let mut edge = vec![false; pieces.len()];
-        let mut occupied = vec![false; pieces.len()];
-        (0..self.elements).for_each(|element| {
-            let mut nodes: [usize; 4] = from_fn(|slot| self.nodes(element)[slot]);
-            nodes.sort_unstable();
-            [
-                [0, 1, 2, 3],
-                [0, 2, 1, 3],
-                [0, 3, 1, 2],
-                [1, 2, 0, 3],
-                [1, 3, 0, 2],
-                [2, 3, 0, 1],
-            ]
-            .into_iter()
-            .for_each(|slots| {
-                let [a, b, c, d] = slots.map(|slot| nodes[slot]);
-                if let Some(&index) = indices.get(&[a, b]) {
-                    edge[index] = true;
-                    occupied[index] |= [c, d].into_iter().any(|apex| {
-                        let from_a = &self.points[a] - &self.points[apex];
-                        let from_b = &self.points[b] - &self.points[apex];
-                        let length = (&self.points[a] - &self.points[b]).norm_squared();
-                        from_a * from_b < length * -INSIDE
-                    });
-                }
-            })
-        });
-        (0..pieces.len())
-            .filter(|&index| !edge[index] || occupied[index])
-            .collect()
+        Crowding::new(self, pieces).bad()
     }
 }
