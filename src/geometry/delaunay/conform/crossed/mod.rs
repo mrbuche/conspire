@@ -94,7 +94,7 @@ impl Delaunay<3> {
             .collect();
         let mut around: FxHashMap<[usize; 2], Vec<usize>> = parts
             .iter()
-            .flat_map(|(_, part)| edges(part[0]))
+            .flat_map(|(_, part)| part.iter().flat_map(|&triangle| edges(triangle)))
             .map(|edge| (edge, Vec::new()))
             .collect();
         (0..self.elements).for_each(|element| {
@@ -107,7 +107,7 @@ impl Delaunay<3> {
         parts
             .into_iter()
             .map(|(facet, triangles)| {
-                let elements = self.through(triangles[0], &around);
+                let elements = self.through(&triangles, &around);
                 Crossed {
                     facet,
                     triangles,
@@ -126,31 +126,33 @@ impl Delaunay<3> {
     /// triangle's edges that is an edge of a tetrahedron.
     fn through(
         &self,
-        triangle: [usize; 3],
+        triangles: &[[usize; 3]],
         around: &FxHashMap<[usize; 2], Vec<usize>>,
     ) -> Vec<usize> {
         let orientation =
             |nodes: [usize; 4]| self.orient_nodes(|slot| (nodes[slot], &self.points[nodes[slot]]));
-        let [a, b, c] = triangle;
+        let [a, b, c] = triangles[0];
         let side = |node| orientation([a, b, c, node]);
         let crosses = |nodes: &[usize]| {
             let sides: Vec<Ordering> = nodes.iter().map(|&node| side(node)).collect();
             sides.contains(&Ordering::Less) && sides.contains(&Ordering::Greater)
         };
-        let start = edges(triangle).into_iter().find_map(|edge| {
-            let apex = triangle.into_iter().find(|node| !edge.contains(node))?;
-            let [from, to] = edge;
-            around[&edge].iter().copied().find(|&element| {
-                let mut others = self
-                    .nodes(element)
-                    .iter()
-                    .copied()
-                    .filter(|node| !edge.contains(node));
-                let (Some(u), Some(v)) = (others.next(), others.next()) else {
-                    return false;
-                };
-                crosses(&[u, v])
-                    && orientation([from, to, u, v]) == orientation([from, to, u, apex])
+        let start = triangles.iter().find_map(|&triangle| {
+            edges(triangle).into_iter().find_map(|edge| {
+                let apex = triangle.into_iter().find(|node| !edge.contains(node))?;
+                let [from, to] = edge;
+                around[&edge].iter().copied().find(|&element| {
+                    let mut others = self
+                        .nodes(element)
+                        .iter()
+                        .copied()
+                        .filter(|node| !edge.contains(node));
+                    let (Some(u), Some(v)) = (others.next(), others.next()) else {
+                        return false;
+                    };
+                    crosses(&[u, v])
+                        && orientation([from, to, u, v]) == orientation([from, to, u, apex])
+                })
             })
         });
         let Some(start) = start else {
