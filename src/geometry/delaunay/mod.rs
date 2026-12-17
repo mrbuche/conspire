@@ -2,17 +2,26 @@
 mod test;
 
 mod build;
+mod carve;
 mod error;
+mod found;
 mod insert;
 mod interface;
 mod kernel;
 mod locate;
 mod order;
+mod pending;
 mod quality;
 mod refine;
+mod seed;
+mod surface;
+mod volume;
 
 pub use error::DelaunayError;
+pub(crate) use quality::{circumsphere, shortest_edge};
 pub use refine::{Refinement, RefinementReport};
+pub use surface::{SurfaceCriteria, SurfaceFacet, SurfaceReport};
+pub use volume::{VolumeCriteria, VolumeReport};
 
 use self::kernel::Predicates;
 use crate::{
@@ -23,6 +32,9 @@ use core::cmp::Ordering;
 
 /// The node that closes the outside of the convex hull.
 const INFINITE: usize = usize::MAX;
+
+/// The first node of a slot that holds no simplex.
+const DEAD: usize = usize::MAX - 1;
 
 /// The Delaunay triangulation of points in two or three dimensions: triangles or tetrahedra that
 /// fill the convex hull of the points, with every point a node and none inside the circle or sphere
@@ -41,8 +53,16 @@ pub struct Delaunay<const D: usize> {
     nodes: Vec<usize>,
     /// The `D + 1` neighbors of each simplex, each across the face opposite the node in its place.
     neighbors: Vec<usize>,
-    /// The number of finite simplices, which come before the infinite ones.
+    /// The number of finite simplices, which come before the infinite ones, when the slots are
+    /// compact.
     elements: usize,
+    /// The slots that hold no simplex, to be used for the next that are made.
+    free: Vec<usize>,
+    /// How many times each slot has been made into a simplex, so that what is kept for a simplex
+    /// is known to be that of the one that is there.
+    generation: Vec<u32>,
+    /// The slots made into simplices since this was last taken.
+    created: Vec<usize>,
 }
 
 impl<const D: usize> Delaunay<D>
@@ -68,6 +88,20 @@ where
     }
     fn len(&self) -> usize {
         self.nodes.len() / (D + 1)
+    }
+    /// Whether a slot holds a simplex.
+    fn alive(&self, simplex: usize) -> bool {
+        self.nodes[simplex * (D + 1)] != DEAD
+    }
+    /// Whether each slot is still the simplex of its generation.
+    fn current(&self, slots: &[(usize, u32)]) -> bool {
+        slots
+            .iter()
+            .all(|&(slot, generation)| self.generation[slot] == generation)
+    }
+    /// Whether a slot holds a finite simplex.
+    fn is_finite(&self, simplex: usize) -> bool {
+        self.alive(simplex) && self.infinite(simplex).is_none()
     }
     fn nodes(&self, simplex: usize) -> &[usize] {
         &self.nodes[simplex * (D + 1)..][..D + 1]

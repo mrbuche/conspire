@@ -1,11 +1,15 @@
 use crate::{
-    geometry::{Coordinate, Coordinates, solid::SolidOracle},
+    geometry::{
+        Coordinate, Coordinates,
+        solid::{Projection, SolidOracle},
+    },
     math::{
         Quantity, Tensor,
         assert::{Assert, AssertionError},
     },
     units::Length,
 };
+use core::cell::Cell;
 
 pub fn grid() -> Coordinates<3> {
     let axis: Vec<f64> = (0..9)
@@ -63,4 +67,54 @@ pub fn check(
         }
     }
     Ok(counts)
+}
+
+pub struct Probe {
+    center: Coordinate<3>,
+    radius: Quantity<Length>,
+    pub distances: Cell<usize>,
+    pub sides: Cell<usize>,
+}
+
+impl Probe {
+    pub fn new(center: [f64; 3], radius: f64) -> Self {
+        Self {
+            center: center.into(),
+            radius: Length::meters(radius),
+            distances: Cell::new(0),
+            sides: Cell::new(0),
+        }
+    }
+}
+
+impl SolidOracle for Probe {
+    fn signed_distance(&self, point: &Coordinate<3>) -> Quantity<Length> {
+        self.distances.set(self.distances.get() + 1);
+        (point - &self.center).norm() - self.radius
+    }
+    fn inside(&self, point: &Coordinate<3>) -> bool {
+        self.sides.set(self.sides.get() + 1);
+        (point - &self.center).norm() < self.radius
+    }
+    fn project(&self, _: &Coordinate<3>) -> Option<Projection> {
+        None
+    }
+}
+
+pub fn sides_are_the_signs_of_the_distances(
+    oracle: &impl SolidOracle,
+    counts: impl Fn() -> (usize, usize),
+) -> usize {
+    let found: Vec<bool> = grid().iter().map(|point| oracle.inside(point)).collect();
+    let (distances, sides) = counts();
+    assert_eq!(distances, 0);
+    assert!(sides > 0);
+    let zero = Quantity::default();
+    grid()
+        .iter()
+        .zip(&found)
+        .for_each(|(point, &side)| assert_eq!(side, oracle.signed_distance(point) < zero));
+    let inside = found.iter().filter(|&&side| side).count();
+    assert!(0 < inside && inside < found.len());
+    inside
 }

@@ -6,7 +6,8 @@ use crate::{
             Tessellation,
             test::{CONNECTIVITY, COORDINATES, cuboid, mesh, sphere},
         },
-        solid::SolidOracle,
+        predicates::test::Lcg,
+        solid::{SolidOracle, halved_crossing},
     },
     math::{
         Quantity, Tensor,
@@ -14,6 +15,7 @@ use crate::{
     },
     units::{Length, Volume},
 };
+use std::{sync::Barrier, thread::scope};
 
 fn tessellation(faces: Vec<[usize; 3]>, coordinates: Vec<Coordinate<3>>) -> Tessellation {
     (faces, coordinates).into()
@@ -275,4 +277,160 @@ fn projection_normal_points_out_of_the_solid() -> Result<(), AssertionError> {
         let projected = cube.project(&point.into()).unwrap().normal;
         Assert::default().eq_within_tols(&projected, &Direction::from(normal))
     })
+}
+
+fn grid(low: f64, high: f64, steps: usize) -> Vec<Coordinate<3>> {
+    let at = |index: usize| low + (high - low) * (index as f64 + 0.37) / steps as f64;
+    (0..steps)
+        .flat_map(|i| (0..steps).flat_map(move |j| (0..steps).map(move |k| (i, j, k))))
+        .map(|(i, j, k)| [at(i), at(j), at(k)].into())
+        .collect()
+}
+
+fn inside_agrees_with(
+    solid: &Watertight,
+    points: &[Coordinate<3>],
+    known: impl Fn(&Coordinate<3>) -> Option<bool>,
+) {
+    let decided: Vec<(bool, bool)> = points
+        .iter()
+        .filter_map(|point| known(point).map(|expected| (solid.inside(point), expected)))
+        .collect();
+    assert!(decided.len() > points.len() / 2);
+    assert!(decided.iter().any(|&(_, expected)| expected));
+    assert!(decided.iter().any(|&(_, expected)| !expected));
+    assert!(decided.iter().all(|&(inside, expected)| inside == expected));
+}
+
+#[test]
+fn a_point_is_inside_a_cube_where_the_box_distance_is_negative() {
+    inside_agrees_with(&cube_solid(), &grid(-0.5, 1.5, 12), |point| {
+        let distance = box_distance([point[0].value(), point[1].value(), point[2].value()]);
+        Some(distance < Quantity::default())
+    });
+}
+
+#[test]
+fn a_point_is_inside_a_sphere_where_its_radius_is_less_than_that_of_the_sphere() {
+    let sphere = Watertight::new(sphere(8, 16, 1.0)).unwrap();
+    inside_agrees_with(&sphere, &grid(-1.3, 1.3, 12), |point| {
+        let radius = point.norm().value();
+        (!(0.9..=1.01).contains(&radius)).then_some(radius < 1.0)
+    });
+}
+
+const RESOLUTION: f64 = 1e-6;
+
+fn crossings(solid: &Watertight, center: f64, reach: f64) {
+    let mut random = Lcg(11);
+    let mut point = |scale: f64| -> Coordinate<3> {
+        [0, 1, 2]
+            .map(|_| center + scale * (2.0 * random.unit() - 1.0))
+            .into()
+    };
+    let pairs: Vec<(Coordinate<3>, Coordinate<3>)> = (0..400)
+        .map(|_| (point(0.3 * reach), point(2.0 * reach)))
+        .filter(|(inside, outside)| solid.inside(inside) && !solid.inside(outside))
+        .collect();
+    assert!(pairs.len() > 100);
+    pairs.iter().for_each(|(inside, outside)| {
+        let resolution = Length::meters(RESOLUTION);
+        let crossing = solid.crossing(inside, outside, resolution);
+        let (along, whole) = (&crossing - inside, outside - inside);
+        let fraction = (&along * &whole) / whole.norm_squared();
+        assert!((0.0..=1.0).contains(&fraction.value()));
+        assert!((&along - &whole * fraction).norm().value() < 1e-12);
+        let on_surface = solid.project(&crossing).unwrap().point;
+        assert!((&on_surface - &crossing).norm().value() < 1e-10);
+        let halved = halved_crossing(solid, inside, outside, resolution);
+        assert!((&crossing - &halved).norm() <= resolution * 2.0);
+    });
+}
+
+#[test]
+fn a_crossing_of_a_cube_is_on_the_segment_and_the_surface_where_halving_finds_it() {
+    crossings(&cube_solid(), 0.5, 0.5);
+}
+
+#[test]
+fn a_crossing_of_a_sphere_is_on_the_segment_and_the_surface_where_halving_finds_it() {
+    crossings(&Watertight::new(sphere(8, 16, 1.0)).unwrap(), 0.0, 1.0);
+}
+
+#[test]
+fn a_crossing_is_found_exactly_by_the_ray_not_to_the_resolution() {
+    let crossing = cube_solid().crossing(
+        &[0.5; 3].into(),
+        &[2.0, 0.5, 0.5].into(),
+        Length::meters(1e-3),
+    );
+    assert!((&crossing - &[1.0, 0.5, 0.5].into()).norm().value() < 1e-14);
+}
+
+#[test]
+fn a_crossing_is_halved_when_the_surface_is_not_between_the_points() {
+    let cube = cube_solid();
+    let (inside, other) = ([0.5; 3].into(), [0.9, 0.5, 0.5].into());
+    let resolution = Length::meters(1e-3);
+    assert_eq!(
+        cube.crossing(&inside, &other, resolution),
+        halved_crossing(&cube, &inside, &other, resolution)
+    );
+}
+
+#[test]
+fn the_crossing_of_a_solid_that_does_not_say_is_found_by_halving_to_the_resolution() {
+    let ball = crate::geometry::csg::Sphere::new([0.0; 3].into(), Length::meters(2.0)).unwrap();
+    let crossing = ball.crossing(
+        &[0.1, 0.0, 0.0].into(),
+        &[5.0, 0.0, 0.0].into(),
+        Length::meters(1e-9),
+    );
+    assert!((crossing.norm().value() - 2.0).abs() < 2e-9);
+}
+
+fn is_sync<T: Sync>() {}
+
+#[test]
+fn a_surface_and_a_solid_made_from_it_are_shared_between_threads() {
+    is_sync::<Tessellation>();
+    is_sync::<Watertight>();
+}
+
+fn answers(solid: &Watertight, points: &[Coordinate<3>]) -> Vec<(bool, Option<Coordinate<3>>)> {
+    let center: Coordinate<3> = [0.1, 0.0, 0.0].into();
+    points
+        .iter()
+        .map(|point| {
+            let inside = solid.inside(point);
+            let crossing = (!inside).then(|| solid.crossing(&center, point, Length::meters(1e-9)));
+            (inside, crossing)
+        })
+        .collect()
+}
+
+#[test]
+fn a_solid_asked_from_several_threads_at_once_as_it_is_built_answers_as_it_does_alone() {
+    let points = grid(-1.3, 1.3, 14);
+    let alone = answers(&Watertight::new(sphere(8, 16, 1.0)).unwrap(), &points);
+    assert!(alone.iter().any(|(inside, _)| *inside) && alone.iter().any(|(inside, _)| !inside));
+    let shared = Watertight::new(sphere(8, 16, 1.0)).unwrap();
+    let start = Barrier::new(4);
+    let together: Vec<_> = scope(|scope| {
+        let threads: Vec<_> = (0..4)
+            .map(|_| {
+                scope.spawn(|| {
+                    start.wait();
+                    answers(&shared, &points)
+                })
+            })
+            .collect();
+        threads
+            .into_iter()
+            .map(|thread| thread.join().unwrap())
+            .collect()
+    });
+    together
+        .iter()
+        .for_each(|answered| assert_eq!(answered, &alone));
 }

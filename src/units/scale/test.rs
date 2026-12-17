@@ -1,9 +1,10 @@
 use super::super::{
-    Action, Amount, Area, Dimensionless, Energy, Entropy, Force, ForcePerLength, Length,
+    Action, Amount, Angle, Area, Dimensionless, Energy, Entropy, Force, ForcePerLength, Length,
     MolarEnergy, MolarEntropy, Rate, ReciprocalAmount, Stress, StressPerLength, Temperature, Time,
     Velocity, Viscosity, Volume,
 };
 use crate::math::{Quantity, TensorRank0};
+use core::f64::consts::PI;
 
 const EPSILON: TensorRank0 = 1e-12;
 
@@ -25,6 +26,17 @@ fn a_scale_is_spent_at_compile_time() {
 
 mod agree {
     use super::*;
+    #[test]
+    fn angles() {
+        same(Angle::degrees(180.0), Angle::radians(PI));
+        same(Angle::degrees(90.0), Angle::radians(PI / 2.0));
+        same(
+            Angle::degrees(1.0),
+            Angle::radians(0.017_453_292_519_943_295),
+        );
+        assert!((Angle::radians(PI).in_degrees() - 180.0).abs() < EPSILON);
+        assert_eq!(Angle::radians(0.5).in_radians(), 0.5)
+    }
     #[test]
     fn lengths() {
         same(Length::millimeters(1e3), Length::meters(1.0));

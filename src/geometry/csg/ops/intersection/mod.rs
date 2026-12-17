@@ -28,6 +28,9 @@ impl<A: SolidOracle, B: SolidOracle> SolidOracle for Intersection<A, B> {
             .signed_distance(point)
             .max(self.second.signed_distance(point))
     }
+    fn inside(&self, point: &Coordinate<3>) -> bool {
+        self.first.inside(point) && self.second.inside(point)
+    }
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         let zero = Quantity::default();
         nearest_surviving(

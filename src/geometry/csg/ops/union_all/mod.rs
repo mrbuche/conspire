@@ -26,6 +26,9 @@ impl<S: SolidOracle> SolidOracle for UnionAll<S> {
             .map(|solid| solid.signed_distance(point))
             .fold(Quantity::new(f64::INFINITY), Quantity::min)
     }
+    fn inside(&self, point: &Coordinate<3>) -> bool {
+        self.0.iter().any(|solid| solid.inside(point))
+    }
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         let zero = Quantity::default();
         nearest_surviving(

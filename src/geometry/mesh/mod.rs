@@ -32,7 +32,10 @@ pub use self::{
     differential::{laplace::Weighting, sizing::Tolerance},
     error::MeshError,
     fit::Fitting,
-    quality::metrics::Verdict,
+    quality::{
+        metrics::Verdict,
+        topology::{FlipReport, Improvement, ImprovementReport, InsertionReport, SliverReport},
+    },
     read::Input,
     remesh::{AnisotropicSizing, IsotropicSizing, Remeshing, RemeshingMetric},
     smooth::Smoothing,
@@ -50,7 +53,7 @@ use crate::{
     geometry::Coordinates,
     math::{Incidence, Labels},
 };
-use core::cell::OnceCell;
+use std::sync::OnceLock;
 
 pub struct Mesh<const D: usize> {
     connectivities: Connectivities,
@@ -58,6 +61,6 @@ pub struct Mesh<const D: usize> {
     node_labels: Option<Labels>,
     node_sets: NodeSets,
     side_sets: SideSets,
-    nodes_elements: OnceCell<Incidence>,
-    nodes_nodes: OnceCell<Incidence>,
+    nodes_elements: OnceLock<Incidence>,
+    nodes_nodes: OnceLock<Incidence>,
 }

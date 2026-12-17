@@ -38,6 +38,9 @@ pub trait FloatMath: Sized {
     fn exp(self) -> Self;
     fn cos(self) -> Self;
     fn acos(self) -> Self;
+    fn asin(self) -> Self;
+    fn atan(self) -> Self;
+    fn tan(self) -> Self;
     fn sin(self) -> Self;
     fn sinh(self) -> Self;
     fn tanh(self) -> Self;
@@ -120,6 +123,15 @@ impl FloatMath for f64 {
         stop()
     }
     fn acos(self) -> f64 {
+        stop()
+    }
+    fn asin(self) -> f64 {
+        stop()
+    }
+    fn atan(self) -> f64 {
+        stop()
+    }
+    fn tan(self) -> f64 {
         stop()
     }
     fn sin(self) -> f64 {

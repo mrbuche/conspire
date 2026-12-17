@@ -1,8 +1,11 @@
 use super::super::{
     Delaunay, DelaunayError, Predicates,
-    test::{CELLS, check, coordinates, determinant, floats, lattice},
+    test::{CELLS, check, coordinates, determinant, floats, lattice, slots},
 };
-use crate::geometry::predicates::test::Lcg;
+use crate::{
+    geometry::predicates::test::Lcg,
+    math::{Tensor, TensorVec},
+};
 use core::array::from_fn;
 
 fn simplices<const D: usize>(delaunay: &Delaunay<D>) -> Vec<Vec<usize>>
@@ -155,4 +158,68 @@ fn a_point_given_twice_is_an_error_naming_both() {
         .err(),
         Some(DelaunayError::Duplicate([0, 3]))
     );
+}
+
+#[test]
+fn a_slot_has_a_new_generation_exactly_when_its_simplex_changes_and_the_slots_stay_consistent() {
+    let mut random = Lcg(11);
+    let points: Vec<[f64; 3]> = (0..300).map(|_| from_fn(|_| random.unit())).collect();
+    let mut delaunay = Delaunay::try_from(coordinates(&points[..100])).unwrap();
+    let (mut hint, mut changed, mut freed, mut reused, mut walked) = (0, 0, 0, 0, 0);
+    for point in &points[100..] {
+        let node = delaunay.points.len();
+        delaunay.points.push((*point).into());
+        let before: Vec<(Option<Vec<usize>>, u32)> = (0..delaunay.len())
+            .map(|slot| {
+                (
+                    delaunay.alive(slot).then(|| delaunay.nodes(slot).to_vec()),
+                    delaunay.generation[slot],
+                )
+            })
+            .collect();
+        let free = delaunay.free.len();
+        delaunay.created.clear();
+        hint = delaunay.add(node, hint).unwrap();
+        slots(&delaunay);
+        if let Some(&dead) = delaunay.free.first() {
+            (0..delaunay.points.len()).for_each(|other| {
+                let found = delaunay.walk(&delaunay.points[other].clone(), dead);
+                assert!(
+                    delaunay.alive(found),
+                    "a walk from a freed slot ended in one"
+                );
+            });
+            walked += 1;
+        }
+        reused += usize::from(delaunay.free.len() < free);
+        freed += usize::from(delaunay.free.len() > free);
+        before
+            .iter()
+            .enumerate()
+            .for_each(|(slot, (nodes, generation))| {
+                let now = delaunay.alive(slot).then(|| delaunay.nodes(slot).to_vec());
+                assert_eq!(
+                    *nodes == now,
+                    *generation == delaunay.generation[slot],
+                    "slot {slot}"
+                );
+                changed += usize::from(*nodes != now);
+            });
+        assert!(
+            (before.len()..delaunay.len()).all(|slot| delaunay.created.contains(&slot)),
+            "a slot that is new is not in the list of those made"
+        );
+        assert!(
+            delaunay
+                .created
+                .iter()
+                .all(|&slot| !delaunay.alive(slot) || delaunay.nodes(slot).contains(&node)),
+            "a slot that was made does not hold the node"
+        );
+    }
+    assert!(
+        changed > 1000 && freed > 0 && reused > 0 && walked > 0,
+        "{changed} {freed} {reused} {walked}"
+    );
+    check(&delaunay);
 }

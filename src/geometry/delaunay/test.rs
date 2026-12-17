@@ -6,40 +6,66 @@ pub(super) fn coordinates<const D: usize>(points: &[[f64; D]]) -> Coordinates<D>
     points.iter().map(|&point| point.into()).collect()
 }
 
+pub(super) fn slots<const D: usize>(delaunay: &Delaunay<D>)
+where
+    Delaunay<D>: Predicates<D>,
+{
+    assert_eq!(delaunay.generation.len(), delaunay.len());
+    let mut free = delaunay.free.clone();
+    free.sort_unstable();
+    free.dedup();
+    assert_eq!(free.len(), delaunay.free.len());
+    let dead: Vec<usize> = (0..delaunay.len())
+        .filter(|&slot| !delaunay.alive(slot))
+        .collect();
+    assert_eq!(free, dead);
+    (0..delaunay.len())
+        .filter(|&slot| delaunay.alive(slot))
+        .for_each(|slot| {
+            delaunay.neighbors(slot).iter().for_each(|&neighbor| {
+                assert!(delaunay.alive(neighbor), "{slot} has a freed neighbor");
+                assert!(delaunay.neighbors(neighbor).contains(&slot));
+            })
+        });
+}
+
 pub(super) fn check<const D: usize>(delaunay: &Delaunay<D>)
 where
     Delaunay<D>: Predicates<D>,
 {
-    (0..delaunay.len()).for_each(|index| {
-        let nodes = delaunay.nodes(index);
-        (0..=D).for_each(|slot| {
-            let neighbor = delaunay.neighbors(index)[slot];
-            let back = delaunay
-                .neighbors(neighbor)
-                .iter()
-                .position(|&other| other == index)
-                .unwrap();
-            assert_eq!(face(nodes, slot), face(delaunay.nodes(neighbor), back));
-        });
-        if let Some(slot) = delaunay.infinite(index) {
-            let inner = delaunay.neighbors(index)[slot];
-            assert!(delaunay.infinite(inner).is_none());
-            let &opposite = delaunay
-                .nodes(inner)
-                .iter()
-                .find(|node| !nodes.contains(node))
-                .unwrap();
-            assert_eq!(
-                delaunay.orientation(index, slot, &delaunay.points[opposite]),
-                Ordering::Less
-            );
-        } else {
-            assert_eq!(
-                Delaunay::<D>::orient(|slot| &delaunay.points[nodes[slot]]),
-                Ordering::Greater
-            );
-        }
-    })
+    slots(delaunay);
+    (0..delaunay.len())
+        .filter(|&index| delaunay.alive(index))
+        .for_each(|index| {
+            let nodes = delaunay.nodes(index);
+            (0..=D).for_each(|slot| {
+                let neighbor = delaunay.neighbors(index)[slot];
+                let back = delaunay
+                    .neighbors(neighbor)
+                    .iter()
+                    .position(|&other| other == index)
+                    .unwrap();
+                assert_eq!(face(nodes, slot), face(delaunay.nodes(neighbor), back));
+            });
+            if let Some(slot) = delaunay.infinite(index) {
+                let inner = delaunay.neighbors(index)[slot];
+                assert!(delaunay.infinite(inner).is_none());
+                let &opposite = delaunay
+                    .nodes(inner)
+                    .iter()
+                    .find(|node| !nodes.contains(node))
+                    .unwrap();
+                assert_eq!(
+                    delaunay.orientation(index, slot, &delaunay.points[opposite]),
+                    Ordering::Less
+                );
+            } else {
+                assert_eq!(
+                    Delaunay::<D>::orient(|slot| &delaunay.points[nodes[slot]]),
+                    Ordering::Greater
+                );
+            }
+        })
 }
 
 pub(super) const CELLS: i64 = 4;

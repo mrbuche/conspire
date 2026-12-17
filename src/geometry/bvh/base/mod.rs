@@ -58,28 +58,28 @@ impl<const D: usize> BoundingVolumeHierarchy<D> {
 }
 
 impl BoundingVolumeHierarchy<3> {
-    pub fn intersect(
+    pub fn intersect<E: AsRef<[usize]>>(
         &self,
         ray: &Ray<3>,
         coordinates: &Coordinates<3>,
-        elements: &[&[usize]],
+        elements: &[E],
     ) -> Option<Hit> {
         self.nearest(ray, coordinates, elements, None)
     }
-    pub fn intersect_excluding(
+    pub fn intersect_excluding<E: AsRef<[usize]>>(
         &self,
         ray: &Ray<3>,
         coordinates: &Coordinates<3>,
-        elements: &[&[usize]],
+        elements: &[E],
         excluded: usize,
     ) -> Option<Hit> {
         self.nearest(ray, coordinates, elements, Some(excluded))
     }
-    fn nearest(
+    fn nearest<E: AsRef<[usize]>>(
         &self,
         ray: &Ray<3>,
         coordinates: &Coordinates<3>,
-        elements: &[&[usize]],
+        elements: &[E],
         excluded: Option<usize>,
     ) -> Option<Hit> {
         let mut nearest = Nearest {
@@ -93,11 +93,11 @@ impl BoundingVolumeHierarchy<3> {
         }
         nearest.hit
     }
-    pub fn intersections(
+    pub fn intersections<E: AsRef<[usize]>>(
         &self,
         ray: &Ray<3>,
         coordinates: &Coordinates<3>,
-        elements: &[&[usize]],
+        elements: &[E],
     ) -> usize {
         let mut count = 0;
         if !self.nodes.is_empty() {
@@ -105,11 +105,11 @@ impl BoundingVolumeHierarchy<3> {
         }
         count
     }
-    pub fn intersect_all(
+    pub fn intersect_all<E: AsRef<[usize]>>(
         &self,
         ray: &Ray<3>,
         coordinates: &Coordinates<3>,
-        elements: &[&[usize]],
+        elements: &[E],
     ) -> Vec<Hit> {
         let mut hits = Vec::new();
         if !self.nodes.is_empty() {
@@ -118,12 +118,12 @@ impl BoundingVolumeHierarchy<3> {
         hits.sort_by(|one, two| one.distance().total_cmp(&two.distance()));
         hits
     }
-    fn all_node(
+    fn all_node<E: AsRef<[usize]>>(
         &self,
         node_index: usize,
         ray: &Ray<3>,
         coordinates: &Coordinates<3>,
-        elements: &[&[usize]],
+        elements: &[E],
         hits: &mut Vec<Hit>,
     ) {
         let node = &self.nodes[node_index];
@@ -133,7 +133,7 @@ impl BoundingVolumeHierarchy<3> {
         match node.kind() {
             NodeKind::Leaf { start, end } => {
                 self.items[*start..*end].iter().for_each(|&item| {
-                    let element = elements[item];
+                    let element = elements[item].as_ref();
                     if let Some(distance) = ray.intersects_triangle(
                         &coordinates[element[0]],
                         &coordinates[element[1]],
@@ -152,12 +152,12 @@ impl BoundingVolumeHierarchy<3> {
             }
         }
     }
-    fn count_node(
+    fn count_node<E: AsRef<[usize]>>(
         &self,
         node_index: usize,
         ray: &Ray<3>,
         coordinates: &Coordinates<3>,
-        elements: &[&[usize]],
+        elements: &[E],
         count: &mut usize,
     ) {
         let node = &self.nodes[node_index];
@@ -167,7 +167,7 @@ impl BoundingVolumeHierarchy<3> {
         match node.kind() {
             NodeKind::Leaf { start, end } => {
                 self.items[*start..*end].iter().for_each(|&item| {
-                    let element = elements[item];
+                    let element = elements[item].as_ref();
                     if ray
                         .intersects_triangle(
                             &coordinates[element[0]],
@@ -186,13 +186,13 @@ impl BoundingVolumeHierarchy<3> {
             }
         }
     }
-    fn intersect_node(
+    fn intersect_node<E: AsRef<[usize]>>(
         &self,
         node_index: usize,
         entry: Quantity<Length>,
         ray: &Ray<3>,
         coordinates: &Coordinates<3>,
-        elements: &[&[usize]],
+        elements: &[E],
         nearest: &mut Nearest,
     ) {
         if nearest
@@ -209,7 +209,7 @@ impl BoundingVolumeHierarchy<3> {
                     .iter()
                     .filter(|&&item| nearest.excluded != Some(item))
                     .for_each(|&item| {
-                        let element = elements[item];
+                        let element = elements[item].as_ref();
                         if let Some(distance) = ray.intersects_triangle(
                             &coordinates[element[0]],
                             &coordinates[element[1]],
@@ -277,11 +277,11 @@ impl BoundingVolumeHierarchy<3> {
             }
         }
     }
-    pub fn closest_point(
+    pub fn closest_point<E: AsRef<[usize]>>(
         &self,
         point: &Coordinate<3>,
         coordinates: &Coordinates<3>,
-        elements: &[&[usize]],
+        elements: &[E],
     ) -> Option<(Coordinate<3>, usize)> {
         let mut closest = None;
         if !self.nodes.is_empty() {
@@ -289,11 +289,11 @@ impl BoundingVolumeHierarchy<3> {
         }
         closest.map(|(_, candidate, index)| (candidate, index))
     }
-    pub fn closest_points(
+    pub fn closest_points<E: AsRef<[usize]>>(
         &self,
         point: &Coordinate<3>,
         coordinates: &Coordinates<3>,
-        elements: &[&[usize]],
+        elements: &[E],
         tolerance: Quantity<Length>,
     ) -> Vec<(Coordinate<3>, usize)> {
         let mut ties = Ties {
@@ -311,12 +311,12 @@ impl BoundingVolumeHierarchy<3> {
             .map(|(_, candidate, index)| (candidate, index))
             .collect()
     }
-    fn closest_points_node(
+    fn closest_points_node<E: AsRef<[usize]>>(
         &self,
         node_index: usize,
         point: &Coordinate<3>,
         coordinates: &Coordinates<3>,
-        elements: &[&[usize]],
+        elements: &[E],
         tolerance: Quantity<Length>,
         ties: &mut Ties,
     ) {
@@ -328,7 +328,7 @@ impl BoundingVolumeHierarchy<3> {
         match node.kind() {
             NodeKind::Leaf { start, end } => {
                 self.items[*start..*end].iter().for_each(|&item| {
-                    let element = elements[item];
+                    let element = elements[item].as_ref();
                     let candidate = closest_point_on_triangle(
                         point,
                         &coordinates[element[0]],
@@ -356,12 +356,12 @@ impl BoundingVolumeHierarchy<3> {
             }
         }
     }
-    fn closest_point_node(
+    fn closest_point_node<E: AsRef<[usize]>>(
         &self,
         node_index: usize,
         point: &Coordinate<3>,
         coordinates: &Coordinates<3>,
-        elements: &[&[usize]],
+        elements: &[E],
         closest: &mut Option<(Quantity<Area>, Coordinate<3>, usize)>,
     ) {
         let node = &self.nodes[node_index];
@@ -373,7 +373,7 @@ impl BoundingVolumeHierarchy<3> {
         match node.kind() {
             NodeKind::Leaf { start, end } => {
                 self.items[*start..*end].iter().for_each(|&item| {
-                    let element = elements[item];
+                    let element = elements[item].as_ref();
                     let candidate = closest_point_on_triangle(
                         point,
                         &coordinates[element[0]],

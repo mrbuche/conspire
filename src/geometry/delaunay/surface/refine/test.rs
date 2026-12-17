@@ -1,0 +1,149 @@
+use crate::{
+    geometry::{
+        csg::Sphere,
+        delaunay::{
+            Delaunay,
+            carve::test::{even_torus, volume},
+            surface::test::{
+                angle, criteria, fingerprint, offset, position, random_ball, seed_ball, torus,
+            },
+            test::{check, coordinates},
+        },
+        solid::SolidOracle,
+    },
+    math::Tensor,
+    units::Length,
+};
+use core::{array::from_fn, f64::consts::PI};
+
+#[test]
+fn a_limit_on_the_size_of_the_balls_is_met_by_points_on_the_surface() {
+    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap();
+    let points = seed_ball();
+    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    assert!(
+        delaunay
+            .surface_facets(&ball)
+            .iter()
+            .any(|facet| facet.radius.value() > 0.3)
+    );
+    let report = delaunay.refine_surface(&ball, &criteria(0.0, 0.3, f64::INFINITY, 10_000));
+    check(&delaunay);
+    assert_eq!(report.bad, 0);
+    assert!(report.added > 20);
+    assert!(
+        delaunay
+            .surface_facets(&ball)
+            .iter()
+            .all(|facet| facet.radius.value() <= 0.3)
+    );
+    (points.len()..delaunay.points.len()).for_each(|node| {
+        let point = delaunay.points[node].clone();
+        assert!(ball.signed_distance(&point).value().abs() < 1e-8)
+    });
+}
+
+#[test]
+fn a_limit_on_the_angles_of_the_facets_is_met() {
+    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap();
+    let mut delaunay = Delaunay::try_from(coordinates(&random_ball())).unwrap();
+    assert!(
+        delaunay
+            .surface_facets(&ball)
+            .iter()
+            .any(|facet| angle(&delaunay, facet) < 25.0)
+    );
+    let report =
+        delaunay.refine_surface(&ball, &criteria(25.0, f64::INFINITY, f64::INFINITY, 10_000));
+    check(&delaunay);
+    assert_eq!(report.bad, 0);
+    assert!(report.added > 0);
+    delaunay
+        .surface_facets(&ball)
+        .iter()
+        .for_each(|facet| assert!(angle(&delaunay, facet) >= 25.0 - 1e-9));
+}
+
+#[test]
+fn a_limit_on_how_far_the_surface_is_from_the_facets_is_met() {
+    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap();
+    let mut delaunay = Delaunay::try_from(coordinates(&seed_ball())).unwrap();
+    let report = delaunay.refine_surface(&ball, &criteria(0.0, f64::INFINITY, 0.02, 10_000));
+    check(&delaunay);
+    assert_eq!(report.bad, 0);
+    assert!(report.added > 20);
+    delaunay
+        .surface_facets(&ball)
+        .iter()
+        .for_each(|facet| assert!(offset(&delaunay, facet) <= 0.02 * (1.0 + 1e-6)));
+}
+
+#[test]
+fn a_torus_is_meshed_to_its_volume_from_a_coarse_sample() {
+    let torus = torus();
+    let mut points = even_torus(1.0, 0.35, 0.35);
+    points.extend(
+        (0..8).map(|corner| from_fn(|axis| if corner >> axis & 1 == 1 { 3.0 } else { -3.0 })),
+    );
+    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let report = delaunay.refine_surface(&torus, &criteria(25.0, 0.15, 0.01, 20_000));
+    check(&delaunay);
+    assert_eq!(report.bad, 0, "{report:?}");
+    let found = volume(&delaunay.carve(&torus));
+    let wanted = 2.0 * PI.powi(2) * 1.0 * 0.35 * 0.35;
+    assert!(
+        ((found - wanted) / wanted).abs() < 0.02,
+        "{found} against {wanted} {report:?}"
+    );
+}
+
+#[test]
+fn the_limits_on_points_and_rounds_are_kept() {
+    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap();
+    let mut delaunay = Delaunay::try_from(coordinates(&seed_ball())).unwrap();
+    let report = delaunay.refine_surface(&ball, &criteria(25.0, 0.1, 0.01, 10));
+    assert_eq!((report.added, report.bad > 0), (10, true));
+    let mut delaunay = Delaunay::try_from(coordinates(&seed_ball())).unwrap();
+    let mut settings = criteria(25.0, 0.1, 0.01, 10_000);
+    settings.rounds = 1;
+    let report = delaunay.refine_surface(&ball, &settings);
+    assert_eq!((report.rounds, report.bad > 0), (1, true));
+}
+
+#[test]
+fn the_facet_with_the_largest_ball_is_refined_first() {
+    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap();
+    let mut delaunay = Delaunay::try_from(coordinates(&random_ball())).unwrap();
+    let largest = delaunay
+        .surface_facets(&ball)
+        .into_iter()
+        .max_by(|a, b| a.radius.value().total_cmp(&b.radius.value()))
+        .unwrap();
+    let before = delaunay.points.len();
+    delaunay.refine_surface(&ball, &criteria(0.0, 0.0, f64::INFINITY, 1));
+    assert_eq!(delaunay.points.len(), before + 1);
+    assert_eq!(
+        position(&delaunay, before),
+        from_fn(|axis| largest.center[axis].value())
+    );
+}
+
+#[test]
+fn refining_the_surface_adds_the_points_that_it_did_when_all_were_scanned_in_each_round() {
+    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap();
+    let mut delaunay = Delaunay::try_from(coordinates(&random_ball())).unwrap();
+    let report = delaunay.refine_surface(&ball, &criteria(25.0, 0.3, 0.02, 10_000));
+    let came = ((report.added, report.rounds), fingerprint(&delaunay));
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        assert_eq!(
+            came,
+            if cfg!(debug_assertions) {
+                ((201, 9), (233, 1168, 3469774215187324473))
+            } else {
+                ((200, 9), (232, 1171, 13673164063647068367))
+            }
+        );
+    } else {
+        assert!(came.0.0 > 0);
+    }
+}

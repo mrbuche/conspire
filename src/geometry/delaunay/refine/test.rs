@@ -1,6 +1,6 @@
 use super::{INFINITE, Outcome, Predicates, Refinement, RefinementReport, encroached};
 use crate::geometry::{
-    Coordinates,
+    Coordinate, Coordinates,
     delaunay::{
         Delaunay, DelaunayError,
         quality::{circumsphere, radius_edge_ratio},
@@ -10,7 +10,7 @@ use crate::geometry::{
 };
 use crate::{
     hash::FxHashSet,
-    math::{Tensor, TensorVec},
+    math::{Quantity, Tensor, TensorVec},
     units::Length,
 };
 use core::{array::from_fn, f64::consts::PI};
@@ -219,6 +219,26 @@ fn a_simplex_is_held_by_the_cavity_of_a_point_only_where_the_point_is_near() {
     )
 }
 
+#[test]
+fn the_cavity_found_from_where_the_walk_ends_is_the_cavity_found_from_any_hint() {
+    let points: Vec<[f64; 2]> = (0..25)
+        .map(|node| [(node / 5) as f64, (node % 5) as f64])
+        .collect();
+    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let node = delaunay.points().len();
+    let point: Coordinate<2> = [3.3, 1.6].into();
+    delaunay.points.push(point.clone());
+    let last = delaunay.len() - 1;
+    for hint in [0, delaunay.len() / 2, last] {
+        let start = delaunay.walk(&point, hint);
+        let from_hint = delaunay.cavity(node, hint).unwrap();
+        let from_start = delaunay.cavity_from(node, start).unwrap();
+        assert!(!from_hint.simplices.is_empty());
+        assert_eq!(from_hint.simplices, from_start.simplices);
+        assert!(from_start.simplices.contains(&start));
+    }
+}
+
 fn above_size<const D: usize>(delaunay: &Delaunay<D>, size: f64) -> usize
 where
     Delaunay<D>: super::Predicates<D>,
@@ -415,7 +435,13 @@ fn an_element_whose_center_is_not_in_its_own_sphere_is_skipped_and_nothing_is_ad
     let attempt = |element: usize| {
         let mut delaunay = delaunay();
         let wanted = key(&delaunay, element);
-        let outcome = delaunay.refine_one(&wanted, center.clone(), 0, &mut FxHashSet::default());
+        let outcome = delaunay.refine_one(
+            &wanted,
+            center.clone(),
+            0,
+            &mut FxHashSet::default(),
+            &|delaunay, simplex| delaunay.infinite(simplex).is_none(),
+        );
         (outcome, delaunay.points().len())
     };
     let (control, points_after) = attempt(inner);
@@ -424,4 +450,109 @@ fn an_element_whose_center_is_not_in_its_own_sphere_is_skipped_and_nothing_is_ad
     let (outcome, points_after) = attempt(outer);
     assert!(matches!(outcome, Outcome::Skipped));
     assert_eq!(points_after, points.len());
+}
+
+fn area(delaunay: &Delaunay<2>, simplex: usize) -> f64 {
+    let [a, b, c] = from_fn(|slot| &delaunay.points[delaunay.nodes(simplex)[slot]]);
+    let (e, f) = (b - a, c - a);
+    0.5 * (e[0] * f[1] - e[1] * f[0]).value().abs()
+}
+
+fn refined_inside_random_simplices(seed: u64) -> usize {
+    let ratio = 2f64.sqrt();
+    let mut random = Lcg(seed);
+    let mut points = square(0.05);
+    points.extend((0..80).map(|_| -> [f64; 2] { from_fn(|_| 0.02 + 0.96 * random.unit()) }));
+    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let (mut left, mut right) = (FxHashSet::default(), FxHashSet::default());
+    (0..delaunay.elements).for_each(|element| {
+        let key = super::key(delaunay.nodes(element));
+        if random.unit() < 0.7 {
+            left.insert(key);
+        } else {
+            right.insert(key);
+        }
+    });
+    let before = points.len();
+    let inside = |delaunay: &Delaunay<2>, simplex: usize| {
+        delaunay.infinite(simplex).is_none()
+            && (delaunay.nodes(simplex).iter().any(|&node| node >= before)
+                || left.contains(&super::key(delaunay.nodes(simplex))))
+    };
+    let total = |delaunay: &Delaunay<2>| -> f64 {
+        (0..delaunay.elements)
+            .filter(|&element| inside(delaunay, element))
+            .map(|element| area(delaunay, element))
+            .sum()
+    };
+    let area_before = total(&delaunay);
+    let report = delaunay.refine_where(
+        &Refinement::new(ratio, 100_000),
+        |_| Quantity::new(f64::INFINITY),
+        inside,
+    );
+    check(&delaunay);
+    assert!(report.complete, "{report:?}");
+    assert!((total(&delaunay) - area_before).abs() < 1e-12 * area_before);
+    let kept = (0..delaunay.elements)
+        .filter(|&element| right.contains(&super::key(delaunay.nodes(element))))
+        .count();
+    assert_eq!(kept, right.len());
+    let above = |element: usize| {
+        let found = delaunay.radius_edge_ratio(element);
+        found > ratio || found.is_nan()
+    };
+    let inside_above = (0..delaunay.elements)
+        .filter(|&element| inside(&delaunay, element) && above(element))
+        .count();
+    assert_eq!(inside_above, report.skipped);
+    assert!((0..delaunay.elements).any(|element| !inside(&delaunay, element) && above(element)));
+    report.added
+}
+
+#[test]
+fn only_the_simplices_that_are_inside_are_refined_and_the_faces_around_them_stay() {
+    let added: usize = (1..=40).map(refined_inside_random_simplices).sum();
+    assert!(added > 100, "{added}");
+}
+
+#[test]
+fn a_center_near_a_face_between_inside_and_outside_is_left_though_its_cavity_is_all_inside() {
+    let mut delaunay = Delaunay::try_from(coordinates(&[
+        [0.0, 0.0],
+        [1.0, 0.0],
+        [0.5, 10.0],
+        [0.5, -10.0],
+        [-100.0, 5.0],
+        [101.0, 5.0],
+    ]))
+    .unwrap();
+    let tall = (0..delaunay.elements)
+        .find(|&element| {
+            let mut nodes = delaunay.nodes(element).to_vec();
+            nodes.sort_unstable();
+            nodes == [0, 1, 2]
+        })
+        .unwrap();
+    assert!(
+        delaunay
+            .neighbors(tall)
+            .iter()
+            .all(|&neighbor| delaunay.infinite(neighbor).is_none())
+    );
+    let wanted = super::key(&[0, 1, 2]);
+    let report = delaunay.refine_where(
+        &Refinement::new(2f64.sqrt(), 10),
+        |_| Quantity::new(f64::INFINITY),
+        |delaunay, simplex| super::key(delaunay.nodes(simplex)) == wanted,
+    );
+    assert_eq!(
+        report,
+        RefinementReport {
+            added: 0,
+            rounds: 1,
+            skipped: 1,
+            complete: true
+        }
+    );
 }

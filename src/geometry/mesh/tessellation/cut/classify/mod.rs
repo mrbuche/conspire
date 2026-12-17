@@ -12,6 +12,7 @@ use crate::{
     },
     math::Tensor,
 };
+use core::ops::Index;
 use std::collections::hash_map::Entry;
 
 impl Tessellation {
@@ -107,12 +108,12 @@ impl Tessellation {
         });
         classes
     }
-    pub(in crate::geometry::mesh::tessellation) fn encloses(
+    pub(in crate::geometry::mesh::tessellation) fn encloses<E: AsRef<[usize]>>(
         &self,
         point: &Coordinate<D>,
         surface_coordinates: &Coordinates<D>,
-        elements: &[&[usize]],
-        normals: &DirectionsRef<'_, D>,
+        elements: &[E],
+        normals: &impl Index<usize, Output = Direction<D>>,
         directions: &[Direction<D>; 3],
     ) -> bool {
         directions

@@ -58,7 +58,7 @@ pub struct RefinementReport {
 }
 
 /// The sorted nodes of a simplex, padded.
-fn key(nodes: &[usize]) -> [usize; 4] {
+pub(super) fn key(nodes: &[usize]) -> [usize; 4] {
     let mut key = [INFINITE; 4];
     key[..nodes.len()].copy_from_slice(nodes);
     key[..nodes.len()].sort_unstable();
@@ -107,6 +107,20 @@ where
         settings: &Refinement,
         size: impl Fn(&Coordinate<D>) -> Quantity<Length>,
     ) -> RefinementReport {
+        self.refine_where(settings, size, |delaunay, simplex| {
+            delaunay.infinite(simplex).is_none()
+        })
+    }
+    /// Refinement of the simplices for which `inside` is true, which is false for every infinite
+    /// simplex, and which holds for every simplex that an insertion creates inside a cavity
+    /// of simplices it holds for. The faces between those simplices and the others do not change,
+    /// as the hull does not in [`refine`](Self::refine).
+    pub(super) fn refine_where(
+        &mut self,
+        settings: &Refinement,
+        size: impl Fn(&Coordinate<D>) -> Quantity<Length>,
+        inside: impl Fn(&Self, usize) -> bool,
+    ) -> RefinementReport {
         let mut report = RefinementReport {
             added: 0,
             rounds: 0,
@@ -116,6 +130,7 @@ where
         while report.rounds < settings.rounds {
             report.rounds += 1;
             let mut candidates: Vec<_> = (0..self.elements)
+                .filter(|&element| inside(self, element))
                 .filter_map(|element| {
                     let vertices = self.vertices(element);
                     let (center, radius) = circumsphere(&vertices);
@@ -148,7 +163,7 @@ where
                 if destroyed.contains(&nodes) {
                     continue;
                 }
-                match self.refine_one(&nodes, center, hint, &mut destroyed) {
+                match self.refine_one(&nodes, center, hint, &mut destroyed, &inside) {
                     Outcome::Added(simplex) => {
                         added += 1;
                         hint = simplex
@@ -169,26 +184,32 @@ where
         }
         report
     }
-    /// Adds the center of the sphere of a simplex, unless it was destroyed by an insertion before,
-    /// which it is if it is in the set, and adds the simplices it replaces to the set. A simplex
-    /// that is not in the cavity of its own center is skipped, as rounding can place a center
-    /// outside its sphere.
+    /// Adds the center of the sphere of a simplex. It is not added if it is in a simplex that is
+    /// not inside, which a cavity would only show crowds it, or if the simplex was destroyed by an
+    /// insertion before, which it was if it is in the set, to which the simplices that an insertion
+    /// replaces are added. A simplex that is not in the cavity of its own center is skipped, as
+    /// rounding can place a center outside its sphere.
     fn refine_one(
         &mut self,
         nodes: &[usize; 4],
         center: Coordinate<D>,
         hint: usize,
         destroyed: &mut FxHashSet<[usize; 4]>,
+        inside: &impl Fn(&Self, usize) -> bool,
     ) -> Outcome {
         if !finite(&center) {
             return Outcome::Skipped;
         }
+        let start = self.walk(&center, hint);
+        if !inside(self, start) {
+            return Outcome::Skipped;
+        }
         let node = self.points.len();
         self.points.push(center.clone());
-        let outcome = match self.cavity(node, hint) {
+        let outcome = match self.cavity_from(node, start) {
             Err(_) => Outcome::Skipped,
             Ok(cavity) if !self.holds(&cavity, &nodes[..=D]) => Outcome::Skipped,
-            Ok(cavity) if self.crowds(&cavity, &center) => Outcome::Skipped,
+            Ok(cavity) if self.crowds(&cavity, &center, inside) => Outcome::Skipped,
             Ok(cavity) => {
                 destroyed.extend(
                     cavity
@@ -214,13 +235,19 @@ where
             other == nodes
         })
     }
-    /// Whether a point is outside the convex hull or on it, or inside the smallest sphere
-    /// through a face of the hull that is on a simplex of its cavity.
-    fn crowds(&self, cavity: &Cavity, center: &Coordinate<D>) -> bool {
+    /// Whether a point is in a simplex that is not inside, which includes being outside the convex
+    /// hull or on it, or inside the smallest sphere through a face between a simplex of its cavity
+    /// and one that is not inside.
+    fn crowds(
+        &self,
+        cavity: &Cavity,
+        center: &Coordinate<D>,
+        inside: &impl Fn(&Self, usize) -> bool,
+    ) -> bool {
         cavity.simplices.iter().any(|&simplex| {
-            self.infinite(simplex).is_some()
+            !inside(self, simplex)
                 || (0..=D).any(|slot| {
-                    self.infinite(self.neighbors(simplex)[slot]).is_some() && {
+                    !inside(self, self.neighbors(simplex)[slot]) && {
                         let nodes: Vec<usize> = (0..=D)
                             .filter(|&other| other != slot)
                             .map(|other| self.nodes(simplex)[other])

@@ -11,7 +11,7 @@ use crate::geometry::{
         tessellation::{D, Tessellation},
     },
 };
-use core::cell::OnceCell;
+use std::sync::OnceLock;
 
 impl From<Isosurface> for Tessellation {
     fn from(surface: Isosurface) -> Self {
@@ -38,8 +38,10 @@ impl From<Mesh<D>> for Tessellation {
         Self {
             mesh,
             normals,
-            bvh: OnceCell::new(),
-            features: OnceCell::new(),
+            bvh: OnceLock::new(),
+            features: OnceLock::new(),
+            flat: OnceLock::new(),
+            interior: OnceLock::new(),
         }
     }
 }

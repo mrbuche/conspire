@@ -1,4 +1,5 @@
 use super::Difference;
+use crate::geometry::csg::ops::test::{Probe, sides_are_the_signs_of_the_distances};
 use crate::{
     geometry::{
         Coordinate, Direction,
@@ -74,4 +75,18 @@ fn an_inexact_operand_makes_the_difference_inexact() {
     inexact.iter().for_each(|point| {
         assert!(!difference.project(point).unwrap().exact);
     })
+}
+
+#[test]
+fn a_point_is_inside_a_difference_if_it_is_inside_the_outer_and_not_the_inner_without_a_distance_being_found()
+ {
+    let (outer, inner) = (Probe::new([0.0; 3], 0.9), Probe::new([0.6; 3], 0.5));
+    let oracle = Difference::new(outer, inner);
+    sides_are_the_signs_of_the_distances(&oracle, || {
+        let operands = [&oracle.outer, &oracle.inner];
+        (
+            operands.iter().map(|probe| probe.distances.get()).sum(),
+            operands.iter().map(|probe| probe.sides.get()).sum(),
+        )
+    });
 }

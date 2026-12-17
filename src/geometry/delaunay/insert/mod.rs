@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod test;
 
-use super::{Delaunay, DelaunayError, INFINITE, Predicates};
+use super::{DEAD, Delaunay, DelaunayError, INFINITE, Predicates};
 use crate::{geometry::Coordinate, hash::FxHashMap};
 use core::cmp::Ordering;
 
@@ -33,7 +33,7 @@ where
         }
     }
     /// Adds a node by replacing the simplices whose balls hold its point with ones that join the
-    /// point to the faces around them,[^1][^2] returning one of those.
+    /// point to the faces around them,[^1]<sup>,</sup>[^2] returning one of those.
     ///
     /// [^1]: A. Bowyer, [Comput. J. **24**, 162 (1981)](https://doi.org/10.1093/comjnl/24.2.162).
     /// [^2]: D. F. Watson, [Comput. J. **24**, 167 (1981)](https://doi.org/10.1093/comjnl/24.2.167).
@@ -44,8 +44,12 @@ where
     /// The simplices that adding a node would replace, found from the simplex near it that the
     /// walk starts from.
     pub(super) fn cavity(&self, node: usize, hint: usize) -> Result<Cavity, DelaunayError> {
+        self.cavity_from(node, self.walk(&self.points[node], hint))
+    }
+    /// The simplices that adding a node would replace, found from the simplex that the walk to
+    /// its point ends at, for when that is known already.
+    pub(super) fn cavity_from(&self, node: usize, start: usize) -> Result<Cavity, DelaunayError> {
         let point = self.points[node].clone();
-        let start = self.walk(&point, hint);
         if let Some(&other) = self.nodes(start).iter().find(|&&other| {
             other != INFINITE && (0..D).all(|axis| self.points[other][axis] == point[axis])
         }) {
@@ -87,23 +91,25 @@ where
     }
     /// Replaces the simplices of a cavity with ones joining the node to the faces around it,
     /// returning one of those.
+    ///
+    /// The slots of the simplices replaced are used for the new ones, then slots that are free,
+    /// then new slots, and those that are left over are freed, so no simplex moves.
     pub(super) fn fill(&mut self, cavity: Cavity) -> usize {
         let Cavity {
-            simplices: mut cavity,
+            simplices: cavity,
             boundary,
         } = cavity;
-        let end = self.len();
-        let indices: Vec<usize> = (0..boundary.len())
-            .map(|new| {
-                cavity
-                    .get(new)
-                    .copied()
-                    .unwrap_or_else(|| end + new - cavity.len())
-            })
-            .collect();
-        let size = (end + boundary.len().saturating_sub(cavity.len())) * (D + 1);
-        self.nodes.resize(size, INFINITE);
-        self.neighbors.resize(size, usize::MAX);
+        let mut indices: Vec<usize> = cavity.iter().copied().take(boundary.len()).collect();
+        while indices.len() < boundary.len() {
+            let index = self.free.pop().unwrap_or_else(|| {
+                self.nodes.resize(self.nodes.len() + D + 1, INFINITE);
+                self.neighbors
+                    .resize(self.neighbors.len() + D + 1, usize::MAX);
+                self.generation.push(1);
+                self.len() - 1
+            });
+            indices.push(index);
+        }
         let mut unmatched = FxHashMap::default();
         indices
             .iter()
@@ -113,6 +119,7 @@ where
                 self.nodes[at..=at + D].copy_from_slice(&nodes[..=D]);
                 self.neighbors[at + slot] = outer;
                 self.neighbors[outer * (D + 1) + back] = index;
+                self.generation[index] += 1;
                 (0..=D).filter(|&other| other != slot).for_each(|other| {
                     Self::join(
                         &mut self.neighbors,
@@ -123,35 +130,12 @@ where
                     )
                 })
             });
-        let mut created = indices[0];
-        let mut unused = cavity.split_off(boundary.len().min(cavity.len()));
-        unused.sort_unstable_by(|a, b| b.cmp(a));
-        unused.into_iter().for_each(|hole| {
-            if self.remove(hole) == created {
-                created = hole
-            }
+        self.created.extend(&indices);
+        cavity.iter().skip(boundary.len()).for_each(|&hole| {
+            self.nodes[hole * (D + 1)] = DEAD;
+            self.generation[hole] += 1;
+            self.free.push(hole);
         });
-        created
-    }
-    /// Removes a simplex that is no longer anyone's neighbor by moving the last one into its
-    /// place, returning where that one was.
-    fn remove(&mut self, hole: usize) -> usize {
-        let last = self.len() - 1;
-        if hole != last {
-            (0..=D).for_each(|slot| {
-                let neighbor = self.neighbors(last)[slot];
-                let back = self
-                    .neighbors(neighbor)
-                    .iter()
-                    .position(|&other| other == last)
-                    .expect("the neighbor does not point back");
-                self.neighbors[neighbor * (D + 1) + back] = hole;
-            });
-            self.nodes.copy_within(last * (D + 1).., hole * (D + 1));
-            self.neighbors.copy_within(last * (D + 1).., hole * (D + 1));
-        }
-        self.nodes.truncate(last * (D + 1));
-        self.neighbors.truncate(last * (D + 1));
-        last
+        indices[0]
     }
 }
