@@ -1,13 +1,12 @@
 #[cfg(test)]
 mod test;
 
-#[cfg_attr(not(test), expect(dead_code))]
 mod crossed;
 mod facets;
+#[cfg_attr(not(test), expect(dead_code))]
+mod recover;
 mod segments;
-#[cfg_attr(not(test), expect(dead_code))]
 mod shells;
-#[cfg_attr(not(test), expect(dead_code))]
 mod wrap;
 
 pub use segments::ConformReport;

@@ -19,6 +19,8 @@ pub enum DelaunayError {
     Duplicate([usize; 2]),
     /// What was asked to be kept of a surface is not supported yet.
     Unsupported,
+    /// A triangle of a facet, by its nodes, could not be made a face of a tetrahedron.
+    Unrecovered([usize; 3]),
 }
 
 impl Display for DelaunayError {
@@ -28,6 +30,12 @@ impl Display for DelaunayError {
             Self::Flat => write!(f, "The points all lie on one line or in one plane."),
             Self::Duplicate([a, b]) => write!(f, "Points {a} and {b} are the same."),
             Self::Unsupported => write!(f, "That kind of boundary is not supported yet."),
+            Self::Unrecovered([a, b, c]) => {
+                write!(
+                    f,
+                    "The triangle of points {a}, {b} and {c} could not be recovered."
+                )
+            }
         }
     }
 }

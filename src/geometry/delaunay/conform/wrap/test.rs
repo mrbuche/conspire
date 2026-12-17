@@ -3,7 +3,7 @@ use super::{
         super::{Delaunay, Predicates},
         Boundary, Constraints,
         shells::{FACES, Shell},
-        test::{bent, delaunay, schonhardt, surface, torus, turned},
+        test::{bent, delaunay, schonhardt, slit, surface, torus, turned},
     },
     rotated,
 };
@@ -272,43 +272,6 @@ fn the_shells_of_surfaces_whose_segments_are_split_are_filled() -> Result<(), As
     }
     assert!(shells > 0);
     Ok(())
-}
-
-fn slit() -> Watertight {
-    let outline = [
-        [0.0, 0.0],
-        [10.0, 0.0],
-        [10.0, 1.0],
-        [1.0, 1.0],
-        [1.0, 1.2],
-        [10.0, 1.2],
-        [10.0, 2.2],
-        [0.0, 2.2],
-    ];
-    let points: Vec<[f64; 3]> = [0.0, 1.5]
-        .iter()
-        .flat_map(|&z| outline.iter().map(move |&[x, y]| [x, y, z]))
-        .collect();
-    let mut faces = Vec::new();
-    [
-        [0, 1, 3],
-        [1, 2, 3],
-        [0, 3, 7],
-        [3, 4, 7],
-        [4, 5, 7],
-        [5, 6, 7],
-    ]
-    .iter()
-    .for_each(|&[a, b, c]| {
-        faces.push([a, c, b]);
-        faces.push([a + 8, b + 8, c + 8]);
-    });
-    (0..8).for_each(|i| {
-        let j = (i + 1) % 8;
-        faces.push([i, j, j + 8]);
-        faces.push([i, j + 8, i + 8]);
-    });
-    surface(&points, &faces)
 }
 
 fn filled_whole(solid: &Watertight) -> Result<bool, AssertionError> {
