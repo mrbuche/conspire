@@ -1,11 +1,21 @@
 #[cfg(test)]
 mod test;
 
-use crate::{geometry::Coordinate, math::Quantity, units::Length};
+use crate::{
+    geometry::Coordinate,
+    math::Quantity,
+    units::{Length, ReciprocalLength},
+};
 
 /// The center of a ball through the nodes of a surface facet that is on the surface, its radius,
-/// and its distance from the center of the circle through the nodes.
-pub(super) type Ball = (Coordinate<3>, Quantity<Length>, Quantity<Length>);
+/// its distance from the center of the circle through the nodes, and the curvature of the surface
+/// there, which is zero unless it is asked for.
+pub(super) type Ball = (
+    Coordinate<3>,
+    Quantity<Length>,
+    Quantity<Length>,
+    Quantity<ReciprocalLength>,
+);
 
 /// The circumcenter of a tetrahedron and whether it is inside the solid, if the circumcenter is
 /// found, with the generation of the slot that it is for.
@@ -27,4 +37,6 @@ pub(super) struct Found {
     /// The ball of each face, kept at the face of the lesser slot of the two, by four times the
     /// slot and the place of the face.
     pub(super) balls: Vec<Kept>,
+    /// Whether to find the curvature of the surface at the center of each ball.
+    pub(super) curvature: bool,
 }

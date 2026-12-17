@@ -3,17 +3,19 @@ use crate::{
     geometry::{
         csg::Sphere,
         delaunay::{
-            Delaunay,
+            Delaunay, SurfaceCriteria,
             carve::test::{even_torus, volume},
+            found::Found,
             surface::test::{
                 angle, criteria, fingerprint, offset, position, random_ball, seed_ball, torus,
             },
             test::{check, coordinates},
         },
+        mesh::differential::sizing::Tolerance,
         solid::SolidOracle,
     },
     math::Tensor,
-    units::Length,
+    units::{Angle, Length},
 };
 use core::{array::from_fn, f64::consts::PI};
 
@@ -155,5 +157,67 @@ fn refining_the_surface_adds_the_points_that_it_did_when_all_were_scanned_in_eac
     } else {
         assert!(came.0.0 > 0);
     }
+    Ok(())
+}
+
+#[test]
+fn a_fraction_of_the_radius_of_curvature_is_met_as_the_length_it_is_where_the_ball_is_all_one_radius()
+-> Result<(), AssertionError> {
+    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0))?;
+    let ask = |distance: Tolerance| -> Result<_, AssertionError> {
+        let mut delaunay = Delaunay::try_from(coordinates(&random_ball()))?;
+        let criteria =
+            SurfaceCriteria::new(Angle::degrees(25.0), Length::meters(0.3), distance, 10_000);
+        let report = delaunay.refine_surface(&ball, &criteria);
+        Ok((report, fingerprint(&delaunay), delaunay))
+    };
+    let (absolute, fingerprint_absolute, delaunay) = ask(Length::meters(0.02).into())?;
+    assert!(
+        delaunay
+            .surface_facets(&ball)
+            .iter()
+            .all(|facet| facet.curvature.value() == 0.0)
+    );
+    let (relative, fingerprint_relative, delaunay) = ask(Tolerance::Relative(0.02))?;
+    assert_eq!(
+        (absolute, fingerprint_absolute),
+        (relative, fingerprint_relative)
+    );
+    let mut found = Found {
+        curvature: true,
+        ..Found::default()
+    };
+    let facets = delaunay.facets(&ball, &mut found);
+    assert!(!facets.is_empty());
+    facets
+        .iter()
+        .for_each(|facet| assert_eq!(facet.curvature.value(), 1.0));
+    Ok(())
+}
+
+#[test]
+fn a_fraction_of_the_radius_of_curvature_gives_a_smaller_limit_where_the_surface_curves_more()
+-> Result<(), AssertionError> {
+    let torus = torus()?;
+    let mut delaunay = Delaunay::try_from(coordinates(&even_torus(1.0, 0.35, 0.1)))?;
+    let criteria = SurfaceCriteria::new(
+        Angle::degrees(0.0),
+        Length::meters(f64::INFINITY),
+        Tolerance::Relative(0.02),
+        20_000,
+    );
+    let report = delaunay.refine_surface(&torus, &criteria);
+    assert_eq!(report.bad, 0);
+    let mut found = Found {
+        curvature: true,
+        ..Found::default()
+    };
+    delaunay
+        .facets(&torus, &mut found)
+        .iter()
+        .for_each(|facet| {
+            assert!(facet.curvature.value() > 0.0);
+            assert!(facet.offset.value() * facet.curvature.value() <= 0.02 * (1.0 + 1e-9));
+        });
     Ok(())
 }

@@ -434,3 +434,44 @@ fn a_solid_asked_from_several_threads_at_once_as_it_is_built_answers_as_it_does_
         .iter()
         .for_each(|answered| assert_eq!(answered, &alone));
 }
+
+#[test]
+fn the_curvature_of_a_watertight_sphere_is_found_from_its_nodes_and_is_the_reciprocal_of_the_radius()
+ {
+    let radius = 2.0;
+    let sphere = Watertight::new(sphere(24, 48, radius)).unwrap();
+    grid(-1.3 * radius, 1.3 * radius, 7)
+        .iter()
+        .filter(|point| point.norm().value() > 0.5)
+        .for_each(|point| {
+            let curvature = sphere.curvature(point).unwrap().value();
+            assert!((curvature * radius - 1.0).abs() < 0.1, "{curvature}");
+        });
+}
+
+#[test]
+fn the_curvature_of_a_watertight_cube_is_zero_where_it_is_flat_and_known_at_its_creases() {
+    let cube = cube_solid();
+    for point in grid(-0.2, 1.2, 5) {
+        let curvature = cube.curvature(&point).unwrap().value();
+        assert!(curvature.is_finite() && curvature >= 0.0);
+    }
+    let middle = cube.curvature(&[0.5, 0.5, -0.3].into()).unwrap();
+    assert_eq!(middle.value(), 0.0);
+}
+
+#[test]
+fn the_curvature_at_a_node_of_a_watertight_surface_is_that_found_for_the_node() {
+    let solid = Watertight::new(sphere(10, 20, 1.5)).unwrap();
+    let curvatures = solid.curvatures().to_vec();
+    assert!(curvatures.windows(2).any(|pair| pair[0] != pair[1]));
+    solid
+        .mesh()
+        .coordinates()
+        .iter()
+        .enumerate()
+        .for_each(|(node, point)| {
+            let found = solid.curvature(point).unwrap().value();
+            assert!((found - curvatures[node]).abs() <= 1e-9 * (1.0 + curvatures[node]));
+        });
+}

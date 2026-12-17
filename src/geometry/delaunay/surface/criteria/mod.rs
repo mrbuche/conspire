@@ -3,8 +3,9 @@ mod test;
 
 use super::{super::Delaunay, SurfaceFacet};
 use crate::{
+    geometry::mesh::differential::sizing::Tolerance,
     math::{Quantity, Tensor},
-    units::{Angle, Dimensionless, Length},
+    units::{Angle, Dimensionless, Length, ReciprocalLength},
 };
 
 /// What [`Delaunay::refine_surface`] asks of the surface facets, and when it stops.
@@ -14,8 +15,12 @@ pub struct SurfaceCriteria {
     pub angle: Quantity<Angle>,
     /// The largest radius that the ball of a facet may have.
     pub size: Quantity<Length>,
-    /// The largest offset that a facet may have, which is how far the surface can be from it.
-    pub distance: Quantity<Length>,
+    /// The largest offset that a facet may have, which is how far the surface can be from it, as a
+    /// length or as a fraction of the radius of curvature of the surface where its ball is.
+    ///
+    /// A fraction is asked of a solid that [knows its curvature](crate::geometry::solid::SolidOracle::curvature), and a
+    /// facet where the solid does not is taken as flat there, which any offset meets.
+    pub distance: Tolerance,
     /// The most points to add.
     pub points: usize,
     /// The most rounds, in each of which every facet that is bad is considered once.
@@ -23,18 +28,18 @@ pub struct SurfaceCriteria {
 }
 
 impl SurfaceCriteria {
-    /// Criteria for the angle, the size and the distance, adding at most the number of
-    /// points, in at most 64 rounds.
+    /// Criteria for the angle, the size and the distance, which is a length or a
+    /// [`Tolerance`], adding at most the number of points, in at most 64 rounds.
     pub fn new(
         angle: Quantity<Angle>,
         size: Quantity<Length>,
-        distance: Quantity<Length>,
+        distance: impl Into<Tolerance>,
         points: usize,
     ) -> Self {
         Self {
             angle,
             size,
-            distance,
+            distance: distance.into(),
             points,
             rounds: 64,
         }
@@ -53,6 +58,27 @@ pub struct SurfaceReport {
     pub bad: usize,
 }
 
+impl SurfaceCriteria {
+    /// Whether the distance is a fraction of the radius of curvature, so that the curvature of
+    /// the surface is to be found.
+    pub(in super::super) fn is_relative(&self) -> bool {
+        matches!(self.distance, Tolerance::Relative(_))
+    }
+    /// The largest offset that a facet may have where the surface has the curvature.
+    pub(in super::super) fn limit(
+        &self,
+        curvature: Quantity<ReciprocalLength>,
+    ) -> Quantity<Length> {
+        match self.distance {
+            Tolerance::Absolute(distance) => distance,
+            Tolerance::Relative(fraction) if curvature > Quantity::default() => {
+                fraction / curvature
+            }
+            Tolerance::Relative(_) => Quantity::new(f64::INFINITY),
+        }
+    }
+}
+
 impl Delaunay<3> {
     pub(in super::super) fn is_bad(
         &self,
@@ -60,7 +86,7 @@ impl Delaunay<3> {
         criteria: &SurfaceCriteria,
     ) -> bool {
         facet.radius > criteria.size
-            || facet.offset > criteria.distance
+            || facet.offset > criteria.limit(facet.curvature)
             || self.smallest_angle(&facet.nodes) < criteria.angle
     }
     /// The smallest angle of a triangle.

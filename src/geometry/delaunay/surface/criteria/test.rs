@@ -1,5 +1,6 @@
 use super::{SurfaceCriteria, SurfaceReport};
-use crate::math::assert::AssertionError;
+use crate::geometry::mesh::differential::sizing::Tolerance;
+use crate::math::{Quantity, assert::AssertionError};
 use crate::{
     geometry::{
         delaunay::{
@@ -31,7 +32,7 @@ fn criteria_for_the_angle_the_size_and_the_distance_give_at_most_the_points_in_6
     assert_eq!((angle, points, rounds), (Angle::degrees(25.0), 7, 64));
     assert_eq!(
         (size, distance),
-        (Length::meters(0.5), Length::meters(0.01))
+        (Length::meters(0.5), Length::meters(0.01).into())
     );
 }
 
@@ -105,4 +106,21 @@ fn the_smallest_angle_of_nodes_on_a_line_is_a_number_near_nothing() -> Result<()
         assert!(smallest.is_finite() && smallest < 1e-3);
     }
     Ok(())
+}
+
+#[test]
+fn the_largest_offset_is_the_length_or_the_fraction_of_the_radius_of_curvature_where_it_is_known() {
+    let length = Length::meters(0.01);
+    let absolute = SurfaceCriteria::new(Angle::degrees(0.0), length, length, 0);
+    assert!(!absolute.is_relative());
+    [0.0, 2.0, 50.0]
+        .into_iter()
+        .for_each(|curvature| assert_eq!(absolute.limit(Quantity::new(curvature)), length));
+    let relative = SurfaceCriteria::new(Angle::degrees(0.0), length, Tolerance::Relative(0.1), 0);
+    assert!(relative.is_relative());
+    assert_eq!(relative.limit(Quantity::new(4.0)), Quantity::new(0.025));
+    assert_eq!(
+        relative.limit(Quantity::new(0.0)),
+        Quantity::new(f64::INFINITY)
+    );
 }

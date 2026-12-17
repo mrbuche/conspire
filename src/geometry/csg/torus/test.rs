@@ -177,3 +177,20 @@ fn the_middle_circle_is_what_it_is_measured_from() -> Result<(), AssertionError>
     }
     Ok(())
 }
+
+#[test]
+fn the_curvature_of_a_torus_is_that_of_the_tube_or_around_the_axis_where_it_is_greater() {
+    let torus = Torus::new(
+        point([0.0; 3]),
+        axis([0.0, 0.0, 1.0]),
+        length(1.0),
+        length(0.9),
+    )
+    .unwrap();
+    let outside = torus.curvature(&point([1.9, 0.0, 0.0])).unwrap();
+    assert!((outside.value() - 1.0 / 0.9).abs() < 1e-12);
+    let above = torus.curvature(&point([1.0, 0.0, 0.9])).unwrap();
+    assert!((above.value() - 1.0 / 0.9).abs() < 1e-12);
+    let inside = torus.curvature(&point([0.1, 0.0, 0.0])).unwrap();
+    assert!((inside.value() - 10.0).abs() < 1e-12);
+}

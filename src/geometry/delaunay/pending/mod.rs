@@ -47,6 +47,7 @@ impl Pending {
         surface: &SurfaceCriteria,
         cells: Option<(f64, Quantity<Length>)>,
     ) -> Self {
+        found.curvature = surface.is_relative();
         let mut pending = Self {
             facets: FxHashMap::default(),
             cells: FxHashMap::default(),

@@ -46,7 +46,7 @@ fn seed() -> Result<Delaunay<3>, AssertionError> {
 fn assert_meets(delaunay: &Delaunay<3>, solid: &impl SolidOracle, wanted: &VolumeCriteria) {
     delaunay.surface_facets(solid).iter().for_each(|facet| {
         assert!(facet.radius <= wanted.surface.size);
-        assert!(facet.offset <= wanted.surface.distance * (1.0 + 1e-6));
+        assert!(facet.offset <= wanted.surface.limit(Default::default()) * (1.0 + 1e-6));
         assert!(angle(delaunay, facet) >= wanted.surface.angle.in_degrees() - 1e-9);
     });
     let inside: Vec<usize> = (0..delaunay.number_of_elements())

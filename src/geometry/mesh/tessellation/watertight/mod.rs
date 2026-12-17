@@ -3,17 +3,19 @@ mod test;
 
 mod shell;
 
-use super::{D, NORMALIZED_DIRECTIONS, Tessellation};
+use super::{D, NORMALIZED_DIRECTIONS, Tessellation, features::crease_nodes};
 use crate::math::assert::AssertionError;
 use crate::{
     geometry::{
         Coordinate,
+        mesh::differential::jet::vertex_jets,
         solid::{Projection, SolidOracle, halved_crossing},
     },
     math::{CrossProduct, Quantity, Tensor},
-    units::{Length, Volume},
+    units::{Length, ReciprocalLength, Volume},
 };
 use core::ops::Deref;
+use std::sync::OnceLock;
 
 /// What keeps a tessellation from bounding a volume that points can be inside or outside of.
 #[derive(Debug)]
@@ -89,7 +91,7 @@ impl Tessellation {
 ///
 /// This is the only way to query a tessellation as a [`SolidOracle`], because the inside/outside
 /// test by ray parity is wrong on a surface that is not closed, manifold and outward oriented.
-pub struct Watertight(Tessellation);
+pub struct Watertight(Tessellation, OnceLock<Vec<f64>>);
 
 impl Watertight {
     #[allow(clippy::result_large_err)]
@@ -97,7 +99,7 @@ impl Watertight {
         let defects = tessellation.defects();
         defects
             .is_empty()
-            .then_some(Self(tessellation))
+            .then_some(Self(tessellation, OnceLock::new()))
             .ok_or(defects)
     }
     pub fn tessellation(&self) -> &Tessellation {
@@ -105,6 +107,32 @@ impl Watertight {
     }
     pub fn into_inner(self) -> Tessellation {
         self.0
+    }
+    /// The largest absolute principal curvature at each node, found once, from the nodes around
+    /// it. A node of a crease is given the greatest of those of the nodes beside it that are not,
+    /// and a node that has none, zero.
+    fn curvatures(&self) -> &[f64] {
+        self.1.get_or_init(|| {
+            let (faces, coordinates) = (self.0.faces(), self.0.mesh().coordinates());
+            let jets = vertex_jets(faces, coordinates, &crease_nodes(faces, coordinates));
+            let known: Vec<Option<f64>> = jets
+                .iter()
+                .map(|jet| jet.as_ref().map(|jet| jet.max_abs_curvature().value()))
+                .collect();
+            let mut beside = vec![0.0_f64; known.len()];
+            faces.iter().for_each(|face| {
+                face.iter().for_each(|&node| {
+                    face.iter()
+                        .filter_map(|&other| known[other])
+                        .for_each(|curvature| beside[node] = beside[node].max(curvature))
+                })
+            });
+            known
+                .iter()
+                .zip(&beside)
+                .map(|(known, &beside)| known.unwrap_or(beside))
+                .collect()
+        })
     }
 }
 
@@ -155,6 +183,40 @@ impl SolidOracle for Watertight {
                 || halved_crossing(self, inside, outside, resolution),
                 |hit| inside + along.normalized() * hit.distance(),
             )
+    }
+    fn curvature(&self, point: &Coordinate<D>) -> Option<Quantity<ReciprocalLength>> {
+        let (faces, coordinates) = (self.0.faces(), self.0.mesh().coordinates());
+        let (on, face) = self.0.bvh().closest_point(point, coordinates, faces)?;
+        let nodes = faces[face];
+        let [a, b, c] = nodes.map(|node| &coordinates[node]);
+        let (u, v, w) = (b - a, c - a, &on - a);
+        let dot =
+            |one: &Coordinate<D>, other: &Coordinate<D>| (one.clone() * other.clone()).value();
+        let (uu, uv, vv, wu, wv) = (
+            dot(&u, &u),
+            dot(&u, &v),
+            dot(&v, &v),
+            dot(&w, &u),
+            dot(&w, &v),
+        );
+        let denominator = uu * vv - uv * uv;
+        let weights = if denominator > 0.0 {
+            let (second, third) = (
+                (vv * wu - uv * wv) / denominator,
+                (uu * wv - uv * wu) / denominator,
+            );
+            [1.0 - second - third, second, third]
+        } else {
+            [1.0 / 3.0; 3]
+        };
+        let curvatures = self.curvatures();
+        Some(Quantity::new(
+            nodes
+                .iter()
+                .zip(weights)
+                .map(|(&node, weight)| weight.clamp(0.0, 1.0) * curvatures[node])
+                .sum(),
+        ))
     }
     fn project(&self, point: &Coordinate<D>) -> Option<Projection> {
         self.0
