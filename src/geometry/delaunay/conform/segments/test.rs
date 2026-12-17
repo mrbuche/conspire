@@ -447,3 +447,58 @@ fn a_split_exactly_at_a_point_that_it_does_not_round_to_is_not_made() -> Result<
     check(&delaunay)?;
     Ok(())
 }
+
+#[test]
+fn a_second_call_goes_on_from_the_points_of_the_first() -> Result<(), AssertionError> {
+    let solid = blunt();
+    let mut once = delaunay(&solid)?;
+    let whole = once.conform(&solid, Boundary::Exact, 10_000)?;
+    let mut twice = delaunay(&solid)?;
+    twice.conform(&solid, Boundary::Exact, 1)?;
+    assert!(twice.points().len() < once.points().len());
+    let finished = twice.conform(&solid, Boundary::Exact, 10_000)?;
+    assert_eq!(finished.unrecovered, whole.unrecovered);
+    assert_eq!(twice.points().len(), once.points().len());
+    check(&twice)?;
+    Ok(())
+}
+
+#[test]
+fn a_point_at_a_split_is_refused_though_its_coordinates_are_not_those_of_the_split()
+-> Result<(), AssertionError> {
+    let (a, b) = (-0.025694002074975106, 0.010570679551968956);
+    let middle = (a + b) * 0.5;
+    assert_ne!(middle, a + (b - a) * 0.5);
+    let points = [
+        [a, 0.0, 0.0],
+        [b, 0.0, 0.0],
+        [a + (b - a) * 0.25, 0.01, 0.0],
+        [a, 0.0, 0.04],
+        [b, 0.0, 0.04],
+        [a + (b - a) * 0.25, 0.01, 0.04],
+    ];
+    let solid = surface(
+        &points,
+        &[
+            [0, 2, 1],
+            [3, 4, 5],
+            [0, 1, 4],
+            [0, 4, 3],
+            [1, 2, 5],
+            [1, 5, 4],
+            [2, 0, 3],
+            [2, 3, 5],
+        ],
+    );
+    let mut delaunay = delaunay(&solid)?;
+    delaunay.conform(&solid, Boundary::Exact, 10_000)?;
+    let split = (0..delaunay.points().len())
+        .find(|&node| matches!(delaunay.splits.get(node), Some(Some(split)) if split.ends == [0, 1] && split.fraction == 0.5))
+        .ok_or("the segment was not split in half")?;
+    let nodes = delaunay.points().len();
+    let error = delaunay.insert([middle, 0.0, 0.0].into());
+    assert_eq!(error, Err(DelaunayError::Duplicate([split, nodes])));
+    assert_eq!(delaunay.points().len(), nodes);
+    check(&delaunay)?;
+    Ok(())
+}

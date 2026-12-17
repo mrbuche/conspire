@@ -19,7 +19,8 @@ pub struct SurfaceCriteria {
     /// length or as a fraction of the radius of curvature of the surface where its ball is.
     ///
     /// A fraction is asked of a solid that [knows its curvature](crate::geometry::solid::SolidOracle::curvature), and a
-    /// facet where the solid does not is taken as flat there, which any offset meets.
+    /// facet where the solid does not is taken as flat there, which any offset meets. A tessellation
+    /// is flat at its creases in that sense, so a fraction does not refine them.
     pub distance: Tolerance,
     /// The most points to add.
     pub points: usize,

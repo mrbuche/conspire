@@ -31,12 +31,10 @@ impl Delaunay<3> {
         let mut delaunay = Self::try_from(nodes.clone())?;
         let report = delaunay.conform(surface, boundary, points)?;
         let constraints = Constraints::of(surface.faces(), nodes);
-        let protected = delaunay.recover(&constraints).map_err(|error| {
-            report
-                .unrecovered
-                .first()
-                .map_or(error, |&segment| DelaunayError::UnrecoveredSegment(segment))
-        })?;
+        if let Some(&segment) = report.unrecovered.first() {
+            return Err(DelaunayError::UnrecoveredSegment(segment));
+        }
+        let protected = delaunay.recover(&constraints)?;
         let inside = delaunay.enclosed(&protected);
         Ok((delaunay.keep(|_, element| inside[element]), report))
     }

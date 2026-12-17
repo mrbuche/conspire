@@ -15,3 +15,19 @@ fn an_error_says_which_points_are_at_fault() {
         format!("\n{}\n", DelaunayError::Flat)
     );
 }
+
+#[test]
+fn an_error_of_a_surface_says_which_triangle_or_segment_is_at_fault() {
+    assert_eq!(
+        DelaunayError::Unsupported.to_string(),
+        "That kind of boundary is not supported yet."
+    );
+    assert_eq!(
+        DelaunayError::Unrecovered([1, 2, 3]).to_string(),
+        "The triangle of points 1, 2 and 3 could not be recovered."
+    );
+    assert_eq!(
+        DelaunayError::UnrecoveredSegment([4, 5]).to_string(),
+        "The segment from point 4 to point 5 could not be recovered."
+    );
+}

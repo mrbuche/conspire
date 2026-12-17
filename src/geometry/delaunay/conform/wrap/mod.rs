@@ -133,9 +133,29 @@ impl Delaunay<3> {
                     (low.min(value), high.max(value))
                 })
         };
+        let reach = |nodes: &[usize], axis: usize| {
+            nodes
+                .iter()
+                .flat_map(|&node| {
+                    let ends = self
+                        .splits
+                        .get(node)
+                        .copied()
+                        .flatten()
+                        .map(|split| split.ends);
+                    [
+                        Some(node),
+                        ends.map(|ends| ends[0]),
+                        ends.map(|ends| ends[1]),
+                    ]
+                })
+                .flatten()
+                .map(|node| self.points[node][axis].value().abs())
+                .fold(0.0, f64::max)
+        };
         (0..3).any(|axis| {
             let ((low, high), (from, to)) = (range(&element, axis), range(&triangle, axis));
-            let margin = ROUNDING * low.abs().max(high.abs()).max(from.abs()).max(to.abs());
+            let margin = ROUNDING * reach(&element, axis).max(reach(&triangle, axis));
             high + margin < from || to + margin < low
         })
     }

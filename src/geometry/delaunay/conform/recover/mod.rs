@@ -57,7 +57,7 @@ impl Delaunay<3> {
                     return Err(DelaunayError::Unrecovered(part.triangles[0]));
                 };
                 filling.extend(other);
-                self.splice(&part.elements, &filling)
+                self.splice(&part.elements, &filling)?
             }
             self.put_finite_first();
         }
@@ -69,7 +69,11 @@ impl Delaunay<3> {
             .collect())
     }
     /// Replaces tetrahedra with others that fill the same space, perhaps out of order.
-    fn splice(&mut self, elements: &[usize], filling: &[[usize; 4]]) {
+    ///
+    /// Nothing is changed, and the triangle of the first face that the filling does not have in
+    /// common with the space is the error, if the faces around the filling are not those around
+    /// the space.
+    fn splice(&mut self, elements: &[usize], filling: &[[usize; 4]]) -> Result<(), DelaunayError> {
         let removed: FxHashSet<usize> = elements.iter().copied().collect();
         let mut unmatched = FxHashMap::default();
         elements.iter().for_each(|&element| {
@@ -85,6 +89,25 @@ impl Delaunay<3> {
                 }
             })
         });
+        let mut around: FxHashSet<[usize; 3]> = FxHashSet::default();
+        filling.iter().for_each(|nodes| {
+            (0..4).for_each(|slot| {
+                let side = face(nodes, slot);
+                if !around.remove(&side) {
+                    around.insert(side);
+                }
+            })
+        });
+        let mut different: Vec<[usize; 3]> = around
+            .iter()
+            .filter(|side| !unmatched.contains_key(*side))
+            .chain(unmatched.keys().filter(|side| !around.contains(*side)))
+            .copied()
+            .collect();
+        different.sort_unstable();
+        if let Some(&side) = different.first() {
+            return Err(DelaunayError::Unrecovered(side));
+        }
         elements.iter().for_each(|&element| {
             self.nodes[element * 4] = super::super::DEAD;
             self.generation[element] += 1;
@@ -103,6 +126,6 @@ impl Delaunay<3> {
                 Self::join(&mut self.neighbors, &mut unmatched, nodes, index, slot)
             })
         });
-        debug_assert!(unmatched.is_empty());
+        Ok(())
     }
 }

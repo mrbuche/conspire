@@ -93,8 +93,14 @@ impl Delaunay<3> {
     /// the corner do not go on encroaching each other.[^2] The facets are not recovered.
     ///
     /// Elements are renumbered, and the new points follow the others. Each is taken to be exactly
-    /// on its segment by every later decision, though its coordinates, which are rounded, need not
-    /// be.[^3]
+    /// on its segment by every later decision of which side of a plane it is on, though its
+    /// coordinates, which are rounded, need not be, and the lengths that decide what is split
+    /// are those of the rounded coordinates.[^3] Points that an earlier call added are the ends
+    /// of parts that this one goes on from.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the points do not begin with the nodes of the surface.
     ///
     /// [^1]: J. R. Shewchuk, [Proc. 14th Symp. Comput. Geom., 86 (1998)](https://doi.org/10.1145/276884.276894).
     /// [^2]: J. Ruppert, [J. Algorithms **18**, 548 (1995)](https://doi.org/10.1006/jagm.1995.1021).
@@ -110,14 +116,19 @@ impl Delaunay<3> {
         }
         self.assert_begins_with(surface);
         let constraints = Constraints::of(surface.faces(), surface.mesh().coordinates());
-        let mut pieces = constraints
-            .segments
-            .iter()
-            .map(|&segment| Piece {
-                ends: segment,
+        let splits = self.splits_by_segment();
+        let mut pieces = Vec::new();
+        constraints.segments.iter().for_each(|&segment| {
+            let ends: Vec<usize> = [segment[0]]
+                .into_iter()
+                .chain(splits.get(&segment).into_iter().flatten().copied())
+                .chain([segment[1]])
+                .collect();
+            pieces.extend(ends.windows(2).map(|ends| Piece {
+                ends: [ends[0], ends[1]],
                 segment,
-            })
-            .collect::<Vec<_>>();
+            }))
+        });
         let added = self.split_pieces(&mut pieces, points);
         let mut unrecovered = self
             .encroached_pieces(&pieces)

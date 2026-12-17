@@ -46,7 +46,9 @@ pub trait SolidOracle {
     /// it, which is where the radius of curvature is its reciprocal.
     ///
     /// A solid that does not know it, as this does not, is taken as flat by what asks for a
-    /// tolerance as a fraction of the radius of curvature.
+    /// tolerance as a fraction of the radius of curvature. A solid made of a tessellation knows
+    /// it at the nodes, where a node of a crease takes that of the nodes beside it, so a surface
+    /// that is only creases and flat faces is flat everywhere, and no such tolerance refines it.
     fn curvature(&self, _point: &Coordinate<3>) -> Option<Quantity<ReciprocalLength>> {
         None
     }

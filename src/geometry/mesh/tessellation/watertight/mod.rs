@@ -210,12 +210,15 @@ impl SolidOracle for Watertight {
             [1.0 / 3.0; 3]
         };
         let curvatures = self.curvatures();
+        let weights = weights.map(|weight| weight.clamp(0.0, 1.0));
+        let total: f64 = weights.iter().sum();
         Some(Quantity::new(
             nodes
                 .iter()
                 .zip(weights)
-                .map(|(&node, weight)| weight.clamp(0.0, 1.0) * curvatures[node])
-                .sum(),
+                .map(|(&node, weight)| weight * curvatures[node])
+                .sum::<f64>()
+                / total,
         ))
     }
     fn project(&self, point: &Coordinate<D>) -> Option<Projection> {

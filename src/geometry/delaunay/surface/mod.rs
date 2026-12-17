@@ -37,9 +37,10 @@ pub struct SurfaceFacet {
     /// The distance from the center of the circle through the nodes to the center of the ball,
     /// which is how far the surface is from the triangle, to first order.
     pub offset: Quantity<Length>,
-    /// The largest absolute principal curvature of the surface at the center of the ball, which is
-    /// zero where the solid does not know it, and unless the criteria ask for a tolerance as a
-    /// fraction of the radius of curvature.
+    /// The largest absolute principal curvature of the surface at the center of the ball. It is
+    /// zero where the solid does not know it, and it is only found while refining with a
+    /// tolerance as a fraction of the radius of curvature, so it is zero in what
+    /// [`surface_facets`](Delaunay::surface_facets) returns.
     pub curvature: Quantity<ReciprocalLength>,
     /// The slots of the two tetrahedra that share the triangle, with their generations.
     pub(super) slots: [(usize, u32); 2],

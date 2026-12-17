@@ -11,7 +11,7 @@ use crate::{
         solid::{Projection, SolidOracle},
     },
     math::Quantity,
-    units::Length,
+    units::{Length, ReciprocalLength},
 };
 
 /// Any one analytic primitive.
@@ -94,6 +94,16 @@ impl SolidOracle for Primitive {
             Self::Ellipsoid(primitive) => primitive.crossing(inside, outside, resolution),
             Self::Sphere(primitive) => primitive.crossing(inside, outside, resolution),
             Self::Torus(primitive) => primitive.crossing(inside, outside, resolution),
+        }
+    }
+    fn curvature(&self, point: &Coordinate<3>) -> Option<Quantity<ReciprocalLength>> {
+        match self {
+            Self::Cone(primitive) => primitive.curvature(point),
+            Self::Cuboid(primitive) => primitive.curvature(point),
+            Self::Cylinder(primitive) => primitive.curvature(point),
+            Self::Ellipsoid(primitive) => primitive.curvature(point),
+            Self::Sphere(primitive) => primitive.curvature(point),
+            Self::Torus(primitive) => primitive.curvature(point),
         }
     }
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {

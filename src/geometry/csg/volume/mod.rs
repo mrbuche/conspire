@@ -13,7 +13,7 @@ use crate::{
         solid::{Projection, SolidOracle},
     },
     math::Quantity,
-    units::Length,
+    units::{Length, ReciprocalLength},
 };
 
 /// A solid known through its signed distance.
@@ -70,6 +70,13 @@ impl SolidOracle for Volume {
             Self::Primitive(solid) => solid.crossing(inside, outside, resolution),
             Self::Surface(solid) => solid.crossing(inside, outside, resolution),
             Self::Union(solid) => solid.crossing(inside, outside, resolution),
+        }
+    }
+    fn curvature(&self, point: &Coordinate<3>) -> Option<Quantity<ReciprocalLength>> {
+        match self {
+            Self::Primitive(solid) => solid.curvature(point),
+            Self::Surface(solid) => solid.curvature(point),
+            Self::Union(solid) => solid.curvature(point),
         }
     }
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
