@@ -29,7 +29,6 @@ jobs:
           - gpu
           - gpu,fem
         os: [macos-latest, ubuntu-latest, windows-latest]
-        toolchain: [stable]
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
@@ -38,7 +37,7 @@ jobs:
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           components: clippy, rustfmt
-          toolchain: ${{ matrix.toolchain }}
+          toolchain: stable
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy
