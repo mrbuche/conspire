@@ -29,7 +29,6 @@ jobs:
           - gpu
           - gpu,fem
         os: [macos-latest, ubuntu-latest, windows-latest]
-        toolchain: [stable, beta]
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
@@ -38,7 +37,7 @@ jobs:
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           components: clippy, rustfmt
-          toolchain: ${{ matrix.toolchain }}
+          toolchain: stable
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy
@@ -76,6 +75,22 @@ jobs:
       - name: Coverage
         if:  matrix.features != 'io'
         run: cargo llvm-cov test --profile release --features ${{ matrix.features }} --fail-under-functions 50 --fail-under-lines 50 --fail-under-regions 50
+  Beta:
+    strategy:
+      fail-fast: true
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          components: clippy
+          toolchain: beta
+      - name: Test
+        run: cargo test --release --features all
   Nightly:
     strategy:
       fail-fast: true
