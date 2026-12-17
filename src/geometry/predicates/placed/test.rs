@@ -243,3 +243,62 @@ fn points_nearly_on_a_plane_or_a_sphere_are_decided_as_given_ones_are() {
     });
     assert!(aside > 0 && inside > 0);
 }
+
+#[test]
+fn a_point_at_the_far_end_of_a_long_segment_is_decided_as_the_end_is() {
+    let mut random = Lcg(6);
+    let mut rounded = 0;
+    (0..3000).for_each(|_| {
+        let near = point(random.unit(), random.unit(), random.unit());
+        let far = point(
+            1048576.0 + random.unit(),
+            1048576.0 + random.unit(),
+            1048576.0 + random.unit(),
+        );
+        let [c, d] = from_fn(|_| {
+            point(
+                1048576.0 * random.unit(),
+                1048576.0 * random.unit(),
+                1048576.0 * random.unit(),
+            )
+        });
+        let (s, t) = (random.unit(), random.unit());
+        let on = &far + &(&(&c - &far) * s + &(&d - &far) * t);
+        let nudged = if random.bits().is_multiple_of(2) {
+            on
+        } else {
+            &on + &point(0.0, 0.0, 1e-9)
+        };
+        let (f, n) = (far[0].value(), near[0].value());
+        let difference = f - n;
+        let beyond = f - difference;
+        rounded += usize::from((f - (difference + beyond)) + (-n - beyond) != 0.0);
+        let end = Placed::Between {
+            ends: [&near, &far],
+            fraction: 1.0,
+        };
+        assert_eq!(
+            orient3d_placed(
+                end,
+                Placed::Given(&c),
+                Placed::Given(&d),
+                Placed::Given(&nudged)
+            ),
+            orient3d(&far, &c, &d, &nudged)
+        );
+        let start = Placed::Between {
+            ends: [&near, &far],
+            fraction: 0.0,
+        };
+        assert_eq!(
+            orient3d_placed(
+                start,
+                Placed::Given(&c),
+                Placed::Given(&d),
+                Placed::Given(&nudged)
+            ),
+            orient3d(&near, &c, &d, &nudged)
+        );
+    });
+    assert!(rounded > 0);
+}

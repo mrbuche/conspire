@@ -14,6 +14,20 @@ pub(super) struct Shell {
     pub(super) nodes: Vec<usize>,
 }
 
+impl Shell {
+    /// Whether every edge is in as many faces turned one way as the other, so that nothing can be
+    /// filled in against it where it is not closed.
+    pub(super) fn is_closed(&self) -> bool {
+        let mut balance = FxHashMap::<[usize; 2], i32>::default();
+        self.faces.iter().for_each(|&[a, b, c]| {
+            [[a, b], [b, c], [c, a]].iter().for_each(|&[u, v]| {
+                *balance.entry([u.min(v), u.max(v)]).or_default() += if u < v { 1 } else { -1 }
+            })
+        });
+        balance.values().all(|&balance| balance == 0)
+    }
+}
+
 /// The nodes of the face opposite each slot of a tetrahedron, turned toward the node in the slot.
 pub(super) const FACES: [[usize; 3]; 4] = [[1, 3, 2], [0, 2, 3], [0, 3, 1], [0, 1, 2]];
 

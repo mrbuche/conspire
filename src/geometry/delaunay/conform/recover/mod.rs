@@ -52,7 +52,10 @@ impl Delaunay<3> {
             }
             for part in parts {
                 let [above, below] = self.shells(&part, &walls);
-                let Some((mut filling, other)) = self.wrap(&above).zip(self.wrap(&below)) else {
+                let filled = (above.is_closed() && below.is_closed())
+                    .then(|| self.wrap(&above).zip(self.wrap(&below)))
+                    .flatten();
+                let Some((mut filling, other)) = filled else {
                     self.put_finite_first();
                     return Err(DelaunayError::Unrecovered(part.triangles[0]));
                 };

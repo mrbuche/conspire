@@ -1,7 +1,7 @@
 use super::super::{
     super::{DelaunayError, INFINITE, Predicates, test::check},
     Boundary, Constraints, Delaunay,
-    test::{bent, delaunay, schonhardt, slit, tetrahedron, torus, turned},
+    test::{bent, delaunay, schonhardt, slit, surface, tetrahedron, torus, turned},
 };
 use crate::hash::FxHashSet;
 use crate::{
@@ -178,5 +178,128 @@ fn facets_with_parts_that_share_tetrahedra_or_that_have_no_edge_to_start_from_ar
         recovered(&solid)?;
     }
     assert!(overlapping > 2);
+    Ok(())
+}
+
+fn prism(
+    vertices: &[[f64; 2]],
+    caps: &[[usize; 3]],
+    loops: &[(&[usize], bool)],
+    height: f64,
+) -> Watertight {
+    let n = vertices.len();
+    let mut points: Vec<[f64; 3]> = vertices.iter().map(|&[x, y]| [x, y, 0.0]).collect();
+    points.extend(vertices.iter().map(|&[x, y]| [x, y, height]));
+    let mut faces = Vec::new();
+    caps.iter().for_each(|&[a, b, c]| {
+        faces.push([a, c, b]);
+        faces.push([a + n, b + n, c + n]);
+    });
+    loops.iter().for_each(|&(nodes, hole)| {
+        (0..nodes.len()).for_each(|k| {
+            let [a, b] = [nodes[k], nodes[(k + 1) % nodes.len()]];
+            let [a, b] = if hole { [b, a] } else { [a, b] };
+            faces.push([a, b, b + n]);
+            faces.push([a, b + n, a + n]);
+        })
+    });
+    surface(&points, &faces)
+}
+
+fn framed() -> Watertight {
+    let vertices = [
+        [0.0, 0.0],
+        [4.0, 0.0],
+        [4.0, 4.0],
+        [0.0, 4.0],
+        [1.0, 1.0],
+        [3.0, 1.0],
+        [3.0, 3.0],
+        [1.0, 3.0],
+    ];
+    let caps: Vec<[usize; 3]> = (0..4)
+        .flat_map(|k| {
+            let [next, inner, inner_next] = [(k + 1) % 4, 4 + k, 4 + (k + 1) % 4];
+            [[k, next, inner_next], [k, inner_next, inner]]
+        })
+        .collect();
+    prism(
+        &vertices,
+        &caps,
+        &[(&[0, 1, 2, 3], false), (&[4, 5, 6, 7], true)],
+        1.0,
+    )
+}
+
+fn notched() -> Watertight {
+    let vertices = [
+        [0.0, 0.0],
+        [3.0, 0.0],
+        [3.0, 2.0],
+        [2.0, 2.0],
+        [2.0, 1.0],
+        [1.0, 1.0],
+        [1.0, 2.0],
+        [0.0, 2.0],
+    ];
+    prism(
+        &vertices,
+        &[
+            [0, 1, 4],
+            [0, 4, 5],
+            [0, 5, 6],
+            [0, 6, 7],
+            [1, 2, 3],
+            [1, 3, 4],
+        ],
+        &[(&[0, 1, 2, 3, 4, 5, 6, 7], false)],
+        1.0,
+    )
+}
+
+#[test]
+fn a_facet_with_a_hole_and_coplanar_facets_that_are_not_joined_are_recovered()
+-> Result<(), AssertionError> {
+    let (framed, notched) = (framed(), notched());
+    for solid in [&framed, &notched] {
+        recovered(solid)?;
+    }
+    let facets = |solid: &Watertight| {
+        Constraints::of(solid.faces(), solid.mesh().coordinates())
+            .facets
+            .len()
+    };
+    assert!(facets(&framed) < framed.faces().len());
+    assert!(facets(&notched) < notched.faces().len());
+    Ok(())
+}
+
+#[test]
+fn a_surface_that_is_not_conformed_is_not_recovered_and_the_triangulation_is_left_valid()
+-> Result<(), AssertionError> {
+    let mut failed = 0;
+    for solid in [
+        schonhardt(),
+        bent(),
+        torus(7, 4),
+        slit(),
+        framed(),
+        notched(),
+        stacked(255)?,
+    ] {
+        for points in [0, 1, 3] {
+            let mut delaunay = delaunay(&solid)?;
+            delaunay.conform(&solid, Boundary::Exact, points)?;
+            let before = volume(&delaunay);
+            let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
+            if let Err(error) = delaunay.recover(&constraints) {
+                assert!(matches!(error, DelaunayError::Unrecovered(_)));
+                failed += 1;
+            }
+            check(&delaunay)?;
+            assert!((volume(&delaunay) - before).abs() < 1e-9 * before);
+        }
+    }
+    assert!(failed > 0);
     Ok(())
 }

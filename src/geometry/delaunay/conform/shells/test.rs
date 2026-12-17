@@ -64,6 +64,7 @@ fn check(delaunay: &Delaunay<3>, part: &Crossed, shells: &[Shell; 2]) {
         .zip([Ordering::Less, Ordering::Greater])
         .for_each(|(shell, other)| {
             assert!(closed(&shell.faces));
+            assert!(shell.is_closed());
             assert!(shell.nodes.is_sorted_by(|a, b| a < b));
             assert!(
                 shell
@@ -238,4 +239,16 @@ fn a_wall_within_what_is_taken_out_is_in_its_shell_turned_both_ways() -> Result<
     }
     assert!(walled > 0);
     Ok(())
+}
+
+#[test]
+fn a_shell_is_closed_when_each_edge_is_turned_both_ways_and_not_when_a_face_is_missing() {
+    let faces = vec![[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]];
+    let shell = |faces: Vec<[usize; 3]>| Shell {
+        faces,
+        nodes: vec![0, 1, 2, 3],
+    };
+    assert!(shell(faces.clone()).is_closed());
+    assert!(!shell(faces[1..].to_vec()).is_closed());
+    assert!(!shell([faces.clone(), vec![faces[0]]].concat()).is_closed());
 }
