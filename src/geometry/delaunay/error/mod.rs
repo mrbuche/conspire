@@ -21,6 +21,8 @@ pub enum DelaunayError {
     Unsupported,
     /// A triangle of a facet, by its nodes, could not be made a face of a tetrahedron.
     Unrecovered([usize; 3]),
+    /// A segment of a surface, by its nodes, could not be made up of edges of tetrahedra.
+    UnrecoveredSegment([usize; 2]),
 }
 
 impl Display for DelaunayError {
@@ -34,6 +36,12 @@ impl Display for DelaunayError {
                 write!(
                     f,
                     "The triangle of points {a}, {b} and {c} could not be recovered."
+                )
+            }
+            Self::UnrecoveredSegment([a, b]) => {
+                write!(
+                    f,
+                    "The segment from point {a} to point {b} could not be recovered."
                 )
             }
         }

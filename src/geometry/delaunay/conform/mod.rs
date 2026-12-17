@@ -3,7 +3,7 @@ mod test;
 
 mod crossed;
 mod facets;
-#[cfg_attr(not(test), expect(dead_code))]
+mod interior;
 mod recover;
 mod segments;
 mod shells;
