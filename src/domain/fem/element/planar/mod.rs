@@ -1,5 +1,9 @@
+#[cfg(test)]
+mod test;
+
 mod quadrilateral;
 mod triangle;
+mod viscoelastic;
 
 pub use self::{quadrilateral::Quadrilateral, triangle::Triangle};
 
@@ -28,7 +32,7 @@ use crate::{
         DeformationGradientList, DeformationGradientRateList, FirstPiolaKirchhoffStressList,
         FirstPiolaKirchhoffTangentStiffnessList,
     },
-    units::{Energy, Force, ForcePerLength, Length, Velocity, Volume},
+    units::{Energy, Force, ForcePerLength, ForcePerVelocity, Length, Velocity, Volume},
 };
 
 const M: usize = 2;
@@ -40,6 +44,8 @@ pub type PlanarElementNodalReferenceCoordinates<const N: usize> =
 pub type PlanarElementNodalForcesSolid<const N: usize> = TensorRank1List<M, Current, N, Force>;
 pub type PlanarElementNodalStiffnessesSolid<const N: usize> =
     TensorRank2List2D<M, Current, Current, N, N, ForcePerLength>;
+pub type PlanarElementNodalDampingsSolid<const N: usize> =
+    TensorRank2List2D<M, Current, Current, N, N, ForcePerVelocity>;
 
 impl<const G: usize, const N: usize, const O: usize, const P: usize> FiniteElement<G, M, N, P>
     for Element<2, G, N, O>
@@ -172,6 +178,3 @@ where
         helmholtz_free_energy(self, constitutive_model, nodal_coordinates)
     }
 }
-
-#[cfg(test)]
-mod test;
