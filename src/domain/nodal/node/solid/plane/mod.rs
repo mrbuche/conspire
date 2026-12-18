@@ -1,5 +1,10 @@
+#[cfg(test)]
+mod test;
+
 mod elastic;
+mod elastic_hyperviscous;
 mod hyperelastic;
+mod hyperviscoelastic;
 mod viscoelastic;
 
 use super::super::Node;

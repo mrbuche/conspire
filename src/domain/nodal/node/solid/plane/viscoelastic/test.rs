@@ -3,14 +3,15 @@ use crate::{
     constitutive::{
         canonical::Canonical, fluid::hyperviscous::Newtonian, solid::elastic::AlmansiHamelEulerian,
     },
+    domain::nodal::node::solid::plane::test::{
+        STEP, coordinates, moved, node, sped, tolerance, velocities,
+    },
     math::{
-        Quantity, Reference, Scalar,
+        Scalar,
         assert::{Assert, AssertionError},
     },
-    units::{Length, ReciprocalLength, Stress, Velocity, Viscosity, Volume},
+    units::{Stress, Viscosity},
 };
-
-const STEP: Scalar = 1e-6;
 
 type Material = PlaneStrain<Canonical<AlmansiHamelEulerian, Newtonian>>;
 
@@ -29,48 +30,6 @@ fn material() -> Material {
             shear_viscosity: Viscosity::pascal_seconds(1.0),
         },
     )))
-}
-
-fn tolerance(value: Scalar) -> Assert {
-    Assert {
-        abs_tol: value,
-        rel_tol: value,
-        ..Default::default()
-    }
-}
-
-fn node() -> Node<2> {
-    let gradient_vectors: Vec<TensorRank1<2, Reference, ReciprocalLength>> = vec![
-        [0.5, 0.05].into(),
-        [-0.45, 0.0].into(),
-        [0.02, 0.5].into(),
-        [-0.07, -0.55].into(),
-    ];
-    Node::new(
-        Quantity::<Volume>::new(0.37),
-        vec![0, 1, 2, 3],
-        gradient_vectors,
-    )
-}
-
-fn coordinates() -> NodalCoordinates<2> {
-    vec![[1.05, 0.02], [-1.0, -0.02], [0.04, 1.0], [-0.05, -0.9]].into()
-}
-
-fn velocities() -> NodalVelocities<2> {
-    vec![[0.12, -0.05], [-0.1, 0.07], [0.03, 0.11], [0.02, -0.06]].into()
-}
-
-fn moved(by: Scalar, neighbor: usize, axis: usize) -> NodalCoordinates<2> {
-    let mut coordinates = coordinates();
-    coordinates[neighbor][axis] += Quantity::<Length>::new(by);
-    coordinates
-}
-
-fn sped(by: Scalar, neighbor: usize, axis: usize) -> NodalVelocities<2> {
-    let mut velocities = velocities();
-    velocities[neighbor][axis] += Quantity::<Velocity>::new(by);
-    velocities
 }
 
 #[test]
