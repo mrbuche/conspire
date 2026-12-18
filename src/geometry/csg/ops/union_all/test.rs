@@ -1,5 +1,6 @@
 use super::UnionAll;
 use crate::geometry::csg::ops::test::{Probe, sides_are_the_signs_of_the_distances};
+use crate::{geometry::csg::Sphere, math::Quantity};
 use crate::{
     geometry::{
         Coordinate,
@@ -69,4 +70,30 @@ fn a_point_is_inside_the_union_of_solids_if_it_is_inside_any_without_a_distance_
             oracle.0.iter().map(|probe| probe.sides.get()).sum(),
         )
     });
+}
+
+#[test]
+fn the_curvature_of_a_union_of_many_is_that_of_the_solid_whose_surface_the_point_is_on()
+-> Result<(), AssertionError> {
+    let oracle = UnionAll::new(vec![
+        Sphere::new([0.0; 3].into(), Quantity::new(1.0))?,
+        Sphere::new([5.0, 0.0, 0.0].into(), Quantity::new(2.0))?,
+        Sphere::new([0.0, 9.0, 0.0].into(), Quantity::new(4.0))?,
+    ]);
+    for (point, curvature) in [
+        ([-1.0, 0.0, 0.0], 1.0),
+        ([7.0, 0.0, 0.0], 0.5),
+        ([0.0, 13.0, 0.0], 0.25),
+    ] {
+        let found = oracle
+            .curvature(&point.into())
+            .ok_or("a union of spheres knows its curvature")?;
+        assert!((found.value() - curvature).abs() < 1e-12);
+    }
+    assert!(
+        UnionAll::<Sphere>::new(vec![])
+            .curvature(&[0.0; 3].into())
+            .is_none()
+    );
+    Ok(())
 }
