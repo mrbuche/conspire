@@ -1,6 +1,6 @@
 use crate::{
-    constitutive::{ConstitutiveError, solid::hyperviscoelastic::Hyperviscoelastic},
-    domain::item::solid::hyperviscoelastic::HyperviscoelasticItem,
+    constitutive::solid::hyperviscoelastic::Hyperviscoelastic,
+    domain::item::solid::{hyperviscoelastic::HyperviscoelasticItem, integration::integrate},
     math::{Quantity, Tensor, TensorArray},
     mechanics::{DeformationGradient, DeformationGradientRate},
     units::Energy,
@@ -33,17 +33,14 @@ where
         constitutive_model: &C,
         nodal_coordinates: &ElementNodalCoordinates,
     ) -> Result<Quantity<Energy>, VirtualElementError> {
-        let polyhedron_energy = self
-            .deformation_gradients(nodal_coordinates)
-            .iter()
-            .zip(self.integration_weights())
-            .map(|(deformation_gradient, integration_weight)| {
-                Ok::<_, ConstitutiveError>(
-                    constitutive_model.helmholtz_free_energy_density(deformation_gradient)?
-                        * integration_weight,
-                )
-            })
-            .sum::<Result<Quantity<Energy>, _>>()?;
+        let polyhedron_energy: Quantity<Energy> = integrate(
+            self.deformation_gradients(nodal_coordinates)
+                .iter()
+                .map(|deformation_gradient| {
+                    constitutive_model.helmholtz_free_energy_density(deformation_gradient)
+                }),
+            self.integration_weights(),
+        )?;
         let scale =
             self.stabilization_scale(constitutive_model.first_piola_kirchhoff_tangent_stiffness(
                 &DeformationGradient::identity(),

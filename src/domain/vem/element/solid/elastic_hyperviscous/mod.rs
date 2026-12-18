@@ -1,6 +1,6 @@
 use crate::{
-    constitutive::{ConstitutiveError, solid::elastic_hyperviscous::ElasticHyperviscous},
-    domain::item::solid::elastic_hyperviscous::ElasticHyperviscousItem,
+    constitutive::solid::elastic_hyperviscous::ElasticHyperviscous,
+    domain::item::solid::{elastic_hyperviscous::ElasticHyperviscousItem, integration::integrate},
     math::{Quantity, Tensor},
     units::Power,
     vem::element::{
@@ -34,24 +34,19 @@ where
         nodal_coordinates: &ElementNodalCoordinates,
         nodal_velocities: &ElementNodalVelocities,
     ) -> Result<Quantity<Power>, VirtualElementError> {
-        let polyhedron_dissipation = self
-            .deformation_gradients(nodal_coordinates)
-            .iter()
-            .zip(
-                self.deformation_gradient_rates(nodal_coordinates, nodal_velocities)
-                    .iter()
-                    .zip(self.integration_weights()),
-            )
-            .map(
-                |(deformation_gradient, (deformation_gradient_rate, integration_weight))| {
-                    Ok::<_, ConstitutiveError>(
-                        constitutive_model
-                            .viscous_dissipation(deformation_gradient, deformation_gradient_rate)?
-                            * integration_weight,
-                    )
-                },
-            )
-            .sum::<Result<Quantity<Power>, _>>()?;
+        let polyhedron_dissipation: Quantity<Power> = integrate(
+            self.deformation_gradients(nodal_coordinates)
+                .iter()
+                .zip(
+                    self.deformation_gradient_rates(nodal_coordinates, nodal_velocities)
+                        .iter(),
+                )
+                .map(|(deformation_gradient, deformation_gradient_rate)| {
+                    constitutive_model
+                        .viscous_dissipation(deformation_gradient, deformation_gradient_rate)
+                }),
+            self.integration_weights(),
+        )?;
         Ok(polyhedron_dissipation)
     }
     fn dissipation_potential(
@@ -60,25 +55,19 @@ where
         nodal_coordinates: &ElementNodalCoordinates,
         nodal_velocities: &ElementNodalVelocities,
     ) -> Result<Quantity<Power>, VirtualElementError> {
-        let polyhedron_potential = self
-            .deformation_gradients(nodal_coordinates)
-            .iter()
-            .zip(
-                self.deformation_gradient_rates(nodal_coordinates, nodal_velocities)
-                    .iter()
-                    .zip(self.integration_weights()),
-            )
-            .map(
-                |(deformation_gradient, (deformation_gradient_rate, integration_weight))| {
-                    Ok::<_, ConstitutiveError>(
-                        constitutive_model.dissipation_potential(
-                            deformation_gradient,
-                            deformation_gradient_rate,
-                        )? * integration_weight,
-                    )
-                },
-            )
-            .sum::<Result<Quantity<Power>, _>>()?;
+        let polyhedron_potential: Quantity<Power> = integrate(
+            self.deformation_gradients(nodal_coordinates)
+                .iter()
+                .zip(
+                    self.deformation_gradient_rates(nodal_coordinates, nodal_velocities)
+                        .iter(),
+                )
+                .map(|(deformation_gradient, deformation_gradient_rate)| {
+                    constitutive_model
+                        .dissipation_potential(deformation_gradient, deformation_gradient_rate)
+                }),
+            self.integration_weights(),
+        )?;
         Ok(polyhedron_potential)
     }
 }

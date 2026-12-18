@@ -1,8 +1,8 @@
 use crate::domain::item::solid::elastic_hyperviscous::ElasticHyperviscousItem;
 
-use crate::domain::error::element::AtPoints;
+use crate::domain::item::solid::integration::integrate;
 use crate::{
-    constitutive::{ConstitutiveError, solid::elastic_hyperviscous::ElasticHyperviscous},
+    constitutive::solid::elastic_hyperviscous::ElasticHyperviscous,
     domain::item::solid::SolidItem,
     fem::element::{
         Element, ElementNodalCoordinates, ElementNodalVelocities, FiniteElement,
@@ -123,26 +123,22 @@ where
             DeformationGradientRates = DeformationGradientRateList<G>,
         >,
 {
-    element
-        .deformation_gradients(nodal_coordinates)
-        .iter()
-        .zip(
-            element
-                .deformation_gradient_rates(nodal_coordinates, nodal_velocities)
-                .iter()
-                .zip(element.integration_weights()),
-        )
-        .map(
-            |(deformation_gradient, (deformation_gradient_rate, integration_weight))| {
-                Ok::<_, ConstitutiveError>(
-                    constitutive_model
-                        .viscous_dissipation(deformation_gradient, deformation_gradient_rate)?
-                        * integration_weight,
-                )
-            },
-        )
-        .sum_at_points()
-        .map_err(Into::into)
+    integrate(
+        element
+            .deformation_gradients(nodal_coordinates)
+            .iter()
+            .zip(
+                element
+                    .deformation_gradient_rates(nodal_coordinates, nodal_velocities)
+                    .iter(),
+            )
+            .map(|(deformation_gradient, deformation_gradient_rate)| {
+                constitutive_model
+                    .viscous_dissipation(deformation_gradient, deformation_gradient_rate)
+            }),
+        element.integration_weights(),
+    )
+    .map_err(Into::into)
 }
 
 pub(crate) fn dissipation_potential<
@@ -166,24 +162,20 @@ where
             DeformationGradientRates = DeformationGradientRateList<G>,
         >,
 {
-    element
-        .deformation_gradients(nodal_coordinates)
-        .iter()
-        .zip(
-            element
-                .deformation_gradient_rates(nodal_coordinates, nodal_velocities)
-                .iter()
-                .zip(element.integration_weights()),
-        )
-        .map(
-            |(deformation_gradient, (deformation_gradient_rate, integration_weight))| {
-                Ok::<_, ConstitutiveError>(
-                    constitutive_model
-                        .dissipation_potential(deformation_gradient, deformation_gradient_rate)?
-                        * integration_weight,
-                )
-            },
-        )
-        .sum_at_points()
-        .map_err(Into::into)
+    integrate(
+        element
+            .deformation_gradients(nodal_coordinates)
+            .iter()
+            .zip(
+                element
+                    .deformation_gradient_rates(nodal_coordinates, nodal_velocities)
+                    .iter(),
+            )
+            .map(|(deformation_gradient, deformation_gradient_rate)| {
+                constitutive_model
+                    .dissipation_potential(deformation_gradient, deformation_gradient_rate)
+            }),
+        element.integration_weights(),
+    )
+    .map_err(Into::into)
 }

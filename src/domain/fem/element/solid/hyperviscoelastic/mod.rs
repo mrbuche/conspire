@@ -1,8 +1,8 @@
 use crate::domain::item::solid::hyperviscoelastic::HyperviscoelasticItem;
 
-use crate::domain::error::element::AtPoints;
+use crate::domain::item::solid::integration::integrate;
 use crate::{
-    constitutive::{ConstitutiveError, solid::hyperviscoelastic::Hyperviscoelastic},
+    constitutive::solid::hyperviscoelastic::Hyperviscoelastic,
     domain::item::solid::SolidItem,
     fem::element::{
         Element, ElementNodalCoordinates, FiniteElement, FiniteElementError,
@@ -79,16 +79,14 @@ where
     C: Hyperviscoelastic,
     F: FiniteElement<G, M, N, P> + SolidItem<DeformationGradients = DeformationGradientList<G>>,
 {
-    element
-        .deformation_gradients(nodal_coordinates)
-        .iter()
-        .zip(element.integration_weights())
-        .map(|(deformation_gradient, integration_weight)| {
-            Ok::<_, ConstitutiveError>(
-                constitutive_model.helmholtz_free_energy_density(deformation_gradient)?
-                    * integration_weight,
-            )
-        })
-        .sum_at_points()
-        .map_err(Into::into)
+    integrate(
+        element
+            .deformation_gradients(nodal_coordinates)
+            .iter()
+            .map(|deformation_gradient| {
+                constitutive_model.helmholtz_free_energy_density(deformation_gradient)
+            }),
+        element.integration_weights(),
+    )
+    .map_err(Into::into)
 }
