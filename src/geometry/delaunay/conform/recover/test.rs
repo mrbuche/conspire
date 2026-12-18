@@ -264,13 +264,38 @@ fn a_facet_with_a_hole_and_coplanar_facets_that_are_not_joined_are_recovered()
     for solid in [&framed, &notched] {
         recovered(solid)?;
     }
-    let facets = |solid: &Watertight| {
-        Constraints::of(solid.faces(), solid.mesh().coordinates())
-            .facets
-            .len()
-    };
-    assert!(facets(&framed) < framed.faces().len());
-    assert!(facets(&notched) < notched.faces().len());
+    let facets =
+        |solid: &Watertight| Constraints::of(solid.faces(), solid.mesh().coordinates()).facets;
+    let frame = facets(&framed);
+    assert_eq!(frame.len(), 10);
+    let caps: Vec<_> = frame
+        .iter()
+        .filter(|facet| facet.triangles.len() == 8)
+        .collect();
+    assert_eq!(caps.len(), 2);
+    for cap in caps {
+        let edges: FxHashSet<[usize; 2]> = cap
+            .triangles
+            .iter()
+            .flat_map(|&[a, b, c]| [[a, b], [b, c], [c, a]].map(|[u, v]| [u.min(v), u.max(v)]))
+            .collect();
+        let nodes: FxHashSet<usize> = cap.triangles.iter().flatten().copied().collect();
+        assert_eq!(nodes.len() as isize - edges.len() as isize + 8, 0);
+    }
+    let block = facets(&notched);
+    assert_eq!(block.len(), 10);
+    let coordinates = notched.mesh().coordinates();
+    let flush = block
+        .iter()
+        .filter(|facet| {
+            facet
+                .triangles
+                .iter()
+                .flatten()
+                .all(|&node| coordinates[node][1].value() == 2.0)
+        })
+        .count();
+    assert_eq!(flush, 2);
     Ok(())
 }
 
