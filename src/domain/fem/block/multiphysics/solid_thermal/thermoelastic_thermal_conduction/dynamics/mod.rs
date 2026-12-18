@@ -25,11 +25,11 @@ use crate::{
 };
 use core::any::type_name;
 
-impl<C, F, R, H, const G: usize, const M: usize, const N: usize, const P: usize>
-    ThermoelasticThermalConductionTimeScaleElements for Block<C, F, G, M, N, P, R, H>
+impl<C, F, R, H, const G: usize, const N: usize, const P: usize>
+    ThermoelasticThermalConductionTimeScaleElements for Block<C, F, G, 3, N, P, R, H>
 where
     C: ThermoelasticThermalConduction,
-    F: ThermoelasticThermalConductionFiniteElement<C, G, M, N, P>
+    F: ThermoelasticThermalConductionFiniteElement<C, G, 3, N, P>
         + LumpedItem<
             Density,
             Coordinates = ElementNodalReferenceCoordinates<N>,

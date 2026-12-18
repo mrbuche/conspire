@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod test;
 
+mod multiphysics;
 mod quadrilateral;
 mod solid;
 mod triangle;

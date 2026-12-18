@@ -5,7 +5,8 @@ pub mod test;
 use super::steady::temperature;
 use crate::domain::error::element::AtPoints;
 use crate::domain::item::{
-    diffusion::projection::force as thermal_force, solid::projection::force as solid_force,
+    diffusion::projection::force as thermal_force,
+    solid::projection::{force as solid_force, restrict},
 };
 use crate::{
     constitutive::{
@@ -13,8 +14,7 @@ use crate::{
         thermal::conduction::ThermalConduction,
     },
     fem::element::{
-        Element, ElementNodalCoordinates, ElementNodalVelocities, FiniteElement,
-        FiniteElementError,
+        Element, FiniteElement, FiniteElementError,
         multiphysics::solid_thermal::{
             ElementNodalForcesSolidThermal, ElementNodalHeatingStiffnessesSolidThermal,
             ElementNodalHeatingsSolidThermal, ElementNodalStiffnessesSolidThermal,
@@ -23,7 +23,11 @@ use crate::{
         },
         thermal::{ElementNodalTemperatures, ThermalFiniteElement},
     },
-    math::{ContractSecondFourthWithFirst, ContractWith, Rank2, Tensor, TensorRank1, TensorTuple},
+    math::{
+        ContractSecondFourthWithFirst, ContractWith, Current, Rank2, Tensor, TensorRank1,
+        TensorRank1List, TensorTuple,
+    },
+    units::{Length, Velocity},
 };
 
 pub trait ThermoelasticThermalConductionRateFiniteElement<
@@ -33,45 +37,45 @@ pub trait ThermoelasticThermalConductionRateFiniteElement<
     const N: usize,
     const P: usize,
 > where
-    C: ThermoelasticThermalConduction,
+    C: ThermoelasticThermalConduction<M>,
     Self: SolidThermalFiniteElement<G, M, N, P>,
 {
     fn nodal_forces(
         &self,
         constitutive_model: &C,
-        nodal_coordinates: &ElementNodalCoordinates<N>,
-        nodal_velocities: &ElementNodalVelocities<N>,
+        nodal_coordinates: &TensorRank1List<M, Current, N, Length>,
+        nodal_velocities: &TensorRank1List<M, Current, N, Velocity>,
         nodal_temperatures: &ElementNodalTemperatures<N>,
-    ) -> Result<ElementNodalForcesSolidThermal<N>, FiniteElementError>;
+    ) -> Result<ElementNodalForcesSolidThermal<N, M>, FiniteElementError>;
     fn nodal_stiffnesses(
         &self,
         constitutive_model: &C,
-        nodal_coordinates: &ElementNodalCoordinates<N>,
-        nodal_velocities: &ElementNodalVelocities<N>,
+        nodal_coordinates: &TensorRank1List<M, Current, N, Length>,
+        nodal_velocities: &TensorRank1List<M, Current, N, Velocity>,
         nodal_temperatures: &ElementNodalTemperatures<N>,
     ) -> Result<
         (
-            ElementNodalStiffnessesSolidThermal<N>,
-            ElementNodalHeatingStiffnessesSolidThermal<N>,
-            ElementNodalHeatingsSolidThermal<N>,
+            ElementNodalStiffnessesSolidThermal<N, M>,
+            ElementNodalHeatingStiffnessesSolidThermal<N, M>,
+            ElementNodalHeatingsSolidThermal<N, M>,
         ),
         FiniteElementError,
     >;
 }
 
-impl<C, const G: usize, const N: usize, const O: usize>
-    ThermoelasticThermalConductionRateFiniteElement<C, G, 3, N, N> for Element<3, G, N, O>
+impl<C, const D: usize, const G: usize, const N: usize, const O: usize>
+    ThermoelasticThermalConductionRateFiniteElement<C, G, D, N, N> for Element<D, G, N, O>
 where
-    C: ThermoelasticThermalConduction,
-    Self: SolidThermalFiniteElement<G, 3, N, N>,
+    C: ThermoelasticThermalConduction<D>,
+    Self: SolidThermalFiniteElement<G, D, N, N>,
 {
     fn nodal_forces(
         &self,
         constitutive_model: &C,
-        nodal_coordinates: &ElementNodalCoordinates<N>,
-        nodal_velocities: &ElementNodalVelocities<N>,
+        nodal_coordinates: &TensorRank1List<D, Current, N, Length>,
+        nodal_velocities: &TensorRank1List<D, Current, N, Velocity>,
         nodal_temperatures: &ElementNodalTemperatures<N>,
-    ) -> Result<ElementNodalForcesSolidThermal<N>, FiniteElementError> {
+    ) -> Result<ElementNodalForcesSolidThermal<N, D>, FiniteElementError> {
         let deformation_gradients = self.deformation_gradients(nodal_coordinates);
         let deformation_gradient_rates =
             self.deformation_gradient_rates(nodal_coordinates, nodal_velocities);
@@ -133,14 +137,14 @@ where
     fn nodal_stiffnesses(
         &self,
         constitutive_model: &C,
-        nodal_coordinates: &ElementNodalCoordinates<N>,
-        nodal_velocities: &ElementNodalVelocities<N>,
+        nodal_coordinates: &TensorRank1List<D, Current, N, Length>,
+        nodal_velocities: &TensorRank1List<D, Current, N, Velocity>,
         nodal_temperatures: &ElementNodalTemperatures<N>,
     ) -> Result<
         (
-            ElementNodalStiffnessesSolidThermal<N>,
-            ElementNodalHeatingStiffnessesSolidThermal<N>,
-            ElementNodalHeatingsSolidThermal<N>,
+            ElementNodalStiffnessesSolidThermal<N, D>,
+            ElementNodalHeatingStiffnessesSolidThermal<N, D>,
+            ElementNodalHeatingsSolidThermal<N, D>,
         ),
         FiniteElementError,
     > {
@@ -184,10 +188,10 @@ where
                                 temperature,
                             )?;
                         let mixed_tangent_stiffness =
-                            solid_model.first_piola_kirchhoff_mixed_tangent_stiffness(
+                            restrict(&solid_model.first_piola_kirchhoff_mixed_tangent_stiffness(
                                 deformation_gradient,
                                 temperature,
-                            )? * temperature
+                            )?) * temperature
                                 * integration_weight;
                         let heating_rate = (thermal_tangent
                             .contract_with(deformation_gradient_rate)

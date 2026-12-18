@@ -6,6 +6,7 @@ use crate::{
         multiphysics::{Canonical as ThermalCanonical, ThermoelasticThermalConduction},
         solid::{
             elastic::AlmansiHamelEulerian, hyperelastic::NeoHookean, thermoelastic::AlmansiHamel,
+            thermohyperelastic,
         },
         thermal::conduction::Fourier,
     },
@@ -14,7 +15,10 @@ use crate::{
         assert::{Assert, AssertionError},
     },
     mechanics::DeformationGradientRate,
-    units::{PowerPerLengthTemperature, ReciprocalTemperature, Stress, Temperature, Viscosity},
+    units::{
+        PowerPerLengthTemperature, ReciprocalTemperature, ReciprocalTemperatureSquared, Stress,
+        Temperature, Viscosity,
+    },
 };
 
 fn material() -> NeoHookean {
@@ -331,4 +335,38 @@ fn a_plane_strain_model_with_conduction_is_thermoelastic_conduction_in_the_plane
         .into();
     in_dimensions::<2>(&model);
     in_dimensions::<3>(&model)
+}
+
+#[test]
+fn the_thermal_tangent_stiffnesses_are_those_of_the_model() -> Result<(), AssertionError> {
+    let material = thermohyperelastic::NeoHookean {
+        bulk_modulus: Stress::pascals(13.0),
+        shear_modulus: Stress::pascals(3.0),
+        coefficient_of_thermal_expansion: ReciprocalTemperature::per_kelvin(1.0),
+        coefficient_of_thermal_expansion_slope: ReciprocalTemperatureSquared::per_kelvin_squared(
+            0.01,
+        ),
+        reference_temperature: Temperature::kelvin(100.0),
+    };
+    let model = PlaneStrain(material.clone());
+    let temperature = Temperature::kelvin(103.5);
+    assert!(
+        material
+            .first_piola_kirchhoff_thermal_tangent_stiffness(&gradient(), temperature)?
+            .norm_inf()
+            .value()
+            > 1e-6
+    );
+    Assert::default().eq_within_tols(
+        &model.first_piola_kirchhoff_thermal_tangent_stiffness(&gradient(), temperature)?,
+        &material.first_piola_kirchhoff_thermal_tangent_stiffness(&gradient(), temperature)?,
+    )?;
+    Assert::default().eq_within_tols(
+        &model.cauchy_thermal_tangent_stiffness(&gradient(), temperature)?,
+        &material.cauchy_thermal_tangent_stiffness(&gradient(), temperature)?,
+    )?;
+    Assert::default().eq_within_tols(
+        &model.second_piola_kirchhoff_thermal_tangent_stiffness(&gradient(), temperature)?,
+        &material.second_piola_kirchhoff_thermal_tangent_stiffness(&gradient(), temperature)?,
+    )
 }

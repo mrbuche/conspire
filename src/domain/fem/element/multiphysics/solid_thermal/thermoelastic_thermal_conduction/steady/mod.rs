@@ -13,15 +13,15 @@ use crate::{
         thermal::conduction::ThermalConduction,
     },
     fem::element::{
-        Element, ElementNodalCoordinates, FiniteElement, FiniteElementError, ShapeFunctions,
+        Element, FiniteElement, FiniteElementError, ShapeFunctions,
         multiphysics::solid_thermal::{
             ElementNodalForcesSolidThermal, ElementNodalStiffnessesSolidThermal,
             SolidThermalFiniteElement,
         },
         thermal::{ElementNodalTemperatures, ThermalFiniteElement},
     },
-    math::{Quantity, Tensor, TensorTuple},
-    units::{Power, Temperature},
+    math::{Current, Quantity, Tensor, TensorRank1List, TensorTuple},
+    units::{Length, Power, Temperature},
 };
 
 pub trait ThermoelasticThermalConductionFiniteElement<
@@ -31,21 +31,21 @@ pub trait ThermoelasticThermalConductionFiniteElement<
     const N: usize,
     const P: usize,
 > where
-    C: ThermoelasticThermalConduction,
+    C: ThermoelasticThermalConduction<M>,
     Self: SolidThermalFiniteElement<G, M, N, P>,
 {
     fn nodal_forces(
         &self,
         constitutive_model: &C,
-        nodal_coordinates: &ElementNodalCoordinates<N>,
+        nodal_coordinates: &TensorRank1List<M, Current, N, Length>,
         nodal_temperatures: &ElementNodalTemperatures<N>,
-    ) -> Result<ElementNodalForcesSolidThermal<N>, FiniteElementError>;
+    ) -> Result<ElementNodalForcesSolidThermal<N, M>, FiniteElementError>;
     fn nodal_stiffnesses(
         &self,
         constitutive_model: &C,
-        nodal_coordinates: &ElementNodalCoordinates<N>,
+        nodal_coordinates: &TensorRank1List<M, Current, N, Length>,
         nodal_temperatures: &ElementNodalTemperatures<N>,
-    ) -> Result<ElementNodalStiffnessesSolidThermal<N>, FiniteElementError>;
+    ) -> Result<ElementNodalStiffnessesSolidThermal<N, M>, FiniteElementError>;
 }
 
 pub(super) fn temperature<const N: usize>(
@@ -59,18 +59,18 @@ pub(super) fn temperature<const N: usize>(
         .sum()
 }
 
-impl<C, const G: usize, const N: usize, const O: usize>
-    ThermoelasticThermalConductionFiniteElement<C, G, 3, N, N> for Element<3, G, N, O>
+impl<C, const D: usize, const G: usize, const N: usize, const O: usize>
+    ThermoelasticThermalConductionFiniteElement<C, G, D, N, N> for Element<D, G, N, O>
 where
-    C: ThermoelasticThermalConduction,
-    Self: SolidThermalFiniteElement<G, 3, N, N>,
+    C: ThermoelasticThermalConduction<D>,
+    Self: SolidThermalFiniteElement<G, D, N, N>,
 {
     fn nodal_forces(
         &self,
         constitutive_model: &C,
-        nodal_coordinates: &ElementNodalCoordinates<N>,
+        nodal_coordinates: &TensorRank1List<D, Current, N, Length>,
         nodal_temperatures: &ElementNodalTemperatures<N>,
-    ) -> Result<ElementNodalForcesSolidThermal<N>, FiniteElementError> {
+    ) -> Result<ElementNodalForcesSolidThermal<N, D>, FiniteElementError> {
         let deformation_gradients = self.deformation_gradients(nodal_coordinates);
         let temperature_gradients = self.temperature_gradients(nodal_temperatures);
         Self::shape_functions_at_integration_points()
@@ -116,9 +116,9 @@ where
     fn nodal_stiffnesses(
         &self,
         constitutive_model: &C,
-        nodal_coordinates: &ElementNodalCoordinates<N>,
+        nodal_coordinates: &TensorRank1List<D, Current, N, Length>,
         nodal_temperatures: &ElementNodalTemperatures<N>,
-    ) -> Result<ElementNodalStiffnessesSolidThermal<N>, FiniteElementError> {
+    ) -> Result<ElementNodalStiffnessesSolidThermal<N, D>, FiniteElementError> {
         let deformation_gradients = self.deformation_gradients(nodal_coordinates);
         let temperature_gradients = self.temperature_gradients(nodal_temperatures);
         let TensorTuple(TensorTuple(solid, coupling), thermal) =

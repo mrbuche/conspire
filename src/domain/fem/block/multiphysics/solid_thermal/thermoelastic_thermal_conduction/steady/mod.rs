@@ -22,11 +22,11 @@ use crate::{
 };
 use core::any::type_name;
 
-impl<C, F, const G: usize, const M: usize, const N: usize, const P: usize, R, H>
-    ThermoelasticThermalConductionElements for Block<C, F, G, M, N, P, R, H>
+impl<C, F, const G: usize, const N: usize, const P: usize, R, H>
+    ThermoelasticThermalConductionElements for Block<C, F, G, 3, N, P, R, H>
 where
     C: ThermoelasticThermalConduction,
-    F: ThermoelasticThermalConductionFiniteElement<C, G, M, N, P>,
+    F: ThermoelasticThermalConductionFiniteElement<C, G, 3, N, P>,
 {
     fn nodal_forces_into(
         &self,
