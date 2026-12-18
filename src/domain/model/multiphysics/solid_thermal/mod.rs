@@ -16,17 +16,21 @@ use crate::{
 };
 use core::ops::Div;
 
-pub type NodalForceSolidThermal = TensorTuple<TensorRank1<3, Current, Force>, Quantity<Power>>;
-pub type NodalForcesSolidThermal = TensorTupleVec<TensorRank1<3, Current, Force>, Quantity<Power>>;
-pub type NodalStiffnessSolidThermal = TensorBlock2x2<
-    TensorRank2<3, Current, Current, ForcePerLength>,
-    TensorRank1<3, Current, ForcePerTemperature>,
-    TensorRank1<3, Current, PowerPerLength>,
+pub type NodalForceSolidThermal<const D: usize = 3> =
+    TensorTuple<TensorRank1<D, Current, Force>, Quantity<Power>>;
+pub type NodalForcesSolidThermal<const D: usize = 3> =
+    TensorTupleVec<TensorRank1<D, Current, Force>, Quantity<Power>>;
+pub type NodalStiffnessSolidThermal<const D: usize = 3> = TensorBlock2x2<
+    TensorRank2<D, Current, Current, ForcePerLength>,
+    TensorRank1<D, Current, ForcePerTemperature>,
+    TensorRank1<D, Current, PowerPerLength>,
     Quantity<PowerPerTemperature>,
 >;
-pub type NodalStiffnessesSolidThermal = TensorSparseVec2D<NodalStiffnessSolidThermal>;
-pub type NodalHeatingSolidThermal = TensorRank1<3, Current, Force>;
-pub type NodalHeatingsSolidThermal = TensorSparseVec2D<NodalHeatingSolidThermal>;
+pub type NodalStiffnessesSolidThermal<const D: usize = 3> =
+    TensorSparseVec2D<NodalStiffnessSolidThermal<D>>;
+pub type NodalHeatingSolidThermal<const D: usize = 3> = TensorRank1<D, Current, Force>;
+pub type NodalHeatingsSolidThermal<const D: usize = 3> =
+    TensorSparseVec2D<NodalHeatingSolidThermal<D>>;
 pub type NodalStatesSolidThermal =
     TensorTupleVec<TensorRank1<3, Current, Length>, Quantity<Temperature>>;
 pub type NodalStatesSolidThermalHistory = TensorVector<NodalStatesSolidThermal>;

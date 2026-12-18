@@ -20,18 +20,18 @@ use crate::{
 };
 use core::any::type_name;
 
-impl<C, F, const G: usize, const N: usize, const P: usize, R, H>
-    ThermoelasticThermalConductionRateElements for Block<C, F, G, 3, N, P, R, H>
+impl<C, F, const G: usize, const M: usize, const N: usize, const P: usize, R, H>
+    ThermoelasticThermalConductionRateElements<M> for Block<C, F, G, M, N, P, R, H>
 where
-    C: ThermoelasticThermalConduction,
-    F: ThermoelasticThermalConductionRateFiniteElement<C, G, 3, N, P>,
+    C: ThermoelasticThermalConduction<M>,
+    F: ThermoelasticThermalConductionRateFiniteElement<C, G, M, N, P>,
 {
     fn nodal_forces_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
-        nodal_velocities: &NodalVelocities<3>,
+        nodal_coordinates: &NodalCoordinates<M>,
+        nodal_velocities: &NodalVelocities<M>,
         nodal_temperatures: &NodalTemperatures,
-        nodal_forces: &mut NodalForcesSolidThermal,
+        nodal_forces: &mut NodalForcesSolidThermal<M>,
     ) -> Result<(), ElementModelError> {
         self.elements()
             .iter()
@@ -53,11 +53,11 @@ where
     }
     fn nodal_stiffnesses_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
-        nodal_velocities: &NodalVelocities<3>,
+        nodal_coordinates: &NodalCoordinates<M>,
+        nodal_velocities: &NodalVelocities<M>,
         nodal_temperatures: &NodalTemperatures,
-        nodal_stiffnesses: &mut NodalStiffnessesSolidThermal,
-        nodal_heatings: &mut NodalHeatingsSolidThermal,
+        nodal_stiffnesses: &mut NodalStiffnessesSolidThermal<M>,
+        nodal_heatings: &mut NodalHeatingsSolidThermal<M>,
     ) -> Result<(), ElementModelError> {
         self.elements()
             .iter()

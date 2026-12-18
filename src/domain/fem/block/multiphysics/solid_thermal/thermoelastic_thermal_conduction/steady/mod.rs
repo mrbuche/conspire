@@ -22,17 +22,17 @@ use crate::{
 };
 use core::any::type_name;
 
-impl<C, F, const G: usize, const N: usize, const P: usize, R, H>
-    ThermoelasticThermalConductionElements for Block<C, F, G, 3, N, P, R, H>
+impl<C, F, const G: usize, const M: usize, const N: usize, const P: usize, R, H>
+    ThermoelasticThermalConductionElements<M> for Block<C, F, G, M, N, P, R, H>
 where
-    C: ThermoelasticThermalConduction,
-    F: ThermoelasticThermalConductionFiniteElement<C, G, 3, N, P>,
+    C: ThermoelasticThermalConduction<M>,
+    F: ThermoelasticThermalConductionFiniteElement<C, G, M, N, P>,
 {
     fn nodal_forces_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<M>,
         nodal_temperatures: &NodalTemperatures,
-        nodal_forces: &mut NodalForcesSolidThermal,
+        nodal_forces: &mut NodalForcesSolidThermal<M>,
     ) -> Result<(), ElementModelError> {
         self.elements()
             .iter()
@@ -64,9 +64,9 @@ where
     }
     fn nodal_stiffnesses_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<M>,
         nodal_temperatures: &NodalTemperatures,
-        nodal_stiffnesses: &mut NodalStiffnessesSolidThermal,
+        nodal_stiffnesses: &mut NodalStiffnessesSolidThermal<M>,
     ) -> Result<(), ElementModelError> {
         self.elements()
             .iter()

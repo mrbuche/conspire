@@ -1,3 +1,5 @@
+mod multiphysics;
+
 use crate::{
     fem::{
         NodalReferenceCoordinates,

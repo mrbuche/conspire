@@ -16,24 +16,24 @@ use crate::{
     },
 };
 
-pub trait ThermoelasticThermalConductionElements
+pub trait ThermoelasticThermalConductionElements<const D: usize = 3>
 where
     Self: Elements,
 {
     fn nodal_forces_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         nodal_temperatures: &NodalTemperatures,
-        nodal_forces: &mut NodalForcesSolidThermal,
+        nodal_forces: &mut NodalForcesSolidThermal<D>,
     ) -> Result<(), ElementModelError>;
     fn nodal_forces(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         nodal_temperatures: &NodalTemperatures,
-    ) -> Result<NodalForcesSolidThermal, ElementModelError> {
+    ) -> Result<NodalForcesSolidThermal<D>, ElementModelError> {
         let mut nodal_forces = (0..nodal_coordinates.len())
             .map(|_| NodalForceSolidThermal::default())
-            .collect::<NodalForcesSolidThermal>();
+            .collect();
         self.nodal_forces_into(nodal_coordinates, nodal_temperatures, &mut nodal_forces)?;
         Ok(nodal_forces)
     }
@@ -45,15 +45,15 @@ where
     }
     fn nodal_stiffnesses_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         nodal_temperatures: &NodalTemperatures,
-        nodal_stiffnesses: &mut NodalStiffnessesSolidThermal,
+        nodal_stiffnesses: &mut NodalStiffnessesSolidThermal<D>,
     ) -> Result<(), ElementModelError>;
     fn nodal_stiffnesses(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         nodal_temperatures: &NodalTemperatures,
-    ) -> Result<NodalStiffnessesSolidThermal, ElementModelError> {
+    ) -> Result<NodalStiffnessesSolidThermal<D>, ElementModelError> {
         let mut nodal_stiffnesses = NodalStiffnessesSolidThermal::zero(nodal_coordinates.len());
         self.nodal_stiffnesses_into(
             nodal_coordinates,
@@ -64,15 +64,15 @@ where
     }
 }
 
-impl<B> ThermoelasticThermalConductionElements for Model<B, 3>
+impl<B, const D: usize> ThermoelasticThermalConductionElements<D> for Model<B, D>
 where
-    B: ThermoelasticThermalConductionElements,
+    B: ThermoelasticThermalConductionElements<D>,
 {
     fn nodal_forces_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         nodal_temperatures: &NodalTemperatures,
-        nodal_forces: &mut NodalForcesSolidThermal,
+        nodal_forces: &mut NodalForcesSolidThermal<D>,
     ) -> Result<(), ElementModelError> {
         self.blocks
             .nodal_forces_into(nodal_coordinates, nodal_temperatures, nodal_forces)
@@ -83,25 +83,25 @@ where
     }
     fn nodal_stiffnesses_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         nodal_temperatures: &NodalTemperatures,
-        nodal_stiffnesses: &mut NodalStiffnessesSolidThermal,
+        nodal_stiffnesses: &mut NodalStiffnessesSolidThermal<D>,
     ) -> Result<(), ElementModelError> {
         self.blocks
             .nodal_stiffnesses_into(nodal_coordinates, nodal_temperatures, nodal_stiffnesses)
     }
 }
 
-impl<B1, B2> ThermoelasticThermalConductionElements for Blocks<B1, B2>
+impl<B1, B2, const D: usize> ThermoelasticThermalConductionElements<D> for Blocks<B1, B2>
 where
-    B1: ThermoelasticThermalConductionElements,
-    B2: ThermoelasticThermalConductionElements,
+    B1: ThermoelasticThermalConductionElements<D>,
+    B2: ThermoelasticThermalConductionElements<D>,
 {
     fn nodal_forces_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         nodal_temperatures: &NodalTemperatures,
-        nodal_forces: &mut NodalForcesSolidThermal,
+        nodal_forces: &mut NodalForcesSolidThermal<D>,
     ) -> Result<(), ElementModelError> {
         self.0
             .nodal_forces_into(nodal_coordinates, nodal_temperatures, nodal_forces)
@@ -116,9 +116,9 @@ where
     }
     fn nodal_stiffnesses_into(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
         nodal_temperatures: &NodalTemperatures,
-        nodal_stiffnesses: &mut NodalStiffnessesSolidThermal,
+        nodal_stiffnesses: &mut NodalStiffnessesSolidThermal<D>,
     ) -> Result<(), ElementModelError> {
         self.0
             .nodal_stiffnesses_into(nodal_coordinates, nodal_temperatures, nodal_stiffnesses)

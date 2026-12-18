@@ -35,7 +35,6 @@ use core::array::from_fn;
 
 type Model = Canonical<PlaneStrain<NeoHookean>, Fourier>;
 
-/// An element in the plane with both the steady and the rate thermoelastic conduction.
 trait Planar<const G: usize, const N: usize>:
     ThermoelasticThermalConductionFiniteElement<Model, G, 2, N, N>
     + ThermoelasticThermalConductionRateFiniteElement<Model, G, 2, N, N>
@@ -247,7 +246,6 @@ where
         let sum = (0..N).map(|node| forces[node].0[i].value()).sum::<f64>();
         assert!(sum.abs() < 1e-9 * scale, "{sum} against {scale}")
     });
-    // Only conduction, which moves heat from node to node, leaves the heat force balanced.
     let steady = steady_forces(element, coordinates, &temperatures());
     let heat = (0..N).map(|node| steady[node].1.value()).sum::<f64>();
     assert!(heat.abs() < 1e-9 * scale, "{heat} against {scale}");
@@ -363,8 +361,6 @@ where
     })
 }
 
-/// The strain in a triangle is the same everywhere, so that its forces are the stress of the model
-/// at the mean temperature, pushed through the gradients of the shape functions by the volume.
 #[test]
 fn the_solid_forces_of_a_triangle_are_the_stress_of_the_model() -> Result<(), AssertionError> {
     let coordinates = deformed(TRIANGLE);
