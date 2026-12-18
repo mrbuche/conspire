@@ -5,7 +5,8 @@ use crate::{
         ContractSecondFourthWithFirst,
         assert::{Assert, AssertionError},
     },
-    units::Stress,
+    mechanics::DeformationGradient,
+    units::{Stress, Volume},
 };
 
 fn material() -> NeoHookean {
@@ -19,16 +20,16 @@ fn gradient() -> DeformationGradient {
     [[1.2, 0.3, 0.0], [-0.1, 0.9, 0.0], [0.0, 0.0, 1.0]].into()
 }
 
-fn gradient_vector(a: f64, b: f64) -> TensorRank1<2, Reference, ReciprocalLength> {
+fn gradient_vector(a: f64, b: f64) -> GradientVector<2> {
     [a, b].into()
 }
 
-fn padded(a: f64, b: f64) -> TensorRank1<3, Reference, ReciprocalLength> {
+fn padded(a: f64, b: f64) -> GradientVector<3> {
     [a, b, 0.0].into()
 }
 
 #[test]
-fn the_force_is_the_in_plane_part_of_the_three_dimensional_one() -> Result<(), AssertionError> {
+fn the_force_in_two_dimensions_is_the_part_of_the_one_in_three() -> Result<(), AssertionError> {
     let stress = material().first_piola_kirchhoff_stress(&gradient())?;
     let volume = Quantity::new(2.0);
     let found = force(&stress, &gradient_vector(0.5, -1.0), volume);
@@ -37,7 +38,8 @@ fn the_force_is_the_in_plane_part_of_the_three_dimensional_one() -> Result<(), A
 }
 
 #[test]
-fn the_force_ignores_the_out_of_plane_stress() -> Result<(), AssertionError> {
+fn the_force_ignores_the_stress_in_the_dimensions_that_it_does_not_have()
+-> Result<(), AssertionError> {
     let stress: FirstPiolaKirchhoffStress =
         [[1.0, 2.0, 9.0], [3.0, 4.0, 9.0], [9.0, 9.0, 9.0]].into();
     let found = force(&stress, &gradient_vector(0.5, -1.0), Quantity::new(2.0));
@@ -46,15 +48,13 @@ fn the_force_ignores_the_out_of_plane_stress() -> Result<(), AssertionError> {
 }
 
 #[test]
-fn the_stiffness_is_the_in_plane_part_of_the_three_dimensional_one() -> Result<(), AssertionError> {
+fn the_stiffness_in_two_dimensions_is_the_part_of_the_one_in_three() -> Result<(), AssertionError> {
     let tangent = material().first_piola_kirchhoff_tangent_stiffness(&gradient())?;
-    let volume = Quantity::new(2.0);
-    let found = stiffness(
-        &tangent,
+    let volume: Quantity<Volume> = Quantity::new(2.0);
+    let found = restrict::<2, _>(&tangent).contract_second_fourth_with_first(
         &gradient_vector(0.5, -1.0),
         &gradient_vector(-0.3, 0.8),
-        volume,
-    );
+    ) * volume;
     let expected =
         tangent.contract_second_fourth_with_first(&padded(0.5, -1.0), &padded(-0.3, 0.8)) * volume;
     (0..2).try_for_each(|i| {

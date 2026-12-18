@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod test;
+
 use crate::{
     math::{
         ContractSecondFourthWithFirst, Current, Quantity, Reference, Tensor, TensorArray,
@@ -19,7 +22,7 @@ type GradientVector<const D: usize> = TensorRank1<D, Reference, ReciprocalLength
 /// A model is in three dimensions, whatever the dimension of the element it is used in, so that a
 /// tangent, a stress, and a deformation gradient have three dimensions as well. What an element
 /// of fewer dimensions takes from them is their part in the dimensions that it has.
-fn restrict<const D: usize, U>(
+pub(crate) fn restrict<const D: usize, U>(
     tangent: &TensorRank4<3, Current, Reference, Current, Reference, U>,
 ) -> TensorRank4<D, Current, Reference, Current, Reference, U> {
     let mut restricted = TensorRank4::zero();
@@ -43,6 +46,29 @@ fn restrict<const D: usize, U>(
     restricted
 }
 
+/// The force, in the first `D` dimensions of space, that a stress puts on a node, from the
+/// gradient vector of its shape function and the weight of the point.
+#[inline]
+pub(crate) fn force<const D: usize>(
+    stress: &FirstPiolaKirchhoffStress,
+    gradient_vector: &GradientVector<D>,
+    integration_weight: Quantity<Volume>,
+) -> TensorRank1<D, Current, Force> {
+    let mut force = TensorRank1::zero();
+    force
+        .iter_mut()
+        .zip(stress)
+        .for_each(|(force_i, stress_i)| {
+            *force_i = stress_i
+                .iter()
+                .zip(gradient_vector)
+                .map(|(stress_ij, gradient_vector_j)| stress_ij * gradient_vector_j)
+                .sum::<Quantity<_>>()
+                * integration_weight
+        });
+    force
+}
+
 /// The forces, in the first `D` dimensions of space, that a stress puts on the nodes of an
 /// element, from the gradient vectors of their shape functions and the weights of the points.
 #[inline]
@@ -59,24 +85,10 @@ where
     stresses
         .into_iter()
         .zip(gradient_vectors.into_iter().zip(integration_weights))
-        .map(|(stress, (gradient_vectors, integration_weight))| {
+        .map(|(stress, (gradient_vectors, &integration_weight))| {
             gradient_vectors
                 .into_iter()
-                .map(|gradient_vector| {
-                    let mut force = TensorRank1::zero();
-                    force
-                        .iter_mut()
-                        .zip(stress)
-                        .for_each(|(force_i, stress_i)| {
-                            *force_i = stress_i
-                                .iter()
-                                .zip(gradient_vector)
-                                .map(|(stress_ij, gradient_vector_j)| stress_ij * gradient_vector_j)
-                                .sum::<Quantity<_>>()
-                                * integration_weight
-                        });
-                    force
-                })
+                .map(|gradient_vector| force(stress, gradient_vector, integration_weight))
                 .collect::<F>()
         })
         .sum()
