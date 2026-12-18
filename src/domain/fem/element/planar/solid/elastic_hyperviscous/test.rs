@@ -3,10 +3,11 @@ use crate::{
     domain::item::solid::viscoelastic::ViscoelasticItem,
     fem::element::planar::{
         PlanarElementNodalForcesSolid,
-        test::{
+        solid::test::{
             HyperviscoelasticMaterial, QUADRILATERAL, STEP, TRIANGLE, deformed,
-            hyperviscoelastic_material, quadrilateral, sped, tolerance, triangle, velocities,
+            hyperviscoelastic_material, sped, tolerance, velocities,
         },
+        test::{quadrilateral, triangle},
     },
     math::{Scalar, assert::AssertionError},
 };

@@ -4,10 +4,10 @@ use crate::{
     fem::element::planar::{
         PlanarElementNodalCoordinates, PlanarElementNodalForcesSolid,
         PlanarElementNodalStiffnessesSolid,
-        test::{
-            STEP, material, moved, quadrilateral, quadrilateral_deformed, tolerance, triangle,
-            triangle_deformed,
+        solid::test::{
+            STEP, material, moved, quadrilateral_deformed, tolerance, triangle_deformed,
         },
+        test::{quadrilateral, triangle},
     },
     math::{
         Scalar,

@@ -2,6 +2,8 @@ pub mod diffusion;
 pub mod solid;
 pub mod thermal;
 
+mod planar;
+
 use crate::{
     math::{Quantity, Reference, TensorRank1},
     units::{ReciprocalLength, Volume},

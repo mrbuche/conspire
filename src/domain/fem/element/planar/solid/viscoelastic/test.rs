@@ -3,9 +3,11 @@ use crate::{
     constitutive::{
         canonical::Canonical, fluid::hyperviscous::Newtonian, solid::elastic::AlmansiHamelEulerian,
     },
-    fem::element::planar::test::{
-        QUADRILATERAL, STEP, TRIANGLE, deformed, moved, quadrilateral, sped, tolerance, triangle,
-        velocities,
+    fem::element::planar::{
+        solid::test::{
+            QUADRILATERAL, STEP, TRIANGLE, deformed, moved, sped, tolerance, velocities,
+        },
+        test::{quadrilateral, triangle},
     },
     math::{
         Scalar, Tensor,

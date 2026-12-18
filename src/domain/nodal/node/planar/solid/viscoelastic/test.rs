@@ -3,7 +3,7 @@ use crate::{
     constitutive::{
         canonical::Canonical, fluid::hyperviscous::Newtonian, solid::elastic::AlmansiHamelEulerian,
     },
-    domain::nodal::node::solid::plane::test::{
+    domain::nodal::node::planar::solid::test::{
         STEP, coordinates, moved, node, sped, tolerance, velocities,
     },
     math::{

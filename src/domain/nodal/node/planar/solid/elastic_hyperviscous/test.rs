@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     domain::{
         item::solid::viscoelastic::ViscoelasticItem,
-        nodal::node::solid::plane::test::{
+        nodal::node::planar::solid::test::{
             STEP, coordinates, hyperviscoelastic_material, node, sped, tolerance, velocities,
         },
     },

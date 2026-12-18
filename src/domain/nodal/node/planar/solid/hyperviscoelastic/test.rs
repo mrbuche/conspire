@@ -3,7 +3,7 @@ use crate::{
     domain::{
         NodalVelocities,
         item::solid::{hyperelastic::HyperelasticItem, viscoelastic::ViscoelasticItem},
-        nodal::node::solid::plane::test::{
+        nodal::node::planar::solid::test::{
             STEP, coordinates, hyperviscoelastic_material, moved, neo_hookean, node, tolerance,
         },
     },

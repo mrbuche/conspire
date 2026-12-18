@@ -3,10 +3,10 @@ use crate::{
     constitutive::solid::hyperelastic::NeoHookean,
     fem::element::planar::{
         PlanarElementNodalCoordinates, PlanarElementNodalForcesSolid,
-        test::{
-            STEP, material, moved, quadrilateral, quadrilateral_deformed, tolerance, triangle,
-            triangle_deformed,
+        solid::test::{
+            STEP, material, moved, quadrilateral_deformed, tolerance, triangle_deformed,
         },
+        test::{quadrilateral, triangle},
     },
     math::{Scalar, assert::AssertionError},
 };
