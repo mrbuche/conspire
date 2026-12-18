@@ -8,18 +8,22 @@ use crate::{
         solid::{
             Solid, elastic::Elastic, elastic_hyperviscous::ElasticHyperviscous,
             hyperelastic::Hyperelastic, hyperviscoelastic::Hyperviscoelastic,
-            viscoelastic::Viscoelastic,
+            thermoelastic::Thermoelastic, viscoelastic::Viscoelastic,
         },
     },
     math::Quantity,
     mechanics::{
-        CauchyRateTangentStiffness, CauchyStress, CauchyTangentStiffness, DeformationGradient,
-        DeformationGradientRate, FirstPiolaKirchhoffRateTangentStiffness,
-        FirstPiolaKirchhoffStress, FirstPiolaKirchhoffTangentStiffness,
+        CauchyMixedTangentStiffness, CauchyRateTangentStiffness, CauchyStress,
+        CauchyTangentStiffness, CauchyThermalTangent, CauchyThermalTangentStiffness,
+        DeformationGradient, DeformationGradientRate, FirstPiolaKirchhoffMixedTangentStiffness,
+        FirstPiolaKirchhoffRateTangentStiffness, FirstPiolaKirchhoffStress,
+        FirstPiolaKirchhoffTangentStiffness, FirstPiolaKirchhoffThermalTangent,
+        FirstPiolaKirchhoffThermalTangentStiffness, SecondPiolaKirchhoffMixedTangentStiffness,
         SecondPiolaKirchhoffRateTangentStiffness, SecondPiolaKirchhoffStress,
-        SecondPiolaKirchhoffTangentStiffness,
+        SecondPiolaKirchhoffTangentStiffness, SecondPiolaKirchhoffThermalTangent,
+        SecondPiolaKirchhoffThermalTangentStiffness,
     },
-    units::{Dissipation, EnergyDensity, Stress, Viscosity},
+    units::{Dissipation, EnergyDensity, Stress, Temperature, Viscosity},
 };
 
 /// A solid constitutive model in plane strain.
@@ -321,5 +325,133 @@ where
         deformation_gradient: &DeformationGradient,
     ) -> Result<Quantity<EnergyDensity>, ConstitutiveError> {
         self.0.helmholtz_free_energy_density(deformation_gradient)
+    }
+}
+
+impl<M> Thermoelastic for PlaneStrain<M>
+where
+    M: Thermoelastic,
+{
+    fn cauchy_stress(
+        &self,
+        deformation_gradient: &DeformationGradient,
+        temperature: Quantity<Temperature>,
+    ) -> Result<CauchyStress, ConstitutiveError> {
+        self.0.cauchy_stress(deformation_gradient, temperature)
+    }
+    fn cauchy_tangent_stiffness(
+        &self,
+        deformation_gradient: &DeformationGradient,
+        temperature: Quantity<Temperature>,
+    ) -> Result<CauchyTangentStiffness, ConstitutiveError> {
+        self.0
+            .cauchy_tangent_stiffness(deformation_gradient, temperature)
+    }
+    fn first_piola_kirchhoff_stress(
+        &self,
+        deformation_gradient: &DeformationGradient,
+        temperature: Quantity<Temperature>,
+    ) -> Result<FirstPiolaKirchhoffStress, ConstitutiveError> {
+        self.0
+            .first_piola_kirchhoff_stress(deformation_gradient, temperature)
+    }
+    fn first_piola_kirchhoff_tangent_stiffness(
+        &self,
+        deformation_gradient: &DeformationGradient,
+        temperature: Quantity<Temperature>,
+    ) -> Result<FirstPiolaKirchhoffTangentStiffness, ConstitutiveError> {
+        self.0
+            .first_piola_kirchhoff_tangent_stiffness(deformation_gradient, temperature)
+    }
+    fn second_piola_kirchhoff_stress(
+        &self,
+        deformation_gradient: &DeformationGradient,
+        temperature: Quantity<Temperature>,
+    ) -> Result<SecondPiolaKirchhoffStress, ConstitutiveError> {
+        self.0
+            .second_piola_kirchhoff_stress(deformation_gradient, temperature)
+    }
+    fn second_piola_kirchhoff_tangent_stiffness(
+        &self,
+        deformation_gradient: &DeformationGradient,
+        temperature: Quantity<Temperature>,
+    ) -> Result<SecondPiolaKirchhoffTangentStiffness, ConstitutiveError> {
+        self.0
+            .second_piola_kirchhoff_tangent_stiffness(deformation_gradient, temperature)
+    }
+    fn cauchy_thermal_tangent(
+        &self,
+        deformation_gradient: &DeformationGradient,
+        temperature: Quantity<Temperature>,
+    ) -> Result<CauchyThermalTangent, ConstitutiveError> {
+        self.0
+            .cauchy_thermal_tangent(deformation_gradient, temperature)
+    }
+    fn first_piola_kirchhoff_thermal_tangent(
+        &self,
+        deformation_gradient: &DeformationGradient,
+        temperature: Quantity<Temperature>,
+    ) -> Result<FirstPiolaKirchhoffThermalTangent, ConstitutiveError> {
+        self.0
+            .first_piola_kirchhoff_thermal_tangent(deformation_gradient, temperature)
+    }
+    fn second_piola_kirchhoff_thermal_tangent(
+        &self,
+        deformation_gradient: &DeformationGradient,
+        temperature: Quantity<Temperature>,
+    ) -> Result<SecondPiolaKirchhoffThermalTangent, ConstitutiveError> {
+        self.0
+            .second_piola_kirchhoff_thermal_tangent(deformation_gradient, temperature)
+    }
+    fn cauchy_mixed_tangent_stiffness(
+        &self,
+        deformation_gradient: &DeformationGradient,
+        temperature: Quantity<Temperature>,
+    ) -> Result<CauchyMixedTangentStiffness, ConstitutiveError> {
+        self.0
+            .cauchy_mixed_tangent_stiffness(deformation_gradient, temperature)
+    }
+    fn cauchy_thermal_tangent_stiffness(
+        &self,
+        deformation_gradient: &DeformationGradient,
+        temperature: Quantity<Temperature>,
+    ) -> Result<CauchyThermalTangentStiffness, ConstitutiveError> {
+        self.0
+            .cauchy_thermal_tangent_stiffness(deformation_gradient, temperature)
+    }
+    fn first_piola_kirchhoff_mixed_tangent_stiffness(
+        &self,
+        deformation_gradient: &DeformationGradient,
+        temperature: Quantity<Temperature>,
+    ) -> Result<FirstPiolaKirchhoffMixedTangentStiffness, ConstitutiveError> {
+        self.0
+            .first_piola_kirchhoff_mixed_tangent_stiffness(deformation_gradient, temperature)
+    }
+    fn first_piola_kirchhoff_thermal_tangent_stiffness(
+        &self,
+        deformation_gradient: &DeformationGradient,
+        temperature: Quantity<Temperature>,
+    ) -> Result<FirstPiolaKirchhoffThermalTangentStiffness, ConstitutiveError> {
+        self.0
+            .first_piola_kirchhoff_thermal_tangent_stiffness(deformation_gradient, temperature)
+    }
+    fn second_piola_kirchhoff_mixed_tangent_stiffness(
+        &self,
+        deformation_gradient: &DeformationGradient,
+        temperature: Quantity<Temperature>,
+    ) -> Result<SecondPiolaKirchhoffMixedTangentStiffness, ConstitutiveError> {
+        self.0
+            .second_piola_kirchhoff_mixed_tangent_stiffness(deformation_gradient, temperature)
+    }
+    fn second_piola_kirchhoff_thermal_tangent_stiffness(
+        &self,
+        deformation_gradient: &DeformationGradient,
+        temperature: Quantity<Temperature>,
+    ) -> Result<SecondPiolaKirchhoffThermalTangentStiffness, ConstitutiveError> {
+        self.0
+            .second_piola_kirchhoff_thermal_tangent_stiffness(deformation_gradient, temperature)
+    }
+    fn reference_temperature(&self) -> Quantity<Temperature> {
+        self.0.reference_temperature()
     }
 }
