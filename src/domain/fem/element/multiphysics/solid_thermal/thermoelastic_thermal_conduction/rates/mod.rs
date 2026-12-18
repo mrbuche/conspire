@@ -170,7 +170,7 @@ where
                 .map(
                     |(
                         (shape_functions, (deformation_gradient, deformation_gradient_rate)),
-                        (gradient_vectors, integration_weight),
+                        (gradient_vectors, &integration_weight),
                     )| {
                         let temperature = temperature(shape_functions, nodal_temperatures);
                         let solid_model = constitutive_model.solid_constitutive_model();
@@ -237,9 +237,11 @@ where
                                     gradient_vectors
                                         .iter()
                                         .map(|gradient_vector_b| {
-                                            -((&thermal_tangent * gradient_vector_b)
-                                                * integration_weight
-                                                * temperature)
+                                            -(solid_force(
+                                                &thermal_tangent,
+                                                gradient_vector_b,
+                                                integration_weight,
+                                            ) * temperature)
                                                 * shape_function_a
                                         })
                                         .collect()

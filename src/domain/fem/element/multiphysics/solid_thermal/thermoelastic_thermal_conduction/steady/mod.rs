@@ -133,7 +133,7 @@ where
                 .map(
                     |(
                         (shape_functions, (deformation_gradient, temperature_gradient)),
-                        (gradient_vectors, integration_weight),
+                        (gradient_vectors, &integration_weight),
                     )| {
                         let temperature = temperature(shape_functions, nodal_temperatures);
                         let solid_model = constitutive_model.solid_constitutive_model();
@@ -155,7 +155,7 @@ where
                                 solid_stiffnesses(
                                     [&first_piola_kirchhoff_tangent_stiffness],
                                     [gradient_vectors],
-                                    [integration_weight],
+                                    [&integration_weight],
                                 ),
                                 gradient_vectors
                                     .iter()
@@ -163,10 +163,11 @@ where
                                         shape_functions
                                             .iter()
                                             .map(|shape_function_b| {
-                                                ((&first_piola_kirchhoff_thermal_tangent
-                                                    * gradient_vector_a)
-                                                    * integration_weight)
-                                                    * shape_function_b
+                                                solid_force(
+                                                    &first_piola_kirchhoff_thermal_tangent,
+                                                    gradient_vector_a,
+                                                    integration_weight,
+                                                ) * shape_function_b
                                             })
                                             .collect()
                                     })
@@ -175,7 +176,7 @@ where
                             thermal_stiffnesses::<_, _, Power, _, _>(
                                 [&heat_flux_tangent],
                                 [gradient_vectors],
-                                [integration_weight],
+                                [&integration_weight],
                             ),
                         ))
                     },

@@ -12,7 +12,7 @@ use crate::{
     },
     units::{Force, ForcePerLength, ForcePerVelocity, ReciprocalLength, Volume},
 };
-use core::iter::Sum;
+use core::{iter::Sum, ops::Mul};
 
 /// The gradient vector of a shape function in the first `D` dimensions of space.
 type GradientVector<const D: usize> = TensorRank1<D, Reference, ReciprocalLength>;
@@ -48,12 +48,19 @@ pub(crate) fn restrict<const D: usize, U>(
 
 /// The force, in the first `D` dimensions of space, that a stress puts on a node, from the
 /// gradient vector of its shape function and the weight of the point.
+///
+/// This holds for whatever has the shape of a stress, as the derivative of a stress with respect
+/// to the temperature has.
 #[inline]
-pub(crate) fn force<const D: usize>(
-    stress: &FirstPiolaKirchhoffStress,
+pub(crate) fn force<const D: usize, U, P, F>(
+    stress: &TensorRank2<3, Current, Reference, U>,
     gradient_vector: &GradientVector<D>,
     integration_weight: Quantity<Volume>,
-) -> TensorRank1<D, Current, Force> {
+) -> TensorRank1<D, Current, F>
+where
+    for<'a, 'b> &'a Quantity<U>: Mul<&'b Quantity<ReciprocalLength>, Output = Quantity<P>>,
+    Quantity<P>: Sum + Mul<Quantity<Volume>, Output = Quantity<F>>,
+{
     let mut force = TensorRank1::zero();
     force
         .iter_mut()
@@ -63,7 +70,7 @@ pub(crate) fn force<const D: usize>(
                 .iter()
                 .zip(gradient_vector)
                 .map(|(stress_ij, gradient_vector_j)| stress_ij * gradient_vector_j)
-                .sum::<Quantity<_>>()
+                .sum::<Quantity<P>>()
                 * integration_weight
         });
     force
