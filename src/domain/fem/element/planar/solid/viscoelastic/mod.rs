@@ -2,8 +2,8 @@
 mod test;
 
 use super::{
-    PlanarElementNodalCoordinates, PlanarElementNodalDampingsSolid, PlanarElementNodalForcesSolid,
-    PlanarElementNodalStiffnessesSolid, PlanarElementNodalVelocities,
+    PlanarElementNodalDampingsSolid, PlanarElementNodalForcesSolid,
+    PlanarElementNodalStiffnessesSolid,
 };
 use crate::{
     constitutive::solid::{PlaneStrain, viscoelastic::Viscoelastic},
@@ -15,7 +15,10 @@ use crate::{
             viscoelastic::ViscoelasticItem,
         },
     },
-    fem::element::{Element, FiniteElementError},
+    fem::element::{
+        Element, FiniteElementError,
+        planar::{PlanarElementNodalCoordinates, PlanarElementNodalVelocities},
+    },
     math::Tensor,
     mechanics::{
         FirstPiolaKirchhoffRateTangentStiffnessList, FirstPiolaKirchhoffStressList,
