@@ -14,7 +14,8 @@ use crate::{
             SolidItem,
             elastic::ElasticItem,
             hyperelastic::HyperelasticItem,
-            plane::{deformation_gradient, deformation_gradient_rate, force, stiffness},
+            plane::{deformation_gradient, deformation_gradient_rate},
+            projection::{forces, stiffnesses},
         },
     },
     fem::element::{
@@ -160,28 +161,11 @@ where
                 constitutive_model.first_piola_kirchhoff_stress(deformation_gradient)
             })
             .collect_at_points::<FirstPiolaKirchhoffStressList<G>>()?;
-        Ok(first_piola_kirchhoff_stresses
-            .iter()
-            .zip(
-                self.gradient_vectors
-                    .iter()
-                    .zip(self.integration_weights.iter()),
-            )
-            .map(
-                |(first_piola_kirchhoff_stress, (gradient_vectors, &integration_weight))| {
-                    gradient_vectors
-                        .iter()
-                        .map(|gradient_vector| {
-                            force(
-                                first_piola_kirchhoff_stress,
-                                gradient_vector,
-                                integration_weight,
-                            )
-                        })
-                        .collect()
-                },
-            )
-            .sum())
+        Ok(forces(
+            &first_piola_kirchhoff_stresses,
+            &self.gradient_vectors,
+            &self.integration_weights,
+        ))
     }
     fn nodal_stiffnesses(
         &self,
@@ -195,37 +179,11 @@ where
                 constitutive_model.first_piola_kirchhoff_tangent_stiffness(deformation_gradient)
             })
             .collect_at_points::<FirstPiolaKirchhoffTangentStiffnessList<G>>()?;
-        Ok(first_piola_kirchhoff_tangent_stiffnesses
-            .iter()
-            .zip(
-                self.gradient_vectors
-                    .iter()
-                    .zip(self.integration_weights.iter()),
-            )
-            .map(
-                |(
-                    first_piola_kirchhoff_tangent_stiffness,
-                    (gradient_vectors, &integration_weight),
-                )| {
-                    gradient_vectors
-                        .iter()
-                        .map(|gradient_vector_a| {
-                            gradient_vectors
-                                .iter()
-                                .map(|gradient_vector_b| {
-                                    stiffness(
-                                        first_piola_kirchhoff_tangent_stiffness,
-                                        gradient_vector_a,
-                                        gradient_vector_b,
-                                        integration_weight,
-                                    )
-                                })
-                                .collect()
-                        })
-                        .collect()
-                },
-            )
-            .sum())
+        Ok(stiffnesses(
+            &first_piola_kirchhoff_tangent_stiffnesses,
+            &self.gradient_vectors,
+            &self.integration_weights,
+        ))
     }
 }
 
