@@ -3,15 +3,16 @@ use crate::{
     constitutive::{
         canonical::Canonical, fluid::hyperviscous::Newtonian, solid::elastic::AlmansiHamelEulerian,
     },
-    fem::element::planar::{PlanarElementNodalReferenceCoordinates, Quadrilateral, Triangle},
+    fem::element::planar::test::{
+        QUADRILATERAL, STEP, TRIANGLE, deformed, moved, quadrilateral, sped, tolerance, triangle,
+        velocities,
+    },
     math::{
-        Quantity, Scalar, Tensor,
+        Scalar, Tensor,
         assert::{Assert, AssertionError},
     },
     units::{Stress, Viscosity},
 };
-
-const STEP: Scalar = 1e-6;
 
 type Material = PlaneStrain<Canonical<AlmansiHamelEulerian, Newtonian>>;
 
@@ -26,74 +27,6 @@ fn material() -> Material {
             shear_viscosity: Viscosity::pascal_seconds(1.0),
         },
     )))
-}
-
-fn tolerance(value: Scalar) -> Assert {
-    Assert {
-        abs_tol: value,
-        rel_tol: value,
-        ..Default::default()
-    }
-}
-
-fn triangle(thickness: Scalar) -> Triangle {
-    (
-        PlanarElementNodalReferenceCoordinates::<3>::from([[0.0, 0.0], [2.0, 0.0], [0.0, 1.0]]),
-        Quantity::new(thickness),
-    )
-        .into()
-}
-
-fn quadrilateral(thickness: Scalar) -> Quadrilateral {
-    (
-        PlanarElementNodalReferenceCoordinates::<4>::from([
-            [0.0, 0.0],
-            [2.0, 0.0],
-            [2.0, 1.0],
-            [0.0, 1.0],
-        ]),
-        Quantity::new(thickness),
-    )
-        .into()
-}
-
-fn deformed<const N: usize>(reference: [[Scalar; 2]; N]) -> PlanarElementNodalCoordinates<N> {
-    reference
-        .map(|[a, b]| {
-            [
-                1.1 * a + 0.2 * b + 0.03 * (3.0 * b).sin(),
-                -0.1 * a + 0.9 * b + 0.03 * (2.0 * a).cos(),
-            ]
-        })
-        .into()
-}
-
-fn velocities<const N: usize>(reference: [[Scalar; 2]; N]) -> PlanarElementNodalVelocities<N> {
-    reference
-        .map(|[a, b]| [0.3 * a - 0.1 * b + 0.05, 0.2 * b + 0.07 * a - 0.02])
-        .into()
-}
-
-fn moved<const N: usize>(
-    coordinates: &PlanarElementNodalCoordinates<N>,
-    node: usize,
-    axis: usize,
-    by: Scalar,
-) -> PlanarElementNodalCoordinates<N> {
-    let mut coordinates = coordinates.clone();
-    coordinates[node][axis] += Quantity::new(by);
-    coordinates
-}
-
-fn sped<const N: usize>(
-    velocities: &PlanarElementNodalVelocities<N>,
-    node: usize,
-    axis: usize,
-    by: Scalar,
-) -> PlanarElementNodalVelocities<N> {
-    let mut velocities = velocities.clone();
-    velocities[node][axis] += Quantity::new(by);
-    velocities
 }
 
 fn the_forces_sum_to_zero<E, const N: usize>(
@@ -204,9 +137,6 @@ where
         })
     })
 }
-
-const TRIANGLE: [[Scalar; 2]; 3] = [[0.0, 0.0], [2.0, 0.0], [0.0, 1.0]];
-const QUADRILATERAL: [[Scalar; 2]; 4] = [[0.0, 0.0], [2.0, 0.0], [2.0, 1.0], [0.0, 1.0]];
 
 #[test]
 fn the_forces_of_a_triangle_sum_to_zero() -> Result<(), AssertionError> {

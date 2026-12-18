@@ -1,5 +1,7 @@
 mod elastic;
+mod elastic_hyperviscous;
 mod hyperelastic;
+mod hyperviscoelastic;
 mod viscoelastic;
 
 use super::{M, PlanarElementNodalCoordinates, PlanarElementNodalVelocities};

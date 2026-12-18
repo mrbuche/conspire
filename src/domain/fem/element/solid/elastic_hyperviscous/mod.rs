@@ -3,11 +3,14 @@ use crate::domain::item::solid::elastic_hyperviscous::ElasticHyperviscousItem;
 use crate::domain::error::element::AtPoints;
 use crate::{
     constitutive::{ConstitutiveError, solid::elastic_hyperviscous::ElasticHyperviscous},
+    domain::item::solid::SolidItem,
     fem::element::{
-        Element, ElementNodalCoordinates, ElementNodalVelocities, FiniteElementError,
-        solid::viscoelastic::ViscoelasticFiniteElement, surface::SurfaceElement,
+        Element, ElementNodalCoordinates, ElementNodalVelocities, FiniteElement,
+        FiniteElementError, solid::viscoelastic::ViscoelasticFiniteElement,
+        surface::SurfaceElement,
     },
     math::{Quantity, Tensor},
+    mechanics::{DeformationGradientList, DeformationGradientRateList},
     units::Power,
 };
 
@@ -43,7 +46,7 @@ where
         nodal_coordinates: &ElementNodalCoordinates<N>,
         nodal_velocities: &ElementNodalVelocities<N>,
     ) -> Result<Quantity<Power>, FiniteElementError> {
-        viscous_dissipation::<_, _, _, _, _, O, _>(
+        viscous_dissipation(
             self,
             constitutive_model,
             nodal_coordinates,
@@ -56,7 +59,7 @@ where
         nodal_coordinates: &ElementNodalCoordinates<N>,
         nodal_velocities: &ElementNodalVelocities<N>,
     ) -> Result<Quantity<Power>, FiniteElementError> {
-        dissipation_potential::<_, _, _, _, _, O, _>(
+        dissipation_potential(
             self,
             constitutive_model,
             nodal_coordinates,
@@ -77,7 +80,7 @@ where
         nodal_coordinates: &ElementNodalCoordinates<N>,
         nodal_velocities: &ElementNodalVelocities<N>,
     ) -> Result<Quantity<Power>, FiniteElementError> {
-        viscous_dissipation::<_, _, _, _, _, O, _>(
+        viscous_dissipation(
             self,
             constitutive_model,
             nodal_coordinates,
@@ -90,7 +93,7 @@ where
         nodal_coordinates: &ElementNodalCoordinates<N>,
         nodal_velocities: &ElementNodalVelocities<N>,
     ) -> Result<Quantity<Power>, FiniteElementError> {
-        dissipation_potential::<_, _, _, _, _, O, _>(
+        dissipation_potential(
             self,
             constitutive_model,
             nodal_coordinates,
@@ -99,23 +102,26 @@ where
     }
 }
 
-fn viscous_dissipation<
+pub(crate) fn viscous_dissipation<
     C,
     F,
     const G: usize,
     const M: usize,
     const N: usize,
-    const O: usize,
     const P: usize,
 >(
     element: &F,
     constitutive_model: &C,
-    nodal_coordinates: &ElementNodalCoordinates<N>,
-    nodal_velocities: &ElementNodalVelocities<N>,
+    nodal_coordinates: &F::Coordinates,
+    nodal_velocities: &F::Velocities,
 ) -> Result<Quantity<Power>, FiniteElementError>
 where
     C: ElasticHyperviscous,
-    F: ViscoelasticFiniteElement<C, G, M, N, P>,
+    F: FiniteElement<G, M, N, P>
+        + SolidItem<
+            DeformationGradients = DeformationGradientList<G>,
+            DeformationGradientRates = DeformationGradientRateList<G>,
+        >,
 {
     element
         .deformation_gradients(nodal_coordinates)
@@ -139,23 +145,26 @@ where
         .map_err(Into::into)
 }
 
-fn dissipation_potential<
+pub(crate) fn dissipation_potential<
     C,
     F,
     const G: usize,
     const M: usize,
     const N: usize,
-    const O: usize,
     const P: usize,
 >(
     element: &F,
     constitutive_model: &C,
-    nodal_coordinates: &ElementNodalCoordinates<N>,
-    nodal_velocities: &ElementNodalVelocities<N>,
+    nodal_coordinates: &F::Coordinates,
+    nodal_velocities: &F::Velocities,
 ) -> Result<Quantity<Power>, FiniteElementError>
 where
     C: ElasticHyperviscous,
-    F: ViscoelasticFiniteElement<C, G, M, N, P>,
+    F: FiniteElement<G, M, N, P>
+        + SolidItem<
+            DeformationGradients = DeformationGradientList<G>,
+            DeformationGradientRates = DeformationGradientRateList<G>,
+        >,
 {
     element
         .deformation_gradients(nodal_coordinates)
