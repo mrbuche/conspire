@@ -12,8 +12,8 @@ use crate::{
         item::solid::{
             SolidItem,
             elastic::ElasticItem,
+            embed::{deformation_gradient, deformation_gradient_rate},
             hyperelastic::HyperelasticItem,
-            plane::{deformation_gradient, deformation_gradient_rate},
         },
     },
     math::{Current, Quantity, Reference, Tensor, TensorArray, TensorRank1, TensorRank2},

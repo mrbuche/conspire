@@ -16,14 +16,18 @@ use crate::{
         stabilized::StabilizedElement,
         surface::{SurfaceElement, SurfaceFiniteElement},
     },
-    math::Tensor,
+    math::{Current, Tensor, TensorRank1List, TensorRank2},
     mechanics::{
         DampingList2D, DeformationGradient, DeformationGradientList, DeformationGradientRate,
         DeformationGradientRateList, ForceList, StiffnessList2D,
     },
+    units::{Length, Velocity},
 };
 
-use crate::domain::item::solid::SolidItem;
+use crate::domain::item::solid::{
+    SolidItem,
+    embed::{deformation_gradient, deformation_gradient_rate},
+};
 
 pub type ElementNodalForcesSolid<const N: usize> = ForceList<N>;
 pub type ElementNodalStiffnessesSolid<const N: usize> = StiffnessList2D<N>;
@@ -74,38 +78,44 @@ impl<const G: usize, const N: usize, const O: usize> SolidItem for Element<3, G,
     }
 }
 
-fn deformation_gradients<const G: usize, const N: usize>(
-    gradient_vectors: &GradientVectors<3, G, N>,
-    nodal_coordinates: &ElementNodalCoordinates<N>,
+/// The deformation gradients, in three dimensions, of an element in the first `D` dimensions.
+pub(crate) fn deformation_gradients<const D: usize, const G: usize, const N: usize>(
+    gradient_vectors: &GradientVectors<D, G, N>,
+    nodal_coordinates: &TensorRank1List<D, Current, N, Length>,
 ) -> DeformationGradientList<G> {
     gradient_vectors
         .iter()
         .map(|gradient_vectors| {
-            nodal_coordinates
-                .iter()
-                .zip(gradient_vectors)
-                .map(|(nodal_coordinate, gradient_vector)| {
-                    DeformationGradient::from((nodal_coordinate, gradient_vector))
-                })
-                .sum()
+            deformation_gradient(
+                &nodal_coordinates
+                    .iter()
+                    .zip(gradient_vectors)
+                    .map(|(nodal_coordinate, gradient_vector)| {
+                        TensorRank2::from((nodal_coordinate, gradient_vector))
+                    })
+                    .sum(),
+            )
         })
         .collect()
 }
 
-fn deformation_gradient_rates<const G: usize, const N: usize>(
-    gradient_vectors: &GradientVectors<3, G, N>,
-    nodal_velocities: &ElementNodalVelocities<N>,
+/// The deformation gradient rates, in three dimensions, of an element in the first `D` dimensions.
+pub(crate) fn deformation_gradient_rates<const D: usize, const G: usize, const N: usize>(
+    gradient_vectors: &GradientVectors<D, G, N>,
+    nodal_velocities: &TensorRank1List<D, Current, N, Velocity>,
 ) -> DeformationGradientRateList<G> {
     gradient_vectors
         .iter()
         .map(|gradient_vectors| {
-            nodal_velocities
-                .iter()
-                .zip(gradient_vectors)
-                .map(|(nodal_velocity, gradient_vector)| {
-                    DeformationGradientRate::from((nodal_velocity, gradient_vector))
-                })
-                .sum()
+            deformation_gradient_rate(
+                &nodal_velocities
+                    .iter()
+                    .zip(gradient_vectors)
+                    .map(|(nodal_velocity, gradient_vector)| {
+                        TensorRank2::from((nodal_velocity, gradient_vector))
+                    })
+                    .sum(),
+            )
         })
         .collect()
 }

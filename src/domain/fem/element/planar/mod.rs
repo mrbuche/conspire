@@ -4,29 +4,26 @@ mod triangle;
 pub use self::{quadrilateral::Quadrilateral, triangle::Triangle};
 
 use crate::{
-    constitutive::{
-        ConstitutiveError,
-        solid::{PlaneStrain, elastic::Elastic, hyperelastic::Hyperelastic},
-    },
+    constitutive::solid::{PlaneStrain, elastic::Elastic, hyperelastic::Hyperelastic},
     domain::{
         error::element::AtPoints,
         item::solid::{
             SolidItem,
             elastic::ElasticItem,
             hyperelastic::HyperelasticItem,
-            plane::{deformation_gradient, deformation_gradient_rate},
             projection::{forces, stiffnesses},
         },
     },
     fem::element::{
         Element, FiniteElement, FiniteElementError, IntegrationWeights, ParametricCoordinate,
         ParametricCoordinates, ParametricReference, Recomputed, ShapeFunctions,
-        ShapeFunctionsGradients, surface::SurfaceElement,
+        ShapeFunctionsGradients,
+        solid::{
+            deformation_gradient_rates, deformation_gradients, hyperelastic::helmholtz_free_energy,
+        },
+        surface::SurfaceElement,
     },
-    math::{
-        Current, Quantity, Reference, ScalarList, Tensor, TensorRank1List, TensorRank2,
-        TensorRank2List2D,
-    },
+    math::{Current, Quantity, Reference, ScalarList, Tensor, TensorRank1List, TensorRank2List2D},
     mechanics::{
         DeformationGradientList, DeformationGradientRateList, FirstPiolaKirchhoffStressList,
         FirstPiolaKirchhoffTangentStiffnessList,
@@ -104,40 +101,14 @@ impl<const G: usize, const N: usize, const O: usize> SolidItem for Element<2, G,
         &self,
         nodal_coordinates: &PlanarElementNodalCoordinates<N>,
     ) -> DeformationGradientList<G> {
-        self.gradient_vectors
-            .iter()
-            .map(|gradient_vectors| {
-                deformation_gradient(
-                    &nodal_coordinates
-                        .iter()
-                        .zip(gradient_vectors)
-                        .map(|(nodal_coordinate, gradient_vector)| {
-                            TensorRank2::from((nodal_coordinate, gradient_vector))
-                        })
-                        .sum(),
-                )
-            })
-            .collect()
+        deformation_gradients(&self.gradient_vectors, nodal_coordinates)
     }
     fn deformation_gradient_rates(
         &self,
         _: &PlanarElementNodalCoordinates<N>,
         nodal_velocities: &PlanarElementNodalVelocities<N>,
     ) -> DeformationGradientRateList<G> {
-        self.gradient_vectors
-            .iter()
-            .map(|gradient_vectors| {
-                deformation_gradient_rate(
-                    &nodal_velocities
-                        .iter()
-                        .zip(gradient_vectors)
-                        .map(|(nodal_velocity, gradient_vector)| {
-                            TensorRank2::from((nodal_velocity, gradient_vector))
-                        })
-                        .sum(),
-                )
-            })
-            .collect()
+        deformation_gradient_rates(&self.gradient_vectors, nodal_velocities)
     }
 }
 
@@ -191,23 +162,14 @@ impl<C, const G: usize, const N: usize, const O: usize> HyperelasticItem<PlaneSt
     for Element<2, G, N, O>
 where
     C: Hyperelastic,
+    Self: FiniteElement<G, M, N, N>,
 {
     fn helmholtz_free_energy(
         &self,
         constitutive_model: &PlaneStrain<C>,
         nodal_coordinates: &PlanarElementNodalCoordinates<N>,
     ) -> Result<Quantity<Energy>, FiniteElementError> {
-        self.deformation_gradients(nodal_coordinates)
-            .iter()
-            .zip(self.integration_weights.iter())
-            .map(|(deformation_gradient, &integration_weight)| {
-                Ok::<_, ConstitutiveError>(
-                    constitutive_model.helmholtz_free_energy_density(deformation_gradient)?
-                        * integration_weight,
-                )
-            })
-            .sum_at_points()
-            .map_err(Into::into)
+        helmholtz_free_energy(self, constitutive_model, nodal_coordinates)
     }
 }
 
