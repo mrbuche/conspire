@@ -6,6 +6,7 @@ mod crossed;
 mod facets;
 mod interior;
 mod recover;
+mod refine;
 mod segments;
 mod shells;
 mod wrap;
