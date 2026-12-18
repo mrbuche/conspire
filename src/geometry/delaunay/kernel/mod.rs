@@ -92,9 +92,9 @@ impl Predicates<3> for Delaunay<3> {
         if self.splits.is_empty() {
             Self::ball(|slot| point(slot).1, |slot| point(slot).0)
         } else {
-            let points: [_; 5] = from_fn(point);
-            let [a, b, c, d, e] = points.map(|point| self.placed(point));
-            insphere_perturbed_placed(a, b, c, d, e, points.map(|(node, _)| node))
+            let ranks: [usize; 5] = from_fn(|slot| point(slot).0);
+            let [a, b, c, d, e] = from_fn(|slot| self.placed(point(slot)));
+            insphere_perturbed_placed(a, b, c, d, e, ranks)
         }
     }
     fn first(points: &Coordinates<3>) -> Result<Vec<usize>, DelaunayError> {
