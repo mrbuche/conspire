@@ -123,21 +123,23 @@ where
     }
 }
 
-impl<T> Loads<SolidThermal<3>, T> {
+impl<T, const D: usize> Loads<SolidThermal<D>, T> {
     /// Adds a heat source on each node, such as the heating of a body.
     pub fn source(
         self,
         sources: NodalForces<Power>,
-    ) -> Loads<SolidThermal<3>, (T, NodalSource<Power>)> {
+    ) -> Loads<SolidThermal<D>, (T, NodalSource<Power>)> {
         self.with(NodalSource { sources })
     }
 }
 
-impl Load<NodalStatesSolidThermal, NodalForcesSolidThermal> for NodalSource<Power> {
+impl<const D: usize> Load<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>>
+    for NodalSource<Power>
+{
     fn subtract_from(
         &self,
-        nodal_states: &NodalStatesSolidThermal,
-        residual: &mut NodalForcesSolidThermal,
+        nodal_states: &NodalStatesSolidThermal<D>,
+        residual: &mut NodalForcesSolidThermal<D>,
     ) -> Result<(), String> {
         self.check(nodal_states.len())?;
         residual
@@ -148,12 +150,14 @@ impl Load<NodalStatesSolidThermal, NodalForcesSolidThermal> for NodalSource<Powe
     }
 }
 
-impl LoadAt<NodalStatesSolidThermal, NodalForcesSolidThermal> for NodalSource<Power> {
+impl<const D: usize> LoadAt<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>>
+    for NodalSource<Power>
+{
     fn subtract_at(
         &self,
         _: Quantity<Time>,
-        nodal_states: &NodalStatesSolidThermal,
-        residual: &mut NodalForcesSolidThermal,
+        nodal_states: &NodalStatesSolidThermal<D>,
+        residual: &mut NodalForcesSolidThermal<D>,
     ) -> Result<(), String> {
         self.subtract_from(nodal_states, residual)
     }
@@ -220,7 +224,8 @@ where
     }
 }
 
-impl<F, W, G> LoadAt<NodalStatesSolidThermal, NodalForcesSolidThermal> for TimedSource<W, G>
+impl<F, W, G, const D: usize> LoadAt<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>>
+    for TimedSource<W, G>
 where
     F: UnitMul<W, Output = Power>,
     G: Fn(Quantity<Time>) -> Quantity<F>,
@@ -228,8 +233,8 @@ where
     fn subtract_at(
         &self,
         time: Quantity<Time>,
-        nodal_states: &NodalStatesSolidThermal,
-        residual: &mut NodalForcesSolidThermal,
+        nodal_states: &NodalStatesSolidThermal<D>,
+        residual: &mut NodalForcesSolidThermal<D>,
     ) -> Result<(), String> {
         if nodal_states.len() != self.weights.len() {
             return Err("The source is on a mesh with another number of nodes.".to_string());
@@ -264,10 +269,10 @@ impl<U, T> Loads<Field<U>, T> {
     }
     /// Adds a source per unit reference volume that is a function of position, which is
     /// integrated against the shape functions of the nodes at the samples of the elements.
-    pub fn source_density_field<L>(
+    pub fn source_density_field<L, const D: usize>(
         self,
-        model: &(impl NodalVolumeElements<3> + ElementModel<3>),
-        field: impl Fn(&ReferenceCoordinate) -> Density<L>,
+        model: &(impl NodalVolumeElements<D> + ElementModel<D>),
+        field: impl Fn(&ReferenceCoordinate<D>) -> Density<L>,
     ) -> WithSource<U, T, L>
     where
         L: Diffusive<Field = U>,
@@ -293,25 +298,25 @@ impl<U, T> Loads<Field<U>, T> {
     }
 }
 
-type WithHeat<T> = Loads<SolidThermal<3>, (T, NodalSource<Power>)>;
-type WithTimedHeat<T, G> = Loads<SolidThermal<3>, (T, TimedSource<Volume, G>)>;
+type WithHeat<T, const D: usize = 3> = Loads<SolidThermal<D>, (T, NodalSource<Power>)>;
+type WithTimedHeat<T, G, const D: usize = 3> = Loads<SolidThermal<D>, (T, TimedSource<Volume, G>)>;
 
-impl<T> Loads<SolidThermal<3>, T> {
+impl<T, const D: usize> Loads<SolidThermal<D>, T> {
     /// Adds a heat source per unit reference volume, the same at every node.
     pub fn source_density(
         self,
         volumes: &NodalVolumes,
         density: Quantity<PowerDensity>,
-    ) -> WithHeat<T> {
+    ) -> WithHeat<T, D> {
         self.source(volumes.iter().map(|&volume| density * volume).collect())
     }
     /// Adds a heat source per unit reference volume that is a function of position, which is
     /// integrated against the shape functions of the nodes at the samples of the elements.
     pub fn source_density_field(
         self,
-        model: &(impl NodalVolumeElements<3> + ElementModel<3>),
-        field: impl Fn(&ReferenceCoordinate) -> Quantity<PowerDensity>,
-    ) -> WithHeat<T> {
+        model: &(impl NodalVolumeElements<D> + ElementModel<D>),
+        field: impl Fn(&ReferenceCoordinate<D>) -> Quantity<PowerDensity>,
+    ) -> WithHeat<T, D> {
         let coordinates = model.coordinates();
         let mut sources = NodalForces::<Power>::zero(coordinates.len());
         model.for_each_sample(coordinates, &mut |node, position, volume| {
@@ -320,7 +325,11 @@ impl<T> Loads<SolidThermal<3>, T> {
         self.source(sources)
     }
     /// Adds a heat source per unit reference volume that is a function of time.
-    pub fn source_density_with<G>(self, volumes: &NodalVolumes, density: G) -> WithTimedHeat<T, G>
+    pub fn source_density_with<G>(
+        self,
+        volumes: &NodalVolumes,
+        density: G,
+    ) -> WithTimedHeat<T, G, D>
     where
         G: Fn(Quantity<Time>) -> Quantity<PowerDensity>,
     {
@@ -380,14 +389,14 @@ impl<U, T> Loads<Field<U>, T> {
     }
 }
 
-impl<T> Loads<SolidThermal<3>, T> {
+impl<T, const D: usize> Loads<SolidThermal<D>, T> {
     /// Adds a heat flux through a surface, given the area that each node has of it, as a model of
     /// the temperature.
     pub fn with_surface<S>(
         self,
         areas: Vec<Quantity<Area>>,
         model: S,
-    ) -> Loads<SolidThermal<3>, (T, Surface<S>)>
+    ) -> Loads<SolidThermal<D>, (T, Surface<S>)>
     where
         S: SurfaceFlux<Balance = Power>,
     {
@@ -399,7 +408,7 @@ impl<T> Loads<SolidThermal<3>, T> {
         self,
         areas: Vec<Quantity<Area>>,
         model: G,
-    ) -> Loads<SolidThermal<3>, (T, TimedSurface<G>)>
+    ) -> Loads<SolidThermal<D>, (T, TimedSurface<G>)>
     where
         S: SurfaceFlux<Balance = Power>,
         G: Fn(Quantity<Time>) -> S,
@@ -469,11 +478,11 @@ where
         .sum::<Energy<S>>())
 }
 
-fn subtract_surface_coupled<S>(
+fn subtract_surface_coupled<S, const D: usize>(
     areas: &[Quantity<Area>],
     model: &S,
-    nodal_states: &NodalStatesSolidThermal,
-    residual: &mut NodalForcesSolidThermal,
+    nodal_states: &NodalStatesSolidThermal<D>,
+    residual: &mut NodalForcesSolidThermal<D>,
 ) -> Result<(), String>
 where
     S: SurfaceFlux<Balance = Power>,
@@ -486,11 +495,11 @@ where
     Ok(())
 }
 
-fn add_surface_stiffness_coupled<S>(
+fn add_surface_stiffness_coupled<S, const D: usize>(
     areas: &[Quantity<Area>],
     model: &S,
-    nodal_states: &NodalStatesSolidThermal,
-    tangent: &mut NodalStiffnessesSolidThermal,
+    nodal_states: &NodalStatesSolidThermal<D>,
+    tangent: &mut NodalStiffnessesSolidThermal<D>,
 ) -> Result<(), String>
 where
     S: SurfaceFlux<Balance = Power>,
@@ -592,55 +601,58 @@ where
     }
 }
 
-impl<S> Load<NodalStatesSolidThermal, NodalForcesSolidThermal> for Surface<S>
+impl<S, const D: usize> Load<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>> for Surface<S>
 where
     S: SurfaceFlux<Balance = Power>,
 {
     fn subtract_from(
         &self,
-        nodal_states: &NodalStatesSolidThermal,
-        residual: &mut NodalForcesSolidThermal,
+        nodal_states: &NodalStatesSolidThermal<D>,
+        residual: &mut NodalForcesSolidThermal<D>,
     ) -> Result<(), String> {
         subtract_surface_coupled(&self.areas, &self.model, nodal_states, residual)
     }
 }
 
-impl<S> LoadStiffness<NodalStatesSolidThermal, NodalStiffnessesSolidThermal> for Surface<S>
+impl<S, const D: usize> LoadStiffness<NodalStatesSolidThermal<D>, NodalStiffnessesSolidThermal<D>>
+    for Surface<S>
 where
     S: SurfaceFlux<Balance = Power>,
 {
     fn add_stiffness_to(
         &self,
-        nodal_states: &NodalStatesSolidThermal,
-        tangent: &mut NodalStiffnessesSolidThermal,
+        nodal_states: &NodalStatesSolidThermal<D>,
+        tangent: &mut NodalStiffnessesSolidThermal<D>,
     ) -> Result<(), String> {
         add_surface_stiffness_coupled(&self.areas, &self.model, nodal_states, tangent)
     }
 }
 
-impl<S> LoadAt<NodalStatesSolidThermal, NodalForcesSolidThermal> for Surface<S>
+impl<S, const D: usize> LoadAt<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>>
+    for Surface<S>
 where
     S: SurfaceFlux<Balance = Power>,
 {
     fn subtract_at(
         &self,
         _: Quantity<Time>,
-        nodal_states: &NodalStatesSolidThermal,
-        residual: &mut NodalForcesSolidThermal,
+        nodal_states: &NodalStatesSolidThermal<D>,
+        residual: &mut NodalForcesSolidThermal<D>,
     ) -> Result<(), String> {
         self.subtract_from(nodal_states, residual)
     }
 }
 
-impl<S> LoadStiffnessAt<NodalStatesSolidThermal, NodalStiffnessesSolidThermal> for Surface<S>
+impl<S, const D: usize> LoadStiffnessAt<NodalStatesSolidThermal<D>, NodalStiffnessesSolidThermal<D>>
+    for Surface<S>
 where
     S: SurfaceFlux<Balance = Power>,
 {
     fn add_stiffness_at(
         &self,
         _: Quantity<Time>,
-        nodal_states: &NodalStatesSolidThermal,
-        tangent: &mut NodalStiffnessesSolidThermal,
+        nodal_states: &NodalStatesSolidThermal<D>,
+        tangent: &mut NodalStiffnessesSolidThermal<D>,
     ) -> Result<(), String> {
         self.add_stiffness_to(nodal_states, tangent)
     }
@@ -693,7 +705,8 @@ where
     }
 }
 
-impl<S, G> LoadAt<NodalStatesSolidThermal, NodalForcesSolidThermal> for TimedSurface<G>
+impl<S, G, const D: usize> LoadAt<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>>
+    for TimedSurface<G>
 where
     S: SurfaceFlux<Balance = Power>,
     G: Fn(Quantity<Time>) -> S,
@@ -701,15 +714,15 @@ where
     fn subtract_at(
         &self,
         time: Quantity<Time>,
-        nodal_states: &NodalStatesSolidThermal,
-        residual: &mut NodalForcesSolidThermal,
+        nodal_states: &NodalStatesSolidThermal<D>,
+        residual: &mut NodalForcesSolidThermal<D>,
     ) -> Result<(), String> {
         subtract_surface_coupled(&self.areas, &(self.model)(time), nodal_states, residual)
     }
 }
 
-impl<S, G> LoadStiffnessAt<NodalStatesSolidThermal, NodalStiffnessesSolidThermal>
-    for TimedSurface<G>
+impl<S, G, const D: usize>
+    LoadStiffnessAt<NodalStatesSolidThermal<D>, NodalStiffnessesSolidThermal<D>> for TimedSurface<G>
 where
     S: SurfaceFlux<Balance = Power>,
     G: Fn(Quantity<Time>) -> S,
@@ -717,8 +730,8 @@ where
     fn add_stiffness_at(
         &self,
         time: Quantity<Time>,
-        nodal_states: &NodalStatesSolidThermal,
-        tangent: &mut NodalStiffnessesSolidThermal,
+        nodal_states: &NodalStatesSolidThermal<D>,
+        tangent: &mut NodalStiffnessesSolidThermal<D>,
     ) -> Result<(), String> {
         add_surface_stiffness_coupled(&self.areas, &(self.model)(time), nodal_states, tangent)
     }

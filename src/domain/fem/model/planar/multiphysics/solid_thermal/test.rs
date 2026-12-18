@@ -11,7 +11,10 @@ use crate::{
                 },
             },
         },
-        thermal::conduction::{Fourier, test::THERMAL_CONDUCTIVITY},
+        thermal::{
+            conduction::{Fourier, test::THERMAL_CONDUCTIVITY},
+            convection::Newton,
+        },
     },
     domain::density::NoDensity,
     domain::thermal::NodalTemperatures,
@@ -35,7 +38,10 @@ use crate::{
         integrate::BackwardEuler,
         optimize::{NewtonRaphson, Tolerances},
     },
-    units::{Length, Stress, Temperature as TemperatureUnit, Time, VolumetricHeatCapacity},
+    units::{
+        Area, Length, PowerDensity, PowerPerAreaTemperature, Stress,
+        Temperature as TemperatureUnit, Time, VolumetricHeatCapacity,
+    },
 };
 
 const THICKNESS: Scalar = 0.3;
@@ -340,4 +346,93 @@ fn a_quasistatic_solve_in_the_plane_is_the_extruded_solve() -> Result<(), Assert
             })
         })
     })
+}
+
+#[test]
+fn heat_sources_and_surfaces_in_the_plane_are_those_in_space() -> Result<(), AssertionError> {
+    let area = Quantity::<Area>::new(0.5 * THICKNESS);
+    let convection = Newton {
+        coefficient: Quantity::<PowerPerAreaTemperature>::new(4.0),
+        ambient: Quantity::<TemperatureUnit>::new(REFERENCE_TEMPERATURE.value()),
+    };
+    let density = Quantity::<PowerDensity>::new(0.2);
+    let loads_in_the_plane = Loads::<SolidThermal<2>>::new()
+        .source_density(&planar().nodal_volumes(), density)
+        .with_surface(
+            vec![Quantity::new(0.0), area, area, Quantity::new(0.0)],
+            convection.clone(),
+        );
+    let loads_in_space = Loads::<SolidThermal<3>>::new()
+        .source_density(&extruded().nodal_volumes(), density)
+        .with_surface(
+            [0.0, 0.5, 0.5, 0.0, 0.0, 0.5, 0.5, 0.0]
+                .map(|share| Quantity::<Area>::new(share * 0.5 * THICKNESS))
+                .to_vec(),
+            convection,
+        );
+    let heated = BoundaryConditions::new()
+        .fix_node(Displacement::<0>, 0)
+        .fix_node(Displacement::<0>, 3)
+        .fix_node(Displacement::<1>, 0)
+        .prescribe_nodes(
+            Temperature,
+            [0, 3],
+            Quantity::<TemperatureUnit>::new(REFERENCE_TEMPERATURE.value()),
+        );
+    let heated_in_space = BoundaryConditions::new()
+        .fix_node(Displacement::<2>, 0)
+        .fix_node(Displacement::<2>, 1)
+        .fix_node(Displacement::<2>, 2)
+        .fix_node(Displacement::<2>, 3)
+        .fix_node(Displacement::<2>, 4)
+        .fix_node(Displacement::<2>, 5)
+        .fix_node(Displacement::<2>, 6)
+        .fix_node(Displacement::<2>, 7)
+        .fix_node(Displacement::<0>, 0)
+        .fix_node(Displacement::<0>, 3)
+        .fix_node(Displacement::<0>, 4)
+        .fix_node(Displacement::<0>, 7)
+        .fix_node(Displacement::<1>, 0)
+        .fix_node(Displacement::<1>, 4)
+        .prescribe_nodes(
+            Temperature,
+            [0, 3, 4, 7],
+            Quantity::<TemperatureUnit>::new(REFERENCE_TEMPERATURE.value()),
+        );
+    let in_the_plane = <Model<Planar, 2> as Root<
+        NodalForcesSolidThermal<2>,
+        NodalStiffnessesSolidThermal<2>,
+        NodalStatesSolidThermal<2>,
+    >>::root(
+        &planar(),
+        &heated,
+        &loads_in_the_plane,
+        NewtonRaphson::default(),
+    )
+    .unwrap();
+    let in_space = <Model<Extruded, 3> as Root<
+        NodalForcesSolidThermal,
+        NodalStiffnessesSolidThermal,
+        NodalStatesSolidThermal,
+    >>::root(
+        &extruded(),
+        &heated_in_space,
+        &loads_in_space,
+        NewtonRaphson::default(),
+    )
+    .unwrap();
+    let without_the_surface = <Model<Planar, 2> as Root<
+        NodalForcesSolidThermal<2>,
+        NodalStiffnessesSolidThermal<2>,
+        NodalStatesSolidThermal<2>,
+    >>::root(
+        &planar(),
+        &heated,
+        &Loads::<SolidThermal<2>>::new().source_density(&planar().nodal_volumes(), density),
+        NewtonRaphson::default(),
+    )
+    .unwrap();
+    assert!(in_the_plane[1].1.value() > REFERENCE_TEMPERATURE.value() + 1e-3);
+    assert!(in_the_plane[1].1.value() < without_the_surface[1].1.value() - 1e-3);
+    agree(&in_the_plane, &in_space)
 }
