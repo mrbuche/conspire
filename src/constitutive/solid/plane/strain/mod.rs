@@ -4,8 +4,12 @@ mod test;
 use crate::{
     constitutive::{
         ConstitutiveError,
-        fluid::viscous::Viscous,
-        solid::{Solid, elastic::Elastic, hyperelastic::Hyperelastic, viscoelastic::Viscoelastic},
+        fluid::{hyperviscous::Hyperviscous, viscous::Viscous},
+        solid::{
+            Solid, elastic::Elastic, elastic_hyperviscous::ElasticHyperviscous,
+            hyperelastic::Hyperelastic, hyperviscoelastic::Hyperviscoelastic,
+            viscoelastic::Viscoelastic,
+        },
     },
     math::Quantity,
     mechanics::{
@@ -15,7 +19,7 @@ use crate::{
         SecondPiolaKirchhoffRateTangentStiffness, SecondPiolaKirchhoffStress,
         SecondPiolaKirchhoffTangentStiffness,
     },
-    units::{EnergyDensity, Stress, Viscosity},
+    units::{Dissipation, EnergyDensity, Stress, Viscosity},
 };
 
 /// A solid constitutive model in plane strain.
@@ -269,5 +273,53 @@ where
             deformation_gradient,
             deformation_gradient_rate,
         )
+    }
+}
+
+impl<M> Hyperviscous for PlaneStrain<M>
+where
+    M: Hyperviscous,
+{
+    fn viscous_dissipation(
+        &self,
+        deformation_gradient: &DeformationGradient,
+        deformation_gradient_rate: &DeformationGradientRate,
+    ) -> Result<Quantity<Dissipation>, ConstitutiveError> {
+        self.0
+            .viscous_dissipation(deformation_gradient, deformation_gradient_rate)
+    }
+}
+
+impl<M> ElasticHyperviscous for PlaneStrain<M>
+where
+    M: ElasticHyperviscous,
+{
+    fn dissipation_potential(
+        &self,
+        deformation_gradient: &DeformationGradient,
+        deformation_gradient_rate: &DeformationGradientRate,
+    ) -> Result<Quantity<Dissipation>, ConstitutiveError> {
+        self.0
+            .dissipation_potential(deformation_gradient, deformation_gradient_rate)
+    }
+    fn internal_dissipation(
+        &self,
+        deformation_gradient: &DeformationGradient,
+        deformation_gradient_rate: &DeformationGradientRate,
+    ) -> Result<Quantity<Dissipation>, ConstitutiveError> {
+        self.0
+            .internal_dissipation(deformation_gradient, deformation_gradient_rate)
+    }
+}
+
+impl<M> Hyperviscoelastic for PlaneStrain<M>
+where
+    M: Hyperviscoelastic,
+{
+    fn helmholtz_free_energy_density(
+        &self,
+        deformation_gradient: &DeformationGradient,
+    ) -> Result<Quantity<EnergyDensity>, ConstitutiveError> {
+        self.0.helmholtz_free_energy_density(deformation_gradient)
     }
 }

@@ -162,3 +162,50 @@ fn the_viscosities_and_the_viscous_stresses_are_those_of_the_model() -> Result<(
         &inner.viscous_first_piola_kirchhoff_rate_tangent_stiffness(&f, &r)?,
     )
 }
+
+fn hyperviscoelastic_material() -> Canonical<NeoHookean, Newtonian> {
+    Canonical::from((
+        material(),
+        Newtonian {
+            bulk_viscosity: Viscosity::pascal_seconds(11.0),
+            shear_viscosity: Viscosity::pascal_seconds(1.0),
+        },
+    ))
+}
+
+#[test]
+fn the_viscous_dissipation_is_that_of_the_model() -> Result<(), AssertionError> {
+    let model = PlaneStrain(hyperviscoelastic_material());
+    let inner = hyperviscoelastic_material();
+    let (f, r) = (gradient(), gradient_rate());
+    Assert::default().eq_within_tols(
+        model.viscous_dissipation(&f, &r)?,
+        &inner.viscous_dissipation(&f, &r)?,
+    )
+}
+
+#[test]
+fn the_dissipation_potential_and_the_internal_dissipation_are_those_of_the_model()
+-> Result<(), AssertionError> {
+    let model = PlaneStrain(hyperviscoelastic_material());
+    let inner = hyperviscoelastic_material();
+    let (f, r) = (gradient(), gradient_rate());
+    Assert::default().eq_within_tols(
+        model.dissipation_potential(&f, &r)?,
+        &inner.dissipation_potential(&f, &r)?,
+    )?;
+    Assert::default().eq_within_tols(
+        model.internal_dissipation(&f, &r)?,
+        &inner.internal_dissipation(&f, &r)?,
+    )
+}
+
+#[test]
+fn the_energy_of_a_hyperviscoelastic_model_is_that_of_the_model() -> Result<(), AssertionError> {
+    let model = PlaneStrain(hyperviscoelastic_material());
+    let inner = hyperviscoelastic_material();
+    Assert::default().eq_within_tols(
+        Hyperviscoelastic::helmholtz_free_energy_density(&model, &gradient())?,
+        &Hyperviscoelastic::helmholtz_free_energy_density(&inner, &gradient())?,
+    )
+}
