@@ -1,5 +1,6 @@
 use super::{Delaunay, Predicates, face};
 use crate::geometry::Coordinates;
+use crate::math::assert::AssertionError;
 use core::{array::from_fn, cmp::Ordering};
 
 pub(super) fn coordinates<const D: usize>(points: &[[f64; D]]) -> Coordinates<D> {
@@ -29,43 +30,43 @@ where
         });
 }
 
-pub(super) fn check<const D: usize>(delaunay: &Delaunay<D>)
+pub(super) fn check<const D: usize>(delaunay: &Delaunay<D>) -> Result<(), AssertionError>
 where
     Delaunay<D>: Predicates<D>,
 {
     slots(delaunay);
-    (0..delaunay.len())
-        .filter(|&index| delaunay.alive(index))
-        .for_each(|index| {
-            let nodes = delaunay.nodes(index);
-            (0..=D).for_each(|slot| {
-                let neighbor = delaunay.neighbors(index)[slot];
-                let back = delaunay
-                    .neighbors(neighbor)
-                    .iter()
-                    .position(|&other| other == index)
-                    .unwrap();
-                assert_eq!(face(nodes, slot), face(delaunay.nodes(neighbor), back));
-            });
-            if let Some(slot) = delaunay.infinite(index) {
-                let inner = delaunay.neighbors(index)[slot];
-                assert!(delaunay.infinite(inner).is_none());
-                let &opposite = delaunay
-                    .nodes(inner)
-                    .iter()
-                    .find(|node| !nodes.contains(node))
-                    .unwrap();
-                assert_eq!(
-                    delaunay.orientation(index, slot, &delaunay.points[opposite]),
-                    Ordering::Less
-                );
-            } else {
-                assert_eq!(
-                    Delaunay::<D>::orient(|slot| &delaunay.points[nodes[slot]]),
-                    Ordering::Greater
-                );
-            }
-        })
+    for index in (0..delaunay.len()).filter(|&index| delaunay.alive(index)) {
+        let nodes = delaunay.nodes(index);
+        for slot in 0..=D {
+            let neighbor = delaunay.neighbors(index)[slot];
+            let back = delaunay
+                .neighbors(neighbor)
+                .iter()
+                .position(|&other| other == index)
+                .ok_or("a neighbor does not point back")?;
+            assert_eq!(face(nodes, slot), face(delaunay.nodes(neighbor), back));
+        }
+
+        if let Some(slot) = delaunay.infinite(index) {
+            let inner = delaunay.neighbors(index)[slot];
+            assert!(delaunay.infinite(inner).is_none());
+            let &opposite = delaunay
+                .nodes(inner)
+                .iter()
+                .find(|node| !nodes.contains(node))
+                .ok_or("a neighbor has no node of its own")?;
+            assert_eq!(
+                delaunay.orientation(index, slot, opposite, &delaunay.points[opposite]),
+                Ordering::Less
+            );
+        } else {
+            assert_eq!(
+                delaunay.orient_nodes(|slot| (nodes[slot], &delaunay.points[nodes[slot]])),
+                Ordering::Greater
+            );
+        }
+    }
+    Ok(())
 }
 
 pub(super) const CELLS: i64 = 4;

@@ -12,6 +12,7 @@ use crate::geometry::Coordinate;
 use core::{array::from_fn, cmp::Ordering};
 
 pub use perturbed::insphere_perturbed;
+pub(super) use perturbed::tie;
 
 /// The sign of the in-sphere determinant of `a`, `b`, `c`, `d` and `e`, exactly.[^1]
 ///
@@ -53,8 +54,13 @@ fn exact(points: [[f64; 3]; 5]) -> Ordering {
 /// The rows are the first four points from the fifth, `e`, each with its squared length. It is
 /// expanded along the lengths, and the minors share their products of `x` and `y`.
 fn value<A: Arithmetic>([a, b, c, d, e]: [[f64; 3]; 5]) -> A {
-    let [[ax, ay, az], [bx, by, bz], [cx, cy, cz], [dx, dy, dz]] =
-        [a, b, c, d].map(|point| from_fn(|axis| A::difference(point[axis], e[axis])));
+    determinant([a, b, c, d].map(|point| from_fn(|axis| A::difference(point[axis], e[axis]))))
+}
+
+/// The determinant of four points measured from a fifth.
+pub(super) fn determinant<A: Arithmetic>(
+    [[ax, ay, az], [bx, by, bz], [cx, cy, cz], [dx, dy, dz]]: [[A; 3]; 4],
+) -> A {
     let cross = |px: &A, py: &A, qx: &A, qy: &A| px.times(qy).minus(qx.times(py)).compact();
     let ab = cross(&ax, &ay, &bx, &by);
     let bc = cross(&bx, &by, &cx, &cy);

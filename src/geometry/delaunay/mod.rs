@@ -3,6 +3,7 @@ mod test;
 
 mod build;
 mod carve;
+mod conform;
 mod error;
 mod found;
 mod insert;
@@ -17,6 +18,7 @@ mod seed;
 mod surface;
 mod volume;
 
+pub use conform::{Boundary, ConformReport, Conformity};
 pub use error::DelaunayError;
 pub(crate) use quality::{circumsphere, shortest_edge};
 pub use refine::{Refinement, RefinementReport};
@@ -41,7 +43,8 @@ const DEAD: usize = usize::MAX - 1;
 /// through the nodes of any of them.
 ///
 /// Where points are cocircular or cospherical, their indices decide, so that the points alone
-/// determine the result. Every decision is exact, short of overflow and underflow. Elements can be
+/// determine the result, but for the points that [`conform`](Delaunay::conform) adds on segments,
+/// which are decided at their exact places and not at their rounded coordinates. Every decision is exact, short of overflow and underflow. Elements can be
 /// very flat, so that their volume computed in floating point is not positive.
 ///
 /// It is built from the points with [`TryFrom`], and turns into a
@@ -63,6 +66,17 @@ pub struct Delaunay<const D: usize> {
     generation: Vec<u32>,
     /// The slots made into simplices since this was last taken.
     created: Vec<usize>,
+    /// For each node up to the last that splits a segment, where on its segment it does, if it
+    /// does, which the predicates use in place of its coordinates, as those are rounded from it.
+    splits: Vec<Option<Split>>,
+}
+
+/// A point of the segment between two nodes.
+#[derive(Clone, Copy)]
+struct Split {
+    ends: [usize; 2],
+    /// How far from the first end to the second.
+    fraction: f64,
 }
 
 impl<const D: usize> Delaunay<D>
@@ -115,14 +129,21 @@ where
             .iter()
             .position(|&node| node == INFINITE)
     }
-    /// The orientation of a simplex with the point in place of the node in the slot.
-    fn orientation(&self, simplex: usize, slot: usize, point: &Coordinate<D>) -> Ordering {
+    /// The orientation of a simplex with a node, or a point that is [`INFINITE`] for not being
+    /// one, in place of the node in the slot.
+    fn orientation(
+        &self,
+        simplex: usize,
+        slot: usize,
+        node: usize,
+        point: &Coordinate<D>,
+    ) -> Ordering {
         let nodes = self.nodes(simplex);
-        Self::orient(|other| {
+        self.orient_nodes(|other| {
             if other == slot {
-                point
+                (node, point)
             } else {
-                &self.points[nodes[other]]
+                (nodes[other], &self.points[nodes[other]])
             }
         })
     }

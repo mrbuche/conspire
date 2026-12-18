@@ -7,15 +7,11 @@ mod refine;
 pub use criteria::{SurfaceCriteria, SurfaceReport};
 pub(super) use refine::largest_first;
 
-use super::{
-    Delaunay,
-    found::{Ball, Found},
-    quality::circumcenter_of,
-};
+use super::{Delaunay, found::Found, quality::circumcenter_of};
 use crate::{
     geometry::{Coordinate, solid::SolidOracle},
     math::{CrossProduct, Quantity, Tensor},
-    units::Length,
+    units::{Length, ReciprocalLength},
 };
 
 /// How small the interval that holds the surface is made, against the radius of the ball.
@@ -24,6 +20,9 @@ const RESOLUTION: f64 = 1e-9;
 /// How near a circumcenter its projection onto the line of the ball centers is, against the radius
 /// of the circle through the nodes, to be taken as the same point, on the same side of the surface.
 const AGREEMENT: f64 = 1e-12;
+
+/// The center of the ball of a facet, its radius, and its distance from the center of the circle.
+type Circle = (Coordinate<3>, Quantity<Length>, Quantity<Length>);
 
 /// A triangle of a Delaunay triangulation that the surface of a solid passes through, with the
 /// ball through its nodes that is centered on the surface and has no node inside.
@@ -38,6 +37,11 @@ pub struct SurfaceFacet {
     /// The distance from the center of the circle through the nodes to the center of the ball,
     /// which is how far the surface is from the triangle, to first order.
     pub offset: Quantity<Length>,
+    /// The largest absolute principal curvature of the surface at the center of the ball. It is
+    /// zero where the solid does not know it, and it is only found while refining with a
+    /// tolerance as a fraction of the radius of curvature, so it is zero in what
+    /// [`surface_facets`](Delaunay::surface_facets) returns.
+    pub curvature: Quantity<ReciprocalLength>,
     /// The slots of the two tetrahedra that share the triangle, with their generations.
     pub(super) slots: [(usize, u32); 2],
 }
@@ -142,18 +146,28 @@ impl Delaunay<3> {
         let generations = [self.generation[low], self.generation[high]];
         let kept = &mut found.balls[4 * low + place];
         if kept.0 != high || kept.1 != generations {
+            let curved = found.curvature;
             *kept = (
                 high,
                 generations,
-                self.surface_ball(&nodes, inner, outer, solid),
+                self.surface_ball(&nodes, inner, outer, solid)
+                    .map(|(center, radius, offset)| {
+                        let curvature = if curved {
+                            solid.curvature(&center).unwrap_or_default()
+                        } else {
+                            Quantity::default()
+                        };
+                        (center, radius, offset, curvature)
+                    }),
             );
         }
-        let (center, radius, offset) = kept.2.clone()?;
+        let (center, radius, offset, curvature) = kept.2.clone()?;
         Some(SurfaceFacet {
             nodes,
             center,
             radius,
             offset,
+            curvature,
             slots: [
                 (element, self.generation[element]),
                 (other, self.generation[other]),
@@ -174,7 +188,7 @@ impl Delaunay<3> {
         inner: &Coordinate<3>,
         outer: &Coordinate<3>,
         solid: &impl SolidOracle,
-    ) -> Option<Ball> {
+    ) -> Option<Circle> {
         let [a, b, c] = nodes.map(|node| &self.points[node]);
         let (u, v) = (b - a, c - a);
         let w = u.cross(&v);

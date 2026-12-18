@@ -4,6 +4,7 @@ use super::super::{
     surface::test::{Count, torus},
     volume::test::{ball, criteria},
 };
+use crate::math::assert::AssertionError;
 use crate::{
     geometry::{
         Coordinate,
@@ -44,53 +45,55 @@ fn euler(mesh: &Mesh<3>) -> i64 {
 }
 
 #[test]
-fn a_ball_is_meshed_from_its_bounds_with_the_topology_of_a_ball() {
+fn a_ball_is_meshed_from_its_bounds_with_the_topology_of_a_ball() -> Result<(), AssertionError> {
     let wanted = criteria(0.3, 0.01, 2.0, 0.35, 50_000);
-    let (mesh, report) = Delaunay::mesh(&ball(), &bounds([-1.0; 3], [1.0; 3]), &wanted).unwrap();
+    let (mesh, report) = Delaunay::mesh(&ball()?, &bounds([-1.0; 3], [1.0; 3]), &wanted)?;
     assert_eq!((report.bad_facets, report.bad_cells), (0, 0), "{report:?}");
     assert_eq!(euler(&mesh), 2);
     let expected = 4.0 * PI / 3.0;
     assert!(((volume(&mesh) - expected) / expected).abs() < 0.03);
+    Ok(())
 }
 
 #[test]
-fn a_torus_is_meshed_from_its_bounds_with_the_topology_of_a_torus() {
+fn a_torus_is_meshed_from_its_bounds_with_the_topology_of_a_torus() -> Result<(), AssertionError> {
     let wanted = criteria(0.15, 0.01, 2.0, 0.2, 100_000);
     let (mesh, report) = Delaunay::mesh(
-        &torus(),
+        &torus()?,
         &bounds([-1.35, -1.35, -0.35], [1.35, 1.35, 0.35]),
         &wanted,
-    )
-    .unwrap();
+    )?;
     assert_eq!((report.bad_facets, report.bad_cells), (0, 0), "{report:?}");
     assert_eq!(euler(&mesh), 0);
     let expected = 2.0 * PI.powi(2) * 0.35 * 0.35;
     assert!(((volume(&mesh) - expected) / expected).abs() < 0.03);
+    Ok(())
 }
 
 #[test]
-fn two_separate_balls_are_both_found() {
+fn two_separate_balls_are_both_found() -> Result<(), AssertionError> {
     let balls = Union::new(
-        Sphere::new([-1.5, 0.0, 0.0].into(), Length::meters(0.5)).unwrap(),
-        Sphere::new([1.5, 0.0, 0.0].into(), Length::meters(0.5)).unwrap(),
+        Sphere::new([-1.5, 0.0, 0.0].into(), Length::meters(0.5))?,
+        Sphere::new([1.5, 0.0, 0.0].into(), Length::meters(0.5))?,
     );
     let wanted = criteria(0.15, 0.005, 2.0, 0.2, 100_000);
     let (mesh, report) = Delaunay::mesh(
         &balls,
         &bounds([-2.0, -0.5, -0.5], [2.0, 0.5, 0.5]),
         &wanted,
-    )
-    .unwrap();
+    )?;
     assert_eq!((report.bad_facets, report.bad_cells), (0, 0), "{report:?}");
     assert_eq!(euler(&mesh), 4);
     let expected = 2.0 * 4.0 * PI / 3.0 * 0.125;
     assert!(((volume(&mesh) - expected) / expected).abs() < 0.04);
+    Ok(())
 }
 
 #[test]
-fn the_seed_is_the_corners_of_a_box_and_points_on_the_surface_not_near_each_other() {
-    let ball = ball();
-    let delaunay = Delaunay::seeded(&ball, &bounds([-1.0; 3], [1.0; 3])).unwrap();
+fn the_seed_is_the_corners_of_a_box_and_points_on_the_surface_not_near_each_other()
+-> Result<(), AssertionError> {
+    let ball = ball()?;
+    let delaunay = Delaunay::seeded(&ball, &bounds([-1.0; 3], [1.0; 3]))?;
     let points: Vec<[f64; 3]> = (0..delaunay.points.len())
         .map(|node| from_fn(|axis| delaunay.points[node][axis].value()))
         .collect();
@@ -115,22 +118,23 @@ fn the_seed_is_the_corners_of_a_box_and_points_on_the_surface_not_near_each_othe
             assert!(distance >= 0.5 * spacing * (1.0 - 1e-9))
         })
     });
+    Ok(())
 }
 
 #[test]
-fn a_solid_that_is_not_in_the_bounds_gives_an_empty_mesh() {
-    let far = Sphere::new([50.0; 3].into(), Length::meters(1.0)).unwrap();
+fn a_solid_that_is_not_in_the_bounds_gives_an_empty_mesh() -> Result<(), AssertionError> {
+    let far = Sphere::new([50.0; 3].into(), Length::meters(1.0))?;
     assert_eq!(
-        Delaunay::seeded(&far, &bounds([-1.0; 3], [1.0; 3]))
-            .unwrap()
+        Delaunay::seeded(&far, &bounds([-1.0; 3], [1.0; 3]))?
             .points
             .len(),
         8
     );
     let wanted = criteria(0.3, 0.01, 2.0, 0.35, 50_000);
-    let (mesh, report) = Delaunay::mesh(&far, &bounds([-1.0; 3], [1.0; 3]), &wanted).unwrap();
+    let (mesh, report) = Delaunay::mesh(&far, &bounds([-1.0; 3], [1.0; 3]), &wanted)?;
     assert_eq!(report.added, 0);
     assert!(boundary(&mesh).is_empty());
+    Ok(())
 }
 
 struct Counting<'a> {
@@ -164,8 +168,9 @@ impl SolidOracle for Counting<'_> {
 }
 
 #[test]
-fn a_solid_is_meshed_by_which_side_of_its_surface_points_are_on_not_how_far() {
-    let sphere = Watertight::new(sphere(8, 16, 1.0)).unwrap();
+fn a_solid_is_meshed_by_which_side_of_its_surface_points_are_on_not_how_far()
+-> Result<(), AssertionError> {
+    let sphere = Watertight::new(sphere(8, 16, 1.0))?;
     let counting = Counting {
         solid: &sphere,
         distances: Count::new(0),
@@ -176,26 +181,27 @@ fn a_solid_is_meshed_by_which_side_of_its_surface_points_are_on_not_how_far() {
         &counting,
         &bounds([-1.0; 3], [1.0; 3]),
         &criteria(0.5, 0.05, 2.0, 0.6, 5000),
-    )
-    .unwrap();
+    )?;
     assert!(report.added > 0 && mesh.number_of_elements() > 100);
     assert_eq!(counting.distances.get(), 0);
     assert!(counting.sides.get() > 1000 && counting.crossings.get() > 100);
+    Ok(())
 }
 
 #[test]
-fn the_corners_of_the_box_that_is_seeded_are_nodes_of_no_element_and_can_be_taken_out() {
-    let sphere = Watertight::new(sphere(8, 16, 1.0)).unwrap();
+fn the_corners_of_the_box_that_is_seeded_are_nodes_of_no_element_and_can_be_taken_out()
+-> Result<(), AssertionError> {
+    let sphere = Watertight::new(sphere(8, 16, 1.0))?;
     let (mut mesh, _) = Delaunay::mesh(
         &sphere,
         &bounds([-1.0; 3], [1.0; 3]),
         &criteria(0.5, 0.05, 2.0, 0.6, 5000),
-    )
-    .unwrap();
+    )?;
     let before = mesh.number_of_nodes();
     let elements = mesh.number_of_elements();
     assert_eq!(mesh.remove_unused_nodes(), 8);
     assert_eq!(mesh.number_of_nodes(), before - 8);
     assert_eq!(mesh.number_of_elements(), elements);
     assert_eq!(mesh.remove_unused_nodes(), 0);
+    Ok(())
 }

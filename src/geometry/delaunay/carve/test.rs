@@ -2,6 +2,7 @@ use super::super::{
     Delaunay, Refinement,
     test::{check, coordinates},
 };
+use crate::math::assert::AssertionError;
 use crate::{
     geometry::{
         Coordinate, Coordinates, Direction,
@@ -49,31 +50,31 @@ pub(in super::super) fn volume<const D: usize>(mesh: &Mesh<D>) -> f64 {
 }
 
 #[test]
-fn a_ball_is_carved_to_about_its_volume() {
-    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap();
+fn a_ball_is_carved_to_about_its_volume() -> Result<(), AssertionError> {
+    let ball = Sphere::new([0.0; 3].into(), Length::meters(1.0))?;
     let mut points = fibonacci(800);
     points.extend(lattice(1.0, 0.2, |point| {
         ball.signed_distance(point) < Length::meters(-0.13)
     }));
-    let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let delaunay = Delaunay::try_from(coordinates(&points))?;
     let carved = delaunay.carve(&ball);
     let (found, wanted) = (volume(&carved), 4.0 / 3.0 * PI);
     assert!(
         ((found - wanted) / wanted).abs() < 0.03,
         "{found} against {wanted}"
     );
+    Ok(())
 }
 
 #[test]
-fn a_torus_is_carved_to_its_volume_and_not_that_of_its_hull() {
+fn a_torus_is_carved_to_its_volume_and_not_that_of_its_hull() -> Result<(), AssertionError> {
     let (major, minor) = (1.0, 0.35);
     let torus = Torus::new(
         [0.0; 3].into(),
         Direction::const_from([0.0, 0.0, 1.0]),
         Length::meters(major),
         Length::meters(minor),
-    )
-    .unwrap();
+    )?;
     let mut points: Vec<[f64; 3]> = (0..64)
         .flat_map(|i| {
             (0..16).map(move |j| {
@@ -86,21 +87,21 @@ fn a_torus_is_carved_to_its_volume_and_not_that_of_its_hull() {
     points.extend(lattice(major + minor, 0.15, |point| {
         torus.signed_distance(point) < Length::meters(-0.1)
     }));
-    let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let delaunay = Delaunay::try_from(coordinates(&points))?;
     let carved = delaunay.carve(&torus);
-    let hull = volume(&Mesh::from(
-        Delaunay::try_from(coordinates(&points)).unwrap(),
-    ));
+    let hull = volume(&Mesh::from(Delaunay::try_from(coordinates(&points))?));
     let (found, wanted) = (volume(&carved), 2.0 * PI * PI * major * minor * minor);
     assert!(
         ((found - wanted) / wanted).abs() < 0.05,
         "{found} against {wanted}"
     );
-    assert!(found < 0.7 * hull)
+    assert!(found < 0.7 * hull);
+    Ok(())
 }
 
 #[test]
-fn a_watertight_tessellation_is_carved_to_about_its_enclosed_volume() {
+fn a_watertight_tessellation_is_carved_to_about_its_enclosed_volume() -> Result<(), AssertionError>
+{
     let solid = watertight(sphere(24, 48, 1.0));
     let mut points: Coordinates<3> = solid.tessellation().mesh().coordinates().clone();
     lattice(1.0, 0.2, |point| {
@@ -108,7 +109,7 @@ fn a_watertight_tessellation_is_carved_to_about_its_enclosed_volume() {
     })
     .into_iter()
     .for_each(|point| points.push(point.into()));
-    let delaunay = Delaunay::try_from(points).unwrap();
+    let delaunay = Delaunay::try_from(points)?;
     let carved = delaunay.carve(&solid);
     let wanted = solid.enclosed_volume().value();
     let found = volume(&carved);
@@ -116,6 +117,7 @@ fn a_watertight_tessellation_is_carved_to_about_its_enclosed_volume() {
         ((found - wanted) / wanted).abs() < 0.03,
         "{found} against {wanted}"
     );
+    Ok(())
 }
 
 struct Slab;
@@ -130,10 +132,10 @@ impl SolidOracle for Slab {
 }
 
 #[test]
-fn the_tetrahedra_kept_are_those_with_their_circumcenters_inside() {
+fn the_tetrahedra_kept_are_those_with_their_circumcenters_inside() -> Result<(), AssertionError> {
     let mut random = Lcg(12);
     let points: Vec<[f64; 3]> = (0..200).map(|_| from_fn(|_| random.unit())).collect();
-    let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let delaunay = Delaunay::try_from(coordinates(&points))?;
     let carved = delaunay.carve(&Slab);
     let mut expected: Vec<[usize; 4]> = (0..delaunay.number_of_elements())
         .filter(|&element| {
@@ -151,7 +153,8 @@ fn the_tetrahedra_kept_are_those_with_their_circumcenters_inside() {
     let mut kept = kept;
     kept.sort_unstable();
     assert_eq!(kept, expected);
-    assert_eq!(carved.coordinates().len(), points.len())
+    assert_eq!(carved.coordinates().len(), points.len());
+    Ok(())
 }
 
 fn tetrahedra(mesh: &Mesh<3>) -> Vec<[usize; 4]> {
@@ -182,31 +185,30 @@ fn refined_in(
     ratio: f64,
     size: f64,
     limit: usize,
-) -> usize {
-    let mut delaunay = Delaunay::try_from(coordinates(points)).unwrap();
+) -> Result<usize, AssertionError> {
+    let mut delaunay = Delaunay::try_from(coordinates(points))?;
     let before = delaunay.carve(solid);
     let (after, report) = delaunay.refine_in(solid, &Refinement::new(ratio, limit), |_| {
         Length::meters(size)
     });
-    check(&delaunay);
+    check(&delaunay)?;
     assert!(report.added > 0);
     assert_eq!(after.coordinates().len(), points.len() + report.added);
     assert!(tetrahedra(&after).len() > tetrahedra(&before).len());
     assert!((volume(&after) - volume(&before)).abs() < 1e-9 * volume(&before));
     assert_eq!(boundary(&after), boundary(&before));
-    report.added
+    Ok(report.added)
 }
 
 #[test]
-fn a_torus_is_refined_inside_with_the_same_boundary_and_volume() {
+fn a_torus_is_refined_inside_with_the_same_boundary_and_volume() -> Result<(), AssertionError> {
     let (major, minor) = (1.0, 0.35);
     let torus = Torus::new(
         [0.0; 3].into(),
         Direction::const_from([0.0, 0.0, 1.0]),
         Length::meters(major),
         Length::meters(minor),
-    )
-    .unwrap();
+    )?;
     let mut points: Vec<[f64; 3]> = (0..48)
         .flat_map(|i| {
             (0..12).map(move |j| {
@@ -219,7 +221,8 @@ fn a_torus_is_refined_inside_with_the_same_boundary_and_volume() {
     points.extend(lattice(major + minor, 0.3, |point| {
         torus.signed_distance(point) < Length::meters(-0.15)
     }));
-    assert!(refined_in(&torus, &points, 2.0, 0.2, 3000) > 40);
+    assert!(refined_in(&torus, &points, 2.0, 0.2, 3000)? > 40);
+    Ok(())
 }
 
 struct Notched;
@@ -242,11 +245,13 @@ impl SolidOracle for Notched {
 }
 
 #[test]
-fn a_cube_with_a_concave_edge_is_refined_inside_with_the_same_boundary_and_volume() {
+fn a_cube_with_a_concave_edge_is_refined_inside_with_the_same_boundary_and_volume()
+-> Result<(), AssertionError> {
     let points = lattice(1.0, 0.25, |point| {
         !(point[0].value() > 0.0 && point[1].value() > 0.0)
     });
-    assert!(refined_in(&Notched, &points, 2.0, 0.15, 3000) > 50);
+    assert!(refined_in(&Notched, &points, 2.0, 0.15, 3000)? > 50);
+    Ok(())
 }
 
 fn straddling_points() -> Vec<[f64; 3]> {
@@ -255,15 +260,17 @@ fn straddling_points() -> Vec<[f64; 3]> {
 }
 
 #[test]
-fn the_tetrahedra_that_replace_those_inside_are_inside_even_where_their_circumcenters_are_not() {
+fn the_tetrahedra_that_replace_those_inside_are_inside_even_where_their_circumcenters_are_not()
+-> Result<(), AssertionError> {
     let points = straddling_points();
-    assert!(refined_in(&Slab, &points, 1.2, f64::INFINITY, 1500) > 10);
-    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    assert!(refined_in(&Slab, &points, 1.2, f64::INFINITY, 1500)? > 10);
+    let mut delaunay = Delaunay::try_from(coordinates(&points))?;
     let (kept, _) = delaunay.refine_in(&Slab, &Refinement::new(1.2, 1500), |_| {
         Quantity::new(f64::INFINITY)
     });
     let carved = delaunay.carve(&Slab);
     assert_ne!(tetrahedra(&kept).len(), tetrahedra(&carved).len());
+    Ok(())
 }
 
 pub(in super::super) fn even_torus(major: f64, minor: f64, spacing: f64) -> Vec<[f64; 3]> {
@@ -282,19 +289,17 @@ pub(in super::super) fn even_torus(major: f64, minor: f64, spacing: f64) -> Vec<
 }
 
 #[test]
-fn the_boundary_of_a_torus_follows_its_surface_on_its_concave_half_too() {
+fn the_boundary_of_a_torus_follows_its_surface_on_its_concave_half_too()
+-> Result<(), AssertionError> {
     let (major, minor, spacing) = (1.0, 0.35, 0.07);
     let torus = Torus::new(
         [0.0; 3].into(),
         crate::geometry::Direction::const_from([0.0, 0.0, 1.0]),
         Length::meters(major),
         Length::meters(minor),
-    )
-    .unwrap();
+    )?;
     let points = even_torus(major, minor, spacing);
-    let carved = Delaunay::try_from(coordinates(&points))
-        .unwrap()
-        .carve(&torus);
+    let carved = Delaunay::try_from(coordinates(&points))?.carve(&torus);
     let at = |node: usize| points[node];
     let (mut inner, mut outer) = (0, 0);
     for face in boundary(&carved) {
@@ -316,4 +321,5 @@ fn the_boundary_of_a_torus_follows_its_surface_on_its_concave_half_too() {
         }
     }
     assert!(inner > 1500 && outer > 2500, "{inner} {outer}");
+    Ok(())
 }

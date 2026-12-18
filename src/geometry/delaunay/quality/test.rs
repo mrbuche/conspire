@@ -90,7 +90,7 @@ macro_rules! delaunay {
             let mut random = Lcg(11);
             let points: Vec<[f64; $dimension]> =
                 (0..$count).map(|_| from_fn(|_| random.unit())).collect();
-            let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+            let delaunay = Delaunay::try_from(coordinates(&points))?;
             let mut checked = 0;
             for element in 0..delaunay.number_of_elements() {
                 let ratio = delaunay.radius_edge_ratio(element);
@@ -132,14 +132,15 @@ fn an_element_that_is_not_there_has_no_center() {
 }
 
 #[test]
-fn the_circumcenter_of_a_regular_tetrahedron_is_found_and_that_of_a_flat_one_is_not() {
+fn the_circumcenter_of_a_regular_tetrahedron_is_found_and_that_of_a_flat_one_is_not()
+-> Result<(), AssertionError> {
     let regular = points(&[
         [0.0, 0.0, 0.0],
         [1.0, 0.0, 0.0],
         [0.5, 0.75f64.sqrt(), 0.0],
         [0.5, 0.75f64.sqrt() / 3.0, (2.0f64 / 3.0).sqrt()],
     ]);
-    let center = circumcenter_of(&refs(&regular)).unwrap();
+    let center = circumcenter_of(&refs(&regular)).ok_or("the tetrahedron has no circumcenter")?;
     let radius = (&center - &regular[0]).norm();
     regular
         .iter()
@@ -167,13 +168,14 @@ fn the_circumcenter_of_a_regular_tetrahedron_is_found_and_that_of_a_flat_one_is_
         ],
     ]);
     assert!(circumcenter_of(&refs(&flat)).is_none());
+    Ok(())
 }
 
 #[test]
-fn the_corners_of_a_tetrahedron_are_its_vertices() {
+fn the_corners_of_a_tetrahedron_are_its_vertices() -> Result<(), AssertionError> {
     let mut random = Lcg(23);
     let points: Vec<[f64; 3]> = (0..200).map(|_| from_fn(|_| random.unit())).collect();
-    let delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let delaunay = Delaunay::try_from(coordinates(&points))?;
     assert!(delaunay.number_of_elements() > 100);
     (0..delaunay.number_of_elements()).for_each(|element| {
         let (corners, vertices) = (delaunay.corners(element), delaunay.vertices(element));
@@ -187,7 +189,8 @@ fn the_corners_of_a_tetrahedron_are_its_vertices() {
                     .any(|&node| delaunay.points()[node] == **corner)
             )
         })
-    })
+    });
+    Ok(())
 }
 
 #[test]

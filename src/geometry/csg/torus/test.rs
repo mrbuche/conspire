@@ -177,3 +177,24 @@ fn the_middle_circle_is_what_it_is_measured_from() -> Result<(), AssertionError>
     }
     Ok(())
 }
+
+#[test]
+fn the_curvature_of_a_torus_is_that_of_the_tube_or_around_the_axis_where_it_is_greater()
+-> Result<(), AssertionError> {
+    let torus = Torus::new(
+        point([0.0; 3]),
+        axis([0.0, 0.0, 1.0]),
+        length(1.0),
+        length(0.9),
+    )?;
+    let at = |x: f64, z: f64| {
+        torus
+            .curvature(&point([x, 0.0, z]))
+            .map(|found| found.value())
+            .ok_or("a torus knows its curvature")
+    };
+    assert!((at(1.9, 0.0)? - 1.0 / 0.9).abs() < 1e-12);
+    assert!((at(1.0, 0.9)? - 1.0 / 0.9).abs() < 1e-12);
+    assert!((at(0.1, 0.0)? - 10.0).abs() < 1e-12);
+    Ok(())
+}

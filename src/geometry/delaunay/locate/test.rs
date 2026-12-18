@@ -3,9 +3,10 @@ use super::super::{
     test::{CELLS, check, coordinates, determinant, lattice},
 };
 use crate::geometry::predicates::test::Lcg;
+use crate::math::assert::AssertionError;
 use core::{array::from_fn, cmp::Ordering};
 
-fn walking<const D: usize>()
+fn walking<const D: usize>() -> Result<(), AssertionError>
 where
     Delaunay<D>: Predicates<D>,
 {
@@ -22,7 +23,7 @@ where
         }
     });
     let delaunay = Delaunay::from_simplices(points, nodes);
-    check(&delaunay);
+    check(&delaunay)?;
     let quarters: Vec<[i64; D]> = lattice.iter().map(|point| point.map(|x| 4 * x)).collect();
     let mut random = Lcg(7);
     let mut inside = 0;
@@ -56,15 +57,20 @@ where
             query.iter().all(|x| (0..=4 * CELLS).contains(x))
         )
     });
-    assert!(inside > 500)
+    assert!(inside > 500);
+    Ok(())
 }
 
 #[test]
-fn walking_finds_the_triangle_holding_a_point_or_the_hull_edge_it_is_beyond() {
-    walking::<2>()
+fn walking_finds_the_triangle_holding_a_point_or_the_hull_edge_it_is_beyond()
+-> Result<(), AssertionError> {
+    walking::<2>()?;
+    Ok(())
 }
 
 #[test]
-fn walking_finds_the_tetrahedron_holding_a_point_or_the_hull_face_it_is_beyond() {
-    walking::<3>()
+fn walking_finds_the_tetrahedron_holding_a_point_or_the_hull_face_it_is_beyond()
+-> Result<(), AssertionError> {
+    walking::<3>()?;
+    Ok(())
 }

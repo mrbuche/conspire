@@ -14,12 +14,18 @@ const D: usize = 3;
 const N: usize = 3;
 
 /// Tolerances on the chord error for curvature-driven sizing.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Tolerance {
     /// The chord error as a length.
     Absolute(Quantity<Length>),
     /// The chord error as a fraction of the local radius of curvature.
     Relative(Scalar),
+}
+
+impl From<Quantity<Length>> for Tolerance {
+    fn from(chord: Quantity<Length>) -> Self {
+        Self::Absolute(chord)
+    }
 }
 
 /// Choices when a feature is sharper than an absolute tolerance.

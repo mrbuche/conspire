@@ -8,7 +8,7 @@ use crate::{
         solid::{Projection, SolidOracle},
     },
     math::{Quantity, Tensor},
-    units::Length,
+    units::{Length, ReciprocalLength},
 };
 
 /// A ring torus: a tube of `minor_radius` swept around an axis at the `major_radius`.
@@ -57,6 +57,13 @@ impl Torus {
 impl SolidOracle for Torus {
     fn signed_distance(&self, point: &Coordinate<3>) -> Quantity<Length> {
         self.offset(point).3 - self.minor_radius
+    }
+    /// The curvature around the tube, or the one around the axis if it is greater, which is where
+    /// the surface is within the hole by more than the minor radius would allow.
+    fn curvature(&self, point: &Coordinate<3>) -> Option<Quantity<ReciprocalLength>> {
+        let (_, radial) = self.axis.across(point);
+        let around = ((radial - self.major_radius) / (radial * self.minor_radius)).abs();
+        Some((1.0 / self.minor_radius).max(around))
     }
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         let (ring, outward, offset, length) = self.offset(point);

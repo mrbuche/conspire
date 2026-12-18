@@ -7,7 +7,7 @@ use crate::{
         solid::{Projection, SolidOracle},
     },
     math::{Quantity, Tensor},
-    units::Length,
+    units::{Length, ReciprocalLength},
 };
 
 /// A ball.
@@ -29,6 +29,9 @@ impl Sphere {
 impl SolidOracle for Sphere {
     fn signed_distance(&self, point: &Coordinate<3>) -> Quantity<Length> {
         (point - &self.center).norm() - self.radius
+    }
+    fn curvature(&self, _point: &Coordinate<3>) -> Option<Quantity<ReciprocalLength>> {
+        Some(1.0 / self.radius)
     }
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         let offset = point - &self.center;

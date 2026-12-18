@@ -7,7 +7,7 @@ use crate::{
         solid::{Projection, SolidOracle, nearest_surviving},
     },
     math::Quantity,
-    units::Length,
+    units::{Length, ReciprocalLength},
 };
 
 /// The union of a collection of same-typed solids.
@@ -28,6 +28,19 @@ impl<S: SolidOracle> SolidOracle for UnionAll<S> {
     }
     fn inside(&self, point: &Coordinate<3>) -> bool {
         self.0.iter().any(|solid| solid.inside(point))
+    }
+    fn curvature(&self, point: &Coordinate<3>) -> Option<Quantity<ReciprocalLength>> {
+        self.0
+            .iter()
+            .map(|solid| (solid.signed_distance(point), solid))
+            .fold(
+                None,
+                |nearest: Option<(Quantity<Length>, &S)>, (distance, solid)| match nearest {
+                    Some((closest, _)) if closest <= distance => nearest,
+                    _ => Some((distance, solid)),
+                },
+            )
+            .and_then(|(_, solid)| solid.curvature(point))
     }
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         let zero = Quantity::default();

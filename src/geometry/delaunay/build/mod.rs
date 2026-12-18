@@ -81,6 +81,7 @@ where
             free: Vec::new(),
             generation,
             created: Vec::new(),
+            splits: Vec::new(),
         }
     }
     /// Makes the slots compact, with the finite simplices first.

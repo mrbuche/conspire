@@ -7,7 +7,7 @@ use crate::{
         solid::{Projection, SolidOracle, nearest_surviving},
     },
     math::Quantity,
-    units::Length,
+    units::{Length, ReciprocalLength},
 };
 
 /// The intersection of two solids.
@@ -30,6 +30,13 @@ impl<A: SolidOracle, B: SolidOracle> SolidOracle for Intersection<A, B> {
     }
     fn inside(&self, point: &Coordinate<3>) -> bool {
         self.first.inside(point) && self.second.inside(point)
+    }
+    fn curvature(&self, point: &Coordinate<3>) -> Option<Quantity<ReciprocalLength>> {
+        if self.second.signed_distance(point) > self.first.signed_distance(point) {
+            self.second.curvature(point)
+        } else {
+            self.first.curvature(point)
+        }
     }
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         let zero = Quantity::default();

@@ -1,4 +1,5 @@
 use super::Pending;
+use crate::math::assert::AssertionError;
 use crate::{
     geometry::{
         Coordinate,
@@ -106,8 +107,8 @@ fn is_what_a_scan_finds(
     cells: Limits,
     rounds: usize,
     sizes: (usize, usize),
-) {
-    let mut delaunay = Delaunay::try_from(coordinates(points)).unwrap();
+) -> Result<(), AssertionError> {
+    let mut delaunay = Delaunay::try_from(coordinates(points))?;
     let mut found = Found::default();
     let mut pending = Pending::scan(&delaunay, solid, &mut found, surface, cells);
     let mut total = 0;
@@ -137,58 +138,64 @@ fn is_what_a_scan_finds(
         );
     }
     assert!(total > rounds, "{total}");
+    Ok(())
 }
 
 #[test]
-fn what_is_pending_in_a_ball_is_what_a_scan_finds_after_facets_and_tetrahedra_are_inserted() {
+fn what_is_pending_in_a_ball_is_what_a_scan_finds_after_facets_and_tetrahedra_are_inserted()
+-> Result<(), AssertionError> {
     let wanted = criteria(0.3, 0.01, 2.0, 0.4, 0);
     is_what_a_scan_finds(
-        &ball(),
+        &ball()?,
         &ball_points(),
         &wanted.surface,
         Some((wanted.ratio, wanted.size)),
         5,
         (12, 12),
-    );
+    )?;
+    Ok(())
 }
 
 #[test]
-fn what_is_pending_in_a_torus_is_what_a_scan_finds_after_facets_and_tetrahedra_are_inserted() {
+fn what_is_pending_in_a_torus_is_what_a_scan_finds_after_facets_and_tetrahedra_are_inserted()
+-> Result<(), AssertionError> {
     let wanted = criteria(0.15, 0.01, 2.0, 0.2, 0);
     is_what_a_scan_finds(
-        &torus(),
+        &torus()?,
         &torus_points(),
         &wanted.surface,
         Some((wanted.ratio, wanted.size)),
         5,
         (15, 15),
-    );
+    )?;
+    Ok(())
 }
 
 #[test]
-fn what_is_pending_is_what_a_scan_finds_when_only_facets_are_kept() {
+fn what_is_pending_is_what_a_scan_finds_when_only_facets_are_kept() -> Result<(), AssertionError> {
     let wanted = criteria(0.3, 0.01, 2.0, 0.4, 0);
-    is_what_a_scan_finds(&ball(), &ball_points(), &wanted.surface, None, 5, (12, 0));
+    is_what_a_scan_finds(&ball()?, &ball_points(), &wanted.surface, None, 5, (12, 0))?;
+    Ok(())
 }
 
 #[test]
-fn a_scan_finds_the_bad_facets_and_tetrahedra_each_once() {
+fn a_scan_finds_the_bad_facets_and_tetrahedra_each_once() -> Result<(), AssertionError> {
     let wanted = criteria(0.3, 0.01, 2.0, 0.4, 0);
-    let delaunay = Delaunay::try_from(coordinates(&ball_points())).unwrap();
+    let delaunay = Delaunay::try_from(coordinates(&ball_points()))?;
     let mut found = Found::default();
     let pending = Pending::scan(
         &delaunay,
-        &ball(),
+        &ball()?,
         &mut found,
         &wanted.surface,
         Some((wanted.ratio, wanted.size)),
     );
     let facets = delaunay
-        .facets(&ball(), &mut found)
+        .facets(&ball()?, &mut found)
         .into_iter()
         .filter(|facet| delaunay.is_bad(facet, &wanted.surface))
         .count();
-    let cells = delaunay.bad_cells(&wanted, &ball(), &mut found).len();
+    let cells = delaunay.bad_cells(&wanted, &ball()?, &mut found).len();
     assert!(facets > 10 && cells > 10, "{facets} {cells}");
     assert_eq!(
         (
@@ -197,21 +204,23 @@ fn a_scan_finds_the_bad_facets_and_tetrahedra_each_once() {
         ),
         (facets, cells)
     );
-    let none = Pending::scan(&delaunay, &ball(), &mut found, &wanted.surface, None);
+    let none = Pending::scan(&delaunay, &ball()?, &mut found, &wanted.surface, None);
     assert_eq!(
         (none.facets(&delaunay).len(), none.cells(&delaunay).len()),
         (facets, 0)
     );
+    Ok(())
 }
 
 #[test]
-fn what_an_insertion_replaced_is_not_returned_as_pending_before_it_is_updated() {
+fn what_an_insertion_replaced_is_not_returned_as_pending_before_it_is_updated()
+-> Result<(), AssertionError> {
     let wanted = criteria(0.3, 0.01, 2.0, 0.4, 0);
-    let mut delaunay = Delaunay::try_from(coordinates(&ball_points())).unwrap();
+    let mut delaunay = Delaunay::try_from(coordinates(&ball_points()))?;
     let mut found = Found::default();
     let pending = Pending::scan(
         &delaunay,
-        &ball(),
+        &ball()?,
         &mut found,
         &wanted.surface,
         Some((wanted.ratio, wanted.size)),
@@ -235,4 +244,5 @@ fn what_an_insertion_replaced_is_not_returned_as_pending_before_it_is_updated() 
             .iter()
             .all(|&(.., slot)| delaunay.current(&[slot]))
     );
+    Ok(())
 }

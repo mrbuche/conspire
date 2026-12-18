@@ -5,6 +5,7 @@ use super::super::{
     surface::test::{angle, cube, fingerprint, torus},
     test::{check, coordinates},
 };
+use crate::math::assert::AssertionError;
 use crate::{
     geometry::{Coordinate, csg::Sphere, predicates::test::Lcg, solid::SolidOracle},
     math::{Tensor, TensorVec},
@@ -32,20 +33,20 @@ pub(in super::super) fn criteria(
     )
 }
 
-pub(in super::super) fn ball() -> Sphere {
-    Sphere::new([0.0; 3].into(), Length::meters(1.0)).unwrap()
+pub(in super::super) fn ball() -> Result<Sphere, AssertionError> {
+    Ok(Sphere::new([0.0; 3].into(), Length::meters(1.0))?)
 }
 
-fn seed() -> Delaunay<3> {
+fn seed() -> Result<Delaunay<3>, AssertionError> {
     let mut points = fibonacci(30);
     points.extend(cube());
-    Delaunay::try_from(coordinates(&points)).unwrap()
+    Ok(Delaunay::try_from(coordinates(&points))?)
 }
 
 fn assert_meets(delaunay: &Delaunay<3>, solid: &impl SolidOracle, wanted: &VolumeCriteria) {
     delaunay.surface_facets(solid).iter().for_each(|facet| {
         assert!(facet.radius <= wanted.surface.size);
-        assert!(facet.offset <= wanted.surface.distance * (1.0 + 1e-6));
+        assert!(facet.offset <= wanted.surface.limit(Default::default()) * (1.0 + 1e-6));
         assert!(angle(delaunay, facet) >= wanted.surface.angle.in_degrees() - 1e-9);
     });
     let inside: Vec<usize> = (0..delaunay.number_of_elements())
@@ -67,34 +68,36 @@ fn assert_meets(delaunay: &Delaunay<3>, solid: &impl SolidOracle, wanted: &Volum
 }
 
 #[test]
-fn a_ball_is_meshed_to_its_volume_with_every_criterion_met() {
+fn a_ball_is_meshed_to_its_volume_with_every_criterion_met() -> Result<(), AssertionError> {
     let wanted = criteria(0.3, 0.01, 2.0, 0.35, 50_000);
-    let mut delaunay = seed();
-    let report = delaunay.refine_volume(&ball(), &wanted);
-    check(&delaunay);
+    let mut delaunay = seed()?;
+    let report = delaunay.refine_volume(&ball()?, &wanted);
+    check(&delaunay)?;
     assert_eq!((report.bad_facets, report.bad_cells), (0, 0), "{report:?}");
-    assert_meets(&delaunay, &ball(), &wanted);
-    let found = volume(&delaunay.carve(&ball()));
+    assert_meets(&delaunay, &ball()?, &wanted);
+    let found = volume(&delaunay.carve(&ball()?));
     assert!(
         ((found - 4.0 * PI / 3.0) / (4.0 * PI / 3.0)).abs() < 0.03,
         "{found}"
     );
+    Ok(())
 }
 
 #[test]
-fn a_torus_is_meshed_to_its_volume_with_every_criterion_met() {
-    let torus = torus();
+fn a_torus_is_meshed_to_its_volume_with_every_criterion_met() -> Result<(), AssertionError> {
+    let torus = torus()?;
     let mut points = even_torus(1.0, 0.35, 0.35);
     points.extend(cube());
-    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
+    let mut delaunay = Delaunay::try_from(coordinates(&points))?;
     let wanted = criteria(0.15, 0.01, 2.0, 0.2, 100_000);
     let report = delaunay.refine_volume(&torus, &wanted);
-    check(&delaunay);
+    check(&delaunay)?;
     assert_eq!((report.bad_facets, report.bad_cells), (0, 0), "{report:?}");
     assert_meets(&delaunay, &torus, &wanted);
     let found = volume(&delaunay.carve(&torus));
     let expected = 2.0 * PI.powi(2) * 0.35 * 0.35;
     assert!(((found - expected) / expected).abs() < 0.03, "{found}");
+    Ok(())
 }
 
 fn on_surface(delaunay: &Delaunay<3>, solid: &impl SolidOracle) -> usize {
@@ -104,50 +107,55 @@ fn on_surface(delaunay: &Delaunay<3>, solid: &impl SolidOracle) -> usize {
 }
 
 #[test]
-fn a_tetrahedron_whose_center_is_in_a_surface_ball_has_that_facet_refined_instead() {
+fn a_tetrahedron_whose_center_is_in_a_surface_ball_has_that_facet_refined_instead()
+-> Result<(), AssertionError> {
     let wanted = criteria(0.5, 0.05, 1.5, 0.2, 50_000);
-    let mut delaunay = seed();
-    let report = delaunay.refine_volume(&ball(), &wanted);
-    check(&delaunay);
+    let mut delaunay = seed()?;
+    let report = delaunay.refine_volume(&ball()?, &wanted);
+    check(&delaunay)?;
     assert!(report.encroached > 100, "{report:?}");
     assert_eq!((report.bad_facets, report.bad_cells), (0, 0));
-    assert_meets(&delaunay, &ball(), &wanted);
-    let mut alone = seed();
-    alone.refine_surface(&ball(), &wanted.surface);
-    assert!(on_surface(&delaunay, &ball()) > on_surface(&alone, &ball()) + 50);
+    assert_meets(&delaunay, &ball()?, &wanted);
+    let mut alone = seed()?;
+    alone.refine_surface(&ball()?, &wanted.surface);
+    assert!(on_surface(&delaunay, &ball()?) > on_surface(&alone, &ball()?) + 50);
+    Ok(())
 }
 
 #[test]
-fn without_a_limit_on_the_tetrahedra_it_is_the_refinement_of_the_surface() {
+fn without_a_limit_on_the_tetrahedra_it_is_the_refinement_of_the_surface()
+-> Result<(), AssertionError> {
     let wanted = criteria(0.3, 0.01, f64::INFINITY, f64::INFINITY, 50_000);
-    let (mut volume, mut surface) = (seed(), seed());
-    let report = volume.refine_volume(&ball(), &wanted);
-    surface.refine_surface(&ball(), &wanted.surface);
+    let (mut volume, mut surface) = (seed()?, seed()?);
+    let report = volume.refine_volume(&ball()?, &wanted);
+    surface.refine_surface(&ball()?, &wanted.surface);
     assert_eq!(report.encroached, 0);
     assert_eq!(volume.points.len(), surface.points.len());
     (0..volume.points.len()).for_each(|node| {
         assert_eq!(volume.points[node], surface.points[node]);
     });
+    Ok(())
 }
 
 #[test]
-fn the_limits_on_points_and_rounds_are_kept() {
-    let mut delaunay = seed();
-    let report = delaunay.refine_volume(&ball(), &criteria(0.3, 0.01, 2.0, 0.35, 25));
+fn the_limits_on_points_and_rounds_are_kept() -> Result<(), AssertionError> {
+    let mut delaunay = seed()?;
+    let report = delaunay.refine_volume(&ball()?, &criteria(0.3, 0.01, 2.0, 0.35, 25));
     assert_eq!(report.added, 25);
     assert!(report.bad_facets + report.bad_cells > 0);
-    let mut delaunay = seed();
+    let mut delaunay = seed()?;
     let mut wanted = criteria(0.3, 0.01, 2.0, 0.35, 50_000);
     wanted.surface.rounds = 2;
-    let report = delaunay.refine_volume(&ball(), &wanted);
+    let report = delaunay.refine_volume(&ball()?, &wanted);
     assert_eq!(report.rounds, 2);
     assert!(report.bad_facets + report.bad_cells > 0);
+    Ok(())
 }
 
 #[test]
-fn the_tetrahedron_with_the_largest_circumradius_is_refined_first() {
-    let ball = ball();
-    let mut delaunay = seed();
+fn the_tetrahedron_with_the_largest_circumradius_is_refined_first() -> Result<(), AssertionError> {
+    let ball = ball()?;
+    let mut delaunay = seed()?;
     let largest = (0..delaunay.number_of_elements())
         .filter(|&element| {
             ball.signed_distance(&delaunay.circumcenter(element))
@@ -160,7 +168,7 @@ fn the_tetrahedron_with_the_largest_circumradius_is_refined_first() {
             (radius.value(), center)
         })
         .max_by(|a, b| a.0.total_cmp(&b.0))
-        .unwrap();
+        .ok_or("there are no elements")?;
     let before = delaunay.points.len();
     let loose = VolumeCriteria::new(
         SurfaceCriteria::new(
@@ -175,12 +183,14 @@ fn the_tetrahedron_with_the_largest_circumradius_is_refined_first() {
     let report = delaunay.refine_volume(&ball, &loose);
     assert_eq!((report.added, report.encroached), (1, 0));
     assert_eq!(delaunay.points[before], largest.1);
+    Ok(())
 }
 
 #[test]
-fn the_facets_whose_balls_hold_a_point_are_found_from_the_cavity_of_the_point() {
-    let ball = ball();
-    let mut delaunay = seed();
+fn the_facets_whose_balls_hold_a_point_are_found_from_the_cavity_of_the_point()
+-> Result<(), AssertionError> {
+    let ball = ball()?;
+    let mut delaunay = seed()?;
     delaunay.refine_surface(
         &ball,
         &SurfaceCriteria::new(
@@ -202,7 +212,7 @@ fn the_facets_whose_balls_hold_a_point_are_found_from_the_cavity_of_the_point() 
             .collect();
         let node = delaunay.points.len();
         delaunay.points.push(point.clone());
-        let cavity = delaunay.cavity(node, 0).unwrap();
+        let cavity = delaunay.cavity(node, 0)?;
         let held: BTreeSet<[usize; 3]> = delaunay
             .encroached(&cavity, &point, &ball, &mut Found::default())
             .iter()
@@ -213,6 +223,7 @@ fn the_facets_whose_balls_hold_a_point_are_found_from_the_cavity_of_the_point() 
         found += wanted.len();
     }
     assert!(found > 50, "{found}");
+    Ok(())
 }
 
 fn came_to(
@@ -243,37 +254,42 @@ fn is_what_it_was(came: CameTo, optimized: CameTo, unoptimized: CameTo) {
 }
 
 #[test]
-fn refining_a_ball_adds_the_points_that_it_did_when_all_were_scanned_in_each_round() {
-    let mut delaunay = seed();
-    let report = delaunay.refine_volume(&ball(), &criteria(0.3, 0.01, 2.0, 0.35, 50_000));
+fn refining_a_ball_adds_the_points_that_it_did_when_all_were_scanned_in_each_round()
+-> Result<(), AssertionError> {
+    let mut delaunay = seed()?;
+    let report = delaunay.refine_volume(&ball()?, &criteria(0.3, 0.01, 2.0, 0.35, 50_000));
     is_what_it_was(
         came_to(&delaunay, &report),
         ((441, 13, 0), (479, 2355, 6249212998286568319)),
         ((446, 14, 0), (484, 2388, 2055175335060615958)),
     );
+    Ok(())
 }
 
 #[test]
 fn refining_a_ball_with_the_centers_in_surface_balls_adds_the_points_that_it_did_when_all_were_scanned_in_each_round()
- {
-    let mut delaunay = seed();
-    let report = delaunay.refine_volume(&ball(), &criteria(0.5, 0.05, 1.5, 0.2, 50_000));
+-> Result<(), AssertionError> {
+    let mut delaunay = seed()?;
+    let report = delaunay.refine_volume(&ball()?, &criteria(0.5, 0.05, 1.5, 0.2, 50_000));
     is_what_it_was(
         came_to(&delaunay, &report),
         ((467, 12, 515), (505, 2898, 12537051772588850211)),
         ((468, 12, 513), (506, 2910, 16157991354131790575)),
     );
+    Ok(())
 }
 
 #[test]
-fn refining_a_torus_adds_the_points_that_it_did_when_all_were_scanned_in_each_round() {
+fn refining_a_torus_adds_the_points_that_it_did_when_all_were_scanned_in_each_round()
+-> Result<(), AssertionError> {
     let mut points = even_torus(1.0, 0.35, 0.35);
     points.extend(cube());
-    let mut delaunay = Delaunay::try_from(coordinates(&points)).unwrap();
-    let report = delaunay.refine_volume(&torus(), &criteria(0.15, 0.01, 2.0, 0.2, 100_000));
+    let mut delaunay = Delaunay::try_from(coordinates(&points))?;
+    let report = delaunay.refine_volume(&torus()?, &criteria(0.15, 0.01, 2.0, 0.2, 100_000));
     is_what_it_was(
         came_to(&delaunay, &report),
         ((863, 15, 0), (979, 6352, 3723580133926930830)),
         ((863, 15, 0), (979, 6350, 6095818982967336531)),
     );
+    Ok(())
 }

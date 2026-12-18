@@ -98,3 +98,14 @@ fn agrees_with_a_sampling_of_its_surface() -> Result<(), AssertionError> {
     let points = grid(center.map(|x| x - radius), center.map(|x| x + radius), 6);
     assert_against_samples(&sphere, &points, &samples, spacing)
 }
+
+#[test]
+fn the_curvature_of_a_sphere_is_the_reciprocal_of_its_radius() -> Result<(), AssertionError> {
+    for radius in [0.25, 1.0, 40.0] {
+        let sphere = Sphere::new(point([1.0, 2.0, 3.0]), length(radius))?;
+        let on = point([1.0 + radius, 2.0, 3.0]);
+        let curvature = sphere.curvature(&on).ok_or("the sphere does not know it")?;
+        assert_eq!(curvature.value(), 1.0 / radius);
+    }
+    Ok(())
+}

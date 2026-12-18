@@ -5,7 +5,7 @@ pub use partition::Partition;
 use crate::{
     geometry::{Coordinate, Direction},
     math::{Quantity, Tensor},
-    units::Length,
+    units::{Length, ReciprocalLength},
 };
 
 /// A closest boundary point of a solid, with the outward unit normal there.
@@ -41,6 +41,16 @@ pub trait SolidOracle {
         resolution: Quantity<Length>,
     ) -> Coordinate<3> {
         halved_crossing(self, inside, outside, resolution)
+    }
+    /// The largest absolute principal curvature of the boundary at a point on it, if the solid knows
+    /// it, which is where the radius of curvature is its reciprocal.
+    ///
+    /// A solid that does not know it, as this does not, is taken as flat by what asks for a
+    /// tolerance as a fraction of the radius of curvature. A solid made of a tessellation knows
+    /// it at the nodes, where a node of a crease takes that of the nodes beside it, so a surface
+    /// that is only creases and flat faces is flat everywhere, and no such tolerance refines it.
+    fn curvature(&self, _point: &Coordinate<3>) -> Option<Quantity<ReciprocalLength>> {
+        None
     }
     /// A boundary point near the point, and the outward unit normal there.
     fn project(&self, point: &Coordinate<3>) -> Option<Projection>;
