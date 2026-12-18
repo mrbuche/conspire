@@ -1,5 +1,6 @@
 use super::Difference;
 use crate::geometry::csg::ops::test::{Probe, sides_are_the_signs_of_the_distances};
+use crate::geometry::csg::{Cuboid, Sphere};
 use crate::{
     geometry::{
         Coordinate, Direction,
@@ -11,7 +12,7 @@ use crate::{
         solid::SolidOracle,
     },
     math::{
-        Tensor,
+        Quantity, Tensor,
         assert::{Assert, AssertionError},
     },
 };
@@ -89,4 +90,27 @@ fn a_point_is_inside_a_difference_if_it_is_inside_the_outer_and_not_the_inner_wi
             operands.iter().map(|probe| probe.sides.get()).sum(),
         )
     });
+}
+
+#[test]
+fn the_curvature_of_a_difference_is_that_of_the_solid_whose_surface_the_point_is_on()
+-> Result<(), AssertionError> {
+    let oracle = Difference::new(
+        Sphere::new([0.0; 3].into(), Quantity::new(4.0))?,
+        Sphere::new([2.0, 0.0, 0.0].into(), Quantity::new(1.0))?,
+    );
+    let at = |x: f64| {
+        oracle
+            .curvature(&[x, 0.0, 0.0].into())
+            .map(|found| found.value())
+            .ok_or("a difference of spheres knows its curvature")
+    };
+    assert!((at(-4.0)? - 0.25).abs() < 1e-12);
+    assert!((at(1.0)? - 1.0).abs() < 1e-12);
+    let flat = Difference::new(
+        Sphere::new([0.0; 3].into(), Quantity::new(4.0))?,
+        Cuboid::new([1.0; 3].into(), [2.0; 3].into())?,
+    );
+    assert!(flat.curvature(&[1.5, 1.5, 1.0].into()).is_none());
+    Ok(())
 }
