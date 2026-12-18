@@ -10,6 +10,7 @@ use crate::math::{Tensor, assert::AssertionError};
 #[test]
 fn the_pieces_that_are_bad_are_those_that_are_not_edges_or_have_a_node_in_their_spheres()
 -> Result<(), AssertionError> {
+    let mut bad = 0;
     for solid in [tetrahedron(), bent(), torus(7, 4)] {
         let delaunay = delaunay(&solid)?;
         let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
@@ -48,6 +49,8 @@ fn the_pieces_that_are_bad_are_those_that_are_not_edges_or_have_a_node_in_their_
             })
             .collect();
         assert_eq!(crowding.bad(), expected);
+        bad += expected.len();
     }
+    assert!(bad > 0);
     Ok(())
 }

@@ -16,14 +16,16 @@ use core::{array::from_fn, cmp::Ordering};
 /// polynomial in the coordinates of the ends and in `t`, so the predicates are decided from those
 /// instead,[^1] by the same determinants as for points that are given.
 ///
-/// [^1]: L. Diazzi, D. Panozzo, A. Vaxman and M. Attene, [ACM Trans. Graph. **42**, 1 (2023)](https://doi.org/10.1145/3618352).
+/// [^1]: L. Diazzi, D. Panozzo, A. Vaxman and M. Attene, [ACM Trans. Graph. **42**, 181 (2023)](https://doi.org/10.1145/3618352).
 #[derive(Clone, Copy, Debug)]
 pub enum Placed<'a> {
     /// A given point.
     Given(&'a Coordinate<3>),
     /// The point `a + t (b - a)` of the segment from `a` to `b`, with `t` the fraction.
     Between {
+        /// The ends of the segment, `a` and `b`.
         ends: [&'a Coordinate<3>; 2],
+        /// How far along it the point is, in the interval from zero to one.
         fraction: f64,
     },
 }

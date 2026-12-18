@@ -43,7 +43,8 @@ const DEAD: usize = usize::MAX - 1;
 /// through the nodes of any of them.
 ///
 /// Where points are cocircular or cospherical, their indices decide, so that the points alone
-/// determine the result. Every decision is exact, short of overflow and underflow. Elements can be
+/// determine the result, but for the points that [`conform`](Delaunay::conform) adds on segments,
+/// which are decided at their exact places and not at their rounded coordinates. Every decision is exact, short of overflow and underflow. Elements can be
 /// very flat, so that their volume computed in floating point is not positive.
 ///
 /// It is built from the points with [`TryFrom`], and turns into a

@@ -25,7 +25,8 @@ use core::{array::from_fn, cmp::Ordering};
 pub enum Boundary {
     /// Every segment and flat facet of the surface.
     Exact,
-    /// The sharp edges and flat faces of the surface, with smooth parts within a tolerance.
+    /// The sharp edges and flat faces of the surface, with smooth parts within a tolerance. This is
+    /// not supported yet, and is [`DelaunayError::Unsupported`](super::DelaunayError::Unsupported).
     Features,
 }
 
@@ -152,8 +153,9 @@ impl Delaunay<3> {
     /// the surface is point `i`, and any points after those of the surface are not of it.
     ///
     /// A segment is taken with the points that [`conform`](Self::conform) split it by, and a facet
-    /// is there if each triangle of its constrained Delaunay triangulation,[^1] which has those
-    /// points, is a face of a tetrahedron. Its triangles are taken to lie in one plane only if they do so
+    /// is there if each triangle of its constrained Delaunay triangulation, which has those
+    /// points and is found by flipping edges until no node is inside the circle of a triangle,[^1]
+    /// is a face of a tetrahedron. Its triangles are taken to lie in one plane only if they do so
     /// exactly, so a flat part of a surface whose nodes rounding has moved off a plane, such as a
     /// face of a box that has been turned, can be several facets, and the edges between them
     /// segments.

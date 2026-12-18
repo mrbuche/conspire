@@ -219,7 +219,7 @@ fn a_union_of_volumes_is_inside_where_any_of_them_is() {
 
 #[test]
 fn a_volume_knows_the_curvature_of_the_solid_it_holds() -> Result<(), AssertionError> {
-    let ball = Volume::from(Sphere::new(point([0.0; 3]), length(2.0)).unwrap());
+    let ball = Volume::from(Sphere::new(point([0.0; 3]), length(2.0))?);
     let found = ball
         .curvature(&point([2.0, 0.0, 0.0]))
         .ok_or("a sphere knows its curvature")?;
@@ -229,7 +229,7 @@ fn a_volume_knows_the_curvature_of_the_solid_it_holds() -> Result<(), AssertionE
         .curvature(&point([2.0, 0.0, 0.0]))
         .ok_or("a surface knows its curvature")?;
     assert!((found.value() - 0.5).abs() < 0.05);
-    let cuboid = Volume::from(Cuboid::new(point([0.0; 3]), point([1.0; 3])).unwrap());
+    let cuboid = Volume::from(Cuboid::new(point([0.0; 3]), point([1.0; 3]))?);
     assert!(cuboid.curvature(&point([0.5, 0.5, 1.0])).is_none());
     Ok(())
 }

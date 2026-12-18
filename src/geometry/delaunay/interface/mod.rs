@@ -43,8 +43,9 @@ macro_rules! interface {
             /// Adds a point as the next node, returning its index, which is the number of points
             /// before it. Elements are renumbered, so earlier indices of them are no longer valid.
             ///
-            /// The triangulation is the one that building from all the points would give. A point
-            /// outside the convex hull enlarges it.
+            /// The triangulation is the one that building from all the points would give, but for the
+            /// points that `conform` has added on segments, which are decided at their exact places.
+            /// A point outside the convex hull enlarges it.
             ///
             /// Each call takes time linear in the number of elements, to keep the finite ones
             /// first, so inserting many points is better done by building from all of them. A

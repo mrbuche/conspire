@@ -20,11 +20,15 @@ impl Delaunay<3> {
     /// rounded, so a very flat tetrahedron can have a volume computed in floating point that is not
     /// positive.
     ///
-    /// A segment that the points allowed were not enough to make up of edges with no point in their
-    /// diametral spheres is an error, [`UnrecoveredSegment`](DelaunayError::UnrecoveredSegment), even
+    /// The errors are [`Unsupported`](DelaunayError::Unsupported) for [`Boundary::Features`],
+    /// [`Duplicate`](DelaunayError::Duplicate) or [`Flat`](DelaunayError::Flat) for nodes that
+    /// cannot be triangulated, and [`Unrecovered`](DelaunayError::Unrecovered) for a triangle that
+    /// could not be made a face. A segment that the points allowed were not enough to make up of
+    /// edges with no point in their diametral spheres is
+    /// [`UnrecoveredSegment`](DelaunayError::UnrecoveredSegment), even
     /// where its facets might have been recovered.
     ///
-    /// [^1]: L. Diazzi, D. Panozzo, A. Vaxman and M. Attene, [ACM Trans. Graph. **42**, 1 (2023)](https://doi.org/10.1145/3618352).
+    /// [^1]: L. Diazzi, D. Panozzo, A. Vaxman and M. Attene, [ACM Trans. Graph. **42**, 181 (2023)](https://doi.org/10.1145/3618352).
     /// [^2]: J. R. Shewchuk, Proc. 11th Int. Meshing Roundtable, 193 (2002).
     pub fn conforming_mesh(
         surface: &Watertight,

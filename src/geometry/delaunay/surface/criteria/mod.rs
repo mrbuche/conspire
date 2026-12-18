@@ -20,7 +20,8 @@ pub struct SurfaceCriteria {
     ///
     /// A fraction is asked of a solid that [knows its curvature](crate::geometry::solid::SolidOracle::curvature), and a
     /// facet where the solid does not is taken as flat there, which any offset meets. A tessellation
-    /// is flat at its creases in that sense, so a fraction does not refine them.
+    /// knows it at its nodes, where a node of a crease takes that of the nodes beside it, so a
+    /// surface of flat faces and creases only is flat everywhere to a fraction.
     pub distance: Tolerance,
     /// The most points to add.
     pub points: usize,
