@@ -129,58 +129,61 @@ where
     }
 }
 
-impl<B, S> SolverFor<Model<B, 3>, NodalForcesSolidThermal, NodalStiffnessesSolidThermal>
+impl<B, S, const D: usize>
+    SolverFor<Model<B, D>, NodalForcesSolidThermal<D>, NodalStiffnessesSolidThermal<D>>
     for NewtonRaphson<Direct, S>
 where
-    B: ThermoelasticThermalConductionElements,
+    B: ThermoelasticThermalConductionElements<D>,
 {
-    type Tangent = NodalStiffnessesSolidThermal;
+    type Tangent = NodalStiffnessesSolidThermal<D>;
     const SPARSE: bool = true;
 }
 
-impl<B> ProvidesTangent<NodalStatesSolidThermal, NodalStiffnessesSolidThermal> for Model<B, 3>
+impl<B, const D: usize> ProvidesTangent<NodalStatesSolidThermal<D>, NodalStiffnessesSolidThermal<D>>
+    for Model<B, D>
 where
-    B: ThermoelasticThermalConductionElements,
+    B: ThermoelasticThermalConductionElements<D>,
 {
     fn provide_tangent(
         &self,
-        nodal_states: &NodalStatesSolidThermal,
-    ) -> Result<NodalStiffnessesSolidThermal, ElementModelError> {
+        nodal_states: &NodalStatesSolidThermal<D>,
+    ) -> Result<NodalStiffnessesSolidThermal<D>, ElementModelError> {
         let (nodal_coordinates, nodal_temperatures) = split_states(nodal_states);
         self.nodal_stiffnesses(&nodal_coordinates, &nodal_temperatures)
     }
 }
 
-impl<B> Root<NodalForcesSolidThermal, NodalStiffnessesSolidThermal, NodalStatesSolidThermal>
-    for Model<B, 3>
+impl<B, const D: usize>
+    Root<NodalForcesSolidThermal<D>, NodalStiffnessesSolidThermal<D>, NodalStatesSolidThermal<D>>
+    for Model<B, D>
 where
-    B: ThermoelasticThermalConductionElements,
+    B: ThermoelasticThermalConductionElements<D>,
 {
     fn root<S>(
         &self,
-        boundary_conditions: &impl Constrain<<NodalStatesSolidThermal as NodalState>::Layout>,
+        boundary_conditions: &impl Constrain<<NodalStatesSolidThermal<D> as NodalState>::Layout>,
         applied_loads: &(
-             impl Load<NodalStatesSolidThermal, NodalForcesSolidThermal>
-             + LoadStiffness<NodalStatesSolidThermal, S::Tangent>
+             impl Load<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>>
+             + LoadStiffness<NodalStatesSolidThermal<D>, S::Tangent>
          ),
         solver: S,
-    ) -> Result<NodalStatesSolidThermal, OptimizationError>
+    ) -> Result<NodalStatesSolidThermal<D>, OptimizationError>
     where
-        S: SolverFor<Self, NodalForcesSolidThermal, NodalStiffnessesSolidThermal>
-            + RootFinding<NodalForcesSolidThermal, S::Tangent, NodalStatesSolidThermal>,
-        Self: ProvidesTangent<NodalStatesSolidThermal, S::Tangent>,
+        S: SolverFor<Self, NodalForcesSolidThermal<D>, NodalStiffnessesSolidThermal<D>>
+            + RootFinding<NodalForcesSolidThermal<D>, S::Tangent, NodalStatesSolidThermal<D>>,
+        Self: ProvidesTangent<NodalStatesSolidThermal<D>, S::Tangent>,
     {
         let equality_constraint = boundary_conditions.constraint();
-        let sparse = S::SPARSE.then(|| self.sparse_solver(&equality_constraint, 4, false));
+        let sparse = S::SPARSE.then(|| self.sparse_solver(&equality_constraint, D + 1, false));
         solver.root(
-            |nodal_states: &NodalStatesSolidThermal| {
+            |nodal_states: &NodalStatesSolidThermal<D>| {
                 let (nodal_coordinates, nodal_temperatures) = split_states(nodal_states);
                 let mut nodal_forces =
                     self.nodal_forces(&nodal_coordinates, &nodal_temperatures)?;
                 applied_loads.subtract_from(nodal_states, &mut nodal_forces)?;
                 Ok(nodal_forces)
             },
-            |nodal_states: &NodalStatesSolidThermal| {
+            |nodal_states: &NodalStatesSolidThermal<D>| {
                 let mut tangent = self.provide_tangent(nodal_states)?;
                 applied_loads.add_stiffness_to(nodal_states, &mut tangent)?;
                 Ok(tangent)

@@ -31,26 +31,28 @@ pub type NodalStiffnessesSolidThermal<const D: usize = 3> =
 pub type NodalHeatingSolidThermal<const D: usize = 3> = TensorRank1<D, Current, Force>;
 pub type NodalHeatingsSolidThermal<const D: usize = 3> =
     TensorSparseVec2D<NodalHeatingSolidThermal<D>>;
-pub type NodalStatesSolidThermal =
-    TensorTupleVec<TensorRank1<3, Current, Length>, Quantity<Temperature>>;
-pub type NodalStatesSolidThermalHistory = TensorVector<NodalStatesSolidThermal>;
-pub type NodalRatesSolidThermal =
-    TensorTupleVec<TensorRank1<3, Current, Velocity>, Quantity<TemperatureRate>>;
-pub type NodalRatesSolidThermalHistory = TensorVector<NodalRatesSolidThermal>;
+pub type NodalStatesSolidThermal<const D: usize = 3> =
+    TensorTupleVec<TensorRank1<D, Current, Length>, Quantity<Temperature>>;
+pub type NodalStatesSolidThermalHistory<const D: usize = 3> =
+    TensorVector<NodalStatesSolidThermal<D>>;
+pub type NodalRatesSolidThermal<const D: usize = 3> =
+    TensorTupleVec<TensorRank1<D, Current, Velocity>, Quantity<TemperatureRate>>;
+pub type NodalRatesSolidThermalHistory<const D: usize = 3> =
+    TensorVector<NodalRatesSolidThermal<D>>;
 
-pub(crate) fn split_states(
-    states: &NodalStatesSolidThermal,
-) -> (NodalCoordinates<3>, NodalTemperatures) {
+pub(crate) fn split_states<const D: usize>(
+    states: &NodalStatesSolidThermal<D>,
+) -> (NodalCoordinates<D>, NodalTemperatures) {
     (
         states.iter().map(|state| state.0.clone()).collect(),
         states.iter().map(|state| state.1).collect(),
     )
 }
 
-pub(crate) fn join_states(
-    coordinates: &NodalCoordinates<3>,
+pub(crate) fn join_states<const D: usize>(
+    coordinates: &NodalCoordinates<D>,
     temperatures: &NodalTemperatures,
-) -> NodalStatesSolidThermal {
+) -> NodalStatesSolidThermal<D> {
     coordinates
         .iter()
         .zip(temperatures.iter())
@@ -58,19 +60,19 @@ pub(crate) fn join_states(
         .collect()
 }
 
-pub(crate) fn split_rates(
-    rates: &NodalRatesSolidThermal,
-) -> (NodalVelocities<3>, NodalTemperatureRates) {
+pub(crate) fn split_rates<const D: usize>(
+    rates: &NodalRatesSolidThermal<D>,
+) -> (NodalVelocities<D>, NodalTemperatureRates) {
     (
         rates.iter().map(|rate| rate.0.clone()).collect(),
         rates.iter().map(|rate| rate.1).collect(),
     )
 }
 
-pub(crate) fn join_rates(
-    velocities: NodalVelocities<3>,
+pub(crate) fn join_rates<const D: usize>(
+    velocities: NodalVelocities<D>,
     temperature_rates: NodalTemperatureRates,
-) -> NodalRatesSolidThermal {
+) -> NodalRatesSolidThermal<D> {
     velocities
         .into_iter()
         .zip(temperature_rates)
@@ -78,9 +80,9 @@ pub(crate) fn join_rates(
         .collect()
 }
 
-impl Div<NodalStiffnessesSolidThermal> for &NodalForcesSolidThermal {
-    type Output = NodalStatesSolidThermal;
-    fn div(self, _nodal_stiffnesses: NodalStiffnessesSolidThermal) -> Self::Output {
+impl<const D: usize> Div<NodalStiffnessesSolidThermal<D>> for &NodalForcesSolidThermal<D> {
+    type Output = NodalStatesSolidThermal<D>;
+    fn div(self, _nodal_stiffnesses: NodalStiffnessesSolidThermal<D>) -> Self::Output {
         unimplemented!(
             "A mesh-scale step wants the sparse solver the caller supplies, which a division has nowhere to hold."
         )

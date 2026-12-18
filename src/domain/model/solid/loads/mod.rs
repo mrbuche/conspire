@@ -26,7 +26,7 @@ pub trait SolidLayout<const D: usize>: Layout {}
 
 impl<const D: usize> SolidLayout<D> for Solid<D> {}
 
-impl SolidLayout<3> for SolidThermal<3> {}
+impl<const D: usize> SolidLayout<D> for SolidThermal<D> {}
 
 /// Forces on the nodes of a solid that do not change as the body deforms.
 #[derive(Clone, Debug)]
@@ -101,11 +101,11 @@ impl<L, T> Loads<L, T> {
     }
 }
 
-impl<X, J> LoadStiffness<X, J> for DeadLoad {}
+impl<X, J, const D: usize> LoadStiffness<X, J> for DeadLoad<D> {}
 
-impl<X, J> LoadStiffnessAt<X, J> for DeadLoad {}
+impl<X, J, const D: usize> LoadStiffnessAt<X, J> for DeadLoad<D> {}
 
-impl<W, G, X, J> LoadStiffnessAt<X, J> for TimedLoad<W, G> {}
+impl<W, G, X, J, const D: usize> LoadStiffnessAt<X, J> for TimedLoad<W, G, D> {}
 
 impl<const D: usize> Load<NodalCoordinates<D>, NodalForcesSolid<D>> for DeadLoad<D> {
     fn subtract_from(
@@ -166,11 +166,11 @@ impl<const D: usize> Conservative<NodalCoordinates<D>, Quantity<Energy>> for Dea
     }
 }
 
-impl Load<NodalStatesSolidThermal, NodalForcesSolidThermal> for DeadLoad {
+impl<const D: usize> Load<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>> for DeadLoad<D> {
     fn subtract_from(
         &self,
-        nodal_states: &NodalStatesSolidThermal,
-        residual: &mut NodalForcesSolidThermal,
+        nodal_states: &NodalStatesSolidThermal<D>,
+        residual: &mut NodalForcesSolidThermal<D>,
     ) -> Result<(), String> {
         self.check(nodal_states.len())?;
         residual
@@ -181,12 +181,14 @@ impl Load<NodalStatesSolidThermal, NodalForcesSolidThermal> for DeadLoad {
     }
 }
 
-impl LoadAt<NodalStatesSolidThermal, NodalForcesSolidThermal> for DeadLoad {
+impl<const D: usize> LoadAt<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>>
+    for DeadLoad<D>
+{
     fn subtract_at(
         &self,
         _: Quantity<Time>,
-        nodal_states: &NodalStatesSolidThermal,
-        residual: &mut NodalForcesSolidThermal,
+        nodal_states: &NodalStatesSolidThermal<D>,
+        residual: &mut NodalForcesSolidThermal<D>,
     ) -> Result<(), String> {
         self.subtract_from(nodal_states, residual)
     }
@@ -409,16 +411,17 @@ where
     }
 }
 
-impl<W, U, G> LoadAt<NodalStatesSolidThermal, NodalForcesSolidThermal> for TimedLoad<W, G>
+impl<W, U, G, const D: usize> LoadAt<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>>
+    for TimedLoad<W, G, D>
 where
-    G: Fn(Quantity<Time>) -> TensorRank1<3, Current, U>,
+    G: Fn(Quantity<Time>) -> TensorRank1<D, Current, U>,
     U: UnitMul<W, Output = Force>,
 {
     fn subtract_at(
         &self,
         time: Quantity<Time>,
-        nodal_states: &NodalStatesSolidThermal,
-        residual: &mut NodalForcesSolidThermal,
+        nodal_states: &NodalStatesSolidThermal<D>,
+        residual: &mut NodalForcesSolidThermal<D>,
     ) -> Result<(), String> {
         residual
             .iter_mut()

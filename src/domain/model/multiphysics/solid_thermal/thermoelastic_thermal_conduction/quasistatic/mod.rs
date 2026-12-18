@@ -8,9 +8,9 @@ use crate::{
         Stepping,
         boundary::{ConstrainAt, LoadAt, LoadStiffnessAt, SolidThermal},
         multiphysics::solid_thermal::{
-            NodalForcesSolidThermal, NodalRatesSolidThermal, NodalRatesSolidThermalHistory,
-            NodalStatesSolidThermal, NodalStatesSolidThermalHistory, NodalStiffnessesSolidThermal,
-            join_rates, join_states, split_rates, split_states,
+            NodalForcesSolidThermal, NodalRatesSolidThermalHistory, NodalStatesSolidThermal,
+            NodalStatesSolidThermalHistory, NodalStiffnessesSolidThermal, join_rates, join_states,
+            split_rates, split_states,
         },
         thermal::{
             NodalTemperatures,
@@ -28,17 +28,17 @@ use crate::{
     units::Time,
 };
 
-type Solution = (
+type Solution<const D: usize> = (
     Times,
-    NodalCoordinatesHistory<3>,
-    NodalVelocitiesHistory<3>,
+    NodalCoordinatesHistory<D>,
+    NodalVelocitiesHistory<D>,
     NodalTemperaturesHistory,
     NodalTemperatureRatesHistory,
 );
 
 /// The coordinates and temperatures of a thermoelastic model that conducts heat, without
 /// inertia, with implicit time integration.
-pub trait ThermoelasticThermalConductionQuasistatic
+pub trait ThermoelasticThermalConductionQuasistatic<const D: usize = 3>
 where
     Self: Sized,
 {
@@ -52,7 +52,7 @@ where
     /// initial time are taken to be zero. The heat capacities are those of `capacity`
     /// ([`Lumped`](crate::domain::lumping::Lumped) or
     /// [`Consistent`](crate::domain::lumping::Consistent)) that the blocks of the model make, and
-    /// are added to the sparse tangent. Fixed degrees of freedom, whose indices are `4 * node +
+    /// are added to the sparse tangent. Fixed degrees of freedom, whose indices are `(D + 1) * node +
     /// component` with the temperature as the last component, are held at their initial values,
     /// and linear constraints are not supported.
     #[expect(clippy::too_many_arguments)]
@@ -60,59 +60,59 @@ where
         &self,
         capacity: K,
         integrator: &impl ImplicitRates<
-            NodalStatesSolidThermal,
-            NodalForcesSolidThermal,
-            NodalStiffnessesSolidThermal,
-            NodalStatesSolidThermalHistory,
-            NodalRatesSolidThermalHistory,
+            NodalStatesSolidThermal<D>,
+            NodalForcesSolidThermal<D>,
+            NodalStiffnessesSolidThermal<D>,
+            NodalStatesSolidThermalHistory<D>,
+            NodalRatesSolidThermalHistory<D>,
         >,
         solver: impl RootFinding<
-            NodalForcesSolidThermal,
-            NodalStiffnessesSolidThermal,
-            NodalStatesSolidThermal,
+            NodalForcesSolidThermal<D>,
+            NodalStiffnessesSolidThermal<D>,
+            NodalStatesSolidThermal<D>,
         >,
         time: &[Quantity<Time>],
-        initial_state: (NodalCoordinates<3>, NodalTemperatures),
+        initial_state: (NodalCoordinates<D>, NodalTemperatures),
         applied_loads: &(
-             impl LoadAt<NodalStatesSolidThermal, NodalForcesSolidThermal>
-             + LoadStiffnessAt<NodalStatesSolidThermal, NodalStiffnessesSolidThermal>
+             impl LoadAt<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>>
+             + LoadStiffnessAt<NodalStatesSolidThermal<D>, NodalStiffnessesSolidThermal<D>>
          ),
-        conditions: &impl ConstrainAt<SolidThermal<3>>,
-    ) -> Result<Solution, IntegrationError>
+        conditions: &impl ConstrainAt<SolidThermal<D>>,
+    ) -> Result<Solution<D>, IntegrationError>
     where
         K: CapacityChoice<Self>;
 }
 
-impl<B> ThermoelasticThermalConductionQuasistatic for Model<B, 3>
+impl<B, const D: usize> ThermoelasticThermalConductionQuasistatic<D> for Model<B, D>
 where
-    B: ThermoelasticThermalConductionRateElements,
+    B: ThermoelasticThermalConductionRateElements<D>,
 {
     fn integrate<K>(
         &self,
         capacity: K,
         integrator: &impl ImplicitRates<
-            NodalStatesSolidThermal,
-            NodalForcesSolidThermal,
-            NodalStiffnessesSolidThermal,
-            NodalStatesSolidThermalHistory,
-            NodalRatesSolidThermalHistory,
+            NodalStatesSolidThermal<D>,
+            NodalForcesSolidThermal<D>,
+            NodalStiffnessesSolidThermal<D>,
+            NodalStatesSolidThermalHistory<D>,
+            NodalRatesSolidThermalHistory<D>,
         >,
         solver: impl RootFinding<
-            NodalForcesSolidThermal,
-            NodalStiffnessesSolidThermal,
-            NodalStatesSolidThermal,
+            NodalForcesSolidThermal<D>,
+            NodalStiffnessesSolidThermal<D>,
+            NodalStatesSolidThermal<D>,
         >,
         time: &[Quantity<Time>],
         (mut initial_coordinates, mut initial_temperatures): (
-            NodalCoordinates<3>,
+            NodalCoordinates<D>,
             NodalTemperatures,
         ),
         applied_loads: &(
-             impl LoadAt<NodalStatesSolidThermal, NodalForcesSolidThermal>
-             + LoadStiffnessAt<NodalStatesSolidThermal, NodalStiffnessesSolidThermal>
+             impl LoadAt<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>>
+             + LoadStiffnessAt<NodalStatesSolidThermal<D>, NodalStiffnessesSolidThermal<D>>
          ),
-        conditions: &impl ConstrainAt<SolidThermal<3>>,
-    ) -> Result<Solution, IntegrationError>
+        conditions: &impl ConstrainAt<SolidThermal<D>>,
+    ) -> Result<Solution<D>, IntegrationError>
     where
         K: CapacityChoice<Self>,
     {
@@ -131,9 +131,9 @@ where
         let inverse = capacities
             .inverse(&motion.held_temperatures())
             .map_err(|error| IntegrationError::Intermediate(error.to_string()))?;
-        let sparse = self.sparse_solver(&motion.constraint_at(initial_time), 4, false);
+        let sparse = self.sparse_solver(&motion.constraint_at(initial_time), D + 1, false);
         let (times, states, rates) = integrator.integrate(
-            |time, states: &NodalStatesSolidThermal| {
+            |time, states: &NodalStatesSolidThermal<D>| {
                 let (coordinates, temperatures) = split_states(states);
                 let at_rest = NodalVelocities::zero(coordinates.len());
                 let mut internal = self
@@ -144,7 +144,7 @@ where
                 let temperature_rates = inverse.nodal_temperature_rates(&unbalanced_heating);
                 Ok(join_rates(at_rest, temperature_rates))
             },
-            |time, states: &NodalStatesSolidThermal, rates: &NodalRatesSolidThermal| {
+            |time, states, rates| {
                 let (coordinates, temperatures) = split_states(states);
                 let (velocities, temperature_rates) = split_rates(rates);
                 let mut internal = self
@@ -158,10 +158,7 @@ where
                     .map(|(internal, capacitive)| TensorTuple(internal.0, capacitive + internal.1))
                     .collect())
             },
-            |time,
-             states: &NodalStatesSolidThermal,
-             rates: &NodalRatesSolidThermal,
-             dt: Quantity<Time>| {
+            |time, states, rates, dt| {
                 let (coordinates, temperatures) = split_states(states);
                 let (velocities, _) = split_rates(rates);
                 let (mut tangent, heatings) = self

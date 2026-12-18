@@ -23,6 +23,7 @@ pub mod electrical;
 pub mod flux;
 mod from;
 pub mod multiphysics;
+mod planar;
 pub mod solid;
 pub mod thermal;
 
