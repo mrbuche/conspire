@@ -453,6 +453,7 @@ fn a_second_call_goes_on_from_the_points_of_the_first() -> Result<(), AssertionE
     let solid = blunt();
     let mut once = delaunay(&solid)?;
     let whole = once.conform(&solid, Boundary::Exact, 10_000)?;
+    assert!(whole.unrecovered.is_empty());
     let mut twice = delaunay(&solid)?;
     twice.conform(&solid, Boundary::Exact, 1)?;
     assert!(twice.points().len() < once.points().len());

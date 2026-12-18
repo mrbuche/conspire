@@ -60,7 +60,10 @@ impl Delaunay<3> {
                     return Err(DelaunayError::Unrecovered(part.triangles[0]));
                 };
                 filling.extend(other);
-                self.splice(&part.elements, &filling)?
+                if let Err(error) = self.splice(&part.elements, &filling) {
+                    self.put_finite_first();
+                    return Err(error);
+                }
             }
             self.put_finite_first();
         }
