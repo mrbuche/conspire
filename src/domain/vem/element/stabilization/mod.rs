@@ -1,10 +1,10 @@
 use crate::{
     math::{
-        Current, Quantity, QuantityVector, Reference, Scalar, Tensor, TensorArray, TensorRank1,
-        TensorRank1Vec, TensorRank2,
+        Current, Quantity, QuantityVector, Reference, Scalar, Square, Tensor, TensorArray,
+        TensorRank1, TensorRank1Vec, TensorRank2,
     },
-    mechanics::{CurrentCoordinate, FirstPiolaKirchhoffTangentStiffness, Forces, Stiffnesses},
-    units::{Area, Energy, ForcePerLength, Length, ReciprocalLength, UnitMul},
+    mechanics::{FirstPiolaKirchhoffTangentStiffness, Forces, Stiffnesses},
+    units::{Energy, ForcePerLength, Length, ReciprocalLength, UnitMul},
     vem::element::{Element, ElementNodalCoordinates},
 };
 use core::{iter::Sum, ops::Mul};
@@ -81,13 +81,18 @@ impl NodalStabilization {
     pub(super) fn multiplier(&self) -> Scalar {
         self.multiplier
     }
-    /// The factor $`s\,\alpha\,h`$ that the stabilization is scaled by,
-    /// with $`\alpha`$ from the tangent stiffness of an undeformed, unyielded state.
-    pub(super) fn scale(
+    /// The factor $`s\,\alpha\,h`$ that the stabilization is scaled by, with $`\alpha`$ the
+    /// largest entry of the tangent of an undeformed, unyielded state: the tangent stiffness for
+    /// the stabilization of the coordinates, or the rate tangent stiffness for that of the
+    /// velocities.
+    pub(super) fn scale<U>(
         &self,
-        tangent: FirstPiolaKirchhoffTangentStiffness,
-    ) -> Quantity<ForcePerLength> {
-        self.multiplier * self.length * tangent.norm_inf()
+        tangent_norm: Quantity<U>,
+    ) -> Quantity<<Length as UnitMul<U>>::Output>
+    where
+        Length: UnitMul<U>,
+    {
+        self.multiplier * self.length * tangent_norm
     }
     /// The factor $`s\,\alpha\,h`$ for a field of scalars, with $`\alpha`$ the largest entry of
     /// the tangent of the flux at no gradient.
@@ -137,6 +142,61 @@ impl NodalStabilization {
     pub(super) fn gram(&self, node_b: usize, node_c: usize) -> Quantity {
         self.projection_gram[node_b * self.num_nodes + node_c]
     }
+    /// The quadratic form $`\tfrac{1}{2}\,k\sum_a |d_a|^2`$ of the offsets of the nodal values
+    /// $`v`$ from their projection, with the factor $`k`$: the energy of the stabilization of
+    /// the coordinates, or the dissipation of that of the velocities.
+    pub(super) fn quadratic<'a, T, S, E>(
+        &self,
+        scale: Quantity<S>,
+        values: impl IntoIterator<Item = &'a T>,
+    ) -> E
+    where
+        T: 'a + Tensor + Sum,
+        &'a T: Mul<Quantity, Output = T>,
+        T::Unit: UnitMul<T::Unit>,
+        Quantity<Square<T::Unit>>: Sum,
+        Quantity<S>: Mul<Quantity<Square<T::Unit>>, Output = E>,
+        E: Mul<Scalar, Output = E>,
+    {
+        let squares = self
+            .offsets(values)
+            .into_iter()
+            .map(|offset| offset.norm_squared())
+            .sum::<Quantity<Square<T::Unit>>>();
+        let integral: E = scale * squares;
+        integral * 0.5
+    }
+    /// The values $`k\,M^\mathsf{T}Mv`$ that the quadratic form contributes to the nodes, which
+    /// are its derivative: the forces of the stabilization of the coordinates, or the viscous
+    /// forces of that of the velocities.
+    pub(super) fn force<'a, T, S, F>(
+        &self,
+        scale: Quantity<S>,
+        values: impl IntoIterator<Item = &'a T>,
+    ) -> Vec<F>
+    where
+        T: 'a + Sum + Mul<Quantity<S>, Output = F>,
+        for<'b> &'b T: Mul<Quantity, Output = T>,
+        Quantity<S>: Copy,
+    {
+        self.adjoint(&self.offsets(values))
+            .into_iter()
+            .map(|force| force * scale)
+            .collect()
+    }
+    /// The entry $`k\,(M^\mathsf{T}M)_{bc}\,\mathbb{1}`$ of the derivative of those forces: the
+    /// stiffness of the stabilization of the coordinates, or the damping of that of the
+    /// velocities.
+    pub(super) fn matrix<S, M>(&self, scale: Quantity<S>, node_b: usize, node_c: usize) -> M
+    where
+        TensorRank2<3, Current, Current>: Mul<Quantity<S>, Output = M>,
+    {
+        let unscaled = <TensorRank2<3, Current, Current> as Mul<Quantity>>::mul(
+            TensorRank2::identity(),
+            self.gram(node_b, node_c),
+        );
+        unscaled * scale
+    }
 }
 
 impl Element {
@@ -144,21 +204,15 @@ impl Element {
         &self,
         tangent: FirstPiolaKirchhoffTangentStiffness,
     ) -> Quantity<ForcePerLength> {
-        self.stabilization.scale(tangent)
+        self.stabilization.scale(tangent.norm_inf())
     }
     pub(super) fn stabilization_energy(
         &self,
         scale: Quantity<ForcePerLength>,
         nodal_coordinates: &ElementNodalCoordinates,
     ) -> Quantity<Energy> {
-        scale
-            * self
-                .stabilization
-                .offsets(nodal_coordinates.iter())
-                .iter()
-                .map(|offset: &CurrentCoordinate| offset.norm_squared())
-                .sum::<Quantity<Area>>()
-            * 0.5
+        self.stabilization
+            .quadratic(scale, nodal_coordinates.iter())
     }
     pub(super) fn stabilization_forces(
         &self,
@@ -166,20 +220,15 @@ impl Element {
         nodal_coordinates: &ElementNodalCoordinates,
     ) -> Forces {
         self.stabilization
-            .adjoint(&self.stabilization.offsets(nodal_coordinates.iter()))
+            .force(scale, nodal_coordinates.iter())
             .into_iter()
-            .map(|force: CurrentCoordinate| force * scale)
             .collect()
     }
     pub(super) fn stabilization_stiffnesses(&self, scale: Quantity<ForcePerLength>) -> Stiffnesses {
         (0..self.stabilization.num_nodes)
             .map(|b| {
                 (0..self.stabilization.num_nodes)
-                    .map(|c| {
-                        TensorRank2::<3, Current, Current>::identity()
-                            * self.stabilization.gram(b, c)
-                            * scale
-                    })
+                    .map(|c| self.stabilization.matrix(scale, b, c))
                     .collect()
             })
             .collect()
