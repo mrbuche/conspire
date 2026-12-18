@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod test;
 
+mod constrained;
 mod crossed;
 mod facets;
 mod interior;

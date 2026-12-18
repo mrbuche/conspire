@@ -48,7 +48,7 @@ impl Delaunay<3> {
     }
     /// Whether each tetrahedron is reached from outside the convex hull by crossing protected
     /// faces an odd number of times.
-    fn enclosed(&self, protected: &[[bool; 4]]) -> Vec<bool> {
+    pub(super) fn enclosed(&self, protected: &[[bool; 4]]) -> Vec<bool> {
         let mut enclosed: Vec<Option<bool>> = (0..self.len())
             .map(|simplex| self.infinite(simplex).map(|_| false))
             .collect();
