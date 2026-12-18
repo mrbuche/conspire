@@ -4,6 +4,9 @@ pub mod test;
 
 use super::steady::temperature;
 use crate::domain::error::element::AtPoints;
+use crate::domain::item::{
+    diffusion::projection::force as thermal_force, solid::projection::force as solid_force,
+};
 use crate::{
     constitutive::{
         multiphysics::ThermoelasticThermalConduction, solid::thermoelastic::Thermoelastic,
@@ -20,11 +23,7 @@ use crate::{
         },
         thermal::{ElementNodalTemperatures, ThermalFiniteElement},
     },
-    math::{
-        ContractSecondFourthWithFirst, ContractWith, Current, Rank2, Tensor, TensorRank1,
-        TensorTuple,
-    },
-    units::PowerPerLength,
+    math::{ContractSecondFourthWithFirst, ContractWith, Rank2, Tensor, TensorRank1, TensorTuple},
 };
 
 pub trait ThermoelasticThermalConductionRateFiniteElement<
@@ -97,7 +96,7 @@ where
                         shape_functions,
                         (deformation_gradient, (deformation_gradient_rate, temperature_gradient)),
                     ),
-                    (gradient_vectors, integration_weight),
+                    (gradient_vectors, &integration_weight),
                 )| {
                     let temperature = temperature(shape_functions, nodal_temperatures);
                     let solid_model = constitutive_model.solid_constitutive_model();
@@ -113,16 +112,19 @@ where
                         .heat_flux(temperature_gradient)?;
                     Ok(gradient_vectors
                         .iter()
-                        .zip(shape_functions.iter())
+                        .zip(shape_functions)
                         .map(|(gradient_vector, shape_function)| {
                             TensorTuple(
-                                (&first_piola_kirchhoff_stress * gradient_vector)
-                                    * integration_weight,
-                                -(&heat_flux * gradient_vector) * integration_weight
+                                solid_force(
+                                    &first_piola_kirchhoff_stress,
+                                    gradient_vector,
+                                    integration_weight,
+                                ),
+                                thermal_force(&heat_flux, gradient_vector, integration_weight)
                                     - thermoelastic_heating * shape_function,
                             )
                         })
-                        .collect::<ElementNodalForcesSolidThermal<N>>())
+                        .collect())
                 },
             )
             .sum_at_points()
@@ -194,7 +196,7 @@ where
                             * integration_weight;
                         shape_functions.iter().zip(thermal.iter_mut()).for_each(
                             |(shape_function_a, thermal_a)| {
-                                thermal_a.iter_mut().zip(shape_functions.iter()).for_each(
+                                thermal_a.iter_mut().zip(shape_functions).for_each(
                                     |(thermal_ab, shape_function_b)| {
                                         *thermal_ab -=
                                             heating_rate * shape_function_a * shape_function_b
@@ -215,7 +217,7 @@ where
                                         .transpose()
                                         * velocity_c
                                 })
-                                .sum::<TensorRank1<3, Current, PowerPerLength>>()
+                                .sum::<TensorRank1<_, _, _>>()
                         };
                         Ok(TensorTuple(
                             shape_functions
@@ -228,7 +230,7 @@ where
                                         })
                                         .collect()
                                 })
-                                .collect::<ElementNodalHeatingStiffnessesSolidThermal<N>>(),
+                                .collect(),
                             shape_functions
                                 .iter()
                                 .map(|shape_function_a| {
@@ -242,7 +244,7 @@ where
                                         })
                                         .collect()
                                 })
-                                .collect::<ElementNodalHeatingsSolidThermal<N>>(),
+                                .collect(),
                         ))
                     },
                 )

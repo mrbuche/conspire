@@ -3,6 +3,10 @@ use crate::domain::item::solid::SolidItem;
 pub mod test;
 
 use crate::domain::error::element::AtPoints;
+use crate::domain::item::{
+    diffusion::projection::{force as thermal_force, stiffnesses as thermal_stiffnesses},
+    solid::projection::{force as solid_force, stiffnesses as solid_stiffnesses},
+};
 use crate::{
     constitutive::{
         multiphysics::ThermoelasticThermalConduction, solid::thermoelastic::Thermoelastic,
@@ -16,8 +20,8 @@ use crate::{
         },
         thermal::{ElementNodalTemperatures, ThermalFiniteElement},
     },
-    math::{ContractSecondFourthWithFirst, Quantity, Tensor, TensorTuple},
-    units::Temperature,
+    math::{Quantity, Tensor, TensorTuple},
+    units::{Power, Temperature},
 };
 
 pub trait ThermoelasticThermalConductionFiniteElement<
@@ -71,11 +75,7 @@ where
         let temperature_gradients = self.temperature_gradients(nodal_temperatures);
         Self::shape_functions_at_integration_points()
             .iter()
-            .zip(
-                deformation_gradients
-                    .iter()
-                    .zip(temperature_gradients.iter()),
-            )
+            .zip(deformation_gradients.iter().zip(&temperature_gradients))
             .zip(
                 self.gradient_vectors()
                     .iter()
@@ -84,7 +84,7 @@ where
             .map(
                 |(
                     (shape_functions, (deformation_gradient, temperature_gradient)),
-                    (gradient_vectors, integration_weight),
+                    (gradient_vectors, &integration_weight),
                 )| {
                     let first_piola_kirchhoff_stress = constitutive_model
                         .solid_constitutive_model()
@@ -99,12 +99,15 @@ where
                         .iter()
                         .map(|gradient_vector| {
                             TensorTuple(
-                                (&first_piola_kirchhoff_stress * gradient_vector)
-                                    * integration_weight,
-                                -(&heat_flux * gradient_vector) * integration_weight,
+                                solid_force(
+                                    &first_piola_kirchhoff_stress,
+                                    gradient_vector,
+                                    integration_weight,
+                                ),
+                                thermal_force(&heat_flux, gradient_vector, integration_weight),
                             )
                         })
-                        .collect::<ElementNodalForcesSolidThermal<N>>())
+                        .collect())
                 },
             )
             .sum_at_points()
@@ -121,11 +124,7 @@ where
         let TensorTuple(TensorTuple(solid, coupling), thermal) =
             Self::shape_functions_at_integration_points()
                 .iter()
-                .zip(
-                    deformation_gradients
-                        .iter()
-                        .zip(temperature_gradients.iter()),
-                )
+                .zip(deformation_gradients.iter().zip(&temperature_gradients))
                 .zip(
                     self.gradient_vectors()
                         .iter()
@@ -153,22 +152,11 @@ where
                             .heat_flux_tangent(temperature_gradient)?;
                         Ok(TensorTuple(
                             TensorTuple(
-                                gradient_vectors
-                                    .iter()
-                                    .map(|gradient_vector_a| {
-                                        gradient_vectors
-                                            .iter()
-                                            .map(|gradient_vector_b| {
-                                                first_piola_kirchhoff_tangent_stiffness
-                                                    .contract_second_fourth_with_first(
-                                                        gradient_vector_a,
-                                                        gradient_vector_b,
-                                                    )
-                                                    * integration_weight
-                                            })
-                                            .collect()
-                                    })
-                                    .collect(),
+                                solid_stiffnesses(
+                                    [&first_piola_kirchhoff_tangent_stiffness],
+                                    [gradient_vectors],
+                                    [integration_weight],
+                                ),
                                 gradient_vectors
                                     .iter()
                                     .map(|gradient_vector_a| {
@@ -184,19 +172,11 @@ where
                                     })
                                     .collect(),
                             ),
-                            gradient_vectors
-                                .iter()
-                                .map(|gradient_vector_a| {
-                                    gradient_vectors
-                                        .iter()
-                                        .map(|gradient_vector_b| {
-                                            -(gradient_vector_a
-                                                * (&heat_flux_tangent * gradient_vector_b))
-                                                * integration_weight
-                                        })
-                                        .collect()
-                                })
-                                .collect(),
+                            thermal_stiffnesses::<_, _, Power, _, _>(
+                                [&heat_flux_tangent],
+                                [gradient_vectors],
+                                [integration_weight],
+                            ),
                         ))
                     },
                 )
