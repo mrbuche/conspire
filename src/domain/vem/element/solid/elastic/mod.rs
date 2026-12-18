@@ -64,7 +64,7 @@ where
             constitutive_model
                 .first_piola_kirchhoff_tangent_stiffness(&DeformationGradient::identity())?,
         );
-        Ok(forces::<Forces, _>(
+        Ok(forces::<Forces, _, _>(
             &stresses,
             self.gradient_vectors(),
             self.integration_weights(),
@@ -86,7 +86,7 @@ where
             constitutive_model
                 .first_piola_kirchhoff_tangent_stiffness(&DeformationGradient::identity())?,
         );
-        Ok(stiffnesses::<Stiffnesses, _, _>(
+        Ok(stiffnesses::<Stiffnesses, _, _, _>(
             &tangents,
             self.gradient_vectors(),
             self.integration_weights(),

@@ -76,7 +76,7 @@ where
                 &DeformationGradient::identity(),
                 &DeformationGradientRate::zero(),
             )?);
-        Ok(forces::<Forces, _>(
+        Ok(forces::<Forces, _, _>(
             &stresses,
             self.gradient_vectors(),
             self.integration_weights(),
@@ -107,7 +107,7 @@ where
                 &DeformationGradient::identity(),
                 &DeformationGradientRate::zero(),
             )?);
-        Ok(stiffnesses::<Stiffnesses, _, _>(
+        Ok(stiffnesses::<Stiffnesses, _, _, _>(
             &tangents,
             self.gradient_vectors(),
             self.integration_weights(),
@@ -133,7 +133,7 @@ where
                 )
             })
             .collect::<Result<FirstPiolaKirchhoffRateTangentStiffnesses, _>>()?;
-        Ok(dampings::<Dampings, _, _>(
+        Ok(dampings::<Dampings, _, _, _>(
             &tangents,
             self.gradient_vectors(),
             self.integration_weights(),
