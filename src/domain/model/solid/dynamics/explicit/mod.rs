@@ -122,7 +122,7 @@ where
                 coordinates
             },
             integrator,
-            |time, coordinates: &NodalCoordinates<D>, _: &NodalVelocities<D>| {
+            |time, coordinates, _| {
                 let mut coordinates = coordinates.clone();
                 motion.apply(time, &mut coordinates);
                 self.nodal_accelerations_in(&mut run, &coordinates, time, applied_loads, &masses)

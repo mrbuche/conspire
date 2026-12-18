@@ -135,10 +135,8 @@ where
 {
     local_solver
         .root(
-            |root: &V| {
-                Ok(constitutive_model.internal_variables_residual(deformation_gradient, root)?)
-            },
-            |root: &V| Ok(constitutive_model.tangents(deformation_gradient, root)?.3),
+            |root| Ok(constitutive_model.internal_variables_residual(deformation_gradient, root)?),
+            |root| Ok(constitutive_model.tangents(deformation_gradient, root)?.3),
             internal_variables.clone(),
             vec![EqualityConstraint::Fixed(
                 constitutive_model.internal_variables_fixed().to_vec(),

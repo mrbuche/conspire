@@ -843,7 +843,7 @@ where
                 };
                 let cell = RefCell::new(monolithic);
                 let solved = solver.root_block(
-                    |global: &Vector, local: &Vector| {
+                    |global, local| {
                         let mut system = cell.borrow_mut();
                         evaluate(global, local, &mut system)?;
                         let mut loaded = NodalForcesSolid::<D>::zero(global.len() / D);
@@ -856,12 +856,12 @@ where
                         loaded.fill_into(&mut flat);
                         Ok(&system.residual_global + flat)
                     },
-                    |global: &Vector, local: &Vector| {
+                    |global, local| {
                         let mut system = cell.borrow_mut();
                         evaluate(global, local, &mut system)?;
                         Ok(system.residual_local.clone())
                     },
-                    |global: &Vector, local: &Vector| {
+                    |global, local| {
                         let mut system = cell.borrow_mut();
                         evaluate(global, local, &mut system)?;
                         let mut tangent_uu = system.tangent_uu.clone();
@@ -928,13 +928,13 @@ where
                     Ok(())
                 };
                 nodal_coordinates = solver.root(
-                    |coordinates: &NodalCoordinates<D>| {
+                    |coordinates| {
                         evaluate(coordinates)?;
                         let mut nodal_forces = cache.borrow().as_ref().unwrap().1.clone();
                         applied_loads.subtract_at(time, coordinates, &mut nodal_forces)?;
                         Ok(nodal_forces)
                     },
-                    |coordinates: &NodalCoordinates<D>| {
+                    |coordinates| {
                         evaluate(coordinates)?;
                         let mut stiffnesses = cache.borrow().as_ref().unwrap().2.clone();
                         applied_loads.add_stiffness_at(time, coordinates, &mut stiffnesses)?;

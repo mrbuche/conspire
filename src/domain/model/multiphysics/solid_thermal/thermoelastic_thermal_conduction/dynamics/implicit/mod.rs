@@ -1,8 +1,8 @@
 use super::{Solution, ThermoelasticThermalConductionDynamics, held};
 use crate::{
     domain::{
-        Model, NodalAccelerations, NodalAccelerationsHistory, NodalCoordinates,
-        NodalCoordinatesHistory, NodalVelocities, NodalVelocitiesHistory, Stepping,
+        Model, NodalAccelerationsHistory, NodalCoordinates, NodalCoordinatesHistory,
+        NodalVelocities, NodalVelocitiesHistory, Stepping,
         boundary::{ConstrainAt, LoadAt, LoadStiffnessAt, SolidThermal},
         multiphysics::solid_thermal::{
             NodalForcesSolidThermal, NodalStatesSolidThermal, NodalStiffnessesSolidThermal,
@@ -17,7 +17,7 @@ use crate::{
         },
         thermal::{
             NodalTemperatures,
-            capacity::{CapacityChoice, InertialHeatCapacity, NodalTemperatureRates},
+            capacity::{CapacityChoice, InertialHeatCapacity},
             transient::{NodalTemperatureRatesHistory, NodalTemperaturesHistory},
         },
     },
@@ -135,10 +135,7 @@ where
         )?;
         let sparse = self.sparse_solver(&motion.constraint_at(initial_time), 4, false);
         integrator.integrate_coupled(
-            |time,
-             coordinates: &NodalCoordinates<3>,
-             velocities: &NodalVelocities<3>,
-             temperatures: &NodalTemperatures| {
+            |time, coordinates, velocities, temperatures| {
                 self.nodal_rates(
                     coordinates,
                     velocities,
@@ -150,12 +147,7 @@ where
                 )
                 .map_err(|error| error.to_string())
             },
-            |time,
-             coordinates: &NodalCoordinates<3>,
-             velocities: &NodalVelocities<3>,
-             accelerations: &NodalAccelerations<3>,
-             temperatures: &NodalTemperatures,
-             rates: &NodalTemperatureRates| {
+            |time, coordinates, velocities, accelerations, temperatures, rates| {
                 let mut internal = self
                     .nodal_forces(coordinates, velocities, temperatures)
                     .map_err(|error| error.to_string())?;
@@ -175,13 +167,7 @@ where
                     })
                     .collect())
             },
-            |time,
-             coordinates: &NodalCoordinates<3>,
-             velocities: &NodalVelocities<3>,
-             temperatures: &NodalTemperatures,
-             dt,
-             beta,
-             gamma| {
+            |time, coordinates, velocities, temperatures, dt, beta, gamma| {
                 let (mut tangent, heatings) = self
                     .nodal_stiffnesses(coordinates, velocities, temperatures)
                     .map_err(|error| error.to_string())?;

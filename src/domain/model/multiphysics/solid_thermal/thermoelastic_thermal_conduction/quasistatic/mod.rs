@@ -133,7 +133,7 @@ where
             .map_err(|error| IntegrationError::Intermediate(error.to_string()))?;
         let sparse = self.sparse_solver(&motion.constraint_at(initial_time), D + 1, false);
         let (times, states, rates) = integrator.integrate(
-            |time, states: &NodalStatesSolidThermal<D>| {
+            |time, states| {
                 let (coordinates, temperatures) = split_states(states);
                 let at_rest = NodalVelocities::zero(coordinates.len());
                 let mut internal = self

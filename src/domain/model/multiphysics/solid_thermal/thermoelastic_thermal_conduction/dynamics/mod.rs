@@ -208,10 +208,7 @@ where
                     (coordinates, temperatures)
                 },
                 integrator,
-                |time,
-                 coordinates: &NodalCoordinates<3>,
-                 velocities: &NodalVelocities<3>,
-                 temperatures: &NodalTemperatures| {
+                |time, coordinates, velocities, temperatures| {
                     let (mut coordinates, mut temperatures) =
                         (coordinates.clone(), temperatures.clone());
                     motion.apply(time, &mut coordinates, &mut temperatures);

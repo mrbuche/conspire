@@ -146,10 +146,7 @@ where
         let mut time_scales = (Time::seconds(f64::INFINITY), Time::seconds(f64::INFINITY));
         integrator.integrate_coupled_bounded(
             function,
-            |time,
-             coordinates: &NodalCoordinates<3>,
-             _: &NodalVelocities<3>,
-             temperatures: &NodalTemperatures| {
+            |time, coordinates, _, temperatures| {
                 if evaluations % interval == 0 {
                     let (coordinates, temperatures) = held(time, coordinates, temperatures);
                     time_scales = model

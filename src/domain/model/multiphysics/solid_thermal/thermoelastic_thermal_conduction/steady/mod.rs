@@ -176,14 +176,14 @@ where
         let equality_constraint = boundary_conditions.constraint();
         let sparse = S::SPARSE.then(|| self.sparse_solver(&equality_constraint, D + 1, false));
         solver.root(
-            |nodal_states: &NodalStatesSolidThermal<D>| {
+            |nodal_states| {
                 let (nodal_coordinates, nodal_temperatures) = split_states(nodal_states);
                 let mut nodal_forces =
                     self.nodal_forces(&nodal_coordinates, &nodal_temperatures)?;
                 applied_loads.subtract_from(nodal_states, &mut nodal_forces)?;
                 Ok(nodal_forces)
             },
-            |nodal_states: &NodalStatesSolidThermal<D>| {
+            |nodal_states| {
                 let mut tangent = self.provide_tangent(nodal_states)?;
                 applied_loads.add_stiffness_to(nodal_states, &mut tangent)?;
                 Ok(tangent)
