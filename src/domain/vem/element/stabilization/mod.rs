@@ -3,9 +3,12 @@ use crate::{
         Current, Quantity, QuantityVector, Reference, Scalar, Square, Tensor, TensorArray,
         TensorRank1, TensorRank1Vec, TensorRank2,
     },
-    mechanics::{FirstPiolaKirchhoffTangentStiffness, Forces, Stiffnesses},
-    units::{Energy, ForcePerLength, Length, ReciprocalLength, UnitMul},
-    vem::element::{Element, ElementNodalCoordinates},
+    mechanics::{
+        Dampings, FirstPiolaKirchhoffRateTangentStiffness, FirstPiolaKirchhoffTangentStiffness,
+        Forces, Stiffnesses,
+    },
+    units::{Energy, ForcePerLength, ForcePerVelocity, Length, Power, ReciprocalLength, UnitMul},
+    vem::element::{Element, ElementNodalCoordinates, ElementNodalVelocities},
 };
 use core::{iter::Sum, ops::Mul};
 
@@ -211,8 +214,7 @@ impl Element {
         scale: Quantity<ForcePerLength>,
         nodal_coordinates: &ElementNodalCoordinates,
     ) -> Quantity<Energy> {
-        self.stabilization
-            .quadratic(scale, nodal_coordinates.iter())
+        self.stabilization.quadratic(scale, nodal_coordinates)
     }
     pub(super) fn stabilization_forces(
         &self,
@@ -220,11 +222,48 @@ impl Element {
         nodal_coordinates: &ElementNodalCoordinates,
     ) -> Forces {
         self.stabilization
-            .force(scale, nodal_coordinates.iter())
+            .force(scale, nodal_coordinates)
             .into_iter()
             .collect()
     }
     pub(super) fn stabilization_stiffnesses(&self, scale: Quantity<ForcePerLength>) -> Stiffnesses {
+        (0..self.stabilization.num_nodes)
+            .map(|b| {
+                (0..self.stabilization.num_nodes)
+                    .map(|c| self.stabilization.matrix(scale, b, c))
+                    .collect()
+            })
+            .collect()
+    }
+    /// The factor of the stabilization of the velocities, from the rate tangent stiffness of an
+    /// undeformed, unyielded state.
+    pub(super) fn stabilization_damping_scale(
+        &self,
+        rate_tangent: FirstPiolaKirchhoffRateTangentStiffness,
+    ) -> Quantity<ForcePerVelocity> {
+        self.stabilization.scale(rate_tangent.norm_inf())
+    }
+    /// The viscous dissipation of the stabilization, which is zero for affine velocities.
+    pub(super) fn stabilization_dissipation(
+        &self,
+        scale: Quantity<ForcePerVelocity>,
+        nodal_velocities: &ElementNodalVelocities,
+    ) -> Quantity<Power> {
+        self.stabilization.quadratic(scale, nodal_velocities)
+    }
+    /// The viscous forces of the stabilization, which are the derivative of its dissipation.
+    pub(super) fn stabilization_viscous_forces(
+        &self,
+        scale: Quantity<ForcePerVelocity>,
+        nodal_velocities: &ElementNodalVelocities,
+    ) -> Forces {
+        self.stabilization
+            .force(scale, nodal_velocities)
+            .into_iter()
+            .collect()
+    }
+    /// The dampings of the stabilization, which are the derivative of its viscous forces.
+    pub(super) fn stabilization_dampings(&self, scale: Quantity<ForcePerVelocity>) -> Dampings {
         (0..self.stabilization.num_nodes)
             .map(|b| {
                 (0..self.stabilization.num_nodes)

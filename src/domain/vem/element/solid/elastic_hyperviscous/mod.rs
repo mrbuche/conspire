@@ -1,7 +1,8 @@
 use crate::{
     constitutive::solid::elastic_hyperviscous::ElasticHyperviscous,
     domain::item::solid::{elastic_hyperviscous::ElasticHyperviscousItem, integration::integrate},
-    math::{Quantity, Tensor},
+    math::{Quantity, Tensor, TensorArray},
+    mechanics::{DeformationGradient, DeformationGradientRate},
     units::Power,
     vem::element::{
         Element, ElementNodalCoordinates, ElementNodalVelocities, VirtualElement,
@@ -47,7 +48,16 @@ where
                 }),
             self.integration_weights(),
         )?;
-        Ok(polyhedron_dissipation)
+        let damping_scale = self.stabilization_damping_scale(
+            constitutive_model.first_piola_kirchhoff_rate_tangent_stiffness(
+                &DeformationGradient::identity(),
+                &DeformationGradientRate::zero(),
+            )?,
+        );
+        Ok(
+            polyhedron_dissipation
+                + self.stabilization_dissipation(damping_scale, nodal_velocities),
+        )
     }
     fn dissipation_potential(
         &self,
@@ -68,6 +78,25 @@ where
                 }),
             self.integration_weights(),
         )?;
-        Ok(polyhedron_potential)
+        let damping_scale = self.stabilization_damping_scale(
+            constitutive_model.first_piola_kirchhoff_rate_tangent_stiffness(
+                &DeformationGradient::identity(),
+                &DeformationGradientRate::zero(),
+            )?,
+        );
+        let scale =
+            self.stabilization_scale(constitutive_model.first_piola_kirchhoff_tangent_stiffness(
+                &DeformationGradient::identity(),
+                &DeformationGradientRate::zero(),
+            )?);
+        let stabilization_power = self
+            .stabilization_forces(scale, nodal_coordinates)
+            .into_iter()
+            .zip(nodal_velocities)
+            .map(|(force, velocity)| force * velocity)
+            .sum::<Quantity<Power>>();
+        Ok(polyhedron_potential
+            + self.stabilization_dissipation(damping_scale, nodal_velocities)
+            + stabilization_power)
     }
 }
