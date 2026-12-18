@@ -303,3 +303,36 @@ fn a_surface_that_is_not_conformed_is_not_recovered_and_the_triangulation_is_lef
     assert!(failed > 0);
     Ok(())
 }
+
+#[test]
+fn a_filling_is_taken_only_if_it_uses_each_face_around_the_space_once_and_on_its_side()
+-> Result<(), AssertionError> {
+    let mut delaunay = delaunay(&schonhardt())?;
+    let nodes: [usize; 4] = from_fn(|slot| delaunay.nodes(0)[slot]);
+    let turned = [nodes[0], nodes[2], nodes[1], nodes[3]];
+    let before = (
+        delaunay.nodes.clone(),
+        delaunay.neighbors.clone(),
+        delaunay.free.clone(),
+    );
+    for filling in [vec![turned], vec![nodes, nodes], vec![turned, turned]] {
+        assert!(matches!(
+            delaunay.splice(&[0], &filling),
+            Err(DelaunayError::Unrecovered(_))
+        ));
+        assert_eq!(
+            before,
+            (
+                delaunay.nodes.clone(),
+                delaunay.neighbors.clone(),
+                delaunay.free.clone()
+            )
+        );
+    }
+    let volume_before = volume(&delaunay);
+    delaunay.splice(&[0], &[nodes])?;
+    delaunay.put_finite_first();
+    check(&delaunay)?;
+    assert!((volume(&delaunay) - volume_before).abs() < 1e-12 * volume_before);
+    Ok(())
+}

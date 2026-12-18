@@ -5,6 +5,7 @@ use super::{
     super::{DelaunayError, face},
     Constraints, Delaunay,
     crossed::Crossed,
+    shells::FACES,
 };
 use crate::hash::{FxHashMap, FxHashSet};
 use core::array::from_fn;
@@ -76,9 +77,9 @@ impl Delaunay<3> {
     }
     /// Replaces tetrahedra with others that fill the same space, perhaps out of order.
     ///
-    /// Nothing is changed, and the triangle of the first face that the filling does not have in
-    /// common with the space is the error, if the faces around the filling are not those around
-    /// the space.
+    /// Nothing is changed, and the error names the first face, by its nodes, that the filling does
+    /// not use once on the side of the space where it has to be, if the faces around the filling are
+    /// not those around the space.
     fn splice(&mut self, elements: &[usize], filling: &[[usize; 4]]) -> Result<(), DelaunayError> {
         let removed: FxHashSet<usize> = elements.iter().copied().collect();
         let mut unmatched = FxHashMap::default();
@@ -95,23 +96,33 @@ impl Delaunay<3> {
                 }
             })
         });
-        let mut around: FxHashSet<[usize; 3]> = FxHashSet::default();
-        filling.iter().for_each(|nodes| {
+        let mut balance = FxHashMap::<[usize; 3], i32>::default();
+        let mut count = |nodes: &[usize], slot: usize, sign: i32| {
+            let turned = FACES[slot].map(|other| nodes[other]);
+            let inversions = (0..3)
+                .flat_map(|i| (i + 1..3).map(move |j| (i, j)))
+                .filter(|&(i, j)| turned[i] > turned[j])
+                .count();
+            let mut sorted = turned;
+            sorted.sort_unstable();
+            *balance.entry(sorted).or_default() += if inversions % 2 == 0 { sign } else { -sign };
+        };
+        filling
+            .iter()
+            .for_each(|nodes| (0..4).for_each(|slot| count(nodes, slot, 1)));
+        elements.iter().for_each(|&element| {
             (0..4).for_each(|slot| {
-                let side = face(nodes, slot);
-                if !around.remove(&side) {
-                    around.insert(side);
+                if !removed.contains(&self.neighbors(element)[slot]) {
+                    count(self.nodes(element), slot, -1)
                 }
             })
         });
-        let mut different: Vec<[usize; 3]> = around
+        if let Some(&side) = balance
             .iter()
-            .filter(|side| !unmatched.contains_key(*side))
-            .chain(unmatched.keys().filter(|side| !around.contains(*side)))
-            .copied()
-            .collect();
-        different.sort_unstable();
-        if let Some(&side) = different.first() {
+            .filter(|&(_, &balance)| balance != 0)
+            .map(|(side, _)| side)
+            .min()
+        {
             return Err(DelaunayError::Unrecovered(side));
         }
         elements.iter().for_each(|&element| {
