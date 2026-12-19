@@ -332,10 +332,10 @@ where
             SolveStrategy::Condensed(ref local_solver) => {
                 let solved = SolvedInternalVariables::new(self, local_solver, initial);
                 solver.root(
-                    |nodal_coordinates: &NodalCoordinates<D>| {
+                    |nodal_coordinates| {
                         Ok(self.nodal_forces(nodal_coordinates, &solved.at(nodal_coordinates)?)?)
                     },
-                    |nodal_coordinates: &NodalCoordinates<D>| {
+                    |nodal_coordinates| {
                         Ok(self
                             .nodal_stiffnesses(nodal_coordinates, &solved.at(nodal_coordinates)?)?)
                     },
@@ -353,16 +353,13 @@ where
             SolveStrategy::Monolithic { elimination: true } => {
                 let carried = CarriedInternalVariables::new(self, initial);
                 solver.root_incremental(
-                    |nodal_coordinates: &NodalCoordinates<D>| {
+                    |nodal_coordinates| {
                         Ok(self.nodal_forces_eliminated(nodal_coordinates, &carried.stepped())?)
                     },
-                    |nodal_coordinates: &NodalCoordinates<D>| {
+                    |nodal_coordinates| {
                         Ok(self.nodal_stiffnesses(nodal_coordinates, &carried.stepped())?)
                     },
-                    |nodal_coordinates: &NodalCoordinates<D>,
-                     decrement: &Vector,
-                     step: Scalar,
-                     commit: bool| {
+                    |nodal_coordinates, decrement, step, commit| {
                         Ok(carried.step(nodal_coordinates, decrement, step, commit)?)
                     },
                     self.coordinates().clone().into(),

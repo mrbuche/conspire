@@ -109,7 +109,7 @@ where
         let mut time_scale = Time::seconds(Scalar::INFINITY);
         integrator.integrate_bounded(
             function,
-            |time, coordinates: &NodalCoordinates<D>, _: &NodalVelocities<D>| {
+            |time, coordinates, _| {
                 if evaluations % interval == 0 {
                     time_scale = model
                         .fastest_time_scale(&model.coordinates, &held(time, coordinates))

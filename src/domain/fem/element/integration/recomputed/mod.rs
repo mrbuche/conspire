@@ -74,6 +74,14 @@ impl<const G: usize, const N: usize> Recomputed<'_, 2, G, N> {
     }
 }
 
+impl<const G: usize, const N: usize> Recomputed<'_, 1, G, N> {
+    /// The length that an integration point stands for, which is the weight of the point in one
+    /// dimension of space, where a weight is a volume only when it is extruded by an area.
+    pub fn integration_length(&self, point: usize) -> Quantity<Length> {
+        Quantity::new((&self.nodes * &self.derivatives[point]).determinant() * self.weights[point])
+    }
+}
+
 impl<const G: usize, const N: usize> IntegrationData<G, N> for Recomputed<'_, 3, G, N> {
     fn gradient_vectors_at(
         &self,

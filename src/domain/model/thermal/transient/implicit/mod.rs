@@ -6,9 +6,7 @@ use crate::{
         diffusion::DiffusionElements,
         thermal::{
             NodalForcesThermal, NodalStiffnessesThermal, NodalTemperatures,
-            capacity::{
-                CapacityChoice, InertialHeatCapacity, InverseHeatCapacity, NodalTemperatureRates,
-            },
+            capacity::{CapacityChoice, InertialHeatCapacity, InverseHeatCapacity},
             conduction::ThermalConductionElements,
         },
     },
@@ -96,14 +94,14 @@ where
         )?;
         let sparse = self.sparse_solver(&motion.constraint_at(initial_time), 1, true);
         integrator.integrate(
-            |time, temperatures: &NodalTemperatures| {
+            |time, temperatures| {
                 let mut unbalanced_heating = self
                     .nodal_forces(temperatures)
                     .map_err(|error| error.to_string())?;
                 applied_loads.subtract_at(time, temperatures, &mut unbalanced_heating)?;
                 Ok(inverse.nodal_temperature_rates(&unbalanced_heating))
             },
-            |time, temperatures: &NodalTemperatures, rates: &NodalTemperatureRates| {
+            |time, temperatures, rates| {
                 let mut residual = capacities.capacitive_heating(rates)
                     + self
                         .nodal_forces(temperatures)
@@ -111,7 +109,7 @@ where
                 applied_loads.subtract_at(time, temperatures, &mut residual)?;
                 Ok(residual)
             },
-            |time, temperatures: &NodalTemperatures, _: &NodalTemperatureRates, dt| {
+            |time, temperatures, _, dt| {
                 let mut tangent = self
                     .nodal_stiffnesses(temperatures)
                     .map_err(|error| error.to_string())?;

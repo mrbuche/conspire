@@ -292,12 +292,12 @@ where
         let equality_constraint = boundary_conditions.constraint();
         let sparse = S::SPARSE.then(|| self.sparse_solver(&equality_constraint, D, false));
         solver.root(
-            |nodal_coordinates: &NodalCoordinates<D>| {
+            |nodal_coordinates| {
                 let mut nodal_forces = self.nodal_forces(nodal_coordinates)?;
                 applied_loads.subtract_from(nodal_coordinates, &mut nodal_forces)?;
                 Ok(nodal_forces)
             },
-            |nodal_coordinates: &NodalCoordinates<D>| {
+            |nodal_coordinates| {
                 let mut tangent = self.provide_tangent(nodal_coordinates)?;
                 applied_loads.add_stiffness_to(nodal_coordinates, &mut tangent)?;
                 Ok(tangent)

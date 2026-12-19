@@ -23,9 +23,9 @@ use crate::{
 
 /// Whether a run of explicit thermoelastic-thermal dynamics checks that its time step is stable,
 /// for a choice of masses and of heat capacities, which a policy that checks may not support.
-pub trait Stability<M, C, K>
+pub trait Stability<M, C, K, const D: usize = 3>
 where
-    C: MassChoice<M, 3>,
+    C: MassChoice<M, D>,
     K: CapacityChoice<M>,
 {
     /// Takes the steps, with the accelerations and the rates of the temperatures from `function`,
@@ -37,33 +37,33 @@ where
         model: &M,
         held: impl Fn(
             Quantity<Time>,
-            &NodalCoordinates<3>,
+            &NodalCoordinates<D>,
             &NodalTemperatures,
-        ) -> (NodalCoordinates<3>, NodalTemperatures),
+        ) -> (NodalCoordinates<D>, NodalTemperatures),
         integrator: &impl ExplicitDynamicsCoupled<
-            NodalCoordinates<3>,
+            NodalCoordinates<D>,
             NodalTemperatures,
-            NodalCoordinatesHistory<3>,
-            NodalVelocitiesHistory<3>,
-            NodalAccelerationsHistory<3>,
+            NodalCoordinatesHistory<D>,
+            NodalVelocitiesHistory<D>,
+            NodalAccelerationsHistory<D>,
             NodalTemperaturesHistory,
             NodalTemperatureRatesHistory,
         >,
         function: impl FnMut(
             Quantity<Time>,
-            &NodalCoordinates<3>,
-            &NodalVelocities<3>,
+            &NodalCoordinates<D>,
+            &NodalVelocities<D>,
             &NodalTemperatures,
-        ) -> Result<(NodalAccelerations<3>, NodalTemperatureRates), String>,
+        ) -> Result<(NodalAccelerations<D>, NodalTemperatureRates), String>,
         time: &[Quantity<Time>],
-        initial_state: (NodalCoordinates<3>, NodalVelocities<3>),
+        initial_state: (NodalCoordinates<D>, NodalVelocities<D>),
         initial_temperatures: NodalTemperatures,
-    ) -> Result<Solution, IntegrationError>;
+    ) -> Result<Solution<D>, IntegrationError>;
 }
 
-impl<M, C, K> Stability<M, C, K> for Unchecked
+impl<M, C, K, const D: usize> Stability<M, C, K, D> for Unchecked
 where
-    C: MassChoice<M, 3>,
+    C: MassChoice<M, D>,
     K: CapacityChoice<M>,
 {
     fn integrate(
@@ -71,28 +71,28 @@ where
         _: &M,
         _: impl Fn(
             Quantity<Time>,
-            &NodalCoordinates<3>,
+            &NodalCoordinates<D>,
             &NodalTemperatures,
-        ) -> (NodalCoordinates<3>, NodalTemperatures),
+        ) -> (NodalCoordinates<D>, NodalTemperatures),
         integrator: &impl ExplicitDynamicsCoupled<
-            NodalCoordinates<3>,
+            NodalCoordinates<D>,
             NodalTemperatures,
-            NodalCoordinatesHistory<3>,
-            NodalVelocitiesHistory<3>,
-            NodalAccelerationsHistory<3>,
+            NodalCoordinatesHistory<D>,
+            NodalVelocitiesHistory<D>,
+            NodalAccelerationsHistory<D>,
             NodalTemperaturesHistory,
             NodalTemperatureRatesHistory,
         >,
         function: impl FnMut(
             Quantity<Time>,
-            &NodalCoordinates<3>,
-            &NodalVelocities<3>,
+            &NodalCoordinates<D>,
+            &NodalVelocities<D>,
             &NodalTemperatures,
-        ) -> Result<(NodalAccelerations<3>, NodalTemperatureRates), String>,
+        ) -> Result<(NodalAccelerations<D>, NodalTemperatureRates), String>,
         time: &[Quantity<Time>],
-        (initial_coordinates, initial_velocities): (NodalCoordinates<3>, NodalVelocities<3>),
+        (initial_coordinates, initial_velocities): (NodalCoordinates<D>, NodalVelocities<D>),
         initial_temperatures: NodalTemperatures,
-    ) -> Result<Solution, IntegrationError> {
+    ) -> Result<Solution<D>, IntegrationError> {
         integrator.integrate_coupled(
             function,
             time,
@@ -103,38 +103,38 @@ where
     }
 }
 
-impl<B> Stability<Model<B, 3>, Lumped, Lumped> for Checked
+impl<B, const D: usize> Stability<Model<B, D>, Lumped, Lumped, D> for Checked
 where
-    B: LumpedMassElements<3> + LumpedHeatCapacityElements<3>,
-    Model<B, 3>: ThermoelasticThermalConductionTimeScaleElements,
+    B: LumpedMassElements<D> + LumpedHeatCapacityElements<D>,
+    Model<B, D>: ThermoelasticThermalConductionTimeScaleElements<D>,
 {
     fn integrate(
         self,
-        model: &Model<B, 3>,
+        model: &Model<B, D>,
         held: impl Fn(
             Quantity<Time>,
-            &NodalCoordinates<3>,
+            &NodalCoordinates<D>,
             &NodalTemperatures,
-        ) -> (NodalCoordinates<3>, NodalTemperatures),
+        ) -> (NodalCoordinates<D>, NodalTemperatures),
         integrator: &impl ExplicitDynamicsCoupled<
-            NodalCoordinates<3>,
+            NodalCoordinates<D>,
             NodalTemperatures,
-            NodalCoordinatesHistory<3>,
-            NodalVelocitiesHistory<3>,
-            NodalAccelerationsHistory<3>,
+            NodalCoordinatesHistory<D>,
+            NodalVelocitiesHistory<D>,
+            NodalAccelerationsHistory<D>,
             NodalTemperaturesHistory,
             NodalTemperatureRatesHistory,
         >,
         function: impl FnMut(
             Quantity<Time>,
-            &NodalCoordinates<3>,
-            &NodalVelocities<3>,
+            &NodalCoordinates<D>,
+            &NodalVelocities<D>,
             &NodalTemperatures,
-        ) -> Result<(NodalAccelerations<3>, NodalTemperatureRates), String>,
+        ) -> Result<(NodalAccelerations<D>, NodalTemperatureRates), String>,
         time: &[Quantity<Time>],
-        (initial_coordinates, initial_velocities): (NodalCoordinates<3>, NodalVelocities<3>),
+        (initial_coordinates, initial_velocities): (NodalCoordinates<D>, NodalVelocities<D>),
         initial_temperatures: NodalTemperatures,
-    ) -> Result<Solution, IntegrationError> {
+    ) -> Result<Solution<D>, IntegrationError> {
         let Self { safety, interval } = self;
         if interval == 0 {
             return Err(IntegrationError::Intermediate(
@@ -146,10 +146,7 @@ where
         let mut time_scales = (Time::seconds(f64::INFINITY), Time::seconds(f64::INFINITY));
         integrator.integrate_coupled_bounded(
             function,
-            |time,
-             coordinates: &NodalCoordinates<3>,
-             _: &NodalVelocities<3>,
-             temperatures: &NodalTemperatures| {
+            |time, coordinates, _, temperatures| {
                 if evaluations % interval == 0 {
                     let (coordinates, temperatures) = held(time, coordinates, temperatures);
                     time_scales = model

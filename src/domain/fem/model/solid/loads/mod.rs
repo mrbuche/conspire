@@ -11,117 +11,123 @@ use crate::{
         solid::loads::{DeadLoad, SolidLayout, TimedLoad},
     },
     fem::{
-        NodalCoordinates, NodalReferenceCoordinates,
+        Model, NodalCoordinates,
         element::{
             ElementNodalCoordinates, ElementNodalReferenceCoordinates,
             surface::{
-                SurfaceFiniteElement,
+                ElementNodalAreas, SurfaceFiniteElement,
                 linear::{Quadrilateral, Triangle},
             },
         },
         solid::{NodalForcesSolid, NodalStiffnessesSolid},
     },
     geometry::mesh::SideSet,
-    math::{Current, Quantity, Tensor, TensorRank2List2D, TensorTuple},
-    mechanics::{ForceList, Traction},
+    math::{Current, Quantity, Tensor, TensorRank1, TensorRank2List2D, TensorTuple},
+    mechanics::ForceList,
     units::{Area, ForcePerLength, Stress, Time},
 };
 
-/// The area that each node has of the faces of a side set.
-///
-/// Fails if the side set has no faces, or a face that is not a triangle or a quadrilateral.
-pub fn nodal_areas(
-    coordinates: &NodalReferenceCoordinates<3>,
-    side_set: &SideSet,
-) -> Result<Vec<Quantity<Area>>, String> {
-    if side_set.faces().len() != side_set.sides().len() {
-        return Err("The side set has no faces on the mesh.".to_string());
-    }
-    let mut areas = vec![Quantity::<Area>::new(0.0); coordinates.len()];
-    side_set.faces().iter().try_for_each(|face| {
-        let nodal_areas = match *face.as_slice() {
-            [a, b, c] => Triangle::nodal_areas(&ElementNodalReferenceCoordinates::from([
-                coordinates[a].clone(),
-                coordinates[b].clone(),
-                coordinates[c].clone(),
-            ])),
-            [a, b, c, d] => Quadrilateral::nodal_areas(&ElementNodalReferenceCoordinates::from([
-                coordinates[a].clone(),
-                coordinates[b].clone(),
-                coordinates[c].clone(),
-                coordinates[d].clone(),
-            ])),
-            _ => {
-                return Err(format!(
+/// A model whose elements have sides, each of which has an area at its nodes.
+pub trait NodalAreas {
+    /// The area that each node has of the sides of a side set.
+    fn nodal_areas(&self, side_set: &SideSet) -> Result<Vec<Quantity<Area>>, String>;
+}
+
+impl<B> NodalAreas for Model<B, 3> {
+    /// The area that each node has of the faces of a side set.
+    ///
+    /// Fails if the side set has no faces, or a face that is not a triangle or a quadrilateral.
+    fn nodal_areas(&self, side_set: &SideSet) -> Result<Vec<Quantity<Area>>, String> {
+        if side_set.faces().len() != side_set.sides().len() {
+            return Err("The side set has no faces on the mesh.".to_string());
+        }
+        let coordinates = &self.coordinates;
+        let mut areas = vec![Quantity::<Area>::new(0.0); coordinates.len()];
+        side_set
+            .faces()
+            .iter()
+            .try_for_each(|face| match *face.as_slice() {
+                [a, b, c] => {
+                    add_areas(
+                        face,
+                        Triangle::nodal_areas(&ElementNodalReferenceCoordinates::from([
+                            coordinates[a].clone(),
+                            coordinates[b].clone(),
+                            coordinates[c].clone(),
+                        ])),
+                        &mut areas,
+                    );
+                    Ok(())
+                }
+                [a, b, c, d] => {
+                    add_areas(
+                        face,
+                        Quadrilateral::nodal_areas(&ElementNodalReferenceCoordinates::from([
+                            coordinates[a].clone(),
+                            coordinates[b].clone(),
+                            coordinates[c].clone(),
+                            coordinates[d].clone(),
+                        ])),
+                        &mut areas,
+                    );
+                    Ok(())
+                }
+                _ => Err(format!(
                     "A face with {} nodes is not a triangle or a quadrilateral.",
                     face.len()
-                ));
-            }
-        };
-        face.iter()
-            .zip(nodal_areas)
-            .for_each(|(&node, area)| areas[node] += area);
-        Ok(())
-    })?;
-    Ok(areas)
+                )),
+            })?;
+        Ok(areas)
+    }
 }
 
-/// The nodal forces of a dead traction per unit reference area on the faces of a side set.
-///
-/// Fails if the side set has no faces, or a face that is not a triangle or a quadrilateral.
-pub fn traction_forces(
-    coordinates: &NodalReferenceCoordinates<3>,
-    side_set: &SideSet,
-    traction: &Traction,
-) -> Result<NodalForcesSolid<3>, String> {
-    Ok(nodal_areas(coordinates, side_set)?
-        .into_iter()
-        .map(|area| traction * area)
-        .collect())
-}
-
-impl<L, T> Loads<L, T>
-where
-    L: SolidLayout<3>,
-{
-    /// Adds a dead traction per unit reference area on the faces of a side set.
-    pub fn traction(
+impl<L, T> Loads<L, T> {
+    /// Adds a dead traction per unit reference area on the sides of a side set.
+    pub fn traction<B, const D: usize>(
         self,
-        coordinates: &NodalReferenceCoordinates<3>,
+        model: &Model<B, D>,
         side_set: &SideSet,
-        traction: &Traction,
-    ) -> Result<Loads<L, (T, DeadLoad)>, String> {
+        traction: &TensorRank1<D, Current, Stress>,
+    ) -> Result<Loads<L, (T, DeadLoad<D>)>, String>
+    where
+        L: SolidLayout<D>,
+        Model<B, D>: NodalAreas,
+    {
         Ok(self.with(DeadLoad::new(
-            coordinates,
-            traction_forces(coordinates, side_set, traction)?,
+            &model.coordinates,
+            model
+                .nodal_areas(side_set)?
+                .into_iter()
+                .map(|area| traction * area)
+                .collect(),
         )?))
     }
 }
 
 /// A traction per unit reference area on the faces of a side set, whose force does not change
 /// as the body deforms, and is a function of time.
-pub type TimedTraction<G> = TimedLoad<Area, G>;
+pub type TimedTraction<G, const D: usize = 3> = TimedLoad<Area, G, D>;
 
-type WithTimedTraction<L, T, G> = Result<Loads<L, (T, TimedTraction<G>)>, String>;
+type WithTimedTraction<L, T, G, const D: usize> =
+    Result<Loads<L, (T, TimedTraction<G, D>)>, String>;
 
-impl<L, T> Loads<L, T>
-where
-    L: SolidLayout<3>,
-{
-    /// Adds a dead traction per unit reference area on the faces of a side set, that is a
+impl<L, T> Loads<L, T> {
+    /// Adds a dead traction per unit reference area on the sides of a side set, that is a
     /// function of time.
-    pub fn traction_with<G>(
+    pub fn traction_with<B, G, const D: usize>(
         self,
-        coordinates: &NodalReferenceCoordinates<3>,
+        model: &Model<B, D>,
         side_set: &SideSet,
         traction: G,
-    ) -> WithTimedTraction<L, T, G>
+    ) -> WithTimedTraction<L, T, G, D>
     where
-        G: Fn(Quantity<Time>) -> Traction,
+        L: SolidLayout<D>,
+        Model<B, D>: NodalAreas,
+        G: Fn(Quantity<Time>) -> TensorRank1<D, Current, Stress>,
     {
         Ok(self.with(TimedLoad::new(
-            coordinates,
-            nodal_areas(coordinates, side_set)?,
+            &model.coordinates,
+            model.nodal_areas(side_set)?,
             traction,
         )?))
     }
@@ -144,47 +150,117 @@ fn faces_of(side_set: &SideSet) -> Result<Vec<Vec<usize>>, String> {
     Ok(side_set.faces().to_vec())
 }
 
-/// A pressure on the faces of a side set that follows them as the body deforms, which pushes into
+/// The faces of a model in space that a pressure is on, as lists of nodes.
+#[derive(Clone, Debug)]
+pub struct Faces(Vec<Vec<usize>>);
+
+/// What a pressure needs of the sides that it is on, in `D` dimensions of space: the forces and
+/// the stiffnesses that follow them as the body deforms.
+pub trait PressureSides<const D: usize> {
+    /// Subtracts the forces of a pressure from the residual.
+    fn subtract_pressure(
+        &self,
+        pressure: Quantity<Stress>,
+        coordinates: &NodalCoordinates<D>,
+        residual: &mut NodalForcesSolid<D>,
+    ) -> Result<(), String>;
+    /// Subtracts the derivatives of the forces of a pressure from the tangent.
+    fn add_pressure_stiffness(
+        &self,
+        pressure: Quantity<Stress>,
+        coordinates: &NodalCoordinates<D>,
+        tangent: &mut NodalStiffnessesSolid<D>,
+    ) -> Result<(), String>;
+}
+
+/// A model whose sides can be loaded by a pressure.
+pub trait PressureModel<const D: usize> {
+    /// The sides of a side set that a pressure is on.
+    type Sides: PressureSides<D>;
+    /// The sides of a side set, which fails if it has none on the mesh or any that a pressure
+    /// cannot be on.
+    fn pressure_sides(&self, side_set: &SideSet) -> Result<Self::Sides, String>;
+}
+
+impl<B> PressureModel<3> for Model<B, 3> {
+    type Sides = Faces;
+    fn pressure_sides(&self, side_set: &SideSet) -> Result<Faces, String> {
+        faces_of(side_set).map(Faces)
+    }
+}
+
+impl PressureSides<3> for Faces {
+    fn subtract_pressure(
+        &self,
+        pressure: Quantity<Stress>,
+        coordinates: &NodalCoordinates<3>,
+        residual: &mut NodalForcesSolid<3>,
+    ) -> Result<(), String> {
+        subtract_pressure(&self.0, pressure, coordinates, residual)
+    }
+    fn add_pressure_stiffness(
+        &self,
+        pressure: Quantity<Stress>,
+        coordinates: &NodalCoordinates<3>,
+        tangent: &mut NodalStiffnessesSolid<3>,
+    ) -> Result<(), String> {
+        add_pressure_stiffness(&self.0, pressure, coordinates, tangent)
+    }
+}
+
+/// A pressure on the sides of a side set that follows them as the body deforms, which pushes into
 /// the body when it is positive.
-pub struct Pressure {
-    faces: Vec<Vec<usize>>,
+pub struct Pressure<S = Faces> {
+    sides: S,
     pressure: Quantity<Stress>,
 }
 
-/// A pressure on the faces of a side set that follows them as the body deforms, and is a function
+/// A pressure on the sides of a side set that follows them as the body deforms, and is a function
 /// of time.
-pub struct TimedPressure<G> {
-    faces: Vec<Vec<usize>>,
+pub struct TimedPressure<G, S = Faces> {
+    sides: S,
     pressure: G,
 }
 
-impl<L, T> Loads<L, T>
-where
-    L: SolidLayout<3>,
-{
-    /// Adds a pressure on the faces of a side set, which follows them as the body deforms.
-    pub fn pressure(
+type Sides<B, const D: usize> = <Model<B, D> as PressureModel<D>>::Sides;
+
+type WithPressure<L, T, B, const D: usize> = Result<Loads<L, (T, Pressure<Sides<B, D>>)>, String>;
+
+type WithTimedPressure<L, T, G, B, const D: usize> =
+    Result<Loads<L, (T, TimedPressure<G, Sides<B, D>>)>, String>;
+
+impl<L, T> Loads<L, T> {
+    /// Adds a pressure on the sides of a side set, which follows them as the body deforms.
+    pub fn pressure<B, const D: usize>(
         self,
+        model: &Model<B, D>,
         side_set: &SideSet,
         pressure: Quantity<Stress>,
-    ) -> Result<Loads<L, (T, Pressure)>, String> {
+    ) -> WithPressure<L, T, B, D>
+    where
+        L: SolidLayout<D>,
+        Model<B, D>: PressureModel<D>,
+    {
         Ok(self.with(Pressure {
-            faces: faces_of(side_set)?,
+            sides: model.pressure_sides(side_set)?,
             pressure,
         }))
     }
-    /// Adds a pressure on the faces of a side set, which follows them as the body deforms, and is
+    /// Adds a pressure on the sides of a side set, which follows them as the body deforms, and is
     /// a function of time.
-    pub fn pressure_with<G>(
+    pub fn pressure_with<B, G, const D: usize>(
         self,
+        model: &Model<B, D>,
         side_set: &SideSet,
         pressure: G,
-    ) -> Result<Loads<L, (T, TimedPressure<G>)>, String>
+    ) -> WithTimedPressure<L, T, G, B, D>
     where
+        L: SolidLayout<D>,
+        Model<B, D>: PressureModel<D>,
         G: Fn(Quantity<Time>) -> Quantity<Stress>,
     {
         Ok(self.with(TimedPressure {
-            faces: faces_of(side_set)?,
+            sides: model.pressure_sides(side_set)?,
             pressure,
         }))
     }
@@ -206,6 +282,16 @@ fn check(faces: &[Vec<usize>], coordinates: &NodalCoordinates<3>) -> Result<(), 
         true => Err("The pressure is on a mesh with fewer nodes.".to_string()),
         false => Ok(()),
     }
+}
+
+fn add_areas<const N: usize>(
+    face: &[usize],
+    nodal_areas: ElementNodalAreas<N>,
+    areas: &mut [Quantity<Area>],
+) {
+    face.iter()
+        .zip(nodal_areas)
+        .for_each(|(&node, area)| areas[node] += area)
 }
 
 fn subtract_forces<const N: usize>(
@@ -276,15 +362,18 @@ fn add_pressure_stiffness(
     Ok(())
 }
 
-fn subtract_pressure_coupled(
-    faces: &[Vec<usize>],
+fn subtract_pressure_coupled<S, const D: usize>(
+    sides: &S,
     pressure: Quantity<Stress>,
-    states: &NodalStatesSolidThermal,
-    residual: &mut NodalForcesSolidThermal,
-) -> Result<(), String> {
+    states: &NodalStatesSolidThermal<D>,
+    residual: &mut NodalForcesSolidThermal<D>,
+) -> Result<(), String>
+where
+    S: PressureSides<D>,
+{
     let (coordinates, _) = split_states(states);
-    let mut forces = NodalForcesSolid::<3>::zero(coordinates.len());
-    subtract_pressure(faces, pressure, &coordinates, &mut forces)?;
+    let mut forces = NodalForcesSolid::zero(coordinates.len());
+    sides.subtract_pressure(pressure, &coordinates, &mut forces)?;
     residual
         .iter_mut()
         .zip(forces)
@@ -292,15 +381,18 @@ fn subtract_pressure_coupled(
     Ok(())
 }
 
-fn add_pressure_stiffness_coupled(
-    faces: &[Vec<usize>],
+fn add_pressure_stiffness_coupled<S, const D: usize>(
+    sides: &S,
     pressure: Quantity<Stress>,
-    states: &NodalStatesSolidThermal,
-    tangent: &mut NodalStiffnessesSolidThermal,
-) -> Result<(), String> {
+    states: &NodalStatesSolidThermal<D>,
+    tangent: &mut NodalStiffnessesSolidThermal<D>,
+) -> Result<(), String>
+where
+    S: PressureSides<D>,
+{
     let (coordinates, _) = split_states(states);
-    let mut stiffnesses = NodalStiffnessesSolid::<3>::zero(coordinates.len());
-    add_pressure_stiffness(faces, pressure, &coordinates, &mut stiffnesses)?;
+    let mut stiffnesses = NodalStiffnessesSolid::zero(coordinates.len());
+    sides.add_pressure_stiffness(pressure, &coordinates, &mut stiffnesses)?;
     stiffnesses.iter().enumerate().for_each(|(a, row)| {
         row.entries().for_each(|(b, stiffness)| {
             tangent[a][b] += TensorTuple(
@@ -312,142 +404,182 @@ fn add_pressure_stiffness_coupled(
     Ok(())
 }
 
-impl Load<NodalCoordinates<3>, NodalForcesSolid<3>> for Pressure {
+impl<S, const D: usize> Load<NodalCoordinates<D>, NodalForcesSolid<D>> for Pressure<S>
+where
+    S: PressureSides<D>,
+{
     fn subtract_from(
         &self,
-        coordinates: &NodalCoordinates<3>,
-        residual: &mut NodalForcesSolid<3>,
+        coordinates: &NodalCoordinates<D>,
+        residual: &mut NodalForcesSolid<D>,
     ) -> Result<(), String> {
-        subtract_pressure(&self.faces, self.pressure, coordinates, residual)
+        self.sides
+            .subtract_pressure(self.pressure, coordinates, residual)
     }
 }
 
-impl LoadStiffness<NodalCoordinates<3>, NodalStiffnessesSolid<3>> for Pressure {
+impl<S, const D: usize> LoadStiffness<NodalCoordinates<D>, NodalStiffnessesSolid<D>> for Pressure<S>
+where
+    S: PressureSides<D>,
+{
     fn add_stiffness_to(
         &self,
-        coordinates: &NodalCoordinates<3>,
-        tangent: &mut NodalStiffnessesSolid<3>,
+        coordinates: &NodalCoordinates<D>,
+        tangent: &mut NodalStiffnessesSolid<D>,
     ) -> Result<(), String> {
-        add_pressure_stiffness(&self.faces, self.pressure, coordinates, tangent)
+        self.sides
+            .add_pressure_stiffness(self.pressure, coordinates, tangent)
     }
 }
 
-impl LoadAt<NodalCoordinates<3>, NodalForcesSolid<3>> for Pressure {
+impl<S, const D: usize> LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>> for Pressure<S>
+where
+    S: PressureSides<D>,
+{
     fn subtract_at(
         &self,
         _: Quantity<Time>,
-        coordinates: &NodalCoordinates<3>,
-        residual: &mut NodalForcesSolid<3>,
+        coordinates: &NodalCoordinates<D>,
+        residual: &mut NodalForcesSolid<D>,
     ) -> Result<(), String> {
         self.subtract_from(coordinates, residual)
     }
 }
 
-impl LoadStiffnessAt<NodalCoordinates<3>, NodalStiffnessesSolid<3>> for Pressure {
+impl<S, const D: usize> LoadStiffnessAt<NodalCoordinates<D>, NodalStiffnessesSolid<D>>
+    for Pressure<S>
+where
+    S: PressureSides<D>,
+{
     fn add_stiffness_at(
         &self,
         _: Quantity<Time>,
-        coordinates: &NodalCoordinates<3>,
-        tangent: &mut NodalStiffnessesSolid<3>,
+        coordinates: &NodalCoordinates<D>,
+        tangent: &mut NodalStiffnessesSolid<D>,
     ) -> Result<(), String> {
         self.add_stiffness_to(coordinates, tangent)
     }
 }
 
-impl Load<NodalStatesSolidThermal, NodalForcesSolidThermal> for Pressure {
+impl<S, const D: usize> Load<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>> for Pressure<S>
+where
+    S: PressureSides<D>,
+{
     fn subtract_from(
         &self,
-        states: &NodalStatesSolidThermal,
-        residual: &mut NodalForcesSolidThermal,
+        states: &NodalStatesSolidThermal<D>,
+        residual: &mut NodalForcesSolidThermal<D>,
     ) -> Result<(), String> {
-        subtract_pressure_coupled(&self.faces, self.pressure, states, residual)
+        subtract_pressure_coupled(&self.sides, self.pressure, states, residual)
     }
 }
 
-impl LoadStiffness<NodalStatesSolidThermal, NodalStiffnessesSolidThermal> for Pressure {
+impl<S, const D: usize> LoadStiffness<NodalStatesSolidThermal<D>, NodalStiffnessesSolidThermal<D>>
+    for Pressure<S>
+where
+    S: PressureSides<D>,
+{
     fn add_stiffness_to(
         &self,
-        states: &NodalStatesSolidThermal,
-        tangent: &mut NodalStiffnessesSolidThermal,
+        states: &NodalStatesSolidThermal<D>,
+        tangent: &mut NodalStiffnessesSolidThermal<D>,
     ) -> Result<(), String> {
-        add_pressure_stiffness_coupled(&self.faces, self.pressure, states, tangent)
+        add_pressure_stiffness_coupled(&self.sides, self.pressure, states, tangent)
     }
 }
 
-impl LoadAt<NodalStatesSolidThermal, NodalForcesSolidThermal> for Pressure {
+impl<S, const D: usize> LoadAt<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>>
+    for Pressure<S>
+where
+    S: PressureSides<D>,
+{
     fn subtract_at(
         &self,
         _: Quantity<Time>,
-        states: &NodalStatesSolidThermal,
-        residual: &mut NodalForcesSolidThermal,
+        states: &NodalStatesSolidThermal<D>,
+        residual: &mut NodalForcesSolidThermal<D>,
     ) -> Result<(), String> {
         self.subtract_from(states, residual)
     }
 }
 
-impl LoadStiffnessAt<NodalStatesSolidThermal, NodalStiffnessesSolidThermal> for Pressure {
+impl<S, const D: usize> LoadStiffnessAt<NodalStatesSolidThermal<D>, NodalStiffnessesSolidThermal<D>>
+    for Pressure<S>
+where
+    S: PressureSides<D>,
+{
     fn add_stiffness_at(
         &self,
         _: Quantity<Time>,
-        states: &NodalStatesSolidThermal,
-        tangent: &mut NodalStiffnessesSolidThermal,
+        states: &NodalStatesSolidThermal<D>,
+        tangent: &mut NodalStiffnessesSolidThermal<D>,
     ) -> Result<(), String> {
         self.add_stiffness_to(states, tangent)
     }
 }
 
-impl<G> LoadAt<NodalCoordinates<3>, NodalForcesSolid<3>> for TimedPressure<G>
+impl<G, S, const D: usize> LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>> for TimedPressure<G, S>
 where
     G: Fn(Quantity<Time>) -> Quantity<Stress>,
+    S: PressureSides<D>,
 {
     fn subtract_at(
         &self,
         time: Quantity<Time>,
-        coordinates: &NodalCoordinates<3>,
-        residual: &mut NodalForcesSolid<3>,
+        coordinates: &NodalCoordinates<D>,
+        residual: &mut NodalForcesSolid<D>,
     ) -> Result<(), String> {
-        subtract_pressure(&self.faces, (self.pressure)(time), coordinates, residual)
+        self.sides
+            .subtract_pressure((self.pressure)(time), coordinates, residual)
     }
 }
 
-impl<G> LoadStiffnessAt<NodalCoordinates<3>, NodalStiffnessesSolid<3>> for TimedPressure<G>
+impl<G, S, const D: usize> LoadStiffnessAt<NodalCoordinates<D>, NodalStiffnessesSolid<D>>
+    for TimedPressure<G, S>
 where
     G: Fn(Quantity<Time>) -> Quantity<Stress>,
+    S: PressureSides<D>,
 {
     fn add_stiffness_at(
         &self,
         time: Quantity<Time>,
-        coordinates: &NodalCoordinates<3>,
-        tangent: &mut NodalStiffnessesSolid<3>,
+        coordinates: &NodalCoordinates<D>,
+        tangent: &mut NodalStiffnessesSolid<D>,
     ) -> Result<(), String> {
-        add_pressure_stiffness(&self.faces, (self.pressure)(time), coordinates, tangent)
+        self.sides
+            .add_pressure_stiffness((self.pressure)(time), coordinates, tangent)
     }
 }
 
-impl<G> LoadAt<NodalStatesSolidThermal, NodalForcesSolidThermal> for TimedPressure<G>
+impl<G, S, const D: usize> LoadAt<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>>
+    for TimedPressure<G, S>
 where
     G: Fn(Quantity<Time>) -> Quantity<Stress>,
+    S: PressureSides<D>,
 {
     fn subtract_at(
         &self,
         time: Quantity<Time>,
-        states: &NodalStatesSolidThermal,
-        residual: &mut NodalForcesSolidThermal,
+        states: &NodalStatesSolidThermal<D>,
+        residual: &mut NodalForcesSolidThermal<D>,
     ) -> Result<(), String> {
-        subtract_pressure_coupled(&self.faces, (self.pressure)(time), states, residual)
+        subtract_pressure_coupled(&self.sides, (self.pressure)(time), states, residual)
     }
 }
 
-impl<G> LoadStiffnessAt<NodalStatesSolidThermal, NodalStiffnessesSolidThermal> for TimedPressure<G>
+impl<G, S, const D: usize>
+    LoadStiffnessAt<NodalStatesSolidThermal<D>, NodalStiffnessesSolidThermal<D>>
+    for TimedPressure<G, S>
 where
     G: Fn(Quantity<Time>) -> Quantity<Stress>,
+    S: PressureSides<D>,
 {
     fn add_stiffness_at(
         &self,
         time: Quantity<Time>,
-        states: &NodalStatesSolidThermal,
-        tangent: &mut NodalStiffnessesSolidThermal,
+        states: &NodalStatesSolidThermal<D>,
+        tangent: &mut NodalStiffnessesSolidThermal<D>,
     ) -> Result<(), String> {
-        add_pressure_stiffness_coupled(&self.faces, (self.pressure)(time), states, tangent)
+        add_pressure_stiffness_coupled(&self.sides, (self.pressure)(time), states, tangent)
     }
 }

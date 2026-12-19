@@ -71,7 +71,7 @@ fn polyhedral_block_nodal_forces() -> Result<(), AssertionError> {
     ));
     let model: Model<Block<NeoHookean, Element>, 3> = (mesh, constitutive_model())
         .try_into()
-        .map_err(|error: String| AssertionError { message: error })?;
+        .map_err(|error| AssertionError { message: error })?;
     let block = Block::<NeoHookean, Element>::from((
         constitutive_model(),
         elements_faces(),

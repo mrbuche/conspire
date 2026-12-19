@@ -104,7 +104,7 @@ where
         let mut time_scale = Time::seconds(f64::INFINITY);
         integrator.integrate_bounded(
             function,
-            |time, temperatures: &NodalTemperatures| {
+            |time, temperatures| {
                 if evaluations % interval == 0 {
                     time_scale = model
                         .fastest_diffusive_time_scale(&model.coordinates, &held(time, temperatures))

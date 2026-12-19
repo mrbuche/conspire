@@ -179,16 +179,16 @@ where
         let equality_constraint = boundary_conditions.constraint();
         let sparse = S::SPARSE.then(|| self.sparse_solver(&equality_constraint, D, true));
         solver.minimize(
-            |nodal_coordinates: &NodalCoordinates<D>| {
+            |nodal_coordinates| {
                 Ok(self.helmholtz_free_energy(nodal_coordinates)?
                     + applied_loads.potential_energy(nodal_coordinates)?)
             },
-            |nodal_coordinates: &NodalCoordinates<D>| {
+            |nodal_coordinates| {
                 let mut nodal_forces = self.nodal_forces(nodal_coordinates)?;
                 applied_loads.subtract_from(nodal_coordinates, &mut nodal_forces)?;
                 Ok(nodal_forces)
             },
-            |nodal_coordinates: &NodalCoordinates<D>| Ok(self.provide_tangent(nodal_coordinates)?),
+            |nodal_coordinates| Ok(self.provide_tangent(nodal_coordinates)?),
             self.coordinates().clone().into(),
             equality_constraint,
             sparse,

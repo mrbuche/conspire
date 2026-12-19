@@ -1,47 +1,74 @@
+#[cfg(test)]
+mod test;
+
+mod diffusion;
+mod multiphysics;
 mod quadrilateral;
+mod solid;
+mod thermal;
 mod triangle;
 
-pub use self::{quadrilateral::Quadrilateral, triangle::Triangle};
+pub use self::{
+    quadrilateral::Quadrilateral,
+    solid::{
+        PlanarElementNodalDampingsSolid, PlanarElementNodalForcesSolid,
+        PlanarElementNodalStiffnessesSolid,
+    },
+    triangle::Triangle,
+};
 
 use crate::{
-    constitutive::{
-        ConstitutiveError,
-        solid::{PlaneStrain, elastic::Elastic, hyperelastic::Hyperelastic},
-    },
-    domain::{
-        error::element::AtPoints,
-        item::solid::{
-            SolidItem,
-            elastic::ElasticItem,
-            hyperelastic::HyperelasticItem,
-            plane::{deformation_gradient, deformation_gradient_rate, force, stiffness},
-        },
-    },
     fem::element::{
-        Element, FiniteElement, FiniteElementError, IntegrationWeights, ParametricCoordinate,
-        ParametricCoordinates, ParametricReference, Recomputed, ShapeFunctions,
-        ShapeFunctionsGradients, surface::SurfaceElement,
+        Element, FiniteElement, IntegrationWeights, ParametricCoordinate, ParametricCoordinates,
+        ParametricReference, Recomputed, ShapeFunctions, ShapeFunctionsGradients,
+        surface::SurfaceElement,
     },
-    math::{
-        Current, Quantity, Reference, ScalarList, Tensor, TensorRank1List, TensorRank2,
-        TensorRank2List2D,
-    },
-    mechanics::{
-        DeformationGradientList, DeformationGradientRateList, FirstPiolaKirchhoffStressList,
-        FirstPiolaKirchhoffTangentStiffnessList,
-    },
-    units::{Energy, Force, ForcePerLength, Length, Velocity, Volume},
+    math::{Current, Quantity, Reference, ScalarList, TensorRank1List},
+    units::{Length, Velocity, Volume},
 };
 
 const M: usize = 2;
+
+/// A planar element, an element in the plane extruded by a thickness.
+///
+/// Its nodes are in the plane, and what it computes for them is the volume of the extrusion,
+/// which the element that it holds has in its integration weights. It keeps the thickness
+/// because the sides of the element, which are extruded edges, have an area that depends on it.
+#[derive(Clone, Debug)]
+pub struct Planar<const G: usize, const N: usize, const O: usize> {
+    element: Element<2, G, N, O>,
+    thickness: Quantity<Length>,
+}
+
+impl<const G: usize, const N: usize, const O: usize> Planar<G, N, O> {
+    /// The thickness that the element is extruded by.
+    pub fn thickness(&self) -> Quantity<Length> {
+        self.thickness
+    }
+}
+
+impl<const G: usize, const N: usize, const O: usize>
+    From<(PlanarElementNodalReferenceCoordinates<N>, Quantity<Length>)> for Planar<G, N, O>
+where
+    Element<2, G, N, O>: From<(PlanarElementNodalReferenceCoordinates<N>, Quantity<Length>)>,
+{
+    fn from(
+        (reference_nodal_coordinates, thickness): (
+            PlanarElementNodalReferenceCoordinates<N>,
+            Quantity<Length>,
+        ),
+    ) -> Self {
+        Self {
+            element: (reference_nodal_coordinates, thickness).into(),
+            thickness,
+        }
+    }
+}
 
 pub type PlanarElementNodalCoordinates<const N: usize> = TensorRank1List<M, Current, N, Length>;
 pub type PlanarElementNodalVelocities<const N: usize> = TensorRank1List<M, Current, N, Velocity>;
 pub type PlanarElementNodalReferenceCoordinates<const N: usize> =
     TensorRank1List<M, Reference, N, Length>;
-pub type PlanarElementNodalForcesSolid<const N: usize> = TensorRank1List<M, Current, N, Force>;
-pub type PlanarElementNodalStiffnessesSolid<const N: usize> =
-    TensorRank2List2D<M, Current, Current, N, N, ForcePerLength>;
 
 impl<const G: usize, const N: usize, const O: usize, const P: usize> FiniteElement<G, M, N, P>
     for Element<2, G, N, O>
@@ -94,164 +121,29 @@ where
     }
 }
 
-impl<const G: usize, const N: usize, const O: usize> SolidItem for Element<2, G, N, O> {
-    type Coordinates = PlanarElementNodalCoordinates<N>;
-    type Velocities = PlanarElementNodalVelocities<N>;
-    type DeformationGradients = DeformationGradientList<G>;
-    type DeformationGradientRates = DeformationGradientRateList<G>;
-    fn deformation_gradients(
-        &self,
-        nodal_coordinates: &PlanarElementNodalCoordinates<N>,
-    ) -> DeformationGradientList<G> {
-        self.gradient_vectors
-            .iter()
-            .map(|gradient_vectors| {
-                deformation_gradient(
-                    &nodal_coordinates
-                        .iter()
-                        .zip(gradient_vectors)
-                        .map(|(nodal_coordinate, gradient_vector)| {
-                            TensorRank2::from((nodal_coordinate, gradient_vector))
-                        })
-                        .sum(),
-                )
-            })
-            .collect()
-    }
-    fn deformation_gradient_rates(
-        &self,
-        _: &PlanarElementNodalCoordinates<N>,
-        nodal_velocities: &PlanarElementNodalVelocities<N>,
-    ) -> DeformationGradientRateList<G> {
-        self.gradient_vectors
-            .iter()
-            .map(|gradient_vectors| {
-                deformation_gradient_rate(
-                    &nodal_velocities
-                        .iter()
-                        .zip(gradient_vectors)
-                        .map(|(nodal_velocity, gradient_vector)| {
-                            TensorRank2::from((nodal_velocity, gradient_vector))
-                        })
-                        .sum(),
-                )
-            })
-            .collect()
-    }
-}
-
-impl<C, const G: usize, const N: usize, const O: usize> ElasticItem<PlaneStrain<C>>
-    for Element<2, G, N, O>
+impl<const G: usize, const N: usize, const O: usize, const P: usize> FiniteElement<G, M, N, P>
+    for Planar<G, N, O>
 where
-    C: Elastic,
+    Element<2, G, N, O>: FiniteElement<G, M, N, P>,
 {
-    type Forces = PlanarElementNodalForcesSolid<N>;
-    type Stiffnesses = PlanarElementNodalStiffnessesSolid<N>;
-    type Error = FiniteElementError;
-    fn nodal_forces(
-        &self,
-        constitutive_model: &PlaneStrain<C>,
-        nodal_coordinates: &PlanarElementNodalCoordinates<N>,
-    ) -> Result<PlanarElementNodalForcesSolid<N>, FiniteElementError> {
-        let first_piola_kirchhoff_stresses = self
-            .deformation_gradients(nodal_coordinates)
-            .iter()
-            .map(|deformation_gradient| {
-                constitutive_model.first_piola_kirchhoff_stress(deformation_gradient)
-            })
-            .collect_at_points::<FirstPiolaKirchhoffStressList<G>>()?;
-        Ok(first_piola_kirchhoff_stresses
-            .iter()
-            .zip(
-                self.gradient_vectors
-                    .iter()
-                    .zip(self.integration_weights.iter()),
-            )
-            .map(
-                |(first_piola_kirchhoff_stress, (gradient_vectors, &integration_weight))| {
-                    gradient_vectors
-                        .iter()
-                        .map(|gradient_vector| {
-                            force(
-                                first_piola_kirchhoff_stress,
-                                gradient_vector,
-                                integration_weight,
-                            )
-                        })
-                        .collect()
-                },
-            )
-            .sum())
+    fn integration_points() -> ParametricCoordinates<G, M> {
+        Element::<2, G, N, O>::integration_points()
     }
-    fn nodal_stiffnesses(
-        &self,
-        constitutive_model: &PlaneStrain<C>,
-        nodal_coordinates: &PlanarElementNodalCoordinates<N>,
-    ) -> Result<PlanarElementNodalStiffnessesSolid<N>, FiniteElementError> {
-        let first_piola_kirchhoff_tangent_stiffnesses = self
-            .deformation_gradients(nodal_coordinates)
-            .iter()
-            .map(|deformation_gradient| {
-                constitutive_model.first_piola_kirchhoff_tangent_stiffness(deformation_gradient)
-            })
-            .collect_at_points::<FirstPiolaKirchhoffTangentStiffnessList<G>>()?;
-        Ok(first_piola_kirchhoff_tangent_stiffnesses
-            .iter()
-            .zip(
-                self.gradient_vectors
-                    .iter()
-                    .zip(self.integration_weights.iter()),
-            )
-            .map(
-                |(
-                    first_piola_kirchhoff_tangent_stiffness,
-                    (gradient_vectors, &integration_weight),
-                )| {
-                    gradient_vectors
-                        .iter()
-                        .map(|gradient_vector_a| {
-                            gradient_vectors
-                                .iter()
-                                .map(|gradient_vector_b| {
-                                    stiffness(
-                                        first_piola_kirchhoff_tangent_stiffness,
-                                        gradient_vector_a,
-                                        gradient_vector_b,
-                                        integration_weight,
-                                    )
-                                })
-                                .collect()
-                        })
-                        .collect()
-                },
-            )
-            .sum())
+    fn integration_weights(&self) -> &IntegrationWeights<G, Volume> {
+        self.element.integration_weights()
+    }
+    fn parametric_reference() -> ParametricReference<M, N> {
+        Element::<2, G, N, O>::parametric_reference()
+    }
+    fn parametric_weights() -> ScalarList<G> {
+        Element::<2, G, N, O>::parametric_weights()
+    }
+    fn shape_functions(parametric_coordinate: ParametricCoordinate<M>) -> ShapeFunctions<P> {
+        Element::<2, G, N, O>::shape_functions(parametric_coordinate)
+    }
+    fn shape_functions_gradients(
+        parametric_coordinate: ParametricCoordinate<M>,
+    ) -> ShapeFunctionsGradients<M, P> {
+        Element::<2, G, N, O>::shape_functions_gradients(parametric_coordinate)
     }
 }
-
-impl<C, const G: usize, const N: usize, const O: usize> HyperelasticItem<PlaneStrain<C>>
-    for Element<2, G, N, O>
-where
-    C: Hyperelastic,
-{
-    fn helmholtz_free_energy(
-        &self,
-        constitutive_model: &PlaneStrain<C>,
-        nodal_coordinates: &PlanarElementNodalCoordinates<N>,
-    ) -> Result<Quantity<Energy>, FiniteElementError> {
-        self.deformation_gradients(nodal_coordinates)
-            .iter()
-            .zip(self.integration_weights.iter())
-            .map(|(deformation_gradient, &integration_weight)| {
-                Ok::<_, ConstitutiveError>(
-                    constitutive_model.helmholtz_free_energy_density(deformation_gradient)?
-                        * integration_weight,
-                )
-            })
-            .sum_at_points()
-            .map_err(Into::into)
-    }
-}
-
-#[cfg(test)]
-mod test;

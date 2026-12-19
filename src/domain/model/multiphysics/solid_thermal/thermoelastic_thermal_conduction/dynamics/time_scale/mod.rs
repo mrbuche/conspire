@@ -8,7 +8,7 @@ use crate::{
 };
 
 /// Elements that report how fast their motion and their diffusion can be.
-pub trait ThermoelasticThermalConductionTimeScaleElements
+pub trait ThermoelasticThermalConductionTimeScaleElements<const D: usize = 3>
 where
     Self: Elements,
 {
@@ -21,20 +21,20 @@ where
     /// small for solids and absorbed by the safety factor of the time step.
     fn fastest_time_scales(
         &self,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
-        nodal_coordinates: &NodalCoordinates<3>,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
+        nodal_coordinates: &NodalCoordinates<D>,
         nodal_temperatures: &NodalTemperatures,
     ) -> Result<(Quantity<Time>, Quantity<Time>), ElementModelError>;
 }
 
-impl<B> ThermoelasticThermalConductionTimeScaleElements for Model<B, 3>
+impl<B, const D: usize> ThermoelasticThermalConductionTimeScaleElements<D> for Model<B, D>
 where
-    B: ThermoelasticThermalConductionTimeScaleElements,
+    B: ThermoelasticThermalConductionTimeScaleElements<D>,
 {
     fn fastest_time_scales(
         &self,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
-        nodal_coordinates: &NodalCoordinates<3>,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
+        nodal_coordinates: &NodalCoordinates<D>,
         nodal_temperatures: &NodalTemperatures,
     ) -> Result<(Quantity<Time>, Quantity<Time>), ElementModelError> {
         self.blocks.fastest_time_scales(
@@ -45,15 +45,15 @@ where
     }
 }
 
-impl<B1, B2> ThermoelasticThermalConductionTimeScaleElements for Blocks<B1, B2>
+impl<B1, B2, const D: usize> ThermoelasticThermalConductionTimeScaleElements<D> for Blocks<B1, B2>
 where
-    B1: ThermoelasticThermalConductionTimeScaleElements,
-    B2: ThermoelasticThermalConductionTimeScaleElements,
+    B1: ThermoelasticThermalConductionTimeScaleElements<D>,
+    B2: ThermoelasticThermalConductionTimeScaleElements<D>,
 {
     fn fastest_time_scales(
         &self,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
-        nodal_coordinates: &NodalCoordinates<3>,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
+        nodal_coordinates: &NodalCoordinates<D>,
         nodal_temperatures: &NodalTemperatures,
     ) -> Result<(Quantity<Time>, Quantity<Time>), ElementModelError> {
         let first = self

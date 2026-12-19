@@ -262,9 +262,9 @@ where
         let guess: NodalCoordinates<D> = self.coordinates().clone().into();
         let mut nodal_coordinates = solver
             .minimize(
-                |x: &NodalCoordinates<D>| function(time[0], &state, x),
-                |x: &NodalCoordinates<D>| jacobian(time[0], &state, x),
-                |x: &NodalCoordinates<D>| hessian(time[0], &state, x),
+                |x| function(time[0], &state, x),
+                |x| jacobian(time[0], &state, x),
+                |x| hessian(time[0], &state, x),
                 guess,
                 equality_constraint(time[0]),
                 Some(sparse.clone()),
@@ -371,9 +371,9 @@ where
         let guess: NodalCoordinates<D> = self.coordinates().clone().into();
         let nodal_coordinates = solver
             .minimize(
-                |x: &NodalCoordinates<D>| function(time[0], &state, x),
-                |x: &NodalCoordinates<D>| jacobian(time[0], &state, x),
-                |x: &NodalCoordinates<D>| hessian(time[0], &state, x),
+                |x| function(time[0], &state, x),
+                |x| jacobian(time[0], &state, x),
+                |x| hessian(time[0], &state, x),
                 guess,
                 equality_constraint(time[0]),
                 Some(sparse.clone()),

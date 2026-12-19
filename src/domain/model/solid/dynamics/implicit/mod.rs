@@ -1,8 +1,8 @@
 use super::{Solution, motion::Motion};
 use crate::{
     domain::{
-        Model, NodalAccelerations, NodalAccelerationsHistory, NodalCoordinates,
-        NodalCoordinatesHistory, NodalVelocities, NodalVelocitiesHistory, Stepping,
+        Model, NodalAccelerationsHistory, NodalCoordinates, NodalCoordinatesHistory,
+        NodalVelocities, NodalVelocitiesHistory, Stepping,
         boundary::{ConstrainAt, LoadAt, LoadStiffnessAt, Solid},
         solid::{
             NodalForcesSolid, NodalStiffnessesSolid,
@@ -96,17 +96,14 @@ where
         )?;
         let sparse = self.sparse_solver(&motion.constraint_at(initial_time), D, false);
         integrator.integrate(
-            |time, coordinates: &NodalCoordinates<D>, _: &NodalVelocities<D>| {
+            |time, coordinates, _| {
                 let mut unbalanced_forces = self
                     .nodal_forces(coordinates)
                     .map_err(|error| error.to_string())?;
                 applied_loads.subtract_at(time, coordinates, &mut unbalanced_forces)?;
                 Ok(inverse.nodal_accelerations(&unbalanced_forces))
             },
-            |time,
-             coordinates: &NodalCoordinates<D>,
-             _: &NodalVelocities<D>,
-             accelerations: &NodalAccelerations<D>| {
+            |time, coordinates, _, accelerations| {
                 let mut residual = InertialMass::inertial_forces(&masses, accelerations)
                     + self
                         .nodal_forces(coordinates)
@@ -114,7 +111,7 @@ where
                 applied_loads.subtract_at(time, coordinates, &mut residual)?;
                 Ok(residual)
             },
-            |time, coordinates: &NodalCoordinates<D>, _: &NodalVelocities<D>, dt, beta, _| {
+            |time, coordinates, _, dt, beta, _| {
                 let mut tangent = self
                     .nodal_stiffnesses(coordinates)
                     .map_err(|error| error.to_string())?;

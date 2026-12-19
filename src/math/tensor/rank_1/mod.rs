@@ -16,6 +16,7 @@ use core::{
     marker::PhantomData,
     mem::{transmute, transmute_copy},
     ops::{Add, AddAssign, Div, DivAssign, Index, IndexMut, Mul, MulAssign, Neg, Sub, SubAssign},
+    slice::Iter,
 };
 
 use crate::math::ABS_TOL;
@@ -385,6 +386,14 @@ impl<const D: usize, I, U> IntoIterator for TensorRank1<D, I, U> {
     type IntoIter = IntoIter<Self::Item, D>;
     fn into_iter(self) -> Self::IntoIter {
         self.0.into_iter()
+    }
+}
+
+impl<'a, const D: usize, I, U> IntoIterator for &'a TensorRank1<D, I, U> {
+    type Item = &'a Quantity<U>;
+    type IntoIter = Iter<'a, Quantity<U>>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter()
     }
 }
 

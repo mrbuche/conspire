@@ -12,6 +12,7 @@ use core::{
     marker::PhantomData,
     mem::{transmute, transmute_copy},
     ops::{Add, AddAssign, Div, DivAssign, Index, IndexMut, Mul, MulAssign, Sub, SubAssign},
+    slice::Iter,
 };
 
 use super::{
@@ -220,6 +221,14 @@ impl<const D: usize, I, J, K, U> IntoIterator for TensorRank3<D, I, J, K, U> {
     type IntoIter = IntoIter<Self::Item, D>;
     fn into_iter(self) -> Self::IntoIter {
         self.0.into_iter()
+    }
+}
+
+impl<'a, const D: usize, I, J, K, U> IntoIterator for &'a TensorRank3<D, I, J, K, U> {
+    type Item = &'a TensorRank2<D, J, K, U>;
+    type IntoIter = Iter<'a, TensorRank2<D, J, K, U>>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter()
     }
 }
 

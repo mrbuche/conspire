@@ -89,7 +89,7 @@ fn within(tolerance: f64) -> Assert {
 fn a_flux_through_a_face_gives_each_node_its_share_of_the_area() -> Result<(), AssertionError> {
     let model = model();
     let loads = Loads::<Field<Temperature>>::new().flux::<Power>(
-        model.coordinates(),
+        &model,
         model.side_sets().iter().next().unwrap(),
         Quantity::<PowerPerArea>::new(5.0),
     )?;
@@ -103,7 +103,7 @@ fn a_flux_through_a_face_gives_each_node_its_share_of_the_area() -> Result<(), A
 fn a_flux_that_depends_on_time_takes_the_time_it_is_given() -> Result<(), AssertionError> {
     let model = model();
     let loads = Loads::<Field<Temperature>>::new().flux_with::<Power, _>(
-        model.coordinates(),
+        &model,
         model.side_sets().iter().next().unwrap(),
         |time| Quantity::<PowerPerArea>::new(time.value()),
     )?;
@@ -120,7 +120,7 @@ fn a_flux_through_faces_the_mesh_does_not_have_is_an_error() {
     let model = model();
     let error = Loads::<Field<Temperature>>::new()
         .flux::<Power>(
-            model.coordinates(),
+            &model,
             &SideSet::new(vec![(0, 5)]),
             Quantity::<PowerPerArea>::new(1.0),
         )
@@ -144,7 +144,7 @@ fn a_flux_through_the_top_of_a_held_bar_raises_it_by_the_flux_times_the_length_o
     let conditions = BoundaryConditions::<Field<Temperature>>::new()
         .fix_nodes(crate::fem::boundary::Temperature, 0..4);
     let loads = Loads::<Field<Temperature>>::new().flux::<Power>(
-        model.coordinates(),
+        &model,
         model.side_sets().iter().next().unwrap(),
         Quantity::<PowerPerArea>::new(5.0),
     )?;
@@ -168,11 +168,10 @@ fn the_energy_of_a_flux_that_depends_on_time_is_that_of_the_flux_at_the_time()
 -> Result<(), AssertionError> {
     let model = model();
     let side_set = model.side_sets().iter().next().unwrap();
-    let loads = Loads::<Field<Temperature>>::new().flux_with::<Power, _>(
-        model.coordinates(),
-        side_set,
-        |time| Quantity::<PowerPerArea>::new(time.value()),
-    )?;
+    let loads =
+        Loads::<Field<Temperature>>::new().flux_with::<Power, _>(&model, side_set, |time| {
+            Quantity::<PowerPerArea>::new(time.value())
+        })?;
     let (early, late) = (
         loads.potential_energy_at(Time::seconds(2.0), &temperatures())?,
         loads.potential_energy_at(Time::seconds(3.0), &temperatures())?,
@@ -187,13 +186,11 @@ fn a_flux_that_does_not_change_has_the_same_energy_whether_or_not_it_could()
 -> Result<(), AssertionError> {
     let model = model();
     let side_set = model.side_sets().iter().next().unwrap();
-    let timed = Loads::<Field<Temperature>>::new().flux_with::<Power, _>(
-        model.coordinates(),
-        side_set,
-        |_| Quantity::<PowerPerArea>::new(5.0),
-    )?;
+    let timed =
+        Loads::<Field<Temperature>>::new()
+            .flux_with::<Power, _>(&model, side_set, |_| Quantity::<PowerPerArea>::new(5.0))?;
     let fixed = Loads::<Field<Temperature>>::new().flux::<Power>(
-        model.coordinates(),
+        &model,
         side_set,
         Quantity::<PowerPerArea>::new(5.0),
     )?;
@@ -238,7 +235,7 @@ fn a_heat_flux_that_depends_on_time_leaves_the_forces_of_a_coupled_residual_alon
     };
     let model = model();
     let loads = Loads::<SolidThermal<3>>::new().flux_with(
-        model.coordinates(),
+        &model,
         model.side_sets().iter().next().unwrap(),
         |time| Quantity::<PowerPerArea>::new(time.value()),
     )?;
@@ -300,7 +297,7 @@ mod volumetric {
     -> Result<(), AssertionError> {
         let model = model();
         let loads = Loads::<Field<Temperature>>::new()
-            .source_density_field::<Power>(&model, |coordinate| {
+            .source_density_field::<Power, 3>(&model, |coordinate| {
                 Quantity::<PowerDensity>::new(coordinate[2].value())
             });
         Assert::default().eq_within_tols(
@@ -370,7 +367,7 @@ fn a_convection_through_the_top_of_a_held_bar_settles_between_the_ambient_and_th
         .fix_nodes(crate::fem::boundary::Temperature, 0..4);
     let (coefficient, ambient) = (4.0, 10.0);
     let loads = Loads::<Field<Temperature>>::new().surface(
-        model.coordinates(),
+        &model,
         model.side_sets().iter().next().unwrap(),
         Newton {
             coefficient: Quantity::<PowerPerAreaTemperature>::new(coefficient),
@@ -402,7 +399,7 @@ fn the_residual_of_a_convection_is_the_gradient_of_its_potential() -> Result<(),
     };
     let model = model();
     let loads = Loads::<Field<Temperature>>::new().surface(
-        model.coordinates(),
+        &model,
         model.side_sets().iter().next().unwrap(),
         Newton {
             coefficient: Quantity::<PowerPerAreaTemperature>::new(4.0),
@@ -447,7 +444,7 @@ fn a_radiation_onto_the_top_of_a_held_bar_balances_the_conduction_through_it()
         .fix_nodes(crate::fem::boundary::Temperature, 0..4);
     let (emissivity, ambient) = (0.5, 300.0);
     let loads = Loads::<Field<Temperature>>::new().surface(
-        model.coordinates(),
+        &model,
         model.side_sets().iter().next().unwrap(),
         StefanBoltzmann {
             emissivity,
@@ -488,7 +485,6 @@ mod timed_surface {
     use super::{Hex, forces, model};
     use crate::{
         constitutive::thermal::convection::Newton,
-        domain::ElementModel,
         fem::{
             boundary::{ConservativeAt, Field, LoadAt, LoadStiffnessAt, Loads},
             diffusion::{NodalFields, NodalForces, NodalStiffnesses},
@@ -537,16 +533,9 @@ mod timed_surface {
     #[test]
     fn a_model_that_does_not_change_is_the_surface_that_does_not() -> Result<(), AssertionError> {
         let (side_set, model) = sets();
-        let fixed = Loads::<Field<Temperature>>::new().surface(
-            model.coordinates(),
-            &side_set,
-            newton(10.0),
-        )?;
-        let timed = Loads::<Field<Temperature>>::new().surface_with(
-            model.coordinates(),
-            &side_set,
-            |_| newton(10.0),
-        )?;
+        let fixed = Loads::<Field<Temperature>>::new().surface(&model, &side_set, newton(10.0))?;
+        let timed =
+            Loads::<Field<Temperature>>::new().surface_with(&model, &side_set, |_| newton(10.0))?;
         [0.0, 3.0].into_iter().try_for_each(|time| {
             Assert::default().eq_within_tols(residual(&fixed, time), &residual(&timed, time))?;
             Assert::default().eq_within_tols(stiffness(&fixed, time), &stiffness(&timed, time))?;
@@ -560,11 +549,8 @@ mod timed_surface {
     fn an_ambient_that_changes_with_time_changes_the_residual_with_it() -> Result<(), AssertionError>
     {
         let (side_set, model) = sets();
-        let timed = Loads::<Field<Temperature>>::new().surface_with(
-            model.coordinates(),
-            &side_set,
-            |time| newton(10.0 + time.value()),
-        )?;
+        let timed = Loads::<Field<Temperature>>::new()
+            .surface_with(&model, &side_set, |time| newton(10.0 + time.value()))?;
         [0.0, 2.0].into_iter().try_for_each(|time| {
             Assert::default().eq_within_tols(
                 residual(&timed, time),

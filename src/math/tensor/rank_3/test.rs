@@ -629,3 +629,15 @@ fn zero() {
             })
         });
 }
+
+#[test]
+fn a_reference_goes_through_the_layers_in_order() {
+    let tensor_rank_3 = get_tensor_rank_3();
+    assert_eq!((&tensor_rank_3).into_iter().count(), 4);
+    (&tensor_rank_3)
+        .into_iter()
+        .zip(get_array())
+        .for_each(|(tensor_rank_3_i, array_i)| {
+            assert_eq!(tensor_rank_3_i, &TensorRank2::from(array_i))
+        });
+}

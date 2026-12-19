@@ -79,7 +79,7 @@ where
                 &DeformationGradient::identity(),
                 &DeformationGradientPlastic::identity(),
             )?);
-        Ok(forces::<Forces, _>(
+        Ok(forces::<Forces, _, _>(
             &stresses,
             self.gradient_vectors(),
             self.integration_weights(),
@@ -108,7 +108,7 @@ where
                 &DeformationGradient::identity(),
                 &DeformationGradientPlastic::identity(),
             )?);
-        Ok(stiffnesses::<Stiffnesses, _, _>(
+        Ok(stiffnesses::<Stiffnesses, _, _, _>(
             &tangents,
             self.gradient_vectors(),
             self.integration_weights(),

@@ -17,28 +17,30 @@ use alloc::collections::{BTreeMap, BTreeSet};
 /// The coordinates and temperatures of a thermoelastic model held in place, and the motion of
 /// those that are moved.
 ///
-/// The conditions are on the coordinates and temperatures of the nodes, indexed as `4 * node +
+/// The conditions are on the coordinates and temperatures of the nodes, indexed as `(D + 1) * node +
 /// component` with the temperature as the last component. What is held at a distance from
 /// where it starts is held at that distance from the coordinates and temperatures the motion
 /// starts at, whatever the step it is held in.
-pub(super) struct Motion<'c, C> {
+pub(super) struct Motion<'c, C, const D: usize = 3> {
     conditions: &'c C,
-    anchor: NodalStatesSolidThermal,
+    anchor: NodalStatesSolidThermal<D>,
     fixed_coordinates: Vec<usize>,
     moving_coordinates: Vec<usize>,
     fixed_temperatures: Vec<usize>,
     moving_temperatures: Vec<usize>,
 }
 
-impl<'c, C> Motion<'c, C>
+impl<'c, C, const D: usize> Motion<'c, C, D>
 where
-    C: ConstrainAt<SolidThermal<3>>,
+    C: ConstrainAt<SolidThermal<D>>,
 {
+    /// The degrees of freedom of a node: its coordinates, then its temperature.
+    const STRIDE: usize = D + 1;
     /// The motion, once the coordinates and temperatures are moved to where the motion starts.
     pub(super) fn new(
         conditions: &'c C,
         initial_time: Quantity<Time>,
-        coordinates: &mut NodalCoordinates<3>,
+        coordinates: &mut NodalCoordinates<D>,
         temperatures: &mut NodalTemperatures,
         integrator: &str,
         stepping: Stepping,
@@ -83,13 +85,13 @@ where
         let split = |indices: BTreeSet<usize>| {
             let coordinates = indices
                 .iter()
-                .filter(|&&index| index % 4 < 3)
-                .map(|&index| 3 * (index / 4) + index % 4)
+                .filter(|&&index| index % Self::STRIDE < D)
+                .map(|&index| D * (index / Self::STRIDE) + index % Self::STRIDE)
                 .collect();
             let temperatures = indices
                 .iter()
-                .filter(|&&index| index % 4 == 3)
-                .map(|&index| index / 4)
+                .filter(|&&index| index % Self::STRIDE == D)
+                .map(|&index| index / Self::STRIDE)
                 .collect();
             (coordinates, temperatures)
         };
@@ -106,7 +108,7 @@ where
         motion.apply(initial_time, coordinates, temperatures);
         Ok(motion)
     }
-    /// The degrees of freedom of the coordinates that are fixed, indexed as `3 * node +
+    /// The degrees of freedom of the coordinates that are fixed, indexed as `D * node +
     /// component`.
     pub(super) fn fixed_coordinates(&self) -> &[usize] {
         &self.fixed_coordinates
@@ -144,21 +146,25 @@ where
     pub(super) fn apply(
         &self,
         time: Quantity<Time>,
-        coordinates: &mut NodalCoordinates<3>,
+        coordinates: &mut NodalCoordinates<D>,
         temperatures: &mut NodalTemperatures,
     ) {
         let targets = self.targets(time);
         self.moving_coordinates.iter().for_each(|dof| {
-            let combined = 4 * (dof / 3) + dof % 3;
-            let (node, component) = (dof / 3, dof % 3);
+            let (node, component) = (dof / D, dof % D);
+            let combined = Self::STRIDE * node + component;
             let start = coordinates[node][component].value();
             coordinates[node][component] =
                 Quantity::new(targets.get(&combined).copied().unwrap_or(start));
         });
         self.moving_temperatures.iter().for_each(|&node| {
             let start = temperatures[node].value();
-            temperatures[node] =
-                Quantity::new(targets.get(&(4 * node + 3)).copied().unwrap_or(start));
+            temperatures[node] = Quantity::new(
+                targets
+                    .get(&(Self::STRIDE * node + D))
+                    .copied()
+                    .unwrap_or(start),
+            );
         });
     }
     /// Gives the coordinates and temperatures that are moved the motion they are held at in the
@@ -166,7 +172,7 @@ where
     pub(super) fn record(
         &self,
         times: &Times,
-        coordinates: &mut NodalCoordinatesHistory<3>,
+        coordinates: &mut NodalCoordinatesHistory<D>,
         temperatures: &mut NodalTemperaturesHistory,
     ) {
         let recorded = coordinates.len().min(temperatures.len());

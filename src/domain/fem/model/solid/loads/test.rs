@@ -1,103 +1,94 @@
-use super::traction_forces;
+use super::NodalAreas;
 use crate::{
-    fem::NodalReferenceCoordinates,
-    geometry::mesh::SideSet,
+    fem::Model,
+    geometry::mesh::{NodeSets, SideSet, SideSets},
     math::{
-        Tensor,
+        Quantity, Scalar,
         assert::{Assert, AssertionError},
     },
-    mechanics::Force,
+    units::Area,
 };
 
-fn coordinates() -> NodalReferenceCoordinates<3> {
-    [
-        [0.0, 0.0, 0.0],
-        [1.0, 0.0, 0.0],
-        [2.0, 0.0, 0.0],
-        [0.0, 1.0, 0.0],
-        [1.0, 1.0, 0.0],
-        [2.0, 1.0, 0.0],
-    ]
-    .into()
+fn model() -> Model<(), 3> {
+    Model {
+        blocks: (),
+        coordinates: [
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [2.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [2.0, 1.0, 0.0],
+        ]
+        .into(),
+        node_sets: NodeSets::new(),
+        side_sets: SideSets::new(),
+    }
 }
 
 fn side_set(faces: Vec<Vec<usize>>) -> SideSet {
     SideSet::new((0..faces.len()).map(|element| (element, 0)).collect()).with_faces(faces)
 }
 
+fn the_areas_are(
+    areas: Result<Vec<Quantity<Area>>, String>,
+    expected: &[Scalar],
+) -> Result<(), AssertionError> {
+    let areas = areas.map_err(|message| AssertionError { message })?;
+    assert_eq!(areas.len(), expected.len());
+    areas
+        .iter()
+        .zip(expected)
+        .try_for_each(|(area, &expected)| {
+            Assert::default().eq_within_tols(area, &Area::square_meters(expected))
+        })
+}
+
 #[test]
-fn a_quadrilateral_gives_a_quarter_of_its_load_to_each_node() -> Result<(), AssertionError> {
-    let forces = traction_forces(
-        &coordinates(),
-        &side_set(vec![vec![0, 1, 4, 3]]),
-        &[0.0, 0.0, 8.0].into(),
-    )?;
-    Assert::default().eq_within_tols(
-        &forces,
-        &[
-            [0.0, 0.0, 2.0],
-            [0.0, 0.0, 2.0],
-            [0.0; 3],
-            [0.0, 0.0, 2.0],
-            [0.0, 0.0, 2.0],
-            [0.0; 3],
-        ]
-        .into(),
+fn a_quadrilateral_gives_a_quarter_of_its_area_to_each_node() -> Result<(), AssertionError> {
+    the_areas_are(
+        model().nodal_areas(&side_set(vec![vec![0, 1, 4, 3]])),
+        &[0.25, 0.25, 0.0, 0.25, 0.25, 0.0],
     )
 }
 
 #[test]
-fn a_node_shared_by_faces_gets_the_load_of_each() -> Result<(), AssertionError> {
-    let forces = traction_forces(
-        &coordinates(),
-        &side_set(vec![vec![0, 1, 4, 3], vec![1, 2, 5, 4]]),
-        &[0.0, 0.0, 8.0].into(),
-    )?;
-    Assert::default().eq_within_tols(
-        &forces,
-        &[
-            [0.0, 0.0, 2.0],
-            [0.0, 0.0, 4.0],
-            [0.0, 0.0, 2.0],
-            [0.0, 0.0, 2.0],
-            [0.0, 0.0, 4.0],
-            [0.0, 0.0, 2.0],
-        ]
-        .into(),
+fn a_node_shared_by_faces_gets_the_area_of_each() -> Result<(), AssertionError> {
+    the_areas_are(
+        model().nodal_areas(&side_set(vec![vec![0, 1, 4, 3], vec![1, 2, 5, 4]])),
+        &[0.25, 0.5, 0.25, 0.25, 0.5, 0.25],
     )
 }
 
 #[test]
-fn triangles_and_quadrilaterals_together_carry_the_traction_on_the_area()
--> Result<(), AssertionError> {
-    let forces = traction_forces(
-        &coordinates(),
-        &side_set(vec![vec![0, 1, 4, 3], vec![1, 2, 5], vec![1, 5, 4]]),
-        &[1.0, 2.0, 3.0].into(),
-    )?;
-    let total = forces.iter().cloned().sum::<Force>();
-    Assert::default().eq_within_tols(&total, &[2.0, 4.0, 6.0].into())
+fn triangles_and_quadrilaterals_together_have_the_area_of_the_faces() -> Result<(), AssertionError>
+{
+    let areas = model()
+        .nodal_areas(&side_set(vec![
+            vec![0, 1, 4, 3],
+            vec![1, 2, 5],
+            vec![1, 5, 4],
+        ]))
+        .map_err(|message| AssertionError { message })?;
+    Assert::default().eq_within_tols(
+        areas.iter().copied().sum::<Quantity<Area>>(),
+        &Area::square_meters(2.0),
+    )
 }
 
 #[test]
 fn a_side_set_without_faces_is_an_error() {
-    let error = traction_forces(
-        &coordinates(),
-        &SideSet::new(vec![(0, 0)]),
-        &[0.0, 0.0, 1.0].into(),
-    )
-    .unwrap_err();
+    let error = model()
+        .nodal_areas(&SideSet::new(vec![(0, 0)]))
+        .unwrap_err();
     assert!(error.contains("no faces"));
 }
 
 #[test]
 fn a_face_that_is_not_a_triangle_or_a_quadrilateral_is_an_error() {
-    let error = traction_forces(
-        &coordinates(),
-        &side_set(vec![vec![0, 1, 2, 5, 4]]),
-        &[0.0, 0.0, 1.0].into(),
-    )
-    .unwrap_err();
+    let error = model()
+        .nodal_areas(&side_set(vec![vec![0, 1, 2, 5, 4]]))
+        .unwrap_err();
     assert!(error.contains("5 nodes"));
 }
 
@@ -156,7 +147,7 @@ mod patch {
     fn loads(model: &Model<Hex, 3>) -> Loads<Solid<3>, ((), DeadLoad)> {
         Loads::new()
             .traction(
-                model.coordinates(),
+                model,
                 model.side_sets().iter().next().unwrap(),
                 &Traction::from([0.0, 0.0, PULL]),
             )
@@ -216,7 +207,7 @@ mod patch {
     fn a_traction_that_depends_on_time_takes_the_time_it_is_given() -> Result<(), AssertionError> {
         let model = model();
         let loads = Loads::<Solid<3>>::new().traction_with(
-            model.coordinates(),
+            &model,
             model.side_sets().iter().next().unwrap(),
             |time| Traction::from([0.0, 0.0, time.value()]),
         )?;
@@ -238,7 +229,7 @@ mod patch {
         };
         let model = model();
         let loads = Loads::<SolidThermal<3>>::new().traction_with(
-            model.coordinates(),
+            &model,
             model.side_sets().iter().next().unwrap(),
             |time| Traction::from([0.0, 0.0, time.value()]),
         )?;
@@ -273,10 +264,8 @@ mod patch {
     -> Result<(), AssertionError> {
         let model = model();
         let side_set = model.side_sets().iter().next().unwrap();
-        let timed =
-            Loads::<Solid<3>>::new().traction_with(model.coordinates(), side_set, |_| {
-                Traction::from([0.0, 0.0, PULL])
-            })?;
+        let timed = Loads::<Solid<3>>::new()
+            .traction_with(&model, side_set, |_| Traction::from([0.0, 0.0, PULL]))?;
         Assert::default().eq_within_tols(
             residual_at(&timed, &model, 7.0),
             residual_at(&loads(&model), &model, 0.0),
@@ -316,7 +305,6 @@ mod rate {
             canonical::Canonical, fluid::hyperviscous::Newtonian,
             solid::elastic::AlmansiHamelEulerian,
         },
-        domain::ElementModel,
         fem::{
             Model,
             block::Block,
@@ -374,7 +362,7 @@ mod rate {
     fn loads(model: &Model<Hex, 3>) -> Loads<Solid<3>, ((), DeadLoad)> {
         Loads::<Solid<3>>::new()
             .traction(
-                model.coordinates(),
+                model,
                 model.side_sets().iter().next().unwrap(),
                 &Traction::from([0.0, 0.0, PULL]),
             )
@@ -633,6 +621,7 @@ mod follower {
         let sets = sets();
         let loads = Loads::<Solid<3>>::new()
             .pressure(
+                &model,
                 model.side_sets().iter().next().unwrap(),
                 Quantity::<Stress>::new(pressure),
             )
@@ -654,7 +643,7 @@ mod follower {
         let sets = sets();
         let loads = Loads::<Solid<3>>::new()
             .traction(
-                model.coordinates(),
+                &model,
                 model.side_sets().iter().next().unwrap(),
                 &Traction::from([0.0, 0.0, -pressure]),
             )
@@ -732,12 +721,16 @@ mod follower {
         #[test]
         fn a_pressure_that_is_a_function_of_time_is_the_pressure_it_gives_at_that_time()
         -> Result<(), AssertionError> {
+            let model = super::model();
             let side_set = side_set();
             let x = deformed();
             let time = Quantity::<Time>::new(2.0);
-            let fixed =
-                Loads::<Solid<3>>::new().pressure(&side_set, Quantity::<Stress>::new(1.5))?;
-            let timed = Loads::<Solid<3>>::new().pressure_with(&side_set, |time| {
+            let fixed = Loads::<Solid<3>>::new().pressure(
+                &model,
+                &side_set,
+                Quantity::<Stress>::new(1.5),
+            )?;
+            let timed = Loads::<Solid<3>>::new().pressure_with(&model, &side_set, |time| {
                 Quantity::<Stress>::new(0.75) * time.value()
             })?;
             let (mut a, mut b) = (
@@ -758,13 +751,20 @@ mod follower {
         #[test]
         fn a_pressure_with_a_temperature_pushes_as_without_and_adds_no_heat()
         -> Result<(), AssertionError> {
+            let model = super::model();
             let side_set = side_set();
             let x = deformed();
             let time = Quantity::<Time>::new(0.0);
-            let plain =
-                Loads::<Solid<3>>::new().pressure(&side_set, Quantity::<Stress>::new(1.5))?;
-            let coupled = Loads::<SolidThermal<3>>::new()
-                .pressure(&side_set, Quantity::<Stress>::new(1.5))?;
+            let plain = Loads::<Solid<3>>::new().pressure(
+                &model,
+                &side_set,
+                Quantity::<Stress>::new(1.5),
+            )?;
+            let coupled = Loads::<SolidThermal<3>>::new().pressure(
+                &model,
+                &side_set,
+                Quantity::<Stress>::new(1.5),
+            )?;
             let states = join_states(&x, &temperatures());
             let mut forces = NodalForcesSolid::<3>::zero(8);
             plain.subtract_at(time, &x, &mut forces)?;
@@ -828,7 +828,7 @@ mod follower {
             let sets = sets();
             let side_set = SideSet::new(vec![(0, 5)]).with_faces(vec![vec![4, 5, 6, 7]]);
             let loads = Loads::<Solid<3>>::new()
-                .pressure(&side_set, Quantity::<Stress>::new(0.8))
+                .pressure(&model, &side_set, Quantity::<Stress>::new(0.8))
                 .unwrap();
             let (times, coordinates, ..) = ElasticImplicitDynamics::integrate(
                 &model,
