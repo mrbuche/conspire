@@ -3,7 +3,8 @@ use crate::{
     fem::{
         Blocks, Model, NodalCoordinates,
         block::Block,
-        boundary::{LoadAt, LoadStiffnessAt, Loads, Solid},
+        boundary::{Field, LoadAt, LoadStiffnessAt, Loads, Solid},
+        diffusion::{NodalFields, NodalForces},
         element::{linear::Hexahedron, planar::Quadrilateral},
         model::thickness::ThicknessElements,
         solid::{NodalForcesSolid, NodalStiffnessesSolid, loads::NodalAreas},
@@ -16,7 +17,7 @@ use crate::{
         Quantity, Scalar,
         assert::{Assert, AssertionError},
     },
-    units::{Area, Length, Stress, Time},
+    units::{Area, Force, Length, Power, Stress, Temperature, Time},
 };
 
 type Quad = Block<PlaneStrain<NeoHookean>, Quadrilateral, 4, 2, 4, 4>;
@@ -365,4 +366,26 @@ fn a_pressure_on_a_side_set_that_is_not_on_the_mesh_is_an_error() -> Result<(), 
             .is_err()
     );
     Ok(())
+}
+
+#[test]
+fn a_flux_through_a_side_is_the_flux_through_the_face_of_the_extruded_body()
+-> Result<(), AssertionError> {
+    let (plane, space) = square_and_slab(0.3)?;
+    let flux =
+        Force::newtons(2.0) * (Length::meters(1.0) / Time::seconds(1.0)) / Area::square_meters(1.0);
+    let planar = Loads::<Field<Temperature>>::new()
+        .flux::<Power>(&plane, plane.side_sets().iter().next().unwrap(), flux)
+        .map_err(|message| AssertionError { message })?;
+    let extruded = Loads::<Field<Temperature>>::new()
+        .flux::<Power>(&space, space.side_sets().iter().next().unwrap(), flux)
+        .map_err(|message| AssertionError { message })?;
+    let (mut a, mut b) = (NodalForces::<Power>::zero(4), NodalForces::<Power>::zero(8));
+    planar
+        .subtract_at(Time::seconds(0.0), &NodalFields::<Power>::zero(4), &mut a)
+        .map_err(|message| AssertionError { message })?;
+    extruded
+        .subtract_at(Time::seconds(0.0), &NodalFields::<Power>::zero(8), &mut b)
+        .map_err(|message| AssertionError { message })?;
+    (0..4).try_for_each(|node| Assert::default().eq_within_tols(a[node], &(b[node] + b[node + 4])))
 }
