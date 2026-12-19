@@ -630,6 +630,7 @@ mod follower {
         let sets = sets();
         let loads = Loads::<Solid<3>>::new()
             .pressure(
+                &model,
                 model.side_sets().iter().next().unwrap(),
                 Quantity::<Stress>::new(pressure),
             )
@@ -729,12 +730,16 @@ mod follower {
         #[test]
         fn a_pressure_that_is_a_function_of_time_is_the_pressure_it_gives_at_that_time()
         -> Result<(), AssertionError> {
+            let model = super::model();
             let side_set = side_set();
             let x = deformed();
             let time = Quantity::<Time>::new(2.0);
-            let fixed =
-                Loads::<Solid<3>>::new().pressure(&side_set, Quantity::<Stress>::new(1.5))?;
-            let timed = Loads::<Solid<3>>::new().pressure_with(&side_set, |time| {
+            let fixed = Loads::<Solid<3>>::new().pressure(
+                &model,
+                &side_set,
+                Quantity::<Stress>::new(1.5),
+            )?;
+            let timed = Loads::<Solid<3>>::new().pressure_with(&model, &side_set, |time| {
                 Quantity::<Stress>::new(0.75) * time.value()
             })?;
             let (mut a, mut b) = (
@@ -755,13 +760,20 @@ mod follower {
         #[test]
         fn a_pressure_with_a_temperature_pushes_as_without_and_adds_no_heat()
         -> Result<(), AssertionError> {
+            let model = super::model();
             let side_set = side_set();
             let x = deformed();
             let time = Quantity::<Time>::new(0.0);
-            let plain =
-                Loads::<Solid<3>>::new().pressure(&side_set, Quantity::<Stress>::new(1.5))?;
-            let coupled = Loads::<SolidThermal<3>>::new()
-                .pressure(&side_set, Quantity::<Stress>::new(1.5))?;
+            let plain = Loads::<Solid<3>>::new().pressure(
+                &model,
+                &side_set,
+                Quantity::<Stress>::new(1.5),
+            )?;
+            let coupled = Loads::<SolidThermal<3>>::new().pressure(
+                &model,
+                &side_set,
+                Quantity::<Stress>::new(1.5),
+            )?;
             let states = join_states(&x, &temperatures());
             let mut forces = NodalForcesSolid::<3>::zero(8);
             plain.subtract_at(time, &x, &mut forces)?;
@@ -825,7 +837,7 @@ mod follower {
             let sets = sets();
             let side_set = SideSet::new(vec![(0, 5)]).with_faces(vec![vec![4, 5, 6, 7]]);
             let loads = Loads::<Solid<3>>::new()
-                .pressure(&side_set, Quantity::<Stress>::new(0.8))
+                .pressure(&model, &side_set, Quantity::<Stress>::new(0.8))
                 .unwrap();
             let (times, coordinates, ..) = ElasticImplicitDynamics::integrate(
                 &model,

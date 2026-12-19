@@ -1,12 +1,12 @@
 use crate::{
     constitutive::solid::{PlaneStrain, hyperelastic::NeoHookean},
     fem::{
-        Blocks, Model,
+        Blocks, Model, NodalCoordinates,
         block::Block,
-        boundary::{LoadAt, Loads, Solid},
+        boundary::{LoadAt, LoadStiffnessAt, Loads, Solid},
         element::{linear::Hexahedron, planar::Quadrilateral},
         model::thickness::ThicknessElements,
-        solid::{NodalForcesSolid, loads::NodalAreas},
+        solid::{NodalForcesSolid, NodalStiffnessesSolid, loads::NodalAreas},
     },
     geometry::{
         Coordinates,
@@ -233,4 +233,136 @@ fn a_traction_on_a_side_is_half_of_its_length_times_the_thickness_at_each_node()
         residual,
         NodalForcesSolid::<2>::from([[0.0; 2], [-0.3, -0.45], [-0.3, -0.45], [0.0; 2]]),
     )
+}
+
+fn moved(thickness: Scalar) -> (NodalCoordinates<2>, NodalCoordinates<3>) {
+    let plane = [[0.0, 0.0], [1.1, 0.1], [1.0, 1.2], [-0.1, 1.0]];
+    (
+        plane.into(),
+        plane
+            .iter()
+            .map(|&[x, y]| [x, y, 0.0])
+            .chain(plane.iter().map(|&[x, y]| [x, y, thickness]))
+            .collect::<Vec<_>>()
+            .into(),
+    )
+}
+
+#[test]
+fn a_pressure_on_a_side_is_the_pressure_on_the_face_of_the_extruded_body()
+-> Result<(), AssertionError> {
+    let (plane, space) = square_and_slab(0.3)?;
+    let (x_plane, x_space) = moved(0.3);
+    let planar = Loads::<Solid<2>>::new()
+        .pressure(
+            &plane,
+            plane.side_sets().iter().next().unwrap(),
+            Stress::pascals(1.5),
+        )
+        .map_err(|message| AssertionError { message })?;
+    let extruded = Loads::<Solid<3>>::new()
+        .pressure(
+            &space,
+            space.side_sets().iter().next().unwrap(),
+            Stress::pascals(1.5),
+        )
+        .map_err(|message| AssertionError { message })?;
+    let mut plane_residual = NodalForcesSolid::<2>::zero(4);
+    let mut space_residual = NodalForcesSolid::<3>::zero(8);
+    planar
+        .subtract_at(Time::seconds(0.0), &x_plane, &mut plane_residual)
+        .map_err(|message| AssertionError { message })?;
+    extruded
+        .subtract_at(Time::seconds(0.0), &x_space, &mut space_residual)
+        .map_err(|message| AssertionError { message })?;
+    (0..4).try_for_each(|node| {
+        (0..2).try_for_each(|i| {
+            Assert::default().eq_within_tols(
+                plane_residual[node][i],
+                &(space_residual[node][i] + space_residual[node + 4][i]),
+            )
+        })
+    })
+}
+
+#[test]
+fn the_stiffness_of_a_pressure_on_a_side_is_that_on_the_face_of_the_extruded_body()
+-> Result<(), AssertionError> {
+    let (plane, space) = square_and_slab(0.3)?;
+    let (x_plane, x_space) = moved(0.3);
+    let planar = Loads::<Solid<2>>::new()
+        .pressure(
+            &plane,
+            plane.side_sets().iter().next().unwrap(),
+            Stress::pascals(1.5),
+        )
+        .map_err(|message| AssertionError { message })?;
+    let extruded = Loads::<Solid<3>>::new()
+        .pressure(
+            &space,
+            space.side_sets().iter().next().unwrap(),
+            Stress::pascals(1.5),
+        )
+        .map_err(|message| AssertionError { message })?;
+    let mut plane_tangent = NodalStiffnessesSolid::<2>::zero(4);
+    let mut space_tangent = NodalStiffnessesSolid::<3>::zero(8);
+    planar
+        .add_stiffness_at(Time::seconds(0.0), &x_plane, &mut plane_tangent)
+        .map_err(|message| AssertionError { message })?;
+    extruded
+        .add_stiffness_at(Time::seconds(0.0), &x_space, &mut space_tangent)
+        .map_err(|message| AssertionError { message })?;
+    [1, 2].into_iter().try_for_each(|a| {
+        [1, 2].into_iter().try_for_each(|b| {
+            (0..2).try_for_each(|i| {
+                (0..2).try_for_each(|j| {
+                    Assert::within(1e-12).eq_within_tols(
+                        plane_tangent[a][b][i][j],
+                        &(space_tangent[a][b][i][j]
+                            + space_tangent[a][b + 4][i][j]
+                            + space_tangent[a + 4][b][i][j]
+                            + space_tangent[a + 4][b + 4][i][j]),
+                    )
+                })
+            })
+        })
+    })
+}
+
+#[test]
+fn a_pressure_that_is_a_function_of_time_is_the_pressure_it_gives_at_that_time()
+-> Result<(), AssertionError> {
+    let (plane, _) = square_and_slab(0.3)?;
+    let (x_plane, _) = moved(0.3);
+    let side_set = plane.side_sets().iter().next().unwrap();
+    let fixed = Loads::<Solid<2>>::new()
+        .pressure(&plane, side_set, Stress::pascals(1.5))
+        .map_err(|message| AssertionError { message })?;
+    let timed = Loads::<Solid<2>>::new()
+        .pressure_with(&plane, side_set, |time| {
+            Stress::pascals(0.75) * time.value()
+        })
+        .map_err(|message| AssertionError { message })?;
+    let (mut a, mut b) = (
+        NodalForcesSolid::<2>::zero(4),
+        NodalForcesSolid::<2>::zero(4),
+    );
+    fixed
+        .subtract_at(Time::seconds(2.0), &x_plane, &mut a)
+        .map_err(|message| AssertionError { message })?;
+    timed
+        .subtract_at(Time::seconds(2.0), &x_plane, &mut b)
+        .map_err(|message| AssertionError { message })?;
+    Assert::default().eq_within_tols(&a, &b)
+}
+
+#[test]
+fn a_pressure_on_a_side_set_that_is_not_on_the_mesh_is_an_error() -> Result<(), AssertionError> {
+    let (plane, _) = square_and_slab(0.3)?;
+    assert!(
+        Loads::<Solid<2>>::new()
+            .pressure(&plane, &SideSet::new(vec![(0, 1)]), Stress::pascals(1.5))
+            .is_err()
+    );
+    Ok(())
 }
