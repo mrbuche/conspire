@@ -1,103 +1,94 @@
-use super::traction_forces;
+use super::NodalAreas;
 use crate::{
-    fem::NodalReferenceCoordinates,
-    geometry::mesh::SideSet,
+    fem::Model,
+    geometry::mesh::{NodeSets, SideSet, SideSets},
     math::{
-        Tensor,
+        Quantity, Scalar,
         assert::{Assert, AssertionError},
     },
-    mechanics::Force,
+    units::Area,
 };
 
-fn coordinates() -> NodalReferenceCoordinates<3> {
-    [
-        [0.0, 0.0, 0.0],
-        [1.0, 0.0, 0.0],
-        [2.0, 0.0, 0.0],
-        [0.0, 1.0, 0.0],
-        [1.0, 1.0, 0.0],
-        [2.0, 1.0, 0.0],
-    ]
-    .into()
+fn model() -> Model<(), 3> {
+    Model {
+        blocks: (),
+        coordinates: [
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [2.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [2.0, 1.0, 0.0],
+        ]
+        .into(),
+        node_sets: NodeSets::new(),
+        side_sets: SideSets::new(),
+    }
 }
 
 fn side_set(faces: Vec<Vec<usize>>) -> SideSet {
     SideSet::new((0..faces.len()).map(|element| (element, 0)).collect()).with_faces(faces)
 }
 
+fn the_areas_are(
+    areas: Result<Vec<Quantity<Area>>, String>,
+    expected: &[Scalar],
+) -> Result<(), AssertionError> {
+    let areas = areas.map_err(|message| AssertionError { message })?;
+    assert_eq!(areas.len(), expected.len());
+    areas
+        .iter()
+        .zip(expected)
+        .try_for_each(|(area, &expected)| {
+            Assert::default().eq_within_tols(area, &Area::square_meters(expected))
+        })
+}
+
 #[test]
-fn a_quadrilateral_gives_a_quarter_of_its_load_to_each_node() -> Result<(), AssertionError> {
-    let forces = traction_forces(
-        &coordinates(),
-        &side_set(vec![vec![0, 1, 4, 3]]),
-        &[0.0, 0.0, 8.0].into(),
-    )?;
-    Assert::default().eq_within_tols(
-        &forces,
-        &[
-            [0.0, 0.0, 2.0],
-            [0.0, 0.0, 2.0],
-            [0.0; 3],
-            [0.0, 0.0, 2.0],
-            [0.0, 0.0, 2.0],
-            [0.0; 3],
-        ]
-        .into(),
+fn a_quadrilateral_gives_a_quarter_of_its_area_to_each_node() -> Result<(), AssertionError> {
+    the_areas_are(
+        model().nodal_areas(&side_set(vec![vec![0, 1, 4, 3]])),
+        &[0.25, 0.25, 0.0, 0.25, 0.25, 0.0],
     )
 }
 
 #[test]
-fn a_node_shared_by_faces_gets_the_load_of_each() -> Result<(), AssertionError> {
-    let forces = traction_forces(
-        &coordinates(),
-        &side_set(vec![vec![0, 1, 4, 3], vec![1, 2, 5, 4]]),
-        &[0.0, 0.0, 8.0].into(),
-    )?;
-    Assert::default().eq_within_tols(
-        &forces,
-        &[
-            [0.0, 0.0, 2.0],
-            [0.0, 0.0, 4.0],
-            [0.0, 0.0, 2.0],
-            [0.0, 0.0, 2.0],
-            [0.0, 0.0, 4.0],
-            [0.0, 0.0, 2.0],
-        ]
-        .into(),
+fn a_node_shared_by_faces_gets_the_area_of_each() -> Result<(), AssertionError> {
+    the_areas_are(
+        model().nodal_areas(&side_set(vec![vec![0, 1, 4, 3], vec![1, 2, 5, 4]])),
+        &[0.25, 0.5, 0.25, 0.25, 0.5, 0.25],
     )
 }
 
 #[test]
-fn triangles_and_quadrilaterals_together_carry_the_traction_on_the_area()
--> Result<(), AssertionError> {
-    let forces = traction_forces(
-        &coordinates(),
-        &side_set(vec![vec![0, 1, 4, 3], vec![1, 2, 5], vec![1, 5, 4]]),
-        &[1.0, 2.0, 3.0].into(),
-    )?;
-    let total = forces.iter().cloned().sum::<Force>();
-    Assert::default().eq_within_tols(&total, &[2.0, 4.0, 6.0].into())
+fn triangles_and_quadrilaterals_together_have_the_area_of_the_faces() -> Result<(), AssertionError>
+{
+    let areas = model()
+        .nodal_areas(&side_set(vec![
+            vec![0, 1, 4, 3],
+            vec![1, 2, 5],
+            vec![1, 5, 4],
+        ]))
+        .map_err(|message| AssertionError { message })?;
+    Assert::default().eq_within_tols(
+        areas.iter().copied().sum::<Quantity<Area>>(),
+        &Area::square_meters(2.0),
+    )
 }
 
 #[test]
 fn a_side_set_without_faces_is_an_error() {
-    let error = traction_forces(
-        &coordinates(),
-        &SideSet::new(vec![(0, 0)]),
-        &[0.0, 0.0, 1.0].into(),
-    )
-    .unwrap_err();
+    let error = model()
+        .nodal_areas(&SideSet::new(vec![(0, 0)]))
+        .unwrap_err();
     assert!(error.contains("no faces"));
 }
 
 #[test]
 fn a_face_that_is_not_a_triangle_or_a_quadrilateral_is_an_error() {
-    let error = traction_forces(
-        &coordinates(),
-        &side_set(vec![vec![0, 1, 2, 5, 4]]),
-        &[0.0, 0.0, 1.0].into(),
-    )
-    .unwrap_err();
+    let error = model()
+        .nodal_areas(&side_set(vec![vec![0, 1, 2, 5, 4]]))
+        .unwrap_err();
     assert!(error.contains("5 nodes"));
 }
 

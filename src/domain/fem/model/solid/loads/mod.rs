@@ -11,7 +11,7 @@ use crate::{
         solid::loads::{DeadLoad, SolidLayout, TimedLoad},
     },
     fem::{
-        Model, NodalCoordinates, NodalReferenceCoordinates,
+        Model, NodalCoordinates,
         element::{
             ElementNodalCoordinates, ElementNodalReferenceCoordinates,
             surface::{
@@ -23,71 +23,9 @@ use crate::{
     },
     geometry::mesh::SideSet,
     math::{Current, Quantity, Tensor, TensorRank1, TensorRank2List2D, TensorTuple},
-    mechanics::{ForceList, Traction},
+    mechanics::ForceList,
     units::{Area, ForcePerLength, Stress, Time},
 };
-
-/// The area that each node has of the faces of a side set.
-///
-/// Fails if the side set has no faces, or a face that is not a triangle or a quadrilateral.
-pub fn nodal_areas(
-    coordinates: &NodalReferenceCoordinates<3>,
-    side_set: &SideSet,
-) -> Result<Vec<Quantity<Area>>, String> {
-    if side_set.faces().len() != side_set.sides().len() {
-        return Err("The side set has no faces on the mesh.".to_string());
-    }
-    let mut areas = vec![Quantity::<Area>::new(0.0); coordinates.len()];
-    side_set
-        .faces()
-        .iter()
-        .try_for_each(|face| match *face.as_slice() {
-            [a, b, c] => {
-                add_areas(
-                    face,
-                    Triangle::nodal_areas(&ElementNodalReferenceCoordinates::from([
-                        coordinates[a].clone(),
-                        coordinates[b].clone(),
-                        coordinates[c].clone(),
-                    ])),
-                    &mut areas,
-                );
-                Ok(())
-            }
-            [a, b, c, d] => {
-                add_areas(
-                    face,
-                    Quadrilateral::nodal_areas(&ElementNodalReferenceCoordinates::from([
-                        coordinates[a].clone(),
-                        coordinates[b].clone(),
-                        coordinates[c].clone(),
-                        coordinates[d].clone(),
-                    ])),
-                    &mut areas,
-                );
-                Ok(())
-            }
-            _ => Err(format!(
-                "A face with {} nodes is not a triangle or a quadrilateral.",
-                face.len()
-            )),
-        })?;
-    Ok(areas)
-}
-
-/// The nodal forces of a dead traction per unit reference area on the faces of a side set.
-///
-/// Fails if the side set has no faces, or a face that is not a triangle or a quadrilateral.
-pub fn traction_forces(
-    coordinates: &NodalReferenceCoordinates<3>,
-    side_set: &SideSet,
-    traction: &Traction,
-) -> Result<NodalForcesSolid<3>, String> {
-    Ok(nodal_areas(coordinates, side_set)?
-        .into_iter()
-        .map(|area| traction * area)
-        .collect())
-}
 
 /// A model whose elements have sides, each of which has an area at its nodes.
 pub trait NodalAreas {
@@ -100,7 +38,46 @@ impl<B> NodalAreas for Model<B, 3> {
     ///
     /// Fails if the side set has no faces, or a face that is not a triangle or a quadrilateral.
     fn nodal_areas(&self, side_set: &SideSet) -> Result<Vec<Quantity<Area>>, String> {
-        nodal_areas(&self.coordinates, side_set)
+        if side_set.faces().len() != side_set.sides().len() {
+            return Err("The side set has no faces on the mesh.".to_string());
+        }
+        let coordinates = &self.coordinates;
+        let mut areas = vec![Quantity::<Area>::new(0.0); coordinates.len()];
+        side_set
+            .faces()
+            .iter()
+            .try_for_each(|face| match *face.as_slice() {
+                [a, b, c] => {
+                    add_areas(
+                        face,
+                        Triangle::nodal_areas(&ElementNodalReferenceCoordinates::from([
+                            coordinates[a].clone(),
+                            coordinates[b].clone(),
+                            coordinates[c].clone(),
+                        ])),
+                        &mut areas,
+                    );
+                    Ok(())
+                }
+                [a, b, c, d] => {
+                    add_areas(
+                        face,
+                        Quadrilateral::nodal_areas(&ElementNodalReferenceCoordinates::from([
+                            coordinates[a].clone(),
+                            coordinates[b].clone(),
+                            coordinates[c].clone(),
+                            coordinates[d].clone(),
+                        ])),
+                        &mut areas,
+                    );
+                    Ok(())
+                }
+                _ => Err(format!(
+                    "A face with {} nodes is not a triangle or a quadrilateral.",
+                    face.len()
+                )),
+            })?;
+        Ok(areas)
     }
 }
 
