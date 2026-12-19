@@ -1,18 +1,20 @@
 #[cfg(test)]
 mod test;
 
+mod elastic;
+
 use crate::{
     domain::item::solid::SolidItem,
     fem::element::{
         ElementNodalCoordinates, ElementNodalVelocities,
         curve::{CurveElement, CurveFiniteElement},
     },
-    math::{Current, Reference, Tensor, TensorRank1},
+    math::{Current, Reference, Tensor, TensorRank1, TensorRank2},
     mechanics::{
         DeformationGradient, DeformationGradientList, DeformationGradientRate,
         DeformationGradientRateList, Vector,
     },
-    units::Rate,
+    units::{Dimensionless, Unit, UnitDiv, UnitMul},
 };
 
 impl<const G: usize, const N: usize, const O: usize> SolidItem for CurveElement<3, G, N, O>
@@ -56,7 +58,7 @@ where
             .zip(
                 Self::tangents(nodal_coordinates).into_iter().zip(
                     Self::tangent_rates(nodal_coordinates, nodal_velocities)
-                        .into_iter()
+                        .iter()
                         .zip(self.reference_tangents()),
                 ),
             )
@@ -69,7 +71,7 @@ where
                             DeformationGradientRate::from((nodal_velocity, gradient_vector))
                         })
                         .sum::<DeformationGradientRate>()
-                        + completion_rate(reference_tangent, tangent, tangent_rate)
+                        + completion_rate(reference_tangent, &tangent, tangent_rate)
                 },
             )
             .collect()
@@ -107,14 +109,19 @@ fn completion(
         .collect()
 }
 
-/// The rate of the deformation gradient across a curve, given the rate of the tangent.
-fn completion_rate(
+/// The derivative of the deformation gradient across a curve in the direction of a change of the
+/// tangent, which is its rate for a rate of the tangent.
+fn completion_rate<U>(
     reference_tangent: &Vector<Reference>,
-    tangent: Vector<Current>,
-    tangent_rate: TensorRank1<3, Current, Rate>,
-) -> DeformationGradientRate {
-    let cosine = &tangent * Vector::from(reference_tangent);
-    let cosine_rate = &tangent_rate * Vector::from(reference_tangent);
+    tangent: &Vector<Current>,
+    tangent_rate: &TensorRank1<3, Current, U>,
+) -> TensorRank2<3, Current, Reference, U>
+where
+    U: Unit + UnitDiv<Dimensionless, Output = U>,
+    Dimensionless: UnitMul<U, Output = U>,
+{
+    let cosine = tangent * Vector::from(reference_tangent);
+    let cosine_rate = tangent_rate * Vector::from(reference_tangent);
     (0..3)
         .map(|k| {
             (0..3)
