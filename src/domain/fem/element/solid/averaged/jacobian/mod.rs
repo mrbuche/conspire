@@ -1,6 +1,9 @@
 #[cfg(test)]
 mod test;
 
+mod elastic;
+mod hyperelastic;
+
 use crate::{
     domain::item::solid::{
         SolidItem,
@@ -13,7 +16,7 @@ use crate::{
     math::{
         Current, Projection, Quantity, Rank2, ScalarList, Tensor, TensorRank1, TensorRank1List,
     },
-    mechanics::{DeformationGradientList, DeformationGradientRateList},
+    mechanics::{DeformationGradient, DeformationGradientList, DeformationGradientRateList},
     units::{Length, Velocity, Volume},
 };
 use core::fmt::Debug;
@@ -72,6 +75,16 @@ impl Averaging for VolumeAverage {
 pub struct AveragedJacobianElement<E, A = VolumeAverage> {
     element: E,
     averaging: A,
+}
+
+/// The deformation gradient with its part in the first `M` dimensions scaled by `scale`.
+///
+/// What is out of the dimensions of the element is not stretched, so it is left as it is.
+fn rescaled<const M: usize>(
+    deformation_gradient: &DeformationGradient,
+    scale: Quantity,
+) -> DeformationGradient {
+    embed(&(deformation_gradient.restrict::<M>() * scale))
 }
 
 impl<E, A> AveragedJacobianElement<E, A> {
@@ -185,7 +198,7 @@ where
             .zip(&jacobians)
             .map(|(deformation_gradient, &jacobian)| {
                 let scale = (averaged_jacobian / jacobian).powf(1.0 / M as f64);
-                embed(&(deformation_gradient.restrict::<M>() * scale))
+                rescaled::<M>(deformation_gradient, scale)
             })
             .collect()
     }

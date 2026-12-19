@@ -115,7 +115,7 @@ fn debug_shows_the_wrapped_element() {
     assert!(shown.contains("VolumeAverage"), "{shown}");
 }
 
-const HEXAHEDRON: [[f64; 3]; 8] = [
+pub(super) const HEXAHEDRON: [[f64; 3]; 8] = [
     [0.0, 0.0, 0.0],
     [1.1, 0.0, 0.1],
     [1.0, 0.9, 0.0],
@@ -126,13 +126,15 @@ const HEXAHEDRON: [[f64; 3]; 8] = [
     [0.0, 1.0, 1.1],
 ];
 
-const QUADRILATERAL: [[f64; 2]; 4] = [[0.0, 0.0], [1.1, 0.1], [1.0, 0.9], [0.1, 1.0]];
+pub(super) const QUADRILATERAL: [[f64; 2]; 4] = [[0.0, 0.0], [1.1, 0.1], [1.0, 0.9], [0.1, 1.0]];
 
-fn pushed<const D: usize, const N: usize>(coordinates: [[f64; D]; N]) -> [[f64; D]; N] {
+pub(super) fn pushed<const D: usize, const N: usize>(coordinates: [[f64; D]; N]) -> [[f64; D]; N] {
     coordinates.map(|x| from_fn(|i| x[i] + 0.1 * x[(i + 1) % D] * x[(i + 1) % D]))
 }
 
-fn stretched<const D: usize, const N: usize>(coordinates: [[f64; D]; N]) -> [[f64; D]; N] {
+pub(super) fn stretched<const D: usize, const N: usize>(
+    coordinates: [[f64; D]; N],
+) -> [[f64; D]; N] {
     coordinates.map(|x| from_fn(|i| 1.2 * x[i] + 0.1 * x[(i + 1) % D]))
 }
 
@@ -252,7 +254,7 @@ fn flowing<const D: usize, const N: usize>(coordinates: [[f64; D]; N]) -> [[f64;
         .map(|x| from_fn(|i| 0.3 * x[(i + 1) % D] - 0.2 * x[i] * x[(i + 1) % D] * x[(i + 1) % D]))
 }
 
-fn within(tolerance: f64) -> Assert {
+pub(super) fn within(tolerance: f64) -> Assert {
     Assert {
         abs_tol: tolerance,
         rel_tol: tolerance,
