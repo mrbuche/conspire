@@ -17,8 +17,6 @@ pub enum Unavailable {
     TangentStiffnessWrtDeformationGradient,
     /// The stiffnesses of a surface element, which depend on the velocities.
     StiffnessesAtNonzeroVelocity,
-    /// The stiffnesses of an element whose deformation gradients share an averaged Jacobian.
-    StiffnessesOfAveragedJacobian,
 }
 
 /// Possible errors encountered in constitutive models.
@@ -187,10 +185,6 @@ impl Display for ConstitutiveError {
                 f,
                 "The stiffnesses of a surface element are only available at zero velocities, \
                 as its deformation gradient rate depends on the coordinates."
-            ),
-            Self::Unavailable(Unavailable::StiffnessesOfAveragedJacobian) => write!(
-                f,
-                "The stiffnesses of an element that averages the Jacobian are not available."
             ),
             Self::Tensor(error) => write!(f, "{error}"),
             Self::SquareMatrix(error) => write!(f, "{error}"),

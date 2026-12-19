@@ -192,7 +192,7 @@ where
         if G == 1 {
             return deformation_gradients;
         }
-        let (_, jacobians, averaged_jacobian) = self.jacobians::<G, M, N>(&deformation_gradients);
+        let (_, jacobians, averaged_jacobian) = self.jacobians(&deformation_gradients);
         deformation_gradients
             .iter()
             .zip(&jacobians)
