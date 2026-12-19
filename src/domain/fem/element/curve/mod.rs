@@ -1,3 +1,5 @@
+mod solid;
+
 pub mod linear;
 
 use crate::{
