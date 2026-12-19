@@ -1,3 +1,4 @@
+pub mod averaged;
 #[cfg(test)]
 mod dynamics;
 pub mod elastic;

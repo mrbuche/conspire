@@ -8,12 +8,15 @@ use crate::{
         element::{
             FiniteElement,
             planar::{Planar, PlanarElementNodalReferenceCoordinates},
+            solid::averaged::jacobian::AveragedJacobianElement,
         },
     },
     geometry::mesh::PrimitiveConnectivity,
     math::Quantity,
     units::Length,
 };
+
+use core::fmt::Debug;
 
 const M: usize = 2;
 
@@ -93,5 +96,16 @@ where
 {
     fn thickness_of(&self, item: usize) -> Quantity<Length> {
         self.elements()[item].thickness()
+    }
+}
+
+impl<C, A, const G: usize, const N: usize, const O: usize, const P: usize, R, H> ThicknessItems
+    for Block<C, AveragedJacobianElement<Planar<G, N, O>, A>, G, M, N, P, R, H>
+where
+    Planar<G, N, O>: FiniteElement<G, M, N, P>,
+    A: Clone + Debug,
+{
+    fn thickness_of(&self, item: usize) -> Quantity<Length> {
+        self.elements()[item].element().thickness()
     }
 }

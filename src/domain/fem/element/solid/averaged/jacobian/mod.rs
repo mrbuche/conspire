@@ -36,6 +36,19 @@ pub trait Averaging {
     ) -> Coefficients<G>;
 }
 
+/// A collection of elements whose deformation gradients can share an averaged Jacobian.
+///
+/// This is for a block, the blocks of a model, or a model, which gives the same collection with
+/// each of its elements wrapped in an [`AveragedJacobianElement`].
+pub trait AveragedJacobian {
+    /// The collection with the Jacobian of each element averaged by `A`.
+    type Output<A>;
+    /// Gives the collection with the Jacobian of each element averaged by `averaging`.
+    fn with_averaged_jacobian<A>(self, averaging: A) -> Self::Output<A>
+    where
+        A: Averaging + Copy;
+}
+
 impl Averaging for VolumeAverage {
     fn coefficients<const G: usize>(
         &self,
@@ -59,6 +72,13 @@ impl Averaging for VolumeAverage {
 pub struct AveragedJacobianElement<E, A = VolumeAverage> {
     element: E,
     averaging: A,
+}
+
+impl<E, A> AveragedJacobianElement<E, A> {
+    /// The element that is wrapped.
+    pub fn element(&self) -> &E {
+        &self.element
+    }
 }
 
 impl<E, A> From<(E, A)> for AveragedJacobianElement<E, A> {
