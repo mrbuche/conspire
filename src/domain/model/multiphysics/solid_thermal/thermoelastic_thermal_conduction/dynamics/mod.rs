@@ -29,31 +29,31 @@ use crate::{
     units::Time,
 };
 
-type Solution = (
+type Solution<const D: usize = 3> = (
     Times,
-    NodalCoordinatesHistory<3>,
-    NodalVelocitiesHistory<3>,
-    NodalAccelerationsHistory<3>,
+    NodalCoordinatesHistory<D>,
+    NodalVelocitiesHistory<D>,
+    NodalAccelerationsHistory<D>,
     NodalTemperaturesHistory,
     NodalTemperatureRatesHistory,
 );
 
 #[expect(clippy::too_many_arguments, clippy::type_complexity)]
-fn held<'c, M, C, K>(
+fn held<'c, M, C, K, const D: usize>(
     masses: &M,
     capacities: &C,
     conditions: &'c K,
     initial_time: Quantity<Time>,
-    coordinates: &mut NodalCoordinates<3>,
+    coordinates: &mut NodalCoordinates<D>,
     temperatures: &mut NodalTemperatures,
-    mut velocities: NodalVelocities<3>,
+    mut velocities: NodalVelocities<D>,
     integrator: &str,
     stepping: Stepping,
-) -> Result<(M::Inverse, C::Inverse, NodalVelocities<3>, Motion<'c, K>), IntegrationError>
+) -> Result<(M::Inverse, C::Inverse, NodalVelocities<D>, Motion<'c, K, D>), IntegrationError>
 where
-    M: MassMatrix<3>,
+    M: MassMatrix<D>,
     C: HeatCapacityMatrix,
-    K: ConstrainAt<SolidThermal<3>>,
+    K: ConstrainAt<SolidThermal<D>>,
 {
     let motion = Motion::new(
         conditions,
@@ -72,26 +72,26 @@ where
     motion
         .fixed_coordinates()
         .iter()
-        .for_each(|&index| velocities[index / 3][index % 3] = Default::default());
+        .for_each(|&index| velocities[index / D][index % D] = Default::default());
     Ok((masses, capacities, velocities, motion))
 }
 
 /// The motion and temperatures of a thermoelastic model that conducts heat.
-pub trait ThermoelasticThermalConductionDynamics
+pub trait ThermoelasticThermalConductionDynamics<const D: usize = 3>
 where
     Self: Sized,
 {
     #[expect(clippy::too_many_arguments)]
     fn nodal_rates(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
-        nodal_velocities: &NodalVelocities<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_velocities: &NodalVelocities<D>,
         nodal_temperatures: &NodalTemperatures,
         time: Quantity<Time>,
-        applied_loads: &impl LoadAt<NodalStatesSolidThermal, NodalForcesSolidThermal>,
-        masses: &impl InverseMass<3>,
+        applied_loads: &impl LoadAt<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>>,
+        masses: &impl InverseMass<D>,
         capacities: &impl InverseHeatCapacity,
-    ) -> Result<(NodalAccelerations<3>, NodalTemperatureRates), ElementModelError>;
+    ) -> Result<(NodalAccelerations<D>, NodalTemperatureRates), ElementModelError>;
     /// Integrates the motion and temperatures of the model with an explicit coupled integrator.
     ///
     /// The masses are those of `mass` ([`Lumped`](crate::domain::lumping::Lumped) or
@@ -99,49 +99,49 @@ where
     /// and the heat capacities those of `capacity`, in the same way.
     /// `stability` ([`Unchecked`](crate::domain::stability::Unchecked) or [`Checked`](crate::domain::stability::Checked)) says whether the time step is checked against
     /// the stability limit, which a policy may only do for some choices of masses and heat
-    /// capacities. Fixed degrees of freedom, whose indices are `4 * node + component` with the temperature as the last component, are
+    /// capacities. Fixed degrees of freedom, whose indices are `(D + 1) * node + component` with the temperature as the last component, are
     /// held by giving them no velocity or rate of change, so that their initial values are the
     /// ones prescribed. Linear constraints are not supported.
     #[expect(clippy::too_many_arguments)]
     fn integrate<C, K>(
         &self,
-        stability: impl Stability<Self, C, K>,
+        stability: impl Stability<Self, C, K, D>,
         mass: C,
         capacity: K,
         integrator: &impl ExplicitDynamicsCoupled<
-            NodalCoordinates<3>,
+            NodalCoordinates<D>,
             NodalTemperatures,
-            NodalCoordinatesHistory<3>,
-            NodalVelocitiesHistory<3>,
-            NodalAccelerationsHistory<3>,
+            NodalCoordinatesHistory<D>,
+            NodalVelocitiesHistory<D>,
+            NodalAccelerationsHistory<D>,
             NodalTemperaturesHistory,
             NodalTemperatureRatesHistory,
         >,
         time: &[Quantity<Time>],
-        initial_state: (NodalCoordinates<3>, NodalVelocities<3>),
+        initial_state: (NodalCoordinates<D>, NodalVelocities<D>),
         initial_temperatures: NodalTemperatures,
-        applied_loads: &impl LoadAt<NodalStatesSolidThermal, NodalForcesSolidThermal>,
-        conditions: &impl ConstrainAt<SolidThermal<3>>,
-    ) -> Result<Solution, IntegrationError>
+        applied_loads: &impl LoadAt<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>>,
+        conditions: &impl ConstrainAt<SolidThermal<D>>,
+    ) -> Result<Solution<D>, IntegrationError>
     where
-        C: MassChoice<Self, 3>,
+        C: MassChoice<Self, D>,
         K: CapacityChoice<Self>;
 }
 
-impl<B> ThermoelasticThermalConductionDynamics for Model<B, 3>
+impl<B, const D: usize> ThermoelasticThermalConductionDynamics<D> for Model<B, D>
 where
-    B: ThermoelasticThermalConductionRateElements,
+    B: ThermoelasticThermalConductionRateElements<D>,
 {
     fn nodal_rates(
         &self,
-        nodal_coordinates: &NodalCoordinates<3>,
-        nodal_velocities: &NodalVelocities<3>,
+        nodal_coordinates: &NodalCoordinates<D>,
+        nodal_velocities: &NodalVelocities<D>,
         nodal_temperatures: &NodalTemperatures,
         time: Quantity<Time>,
-        applied_loads: &impl LoadAt<NodalStatesSolidThermal, NodalForcesSolidThermal>,
-        masses: &impl InverseMass<3>,
+        applied_loads: &impl LoadAt<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>>,
+        masses: &impl InverseMass<D>,
         capacities: &impl InverseHeatCapacity,
-    ) -> Result<(NodalAccelerations<3>, NodalTemperatureRates), ElementModelError> {
+    ) -> Result<(NodalAccelerations<D>, NodalTemperatureRates), ElementModelError> {
         let mut nodal_forces =
             self.nodal_forces(nodal_coordinates, nodal_velocities, nodal_temperatures)?;
         applied_loads
@@ -160,26 +160,26 @@ where
     }
     fn integrate<C, K>(
         &self,
-        stability: impl Stability<Self, C, K>,
+        stability: impl Stability<Self, C, K, D>,
         mass: C,
         capacity: K,
         integrator: &impl ExplicitDynamicsCoupled<
-            NodalCoordinates<3>,
+            NodalCoordinates<D>,
             NodalTemperatures,
-            NodalCoordinatesHistory<3>,
-            NodalVelocitiesHistory<3>,
-            NodalAccelerationsHistory<3>,
+            NodalCoordinatesHistory<D>,
+            NodalVelocitiesHistory<D>,
+            NodalAccelerationsHistory<D>,
             NodalTemperaturesHistory,
             NodalTemperatureRatesHistory,
         >,
         time: &[Quantity<Time>],
-        (mut initial_coordinates, initial_velocities): (NodalCoordinates<3>, NodalVelocities<3>),
+        (mut initial_coordinates, initial_velocities): (NodalCoordinates<D>, NodalVelocities<D>),
         mut initial_temperatures: NodalTemperatures,
-        applied_loads: &impl LoadAt<NodalStatesSolidThermal, NodalForcesSolidThermal>,
-        conditions: &impl ConstrainAt<SolidThermal<3>>,
-    ) -> Result<Solution, IntegrationError>
+        applied_loads: &impl LoadAt<NodalStatesSolidThermal<D>, NodalForcesSolidThermal<D>>,
+        conditions: &impl ConstrainAt<SolidThermal<D>>,
+    ) -> Result<Solution<D>, IntegrationError>
     where
-        C: MassChoice<Self, 3>,
+        C: MassChoice<Self, D>,
         K: CapacityChoice<Self>,
     {
         let initial_time = *time

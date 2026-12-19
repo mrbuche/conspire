@@ -19,7 +19,7 @@ use crate::{
     domain::density::NoDensity,
     domain::thermal::NodalTemperatures,
     fem::{
-        Model, NodalCoordinates, NodalReferenceCoordinates, Root,
+        Model, NodalCoordinates, NodalReferenceCoordinates, NodalVelocities, Root,
         block::Block,
         boundary::{
             BoundaryConditions, Constrain, ConstrainAt, Displacement, Loads, SolidThermal,
@@ -28,18 +28,24 @@ use crate::{
         element::{linear::Wedge, planar::Triangle},
         multiphysics::solid_thermal::{
             NodalForcesSolidThermal, NodalStatesSolidThermal, NodalStiffnessesSolidThermal,
+            thermoelastic_thermal_conduction::dynamics::{
+                ThermoelasticThermalConductionDynamics,
+                implicit::ThermoelasticThermalConductionImplicitDynamics,
+                time_scale::ThermoelasticThermalConductionTimeScaleElements,
+            },
             thermoelastic_thermal_conduction::quasistatic::ThermoelasticThermalConductionQuasistatic,
+            thermoelastic_thermal_conduction::rates::ThermoelasticThermalConductionRateElements,
         },
-        solid::{Lumped, NodalForcesSolid},
+        solid::{Lumped, NodalForcesSolid, Unchecked},
     },
     math::{
         Quantity, Scalar, Tensor,
         assert::{Assert, AssertionError},
-        integrate::BackwardEuler,
+        integrate::{BackwardEuler, DormandPrinceFixedStep, Newmark},
         optimize::{NewtonRaphson, Tolerances},
     },
     units::{
-        Area, Length, PowerDensity, PowerPerAreaTemperature, Stress,
+        Area, Density, Length, PowerDensity, PowerPerAreaTemperature, Stress,
         Temperature as TemperatureUnit, Time, VolumetricHeatCapacity,
     },
 };
@@ -48,6 +54,7 @@ const THICKNESS: Scalar = 0.3;
 const HOT: Scalar = 100.05;
 const HEAT_CAPACITY: Scalar = 1.0;
 const HEATING_RATE: Scalar = 0.05;
+const DENSITY: Scalar = 2.0;
 const SQUARE: [[Scalar; 2]; 4] = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
 const TRIANGLES: [[usize; 3]; 2] = [[0, 1, 2], [0, 2, 3]];
 const WEDGES: [[usize; 6]; 2] = [[0, 1, 2, 4, 5, 6], [0, 2, 3, 4, 6, 7]];
@@ -435,4 +442,261 @@ fn heat_sources_and_surfaces_in_the_plane_are_those_in_space() -> Result<(), Ass
     assert!(in_the_plane[1].1.value() > REFERENCE_TEMPERATURE.value() + 1e-3);
     assert!(in_the_plane[1].1.value() < without_the_surface[1].1.value() - 1e-3);
     agree(&in_the_plane, &in_space)
+}
+
+type PlanarMassive =
+    Block<Coupled2, Triangle, 1, 2, 3, 3, Quantity<Density>, Quantity<VolumetricHeatCapacity>>;
+type ExtrudedMassive =
+    Block<Coupled3, Wedge, 6, 3, 6, 6, Quantity<Density>, Quantity<VolumetricHeatCapacity>>;
+
+fn planar_massive(
+    triangles: &[[usize; 3]],
+    coordinates: NodalReferenceCoordinates<2>,
+) -> Model<PlanarMassive, 2> {
+    (
+        Planar::from((
+            Canonical::from((PlaneStrain(material()), conduction())),
+            triangles.to_vec(),
+            &coordinates,
+            Quantity::<Length>::new(THICKNESS),
+        ))
+        .with_density(Quantity::<Density>::new(DENSITY))
+        .with_heat_capacity(heat_capacity()),
+        coordinates,
+    )
+        .into()
+}
+
+fn extruded_massive() -> Model<ExtrudedMassive, 3> {
+    (
+        Extruded::from((
+            Canonical::from((material(), conduction())),
+            WEDGES.to_vec(),
+            &space(),
+        ))
+        .with_density(Quantity::<Density>::new(DENSITY))
+        .with_heat_capacity(heat_capacity()),
+        space(),
+    )
+        .into()
+}
+
+fn stretching(x: Scalar, y: Scalar) -> [Scalar; 2] {
+    [0.001 * x + 0.0005 * y, -0.0005 * x + 0.0003 * y]
+}
+
+fn moving_in_the_plane() -> impl ConstrainAt<SolidThermal<2>> {
+    BoundaryConditions::new()
+        .fix_node(Displacement::<0>, 0)
+        .fix_node(Displacement::<0>, 3)
+        .fix_node(Displacement::<1>, 0)
+}
+
+fn moving_in_space() -> impl ConstrainAt<SolidThermal<3>> {
+    BoundaryConditions::new()
+        .fix_node(Displacement::<2>, 0)
+        .fix_node(Displacement::<2>, 1)
+        .fix_node(Displacement::<2>, 2)
+        .fix_node(Displacement::<2>, 3)
+        .fix_node(Displacement::<2>, 4)
+        .fix_node(Displacement::<2>, 5)
+        .fix_node(Displacement::<2>, 6)
+        .fix_node(Displacement::<2>, 7)
+        .fix_node(Displacement::<0>, 0)
+        .fix_node(Displacement::<0>, 3)
+        .fix_node(Displacement::<0>, 4)
+        .fix_node(Displacement::<0>, 7)
+        .fix_node(Displacement::<1>, 0)
+        .fix_node(Displacement::<1>, 4)
+}
+
+fn velocities_in_the_plane() -> NodalVelocities<2> {
+    SQUARE.map(|[x, y]| stretching(x, y)).into()
+}
+
+fn velocities_in_space() -> NodalVelocities<3> {
+    SQUARE
+        .map(|[x, y]| {
+            let [u, v] = stretching(x, y);
+            [u, v, 0.0]
+        })
+        .into_iter()
+        .cycle()
+        .take(8)
+        .collect::<Vec<_>>()
+        .into()
+}
+
+fn dynamic_times() -> Vec<Quantity<Time>> {
+    (0..=10)
+        .map(|step| Time::seconds(0.0005 * step as Scalar))
+        .collect()
+}
+
+fn initial_temperatures(nodes: usize) -> NodalTemperatures {
+    (0..nodes).map(|_| REFERENCE_TEMPERATURE).collect()
+}
+
+fn agree_in_motion(
+    planar: (&NodalCoordinates<2>, &NodalTemperatures),
+    extruded: (&NodalCoordinates<3>, &NodalTemperatures),
+) -> Result<(), AssertionError> {
+    (0..4).try_for_each(|node| {
+        [node, node + 4].into_iter().try_for_each(|layer| {
+            (0..2).try_for_each(|i| {
+                tolerance().eq_within_tols(planar.0[node][i], &extruded.0[layer][i])
+            })?;
+            tolerance().eq_within_tols(planar.1[node], &extruded.1[layer])
+        })
+    })
+}
+
+#[test]
+fn an_explicit_run_in_the_plane_is_the_extruded_run() -> Result<(), AssertionError> {
+    let (_, in_the_plane, _, _, temperatures, _) =
+        ThermoelasticThermalConductionDynamics::integrate(
+            &planar_massive(&TRIANGLES, plane()),
+            Unchecked,
+            Lumped,
+            Lumped,
+            &DormandPrinceFixedStep::default(),
+            &dynamic_times(),
+            (NodalCoordinates::from(plane()), velocities_in_the_plane()),
+            initial_temperatures(4),
+            &(),
+            &moving_in_the_plane(),
+        )
+        .unwrap();
+    let (_, in_space, _, _, spatial_temperatures, _) =
+        ThermoelasticThermalConductionDynamics::integrate(
+            &extruded_massive(),
+            Unchecked,
+            Lumped,
+            Lumped,
+            &DormandPrinceFixedStep::default(),
+            &dynamic_times(),
+            (NodalCoordinates::from(space()), velocities_in_space()),
+            initial_temperatures(8),
+            &(),
+            &moving_in_space(),
+        )
+        .unwrap();
+    let last = dynamic_times().len() - 1;
+    assert!((in_the_plane[last][2][0].value() - SQUARE[2][0]).abs() > 1e-6);
+    assert!(temperatures[last][3].value() < REFERENCE_TEMPERATURE.value() - 1e-4);
+    (0..=last).try_for_each(|step| {
+        agree_in_motion(
+            (&in_the_plane[step], &temperatures[step]),
+            (&in_space[step], &spatial_temperatures[step]),
+        )
+    })
+}
+
+#[test]
+fn an_implicit_run_in_the_plane_is_the_extruded_run() -> Result<(), AssertionError> {
+    let (_, in_the_plane, _, _, temperatures, _) =
+        ThermoelasticThermalConductionImplicitDynamics::integrate(
+            &planar_massive(&TRIANGLES, plane()),
+            Lumped,
+            Lumped,
+            &Newmark::default(),
+            solver(),
+            &dynamic_times(),
+            (NodalCoordinates::from(plane()), velocities_in_the_plane()),
+            initial_temperatures(4),
+            &(),
+            &moving_in_the_plane(),
+        )
+        .unwrap();
+    let (_, in_space, _, _, spatial_temperatures, _) =
+        ThermoelasticThermalConductionImplicitDynamics::integrate(
+            &extruded_massive(),
+            Lumped,
+            Lumped,
+            &Newmark::default(),
+            solver(),
+            &dynamic_times(),
+            (NodalCoordinates::from(space()), velocities_in_space()),
+            initial_temperatures(8),
+            &(),
+            &moving_in_space(),
+        )
+        .unwrap();
+    let last = dynamic_times().len() - 1;
+    assert!((in_the_plane[last][2][0].value() - SQUARE[2][0]).abs() > 1e-6);
+    assert!(temperatures[last][3].value() < REFERENCE_TEMPERATURE.value() - 1e-4);
+    (0..=last).try_for_each(|step| {
+        agree_in_motion(
+            (&in_the_plane[step], &temperatures[step]),
+            (&in_space[step], &spatial_temperatures[step]),
+        )
+    })
+}
+
+#[test]
+fn the_wave_time_scale_of_a_triangle_is_that_of_its_stiffness_and_mass()
+-> Result<(), AssertionError> {
+    let corners: [[Scalar; 2]; 3] = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
+    let reference = NodalReferenceCoordinates::<2>::from(corners);
+    let model = planar_massive(&[[0, 1, 2]], reference.clone());
+    let temperatures = initial_temperatures(3);
+    let at_rest = NodalVelocities::<2>::zero(3);
+    let step = 1e-6;
+    let force = |shifted: &NodalCoordinates<2>| -> Vec<Scalar> {
+        model
+            .nodal_forces(shifted, &at_rest, &temperatures)
+            .unwrap()
+            .iter()
+            .flat_map(|force| (0..2).map(|i| force.0[i].value()).collect::<Vec<_>>())
+            .collect()
+    };
+    let stiffness: Vec<Vec<Scalar>> = (0..6)
+        .map(|column| {
+            let shift = |sign: Scalar| {
+                let mut shifted = reference.clone();
+                shifted[column / 2][column % 2] += Length::meters(sign * step);
+                force(&NodalCoordinates::from(shifted))
+            };
+            shift(1.0)
+                .iter()
+                .zip(shift(-1.0))
+                .map(|(plus, minus)| (plus - minus) / (2.0 * step))
+                .collect()
+        })
+        .collect();
+    let mass = DENSITY * 0.5 * THICKNESS / 3.0;
+    let mut vector = vec![1.0; 6];
+    let mut eigenvalue = 0.0;
+    for _ in 0..10_000 {
+        let product: Vec<Scalar> = (0..6)
+            .map(|row| {
+                (0..6)
+                    .map(|column| stiffness[column][row] * vector[column])
+                    .sum::<Scalar>()
+                    / mass
+            })
+            .collect();
+        let norm = product
+            .iter()
+            .map(|value| value * value)
+            .sum::<Scalar>()
+            .sqrt();
+        eigenvalue = norm
+            / vector
+                .iter()
+                .map(|value| value * value)
+                .sum::<Scalar>()
+                .sqrt();
+        vector = product.iter().map(|value| value / norm).collect();
+    }
+    let (wave, diffusion) = model
+        .fastest_time_scales(
+            &reference,
+            &NodalCoordinates::from(reference.clone()),
+            &temperatures,
+        )
+        .unwrap();
+    tolerance().eq_within_tols(wave.value(), &(1.0 / eigenvalue.sqrt()))?;
+    assert!(diffusion.value().is_finite() && diffusion.value() > 0.0);
+    Ok(())
 }

@@ -6,7 +6,9 @@ use crate::{
     constitutive::multiphysics::ThermoelasticThermalConduction,
     domain::{
         item::lumped::LumpedItem,
-        time_scale::{diffusive_time_scale_from_eigenvalue, largest_eigenvalue},
+        time_scale::{
+            diffusive_time_scale_from_eigenvalue, largest_eigenvalue, time_scale_from_eigenvalue,
+        },
     },
     fem::{
         ElementModelError, NodalCoordinates, NodalReferenceCoordinates,
@@ -16,7 +18,6 @@ use crate::{
             multiphysics::solid_thermal::thermoelastic_thermal_conduction::steady::ThermoelasticThermalConductionFiniteElement,
             solid::mass::{ElementNodalLumpedMasses, IntegrationDensities},
             thermal::capacity::{ElementNodalLumpedHeatCapacities, IntegrationHeatCapacities},
-            time_scale::fastest_time_scale,
         },
         multiphysics::solid_thermal::thermoelastic_thermal_conduction::dynamics::time_scale::ThermoelasticThermalConductionTimeScaleElements,
     },
@@ -25,19 +26,19 @@ use crate::{
 };
 use core::any::type_name;
 
-impl<C, F, R, H, const G: usize, const N: usize, const P: usize>
-    ThermoelasticThermalConductionTimeScaleElements for Block<C, F, G, 3, N, P, R, H>
+impl<C, F, R, H, const G: usize, const M: usize, const N: usize, const P: usize>
+    ThermoelasticThermalConductionTimeScaleElements<M> for Block<C, F, G, M, N, P, R, H>
 where
-    C: ThermoelasticThermalConduction,
-    F: ThermoelasticThermalConductionFiniteElement<C, G, 3, N, P>
+    C: ThermoelasticThermalConduction<M>,
+    F: ThermoelasticThermalConductionFiniteElement<C, G, M, N, P>
         + LumpedItem<
             Density,
-            Coordinates = ElementNodalReferenceCoordinates<N>,
+            Coordinates = ElementNodalReferenceCoordinates<N, M>,
             Properties = IntegrationDensities<G>,
             Lumped = ElementNodalLumpedMasses<P>,
         > + LumpedItem<
             VolumetricHeatCapacity,
-            Coordinates = ElementNodalReferenceCoordinates<N>,
+            Coordinates = ElementNodalReferenceCoordinates<N, M>,
             Properties = IntegrationHeatCapacities<G>,
             Lumped = ElementNodalLumpedHeatCapacities<P>,
         >,
@@ -46,8 +47,8 @@ where
 {
     fn fastest_time_scales(
         &self,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
-        nodal_coordinates: &NodalCoordinates<3>,
+        reference_coordinates: &NodalReferenceCoordinates<M>,
+        nodal_coordinates: &NodalCoordinates<M>,
         nodal_temperatures: &NodalTemperatures,
     ) -> Result<(Quantity<Time>, Quantity<Time>), ElementModelError> {
         self.elements()
@@ -73,13 +74,21 @@ where
                         &self.heat_capacity().at(element_index),
                         &reference,
                     );
+                    let masses = (0..P)
+                        .flat_map(|node| [masses[node]; M])
+                        .collect::<Vec<_>>();
+                    let wave_eigenvalue = largest_eigenvalue(
+                        masses.len(),
+                        |row, column| solid[row / M][column / M][row % M][column % M],
+                        &masses,
+                    );
                     let eigenvalue = largest_eigenvalue(
                         N,
                         |row, column| thermal[row][column],
                         capacities.as_slice(),
                     );
                     Ok::<_, FiniteElementError>((
-                        wave.min(fastest_time_scale(&solid, &masses)),
+                        wave.min(time_scale_from_eigenvalue(wave_eigenvalue)),
                         diffusion.min(diffusive_time_scale_from_eigenvalue(eigenvalue)),
                     ))
                 },
