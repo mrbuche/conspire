@@ -398,6 +398,17 @@ impl<const D: usize, I, J, U> TensorRank2<D, I, J, U> {
     pub fn with_unit<V>(self) -> TensorRank2<D, I, J, V> {
         relabel(self.into_canonical())
     }
+    /// Returns the part of the tensor in its first `E` dimensions, which is all of it for `E = D`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `E` is greater than `D`.
+    pub fn restrict<const E: usize>(&self) -> TensorRank2<E, I, J, U> {
+        TensorRank2(
+            from_fn(|i| TensorRank1(from_fn(|j| self.0[i].0[j]), PhantomData)),
+            PhantomData,
+        )
+    }
     pub(super) fn canonical(&self) -> &TensorRank2<D, Reference, Reference, Dimensionless> {
         // SAFETY: only the labels differ, and they are zero-sized, so the layouts are the same.
         unsafe { transmute::<&Self, &TensorRank2<D, Reference, Reference, Dimensionless>>(self) }
