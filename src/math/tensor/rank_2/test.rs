@@ -1346,3 +1346,15 @@ fn quadratic_form_matches_dense() -> Result<(), AssertionError> {
     tensor.fill_into(&mut dense);
     Assert::default().eq_within_tols(form, &(&vector * (dense * &vector)))
 }
+
+#[test]
+fn a_reference_goes_through_the_rows_in_order() {
+    let tensor_rank_2 = get_tensor_rank_2::<Current, Current>();
+    assert_eq!((&tensor_rank_2).into_iter().count(), 3);
+    (&tensor_rank_2)
+        .into_iter()
+        .zip(get_array_dim_3())
+        .for_each(|(tensor_rank_2_i, array_i)| {
+            assert_eq!(tensor_rank_2_i, &TensorRank1::from(array_i))
+        });
+}

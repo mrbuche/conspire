@@ -300,16 +300,12 @@ where
     ) -> Result<(Times, NodalCoordinatesHistory<D>, NodalVelocitiesHistory<D>), IntegrationError>
     {
         integrator.integrate(
-            |time: Quantity<Time>,
-             nodal_coordinates: &NodalCoordinates<D>,
-             nodal_velocities: &NodalVelocities<D>| {
+            |time, nodal_coordinates, nodal_velocities| {
                 let mut nodal_forces = self.nodal_forces(nodal_coordinates, nodal_velocities)?;
                 applied_loads.subtract_at(time, nodal_coordinates, &mut nodal_forces)?;
                 Ok(nodal_forces)
             },
-            |time: Quantity<Time>,
-             nodal_coordinates: &NodalCoordinates<D>,
-             nodal_velocities: &NodalVelocities<D>| {
+            |time, nodal_coordinates, nodal_velocities| {
                 let mut nodal_dampings =
                     self.nodal_dampings(nodal_coordinates, nodal_velocities)?;
                 applied_loads.add_stiffness_at(time, nodal_coordinates, &mut nodal_dampings)?;
@@ -318,7 +314,7 @@ where
             solver,
             time,
             self.coordinates().clone().into(),
-            |time: Quantity<Time>| boundary_conditions.constraint_at(time),
+            |time| boundary_conditions.constraint_at(time),
         )
     }
 }

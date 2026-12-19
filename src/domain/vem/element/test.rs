@@ -1,5 +1,11 @@
 use crate::{
-    domain::item::solid::SolidItem,
+    constitutive::{
+        canonical::Canonical, fluid::hyperviscous::Newtonian, solid::hyperelastic::NeoHookean,
+    },
+    domain::item::solid::{
+        SolidItem, elastic_hyperviscous::ElasticHyperviscousItem, hyperelastic::HyperelasticItem,
+        hyperviscoelastic::HyperviscoelasticItem, viscoelastic::ViscoelasticItem,
+    },
     math::Quantity,
     math::{
         Rank2, Tensor, TensorArray,
@@ -7,7 +13,7 @@ use crate::{
     },
     mechanics::{
         DeformationGradient, DeformationGradientRate, DeformationGradientRates,
-        DeformationGradients,
+        DeformationGradients, Force,
         test::{
             get_deformation_gradient, get_deformation_gradient_rate,
             get_rotation_current_configuration, get_rotation_rate_current_configuration,
@@ -15,7 +21,7 @@ use crate::{
             get_translation_rate_current_configuration, get_translation_reference_configuration,
         },
     },
-    units::ForcePerLength,
+    units::{ForcePerLength, ForcePerVelocity, Length, Stress, Velocity, Viscosity},
     vem::{
         NodalCoordinates, NodalReferenceCoordinates, NodalVelocities,
         element::{
@@ -468,4 +474,271 @@ fn gram_is_the_adjoint_of_the_offsets() -> Result<(), AssertionError> {
                     .eq_within_tols(adjoint, &element.stabilization.gram(node_b, node_c))
             })
     })
+}
+
+const STEP: f64 = 1e-6;
+
+fn hyperviscoelastic_material() -> Canonical<NeoHookean, Newtonian> {
+    Canonical::from((
+        NeoHookean {
+            bulk_modulus: Stress::pascals(13.0),
+            shear_modulus: Stress::pascals(3.0),
+        },
+        Newtonian {
+            bulk_viscosity: Viscosity::pascal_seconds(11.0),
+            shear_viscosity: Viscosity::pascal_seconds(1.0),
+        },
+    ))
+}
+
+fn tolerance(value: f64) -> Assert {
+    Assert {
+        abs_tol: value,
+        rel_tol: value,
+        ..Default::default()
+    }
+}
+
+fn damping_scale() -> Quantity<ForcePerVelocity> {
+    Quantity::new(1.7)
+}
+
+fn velocities_hourglassed() -> NodalVelocities {
+    let mut velocities = velocities();
+    velocities[3][0] += &Quantity::new(0.1);
+    velocities[7][1] -= &Quantity::new(0.2);
+    velocities[12][2] += &Quantity::new(0.15);
+    velocities
+}
+
+fn moved(by: f64, node: usize, axis: usize) -> NodalCoordinates {
+    let mut coordinates = coordinates_hourglassed();
+    coordinates[node][axis] += Quantity::<Length>::new(by);
+    coordinates
+}
+
+fn sped(by: f64, node: usize, axis: usize) -> NodalVelocities {
+    let mut velocities = velocities_hourglassed();
+    velocities[node][axis] += Quantity::<Velocity>::new(by);
+    velocities
+}
+
+#[test]
+fn stabilization_dissipation_is_zero_for_affine_velocities() -> Result<(), AssertionError> {
+    Assert::default().eq_within_tols(
+        element()
+            .stabilization_dissipation(damping_scale(), &velocities())
+            .value(),
+        0.0,
+    )
+}
+
+#[test]
+fn stabilization_viscous_forces_are_zero_for_affine_velocities() -> Result<(), AssertionError> {
+    element()
+        .stabilization_viscous_forces(damping_scale(), &velocities())
+        .iter()
+        .try_for_each(|force| {
+            force
+                .iter()
+                .try_for_each(|component| Assert::default().eq_within_tols(component.value(), 0.0))
+        })
+}
+
+#[test]
+fn stabilization_dissipation_is_positive_for_hourglass_velocities() {
+    assert!(
+        element()
+            .stabilization_dissipation(damping_scale(), &velocities_hourglassed())
+            .value()
+            > 0.0
+    )
+}
+
+#[test]
+fn stabilization_viscous_forces_sum_to_zero() -> Result<(), AssertionError> {
+    let sum = element()
+        .stabilization_viscous_forces(damping_scale(), &velocities_hourglassed())
+        .iter()
+        .cloned()
+        .sum::<Force>();
+    sum.iter()
+        .try_for_each(|component| tolerance(1e-12).eq_within_tols(component.value(), &0.0))
+}
+
+#[test]
+fn stabilization_viscous_forces_are_the_derivative_of_the_dissipation() -> Result<(), AssertionError>
+{
+    let element = element();
+    let forces = element.stabilization_viscous_forces(damping_scale(), &velocities_hourglassed());
+    (0..element_nodes().len()).try_for_each(|node| {
+        (0..3).try_for_each(|axis| {
+            let dissipation = |by: f64| {
+                element
+                    .stabilization_dissipation(damping_scale(), &sped(by, node, axis))
+                    .value()
+            };
+            tolerance(1e-6).eq_within_tols(
+                forces[node][axis].value(),
+                &((dissipation(STEP) - dissipation(-STEP)) / (2.0 * STEP)),
+            )
+        })
+    })
+}
+
+#[test]
+fn stabilization_dampings_are_the_derivative_of_the_viscous_forces() -> Result<(), AssertionError> {
+    let element = element();
+    let dampings = element.stabilization_dampings(damping_scale());
+    (0..element_nodes().len()).try_for_each(|node_c| {
+        (0..3).try_for_each(|axis_j| {
+            let forces = |by: f64| {
+                element.stabilization_viscous_forces(damping_scale(), &sped(by, node_c, axis_j))
+            };
+            let (above, below) = (forces(STEP), forces(-STEP));
+            (0..element_nodes().len()).try_for_each(|node_b| {
+                (0..3).try_for_each(|axis_i| {
+                    tolerance(1e-6).eq_within_tols(
+                        dampings[node_b][node_c][axis_i][axis_j].value(),
+                        &((above[node_b][axis_i].value() - below[node_b][axis_i].value())
+                            / (2.0 * STEP)),
+                    )
+                })
+            })
+        })
+    })
+}
+
+#[test]
+fn the_viscous_forces_are_the_derivatives_of_the_viscous_dissipation() -> Result<(), AssertionError>
+{
+    let element = element();
+    let model = hyperviscoelastic_material();
+    let elastic = element.nodal_forces(&model, &coordinates_hourglassed(), &zero_velocities())?;
+    let forces = element.nodal_forces(
+        &model,
+        &coordinates_hourglassed(),
+        &velocities_hourglassed(),
+    )?;
+    (0..element_nodes().len()).try_for_each(|node| {
+        (0..3).try_for_each(|axis| {
+            let dissipation = |by: f64| {
+                element
+                    .viscous_dissipation(&model, &coordinates_hourglassed(), &sped(by, node, axis))
+                    .unwrap()
+                    .value()
+            };
+            tolerance(1e-6).eq_within_tols(
+                forces[node][axis].value() - elastic[node][axis].value(),
+                &((dissipation(STEP) - dissipation(-STEP)) / (2.0 * STEP)),
+            )
+        })
+    })
+}
+
+#[test]
+fn the_forces_are_the_derivatives_of_the_dissipation_potential() -> Result<(), AssertionError> {
+    let element = element();
+    let model = hyperviscoelastic_material();
+    let forces = element.nodal_forces(
+        &model,
+        &coordinates_hourglassed(),
+        &velocities_hourglassed(),
+    )?;
+    (0..element_nodes().len()).try_for_each(|node| {
+        (0..3).try_for_each(|axis| {
+            let potential = |by: f64| {
+                element
+                    .dissipation_potential(
+                        &model,
+                        &coordinates_hourglassed(),
+                        &sped(by, node, axis),
+                    )
+                    .unwrap()
+                    .value()
+            };
+            tolerance(1e-6).eq_within_tols(
+                forces[node][axis].value(),
+                &((potential(STEP) - potential(-STEP)) / (2.0 * STEP)),
+            )
+        })
+    })
+}
+
+#[test]
+fn the_dampings_are_the_derivatives_of_the_forces() -> Result<(), AssertionError> {
+    let element = element();
+    let model = hyperviscoelastic_material();
+    let dampings = element.nodal_dampings(
+        &model,
+        &coordinates_hourglassed(),
+        &velocities_hourglassed(),
+    )?;
+    (0..element_nodes().len()).try_for_each(|node_c| {
+        (0..3).try_for_each(|axis_j| {
+            let forces = |by: f64| {
+                element
+                    .nodal_forces(
+                        &model,
+                        &coordinates_hourglassed(),
+                        &sped(by, node_c, axis_j),
+                    )
+                    .unwrap()
+            };
+            let (above, below) = (forces(STEP), forces(-STEP));
+            (0..element_nodes().len()).try_for_each(|node_b| {
+                (0..3).try_for_each(|axis_i| {
+                    tolerance(1e-6).eq_within_tols(
+                        dampings[node_b][node_c][axis_i][axis_j].value(),
+                        &((above[node_b][axis_i].value() - below[node_b][axis_i].value())
+                            / (2.0 * STEP)),
+                    )
+                })
+            })
+        })
+    })
+}
+
+#[test]
+fn the_elastic_forces_are_the_derivatives_of_the_energy() -> Result<(), AssertionError> {
+    let element = element();
+    let model = hyperviscoelastic_material();
+    let forces = element.nodal_forces(&model, &coordinates_hourglassed(), &zero_velocities())?;
+    (0..element_nodes().len()).try_for_each(|node| {
+        (0..3).try_for_each(|axis| {
+            let energy = |by: f64| {
+                HyperviscoelasticItem::helmholtz_free_energy(
+                    &element,
+                    &model,
+                    &moved(by, node, axis),
+                )
+                .unwrap()
+                .value()
+            };
+            tolerance(1e-6).eq_within_tols(
+                forces[node][axis].value(),
+                &((energy(STEP) - energy(-STEP)) / (2.0 * STEP)),
+            )
+        })
+    })
+}
+
+#[test]
+fn the_energy_is_that_of_the_hyperelastic_model_of_the_same_material() -> Result<(), AssertionError>
+{
+    let element = element();
+    let hyperviscoelastic = HyperviscoelasticItem::helmholtz_free_energy(
+        &element,
+        &hyperviscoelastic_material(),
+        &coordinates(),
+    )?;
+    let hyperelastic = HyperelasticItem::helmholtz_free_energy(
+        &element,
+        &NeoHookean {
+            bulk_modulus: Stress::pascals(13.0),
+            shear_modulus: Stress::pascals(3.0),
+        },
+        &coordinates(),
+    )?;
+    tolerance(1e-12).eq_within_tols(hyperviscoelastic.value(), &hyperelastic.value())
 }

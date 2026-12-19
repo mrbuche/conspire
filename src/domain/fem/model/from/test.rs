@@ -163,7 +163,7 @@ fn single_block_model() -> Result<Model<Tet, 3>, AssertionError> {
     ));
     (mesh, constitutive_model())
         .try_into()
-        .map_err(|error: String| AssertionError { message: error })
+        .map_err(|error| AssertionError { message: error })
 }
 
 fn neo_hookean_model() -> NeoHookean {
@@ -190,7 +190,7 @@ fn heterogeneous_model() -> Result<Model<Blocks<Tet, TetNeoHookean>, 3>, Asserti
     ));
     (mesh, (constitutive_model(), neo_hookean_model()))
         .try_into()
-        .map_err(|error: String| AssertionError { message: error })
+        .map_err(|error| AssertionError { message: error })
 }
 
 fn split_blocks_model() -> Result<Model<Blocks<Tet, Tet>, 3>, AssertionError> {
@@ -204,7 +204,7 @@ fn split_blocks_model() -> Result<Model<Blocks<Tet, Tet>, 3>, AssertionError> {
     ));
     (mesh, (constitutive_model(), constitutive_model()))
         .try_into()
-        .map_err(|error: String| AssertionError { message: error })
+        .map_err(|error| AssertionError { message: error })
 }
 
 #[test]
@@ -353,7 +353,7 @@ fn mixed_viscoplastic_elastic_root() -> Result<(), AssertionError> {
     let model: Model<ElasticViscoplasticAndElastic<TetViscoplastic, Tet>, 3> =
         (mesh, (viscoplastic_model(), constitutive_model()))
             .try_into()
-            .map_err(|error: String| AssertionError { message: error })?;
+            .map_err(|error| AssertionError { message: error })?;
     let (_, coordinates_history, _) = RootRkmkDae::root_rkmk_dae::<BogackiShampineTableau>(
         &model,
         NewtonRaphson::default(),
@@ -385,7 +385,7 @@ fn mixed_viscoplastic_elastic_root_with_a_force() -> Result<(), AssertionError> 
     let model: Model<ElasticViscoplasticAndElastic<TetViscoplastic, Tet>, 3> =
         (mesh, (viscoplastic_model(), constitutive_model()))
             .try_into()
-            .map_err(|error: String| AssertionError { message: error })?;
+            .map_err(|error| AssertionError { message: error })?;
     let mut forces = [[0.0; 3]; D];
     forces[8][2] = 0.05;
     let loads = Loads::<Solid<3>>::new()
@@ -437,7 +437,7 @@ fn displacements_that_are_a_function_of_time_are_held_from_the_reference_in_ever
     let model: Model<ElasticViscoplasticAndElastic<TetViscoplastic, Tet>, 3> =
         (mesh, (viscoplastic_model(), constitutive_model()))
             .try_into()
-            .map_err(|error: String| AssertionError { message: error })?;
+            .map_err(|error| AssertionError { message: error })?;
     let (_, coordinates_history, _) = RootRkmkDae::root_rkmk_dae::<BogackiShampineTableau>(
         &model,
         NewtonRaphson::default(),
@@ -469,7 +469,7 @@ fn paired_viscoplastic_blocks_root() -> Result<(), AssertionError> {
     let model: Model<Blocks<TetViscoplastic, TetViscoplastic>, 3> =
         (mesh, (viscoplastic_model(), viscoplastic_model()))
             .try_into()
-            .map_err(|error: String| AssertionError { message: error })?;
+            .map_err(|error| AssertionError { message: error })?;
     let (_, coordinates_history, _) = RootRkmkDae::root_rkmk_dae::<BogackiShampineTableau>(
         &model,
         NewtonRaphson::default(),
@@ -516,7 +516,7 @@ fn paired_viscoplastic_blocks_root_rkmk_dae_adaptive() -> Result<(), AssertionEr
         (yielding_viscoplastic_model(), yielding_viscoplastic_model()),
     )
         .try_into()
-        .map_err(|error: String| AssertionError { message: error })?;
+        .map_err(|error| AssertionError { message: error })?;
     let (_, reference_coordinates_history, _) = RootRkmkDae::root_rkmk_dae::<BogackiShampineTableau>(
         &model,
         NewtonRaphson::default(),
@@ -582,7 +582,7 @@ fn paired_viscoplastic_blocks_root_rkmk_dae_adaptive_dense_output() -> Result<()
         (yielding_viscoplastic_model(), yielding_viscoplastic_model()),
     )
         .try_into()
-        .map_err(|error: String| AssertionError { message: error })?;
+        .map_err(|error| AssertionError { message: error })?;
     let (_, reference_coordinates_history, _) = RootRkmkDae::root_rkmk_dae::<BogackiShampineTableau>(
         &model,
         NewtonRaphson::default(),
@@ -689,7 +689,7 @@ fn planar_model() -> Result<Model<Tri, 2>, AssertionError> {
     ));
     (mesh, (PlaneStrain(constitutive_model()), thickness()))
         .try_into()
-        .map_err(|error: String| AssertionError { message: error })
+        .map_err(|error| AssertionError { message: error })
 }
 
 #[test]
@@ -834,7 +834,7 @@ fn planar_quad_patch_root() -> Result<(), AssertionError> {
     ));
     let model =
         Model::<Quad, 2>::try_from((mesh, (PlaneStrain(constitutive_model()), thickness())))
-            .map_err(|error: String| AssertionError { message: error })?;
+            .map_err(|error| AssertionError { message: error })?;
     let deformation = [[1.1, 0.1], [0.0, 0.9]];
     let coordinates = coordinates_2d();
     let boundary = [0, 1, 2, 3, 5, 6, 7, 8];
@@ -899,7 +899,7 @@ fn planar_minimize_vs_root() -> Result<(), AssertionError> {
         mesh,
         (PlaneStrain(neo_hookean_model()), thickness()),
     ))
-    .map_err(|error: String| AssertionError { message: error })?;
+    .map_err(|error| AssertionError { message: error })?;
     let (a, b) = planar_constraint();
     let solution_root = model.root(
         &displacement_conditions_2(&a, &b, |node, component| {

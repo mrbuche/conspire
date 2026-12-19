@@ -130,7 +130,7 @@ where
                 temperatures
             },
             integrator,
-            |time, temperatures: &NodalTemperatures| {
+            |time, temperatures| {
                 let mut temperatures = temperatures.clone();
                 motion.apply(time, &mut temperatures);
                 self.nodal_temperature_rates(&temperatures, time, applied_loads, &capacities)

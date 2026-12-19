@@ -3,21 +3,25 @@ use crate::domain::item::solid::SolidItem;
 pub mod test;
 
 use crate::domain::error::element::AtPoints;
+use crate::domain::item::{
+    diffusion::projection::{force as thermal_force, stiffnesses as thermal_stiffnesses},
+    solid::projection::{force as solid_force, stiffnesses as solid_stiffnesses},
+};
 use crate::{
     constitutive::{
         multiphysics::ThermoelasticThermalConduction, solid::thermoelastic::Thermoelastic,
         thermal::conduction::ThermalConduction,
     },
     fem::element::{
-        Element, ElementNodalCoordinates, FiniteElement, FiniteElementError, ShapeFunctions,
+        Element, FiniteElement, FiniteElementError, ShapeFunctions,
         multiphysics::solid_thermal::{
             ElementNodalForcesSolidThermal, ElementNodalStiffnessesSolidThermal,
             SolidThermalFiniteElement,
         },
         thermal::{ElementNodalTemperatures, ThermalFiniteElement},
     },
-    math::{ContractSecondFourthWithFirst, Quantity, Tensor, TensorTuple},
-    units::Temperature,
+    math::{Current, Quantity, Tensor, TensorRank1List, TensorTuple},
+    units::{Length, Power, Temperature},
 };
 
 pub trait ThermoelasticThermalConductionFiniteElement<
@@ -27,21 +31,21 @@ pub trait ThermoelasticThermalConductionFiniteElement<
     const N: usize,
     const P: usize,
 > where
-    C: ThermoelasticThermalConduction,
+    C: ThermoelasticThermalConduction<M>,
     Self: SolidThermalFiniteElement<G, M, N, P>,
 {
     fn nodal_forces(
         &self,
         constitutive_model: &C,
-        nodal_coordinates: &ElementNodalCoordinates<N>,
+        nodal_coordinates: &TensorRank1List<M, Current, N, Length>,
         nodal_temperatures: &ElementNodalTemperatures<N>,
-    ) -> Result<ElementNodalForcesSolidThermal<N>, FiniteElementError>;
+    ) -> Result<ElementNodalForcesSolidThermal<N, M>, FiniteElementError>;
     fn nodal_stiffnesses(
         &self,
         constitutive_model: &C,
-        nodal_coordinates: &ElementNodalCoordinates<N>,
+        nodal_coordinates: &TensorRank1List<M, Current, N, Length>,
         nodal_temperatures: &ElementNodalTemperatures<N>,
-    ) -> Result<ElementNodalStiffnessesSolidThermal<N>, FiniteElementError>;
+    ) -> Result<ElementNodalStiffnessesSolidThermal<N, M>, FiniteElementError>;
 }
 
 pub(super) fn temperature<const N: usize>(
@@ -55,27 +59,23 @@ pub(super) fn temperature<const N: usize>(
         .sum()
 }
 
-impl<C, const G: usize, const N: usize, const O: usize>
-    ThermoelasticThermalConductionFiniteElement<C, G, 3, N, N> for Element<3, G, N, O>
+impl<C, const D: usize, const G: usize, const N: usize, const O: usize>
+    ThermoelasticThermalConductionFiniteElement<C, G, D, N, N> for Element<D, G, N, O>
 where
-    C: ThermoelasticThermalConduction,
-    Self: SolidThermalFiniteElement<G, 3, N, N>,
+    C: ThermoelasticThermalConduction<D>,
+    Self: SolidThermalFiniteElement<G, D, N, N>,
 {
     fn nodal_forces(
         &self,
         constitutive_model: &C,
-        nodal_coordinates: &ElementNodalCoordinates<N>,
+        nodal_coordinates: &TensorRank1List<D, Current, N, Length>,
         nodal_temperatures: &ElementNodalTemperatures<N>,
-    ) -> Result<ElementNodalForcesSolidThermal<N>, FiniteElementError> {
+    ) -> Result<ElementNodalForcesSolidThermal<N, D>, FiniteElementError> {
         let deformation_gradients = self.deformation_gradients(nodal_coordinates);
         let temperature_gradients = self.temperature_gradients(nodal_temperatures);
         Self::shape_functions_at_integration_points()
             .iter()
-            .zip(
-                deformation_gradients
-                    .iter()
-                    .zip(temperature_gradients.iter()),
-            )
+            .zip(deformation_gradients.iter().zip(&temperature_gradients))
             .zip(
                 self.gradient_vectors()
                     .iter()
@@ -84,7 +84,7 @@ where
             .map(
                 |(
                     (shape_functions, (deformation_gradient, temperature_gradient)),
-                    (gradient_vectors, integration_weight),
+                    (gradient_vectors, &integration_weight),
                 )| {
                     let first_piola_kirchhoff_stress = constitutive_model
                         .solid_constitutive_model()
@@ -99,12 +99,15 @@ where
                         .iter()
                         .map(|gradient_vector| {
                             TensorTuple(
-                                (&first_piola_kirchhoff_stress * gradient_vector)
-                                    * integration_weight,
-                                -(&heat_flux * gradient_vector) * integration_weight,
+                                solid_force(
+                                    &first_piola_kirchhoff_stress,
+                                    gradient_vector,
+                                    integration_weight,
+                                ),
+                                thermal_force(&heat_flux, gradient_vector, integration_weight),
                             )
                         })
-                        .collect::<ElementNodalForcesSolidThermal<N>>())
+                        .collect())
                 },
             )
             .sum_at_points()
@@ -113,19 +116,15 @@ where
     fn nodal_stiffnesses(
         &self,
         constitutive_model: &C,
-        nodal_coordinates: &ElementNodalCoordinates<N>,
+        nodal_coordinates: &TensorRank1List<D, Current, N, Length>,
         nodal_temperatures: &ElementNodalTemperatures<N>,
-    ) -> Result<ElementNodalStiffnessesSolidThermal<N>, FiniteElementError> {
+    ) -> Result<ElementNodalStiffnessesSolidThermal<N, D>, FiniteElementError> {
         let deformation_gradients = self.deformation_gradients(nodal_coordinates);
         let temperature_gradients = self.temperature_gradients(nodal_temperatures);
         let TensorTuple(TensorTuple(solid, coupling), thermal) =
             Self::shape_functions_at_integration_points()
                 .iter()
-                .zip(
-                    deformation_gradients
-                        .iter()
-                        .zip(temperature_gradients.iter()),
-                )
+                .zip(deformation_gradients.iter().zip(&temperature_gradients))
                 .zip(
                     self.gradient_vectors()
                         .iter()
@@ -134,7 +133,7 @@ where
                 .map(
                     |(
                         (shape_functions, (deformation_gradient, temperature_gradient)),
-                        (gradient_vectors, integration_weight),
+                        (gradient_vectors, &integration_weight),
                     )| {
                         let temperature = temperature(shape_functions, nodal_temperatures);
                         let solid_model = constitutive_model.solid_constitutive_model();
@@ -153,50 +152,32 @@ where
                             .heat_flux_tangent(temperature_gradient)?;
                         Ok(TensorTuple(
                             TensorTuple(
-                                gradient_vectors
-                                    .iter()
-                                    .map(|gradient_vector_a| {
-                                        gradient_vectors
-                                            .iter()
-                                            .map(|gradient_vector_b| {
-                                                first_piola_kirchhoff_tangent_stiffness
-                                                    .contract_second_fourth_with_first(
-                                                        gradient_vector_a,
-                                                        gradient_vector_b,
-                                                    )
-                                                    * integration_weight
-                                            })
-                                            .collect()
-                                    })
-                                    .collect(),
+                                solid_stiffnesses(
+                                    [&first_piola_kirchhoff_tangent_stiffness],
+                                    [gradient_vectors],
+                                    [&integration_weight],
+                                ),
                                 gradient_vectors
                                     .iter()
                                     .map(|gradient_vector_a| {
                                         shape_functions
                                             .iter()
                                             .map(|shape_function_b| {
-                                                ((&first_piola_kirchhoff_thermal_tangent
-                                                    * gradient_vector_a)
-                                                    * integration_weight)
-                                                    * shape_function_b
+                                                solid_force(
+                                                    &first_piola_kirchhoff_thermal_tangent,
+                                                    gradient_vector_a,
+                                                    integration_weight,
+                                                ) * shape_function_b
                                             })
                                             .collect()
                                     })
                                     .collect(),
                             ),
-                            gradient_vectors
-                                .iter()
-                                .map(|gradient_vector_a| {
-                                    gradient_vectors
-                                        .iter()
-                                        .map(|gradient_vector_b| {
-                                            -(gradient_vector_a
-                                                * (&heat_flux_tangent * gradient_vector_b))
-                                                * integration_weight
-                                        })
-                                        .collect()
-                                })
-                                .collect(),
+                            thermal_stiffnesses::<_, _, Power, _, _>(
+                                [&heat_flux_tangent],
+                                [gradient_vectors],
+                                [&integration_weight],
+                            ),
                         ))
                     },
                 )

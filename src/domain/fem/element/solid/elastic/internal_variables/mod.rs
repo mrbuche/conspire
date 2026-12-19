@@ -1,4 +1,5 @@
 use crate::domain::error::element::AtPoints;
+use crate::domain::item::solid::projection::forces;
 use crate::math::{Erase, Quantity};
 use crate::units::{Dimensionless, Stress, UnitDiv};
 use core::ops::{Div, Mul};
@@ -6,8 +7,7 @@ use core::ops::{Div, Mul};
 use crate::{
     constitutive::{ConstitutiveError, solid::elastic::internal_variables::ElasticIV},
     fem::element::{
-        Element, ElementNodalCoordinates, FiniteElement, FiniteElementError, GradientVectors,
-        IntegrationWeights,
+        Element, ElementNodalCoordinates, FiniteElement, FiniteElementError,
         solid::{
             ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidFiniteElement, SolidItem,
         },
@@ -22,7 +22,6 @@ use crate::{
         DeformationGradient, FirstPiolaKirchhoffStress, FirstPiolaKirchhoffStressList,
         FirstPiolaKirchhoffTangentStiffness, FirstPiolaKirchhoffTangentStiffnessList,
     },
-    units::Volume,
 };
 
 /// The indices of the internal variables that are free to move.
@@ -136,10 +135,8 @@ where
 {
     local_solver
         .root(
-            |root: &V| {
-                Ok(constitutive_model.internal_variables_residual(deformation_gradient, root)?)
-            },
-            |root: &V| Ok(constitutive_model.tangents(deformation_gradient, root)?.3),
+            |root| Ok(constitutive_model.internal_variables_residual(deformation_gradient, root)?),
+            |root| Ok(constitutive_model.tangents(deformation_gradient, root)?.3),
             internal_variables.clone(),
             vec![EqualityConstraint::Fixed(
                 constitutive_model.internal_variables_fixed().to_vec(),
@@ -147,24 +144,6 @@ where
             None,
         )
         .map_err(ConstitutiveError::from)
-}
-
-/// The nodal forces a list of stresses integrates to.
-fn assemble_forces<const G: usize, const N: usize>(
-    stresses: FirstPiolaKirchhoffStressList<G>,
-    gradient_vectors: &GradientVectors<3, G, N>,
-    integration_weights: &IntegrationWeights<G, Volume>,
-) -> ElementNodalForcesSolid<N> {
-    stresses
-        .iter()
-        .zip(gradient_vectors.iter().zip(integration_weights))
-        .map(|(stress, (gradient_vectors_point, integration_weight))| {
-            gradient_vectors_point
-                .iter()
-                .map(|gradient_vector| (stress * gradient_vector) * integration_weight)
-                .collect()
-        })
-        .sum()
 }
 
 /// The residual of the internal variables at one integration point, laid flat.
@@ -438,8 +417,8 @@ where
                     .first_piola_kirchhoff_stress(deformation_gradient, internal_variables_point)
             })
             .collect_at_points::<FirstPiolaKirchhoffStressList<G>>()?;
-        Ok(assemble_forces(
-            stresses,
+        Ok(forces(
+            &stresses,
             self.gradient_vectors(),
             self.integration_weights(),
         ))
@@ -462,8 +441,8 @@ where
                 )
             })
             .collect_at_points::<FirstPiolaKirchhoffStressList<G>>()?;
-        Ok(assemble_forces(
-            stresses,
+        Ok(forces(
+            &stresses,
             self.gradient_vectors(),
             self.integration_weights(),
         ))

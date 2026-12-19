@@ -300,7 +300,7 @@ mod volumetric {
     -> Result<(), AssertionError> {
         let model = model();
         let loads = Loads::<Field<Temperature>>::new()
-            .source_density_field::<Power>(&model, |coordinate| {
+            .source_density_field::<Power, 3>(&model, |coordinate| {
                 Quantity::<PowerDensity>::new(coordinate[2].value())
             });
         Assert::default().eq_within_tols(

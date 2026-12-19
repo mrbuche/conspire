@@ -1333,3 +1333,15 @@ fn contract_third_with_first_is_its_definition() {
         })
     })
 }
+
+#[test]
+fn a_reference_goes_through_the_blocks_in_order() {
+    let tensor_rank_4 = get_tensor_rank_4();
+    assert_eq!((&tensor_rank_4).into_iter().count(), 3);
+    (&tensor_rank_4)
+        .into_iter()
+        .zip(get_array())
+        .for_each(|(tensor_rank_4_i, array_i)| {
+            assert_eq!(tensor_rank_4_i, &TensorRank3::from(array_i))
+        });
+}

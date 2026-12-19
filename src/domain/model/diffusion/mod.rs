@@ -227,12 +227,12 @@ where
         let equality_constraint = boundary_conditions.constraint();
         let sparse = S::SPARSE.then(|| self.sparse_solver(&equality_constraint, 1, true));
         solver.root(
-            |nodal_fields: &NodalFields<L>| {
+            |nodal_fields| {
                 let mut nodal_forces = self.nodal_forces(nodal_fields)?;
                 applied_loads.subtract_from(nodal_fields, &mut nodal_forces)?;
                 Ok(nodal_forces)
             },
-            |nodal_fields: &NodalFields<L>| {
+            |nodal_fields| {
                 let mut tangent = self.provide_tangent(nodal_fields)?;
                 applied_loads.add_stiffness_to(nodal_fields, &mut tangent)?;
                 Ok(tangent)
@@ -277,15 +277,15 @@ where
         let equality_constraint = boundary_conditions.constraint();
         let sparse = S::SPARSE.then(|| self.sparse_solver(&equality_constraint, 1, true));
         solver.minimize(
-            |nodal_fields: &NodalFields<L>| {
+            |nodal_fields| {
                 Ok(self.potential(nodal_fields)? + applied_loads.potential_energy(nodal_fields)?)
             },
-            |nodal_fields: &NodalFields<L>| {
+            |nodal_fields| {
                 let mut nodal_forces = self.nodal_forces(nodal_fields)?;
                 applied_loads.subtract_from(nodal_fields, &mut nodal_forces)?;
                 Ok(nodal_forces)
             },
-            |nodal_fields: &NodalFields<L>| Ok(self.provide_tangent(nodal_fields)?),
+            |nodal_fields| Ok(self.provide_tangent(nodal_fields)?),
             NodalFields::<L>::zero(self.coordinates().len()),
             equality_constraint,
             sparse,

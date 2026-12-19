@@ -465,6 +465,8 @@ unit_products!(
     ViscosityPerLength * ReciprocalLength = ViscosityPerArea,
     ViscosityPerArea * Volume = ForcePerVelocity,
     ForcePerVelocity * Velocity = Force,
+    Length * Viscosity = ForcePerVelocity,
+    ForcePerVelocity * SpecificEnergy = Power,
     Force * Velocity = Power,
     PowerDensity * Volume = Power,
     Energy * Rate = Power,

@@ -5,6 +5,11 @@ pub mod elastic_hyperviscous;
 pub(crate) mod elastic_plastic;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub(crate) mod elastic_viscoplastic;
+#[cfg_attr(
+    not(any(feature = "cbm", feature = "fem", feature = "sph")),
+    allow(dead_code)
+)]
+pub(crate) mod embed;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub(crate) mod hyperelastic;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
@@ -13,11 +18,8 @@ pub(crate) mod hyperelastic_plastic;
 pub(crate) mod hyperelastic_viscoplastic;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub mod hyperviscoelastic;
-#[cfg_attr(
-    not(any(feature = "cbm", feature = "fem", feature = "sph")),
-    allow(dead_code)
-)]
-pub(crate) mod plane;
+#[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
+pub(crate) mod integration;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub mod plastic;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]

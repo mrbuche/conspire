@@ -96,12 +96,12 @@ where
             .collect::<FirstPiolaKirchhoffTangentStiffnesses>();
         let scale = self.stabilization_scale(self.elastic_tangent(constitutive_model)?);
         Ok((
-            forces::<Forces, _>(
+            forces::<Forces, _, _>(
                 &stresses,
                 self.gradient_vectors(),
                 self.integration_weights(),
             ) + self.stabilization_forces(scale, nodal_coordinates),
-            stiffnesses::<Stiffnesses, _, _>(
+            stiffnesses::<Stiffnesses, _, _, _>(
                 &tangents,
                 self.gradient_vectors(),
                 self.integration_weights(),
@@ -126,7 +126,7 @@ where
             })
             .collect::<Result<FirstPiolaKirchhoffTangentStiffnesses, _>>()?;
         let scale = self.stabilization_scale(self.elastic_tangent(constitutive_model)?);
-        Ok(stiffnesses::<Stiffnesses, _, _>(
+        Ok(stiffnesses::<Stiffnesses, _, _, _>(
             &tangents,
             self.gradient_vectors(),
             self.integration_weights(),

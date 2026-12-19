@@ -2,7 +2,7 @@ use super::{Tensor, TensorArray, TensorRank0, TensorRank1};
 use crate::math::Current;
 use crate::math::assert::Assert;
 use crate::math::assert::AssertionError;
-use crate::math::{ABS_TOL, REL_TOL};
+use crate::math::{ABS_TOL, Quantity, REL_TOL};
 
 fn get_array() -> [TensorRank0; 4] {
     [1.0, 2.0, 3.0, 4.0]
@@ -399,4 +399,25 @@ fn zero_out_clears_the_listed_entries() {
         tensor_rank_1,
         TensorRank1::<4, Current>::from([0.0, 2.0, 0.0, 4.0])
     )
+}
+
+#[test]
+fn a_reference_goes_through_the_entries_in_order() {
+    let tensor_rank_1 = get_tensor_rank_1();
+    assert_eq!((&tensor_rank_1).into_iter().count(), 4);
+    (&tensor_rank_1)
+        .into_iter()
+        .zip(get_array().iter())
+        .for_each(|(tensor_rank_1_i, array_i)| assert_eq!(tensor_rank_1_i, array_i));
+}
+
+#[test]
+fn a_reference_zips_with_another() -> Result<(), AssertionError> {
+    let (tensor_rank_1, tensor_rank_1_a) = (get_tensor_rank_1(), get_tensor_rank_1_a());
+    let sum = tensor_rank_1
+        .iter()
+        .zip(&tensor_rank_1_a)
+        .map(|(tensor_rank_1_i, tensor_rank_1_a_i)| tensor_rank_1_i * tensor_rank_1_a_i)
+        .sum::<Quantity>();
+    Assert::default().eq_within_tols(sum, &(tensor_rank_1 * tensor_rank_1_a))
 }

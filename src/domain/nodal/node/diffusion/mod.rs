@@ -9,7 +9,10 @@ use crate::{
     units::{ReciprocalLength, UnitMul},
 };
 
-use crate::domain::item::diffusion::DiffusionItem;
+use crate::domain::item::diffusion::{
+    DiffusionItem,
+    projection::{force, stiffness},
+};
 
 pub type NodeStiffnesses<L> = Vec<Vec<Quantity<<L as Diffusive>::Stiffness>>>;
 
@@ -91,7 +94,7 @@ where
         Ok(self
             .gradient_vectors()
             .iter()
-            .map(|gradient_vector| -(&flux * gradient_vector) * self.volume)
+            .map(|gradient_vector| force::<C::Balance, D>(&flux, gradient_vector, self.volume))
             .collect())
     }
     fn nodal_stiffnesses(
@@ -108,7 +111,12 @@ where
                 self.gradient_vectors()
                     .iter()
                     .map(|gradient_vector_b| {
-                        -(&(&tangent * gradient_vector_b) * gradient_vector_a) * self.volume
+                        stiffness::<C::Balance, D>(
+                            &tangent,
+                            gradient_vector_a,
+                            gradient_vector_b,
+                            self.volume,
+                        )
                     })
                     .collect()
             })

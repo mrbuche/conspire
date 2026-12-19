@@ -1,13 +1,15 @@
 use crate::domain::item::solid::hyperviscoelastic::HyperviscoelasticItem;
 
-use crate::domain::error::element::AtPoints;
+use crate::domain::item::solid::integration::integrate;
 use crate::{
-    constitutive::{ConstitutiveError, solid::hyperviscoelastic::Hyperviscoelastic},
+    constitutive::solid::hyperviscoelastic::Hyperviscoelastic,
+    domain::item::solid::SolidItem,
     fem::element::{
-        Element, ElementNodalCoordinates, FiniteElementError,
+        Element, ElementNodalCoordinates, FiniteElement, FiniteElementError,
         solid::elastic_hyperviscous::ElasticHyperviscousFiniteElement, surface::SurfaceElement,
     },
     math::{Quantity, Tensor},
+    mechanics::DeformationGradientList,
     units::Energy,
 };
 
@@ -42,7 +44,7 @@ where
         constitutive_model: &C,
         nodal_coordinates: &ElementNodalCoordinates<N>,
     ) -> Result<Quantity<Energy>, FiniteElementError> {
-        helmholtz_free_energy::<_, _, _, _, _, O, _>(self, constitutive_model, nodal_coordinates)
+        helmholtz_free_energy(self, constitutive_model, nodal_coordinates)
     }
 }
 
@@ -57,37 +59,34 @@ where
         constitutive_model: &C,
         nodal_coordinates: &ElementNodalCoordinates<N>,
     ) -> Result<Quantity<Energy>, FiniteElementError> {
-        helmholtz_free_energy::<_, _, _, _, _, O, _>(self, constitutive_model, nodal_coordinates)
+        helmholtz_free_energy(self, constitutive_model, nodal_coordinates)
     }
 }
 
-fn helmholtz_free_energy<
+pub(crate) fn helmholtz_free_energy<
     C,
     F,
     const G: usize,
     const M: usize,
     const N: usize,
-    const O: usize,
     const P: usize,
 >(
     element: &F,
     constitutive_model: &C,
-    nodal_coordinates: &ElementNodalCoordinates<N>,
+    nodal_coordinates: &F::Coordinates,
 ) -> Result<Quantity<Energy>, FiniteElementError>
 where
     C: Hyperviscoelastic,
-    F: ElasticHyperviscousFiniteElement<C, G, M, N, P>,
+    F: FiniteElement<G, M, N, P> + SolidItem<DeformationGradients = DeformationGradientList<G>>,
 {
-    element
-        .deformation_gradients(nodal_coordinates)
-        .iter()
-        .zip(element.integration_weights())
-        .map(|(deformation_gradient, integration_weight)| {
-            Ok::<_, ConstitutiveError>(
-                constitutive_model.helmholtz_free_energy_density(deformation_gradient)?
-                    * integration_weight,
-            )
-        })
-        .sum_at_points()
-        .map_err(Into::into)
+    integrate(
+        element
+            .deformation_gradients(nodal_coordinates)
+            .iter()
+            .map(|deformation_gradient| {
+                constitutive_model.helmholtz_free_energy_density(deformation_gradient)
+            }),
+        element.integration_weights(),
+    )
+    .map_err(Into::into)
 }

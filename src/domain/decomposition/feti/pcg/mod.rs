@@ -112,7 +112,7 @@ where
         ..Krylov::default()
     }
     .solve(
-        |mu: &Vector| projector.project(&dual_action(subdomains, &projector.project(mu), THREADS)),
+        |mu| projector.project(&dual_action(subdomains, &projector.project(mu), THREADS)),
         |residual: &Vector| {
             let residual = projector.project(residual);
             projector.project(&match preconditioner {
