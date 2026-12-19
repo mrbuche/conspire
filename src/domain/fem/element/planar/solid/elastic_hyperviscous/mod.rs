@@ -7,7 +7,7 @@ use crate::{
     domain::item::solid::elastic_hyperviscous::ElasticHyperviscousItem,
     fem::element::{
         Element, FiniteElement, FiniteElementError,
-        planar::{PlanarElementNodalCoordinates, PlanarElementNodalVelocities},
+        planar::{Planar, PlanarElementNodalCoordinates, PlanarElementNodalVelocities},
         solid::elastic_hyperviscous::{dissipation_potential, viscous_dissipation},
     },
     math::Quantity,
@@ -45,5 +45,32 @@ where
             nodal_coordinates,
             nodal_velocities,
         )
+    }
+}
+
+impl<C, const G: usize, const N: usize, const O: usize> ElasticHyperviscousItem<PlaneStrain<C>>
+    for Planar<G, N, O>
+where
+    C: ElasticHyperviscous,
+    Self: FiniteElement<G, M, N, N>,
+    Element<2, G, N, O>: FiniteElement<G, M, N, N>,
+{
+    fn viscous_dissipation(
+        &self,
+        constitutive_model: &PlaneStrain<C>,
+        nodal_coordinates: &PlanarElementNodalCoordinates<N>,
+        nodal_velocities: &PlanarElementNodalVelocities<N>,
+    ) -> Result<Quantity<Power>, FiniteElementError> {
+        self.element
+            .viscous_dissipation(constitutive_model, nodal_coordinates, nodal_velocities)
+    }
+    fn dissipation_potential(
+        &self,
+        constitutive_model: &PlaneStrain<C>,
+        nodal_coordinates: &PlanarElementNodalCoordinates<N>,
+        nodal_velocities: &PlanarElementNodalVelocities<N>,
+    ) -> Result<Quantity<Power>, FiniteElementError> {
+        self.element
+            .dissipation_potential(constitutive_model, nodal_coordinates, nodal_velocities)
     }
 }

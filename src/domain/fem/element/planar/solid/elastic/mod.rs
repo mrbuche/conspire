@@ -12,7 +12,10 @@ use crate::{
             projection::{forces, stiffnesses},
         },
     },
-    fem::element::{Element, FiniteElementError, planar::PlanarElementNodalCoordinates},
+    fem::element::{
+        Element, FiniteElementError,
+        planar::{Planar, PlanarElementNodalCoordinates},
+    },
     math::Tensor,
     mechanics::{FirstPiolaKirchhoffStressList, FirstPiolaKirchhoffTangentStiffnessList},
 };
@@ -60,5 +63,31 @@ where
             &self.gradient_vectors,
             &self.integration_weights,
         ))
+    }
+}
+
+impl<C, const G: usize, const N: usize, const O: usize> ElasticItem<PlaneStrain<C>>
+    for Planar<G, N, O>
+where
+    C: Elastic,
+{
+    type Forces = PlanarElementNodalForcesSolid<N>;
+    type Stiffnesses = PlanarElementNodalStiffnessesSolid<N>;
+    type Error = FiniteElementError;
+    fn nodal_forces(
+        &self,
+        constitutive_model: &PlaneStrain<C>,
+        nodal_coordinates: &PlanarElementNodalCoordinates<N>,
+    ) -> Result<PlanarElementNodalForcesSolid<N>, FiniteElementError> {
+        self.element
+            .nodal_forces(constitutive_model, nodal_coordinates)
+    }
+    fn nodal_stiffnesses(
+        &self,
+        constitutive_model: &PlaneStrain<C>,
+        nodal_coordinates: &PlanarElementNodalCoordinates<N>,
+    ) -> Result<PlanarElementNodalStiffnessesSolid<N>, FiniteElementError> {
+        self.element
+            .nodal_stiffnesses(constitutive_model, nodal_coordinates)
     }
 }

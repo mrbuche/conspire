@@ -1,10 +1,11 @@
 #[cfg(test)]
 mod test;
 
-mod forward;
+mod diffusion;
 mod multiphysics;
 mod quadrilateral;
 mod solid;
+mod thermal;
 mod triangle;
 
 pub use self::{
@@ -117,5 +118,32 @@ where
                 .map(|point| recomputed.integration_area(point) * thickness)
                 .collect(),
         }
+    }
+}
+
+impl<const G: usize, const N: usize, const O: usize, const P: usize> FiniteElement<G, M, N, P>
+    for Planar<G, N, O>
+where
+    Element<2, G, N, O>: FiniteElement<G, M, N, P>,
+{
+    fn integration_points() -> ParametricCoordinates<G, M> {
+        Element::<2, G, N, O>::integration_points()
+    }
+    fn integration_weights(&self) -> &IntegrationWeights<G, Volume> {
+        self.element.integration_weights()
+    }
+    fn parametric_reference() -> ParametricReference<M, N> {
+        Element::<2, G, N, O>::parametric_reference()
+    }
+    fn parametric_weights() -> ScalarList<G> {
+        Element::<2, G, N, O>::parametric_weights()
+    }
+    fn shape_functions(parametric_coordinate: ParametricCoordinate<M>) -> ShapeFunctions<P> {
+        Element::<2, G, N, O>::shape_functions(parametric_coordinate)
+    }
+    fn shape_functions_gradients(
+        parametric_coordinate: ParametricCoordinate<M>,
+    ) -> ShapeFunctionsGradients<M, P> {
+        Element::<2, G, N, O>::shape_functions_gradients(parametric_coordinate)
     }
 }
