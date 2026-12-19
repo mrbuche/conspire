@@ -15,7 +15,7 @@ use crate::{
         element::{
             ElementNodalCoordinates, ElementNodalReferenceCoordinates,
             surface::{
-                SurfaceFiniteElement,
+                ElementNodalAreas, SurfaceFiniteElement,
                 linear::{Quadrilateral, Triangle},
             },
         },
@@ -38,31 +38,40 @@ pub fn nodal_areas(
         return Err("The side set has no faces on the mesh.".to_string());
     }
     let mut areas = vec![Quantity::<Area>::new(0.0); coordinates.len()];
-    side_set.faces().iter().try_for_each(|face| {
-        let nodal_areas = match *face.as_slice() {
-            [a, b, c] => Triangle::nodal_areas(&ElementNodalReferenceCoordinates::from([
-                coordinates[a].clone(),
-                coordinates[b].clone(),
-                coordinates[c].clone(),
-            ])),
-            [a, b, c, d] => Quadrilateral::nodal_areas(&ElementNodalReferenceCoordinates::from([
-                coordinates[a].clone(),
-                coordinates[b].clone(),
-                coordinates[c].clone(),
-                coordinates[d].clone(),
-            ])),
-            _ => {
-                return Err(format!(
-                    "A face with {} nodes is not a triangle or a quadrilateral.",
-                    face.len()
-                ));
+    side_set
+        .faces()
+        .iter()
+        .try_for_each(|face| match *face.as_slice() {
+            [a, b, c] => {
+                add_areas(
+                    face,
+                    Triangle::nodal_areas(&ElementNodalReferenceCoordinates::from([
+                        coordinates[a].clone(),
+                        coordinates[b].clone(),
+                        coordinates[c].clone(),
+                    ])),
+                    &mut areas,
+                );
+                Ok(())
             }
-        };
-        face.iter()
-            .zip(nodal_areas)
-            .for_each(|(&node, area)| areas[node] += area);
-        Ok(())
-    })?;
+            [a, b, c, d] => {
+                add_areas(
+                    face,
+                    Quadrilateral::nodal_areas(&ElementNodalReferenceCoordinates::from([
+                        coordinates[a].clone(),
+                        coordinates[b].clone(),
+                        coordinates[c].clone(),
+                        coordinates[d].clone(),
+                    ])),
+                    &mut areas,
+                );
+                Ok(())
+            }
+            _ => Err(format!(
+                "A face with {} nodes is not a triangle or a quadrilateral.",
+                face.len()
+            )),
+        })?;
     Ok(areas)
 }
 
@@ -206,6 +215,16 @@ fn check(faces: &[Vec<usize>], coordinates: &NodalCoordinates<3>) -> Result<(), 
         true => Err("The pressure is on a mesh with fewer nodes.".to_string()),
         false => Ok(()),
     }
+}
+
+fn add_areas<const N: usize>(
+    face: &[usize],
+    nodal_areas: ElementNodalAreas<N>,
+    areas: &mut [Quantity<Area>],
+) {
+    face.iter()
+        .zip(nodal_areas)
+        .for_each(|(&node, area)| areas[node] += area)
 }
 
 fn subtract_forces<const N: usize>(

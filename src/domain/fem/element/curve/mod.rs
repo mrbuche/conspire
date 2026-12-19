@@ -13,7 +13,7 @@ const M: usize = 1;
 
 pub type ElementNodalLengths<const P: usize> = TensorList<Quantity<Length>, P>;
 
-/// A curve element, an element along a curve in any number of dimensions.
+/// A curve element, an element along a curve in space.
 #[derive(Clone)]
 pub struct CurveElement<const D: usize, const G: usize, const N: usize, const O: usize> {
     gradient_vectors: GradientVectors<D, G, N>,
