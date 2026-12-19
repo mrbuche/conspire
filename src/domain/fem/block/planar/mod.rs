@@ -1,10 +1,14 @@
 mod multiphysics;
 
 use crate::{
+    domain::block::thickness::ThicknessItems,
     fem::{
         NodalReferenceCoordinates,
         block::{Block, NoDensity, NoHeatCapacity},
-        element::planar::PlanarElementNodalReferenceCoordinates,
+        element::{
+            FiniteElement,
+            planar::{Planar, PlanarElementNodalReferenceCoordinates},
+        },
     },
     geometry::mesh::PrimitiveConnectivity,
     math::Quantity,
@@ -79,5 +83,15 @@ where
             thickness,
         )
             .into()
+    }
+}
+
+impl<C, const G: usize, const N: usize, const O: usize, const P: usize, R, H> ThicknessItems
+    for Block<C, Planar<G, N, O>, G, M, N, P, R, H>
+where
+    Planar<G, N, O>: FiniteElement<G, M, N, P>,
+{
+    fn thickness_of(&self, item: usize) -> Quantity<Length> {
+        self.elements()[item].thickness()
     }
 }

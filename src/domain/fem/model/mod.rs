@@ -1,6 +1,9 @@
 pub mod volume {
     pub use crate::domain::volume::{NodalVolumeElements, NodalVolumes};
 }
+pub mod thickness {
+    pub use crate::domain::thickness::ThicknessElements;
+}
 pub mod boundary {
     pub use crate::domain::boundary::{
         BoundaryConditions, Component, Concentration, Condition, Conservative, ConservativeAt,

@@ -24,6 +24,8 @@ pub mod solid;
 pub mod stability;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub mod thermal;
+#[cfg(feature = "fem")]
+pub(crate) mod thickness;
 #[cfg_attr(
     not(any(feature = "fem", feature = "vem", feature = "cbm", feature = "sph")),
     allow(dead_code)

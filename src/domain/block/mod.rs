@@ -10,6 +10,8 @@ mod items;
 #[cfg(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem"))]
 pub(crate) mod lumped;
 pub mod solid;
+#[cfg(feature = "fem")]
+pub(crate) mod thickness;
 
 #[cfg_attr(
     not(any(feature = "cbm", feature = "fem", feature = "sph", feature = "vem")),
