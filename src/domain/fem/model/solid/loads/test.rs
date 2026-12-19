@@ -156,7 +156,7 @@ mod patch {
     fn loads(model: &Model<Hex, 3>) -> Loads<Solid<3>, ((), DeadLoad)> {
         Loads::new()
             .traction(
-                model.coordinates(),
+                model,
                 model.side_sets().iter().next().unwrap(),
                 &Traction::from([0.0, 0.0, PULL]),
             )
@@ -216,7 +216,7 @@ mod patch {
     fn a_traction_that_depends_on_time_takes_the_time_it_is_given() -> Result<(), AssertionError> {
         let model = model();
         let loads = Loads::<Solid<3>>::new().traction_with(
-            model.coordinates(),
+            &model,
             model.side_sets().iter().next().unwrap(),
             |time| Traction::from([0.0, 0.0, time.value()]),
         )?;
@@ -238,7 +238,7 @@ mod patch {
         };
         let model = model();
         let loads = Loads::<SolidThermal<3>>::new().traction_with(
-            model.coordinates(),
+            &model,
             model.side_sets().iter().next().unwrap(),
             |time| Traction::from([0.0, 0.0, time.value()]),
         )?;
@@ -273,10 +273,8 @@ mod patch {
     -> Result<(), AssertionError> {
         let model = model();
         let side_set = model.side_sets().iter().next().unwrap();
-        let timed =
-            Loads::<Solid<3>>::new().traction_with(model.coordinates(), side_set, |_| {
-                Traction::from([0.0, 0.0, PULL])
-            })?;
+        let timed = Loads::<Solid<3>>::new()
+            .traction_with(&model, side_set, |_| Traction::from([0.0, 0.0, PULL]))?;
         Assert::default().eq_within_tols(
             residual_at(&timed, &model, 7.0),
             residual_at(&loads(&model), &model, 0.0),
@@ -316,7 +314,6 @@ mod rate {
             canonical::Canonical, fluid::hyperviscous::Newtonian,
             solid::elastic::AlmansiHamelEulerian,
         },
-        domain::ElementModel,
         fem::{
             Model,
             block::Block,
@@ -374,7 +371,7 @@ mod rate {
     fn loads(model: &Model<Hex, 3>) -> Loads<Solid<3>, ((), DeadLoad)> {
         Loads::<Solid<3>>::new()
             .traction(
-                model.coordinates(),
+                model,
                 model.side_sets().iter().next().unwrap(),
                 &Traction::from([0.0, 0.0, PULL]),
             )
@@ -654,7 +651,7 @@ mod follower {
         let sets = sets();
         let loads = Loads::<Solid<3>>::new()
             .traction(
-                model.coordinates(),
+                &model,
                 model.side_sets().iter().next().unwrap(),
                 &Traction::from([0.0, 0.0, -pressure]),
             )

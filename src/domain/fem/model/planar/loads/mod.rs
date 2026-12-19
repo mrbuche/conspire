@@ -6,13 +6,14 @@ use crate::{
     fem::{
         Model,
         element::curve::{CurveFiniteElement, linear::Line},
+        solid::loads::NodalAreas,
     },
     geometry::mesh::SideSet,
     math::{Quantity, Tensor},
     units::Area,
 };
 
-impl<B> Model<B, 2>
+impl<B> NodalAreas for Model<B, 2>
 where
     B: ThicknessElements,
 {
@@ -21,7 +22,7 @@ where
     /// A side of an element in the plane is a line, and it has the area of the line extruded by
     /// the thickness of its element. Fails if the side set has no sides on the mesh, a side that
     /// is not a line, or an element that the model does not have.
-    pub fn nodal_areas(&self, side_set: &SideSet) -> Result<Vec<Quantity<Area>>, String> {
+    fn nodal_areas(&self, side_set: &SideSet) -> Result<Vec<Quantity<Area>>, String> {
         if side_set.faces().len() != side_set.sides().len() {
             return Err("The side set has no sides on the mesh.".to_string());
         }

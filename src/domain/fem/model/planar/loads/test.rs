@@ -1,8 +1,12 @@
 use crate::{
     constitutive::solid::{PlaneStrain, hyperelastic::NeoHookean},
     fem::{
-        Blocks, Model, block::Block, element::planar::Quadrilateral,
+        Blocks, Model,
+        block::Block,
+        boundary::{LoadAt, Loads, Solid},
+        element::{linear::Hexahedron, planar::Quadrilateral},
         model::thickness::ThicknessElements,
+        solid::{NodalForcesSolid, loads::NodalAreas},
     },
     geometry::{
         Coordinates,
@@ -12,7 +16,7 @@ use crate::{
         Quantity, Scalar,
         assert::{Assert, AssertionError},
     },
-    units::{Area, Length, Stress},
+    units::{Area, Length, Stress, Time},
 };
 
 type Quad = Block<PlaneStrain<NeoHookean>, Quadrilateral, 4, 2, 4, 4>;
@@ -125,4 +129,108 @@ fn a_side_set_that_is_not_on_the_mesh_has_no_areas() -> Result<(), AssertionErro
     let side_set = model.side_sets().iter().next().unwrap().clone();
     assert!(model.nodal_areas(&side_set).is_err());
     Ok(())
+}
+
+type Hex = Block<NeoHookean, Hexahedron, 8, 3, 8, 8>;
+
+fn square_and_slab(thickness: Scalar) -> Result<(Model<Quad, 2>, Model<Hex, 3>), AssertionError> {
+    let mut plane = Mesh::from((
+        vec![Connectivity::Quadrilateral(vec![[0, 1, 2, 3]].into())],
+        vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]].into(),
+    ));
+    plane.set_side_sets(vec![SideSet::new(vec![(0, 1)])].into());
+    let mut space = Mesh::from((
+        vec![Connectivity::Hexahedral(
+            vec![[0, 1, 2, 3, 4, 5, 6, 7]].into(),
+        )],
+        vec![
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, thickness],
+            [1.0, 0.0, thickness],
+            [1.0, 1.0, thickness],
+            [0.0, 1.0, thickness],
+        ]
+        .into(),
+    ));
+    space.set_side_sets(vec![SideSet::new(vec![(0, 1)])].into());
+    Ok((
+        Model::try_from((plane, (material(), Length::meters(thickness))))
+            .map_err(|message| AssertionError { message })?,
+        Model::try_from((
+            space,
+            NeoHookean {
+                bulk_modulus: Stress::pascals(13.0),
+                shear_modulus: Stress::pascals(3.0),
+            },
+        ))
+        .map_err(|message| AssertionError { message })?,
+    ))
+}
+
+#[test]
+fn a_traction_on_a_side_is_the_traction_on_the_face_of_the_extruded_body()
+-> Result<(), AssertionError> {
+    let (plane, space) = square_and_slab(0.3)?;
+    let (plane_side, space_side) = (
+        plane.side_sets().iter().next().unwrap(),
+        space.side_sets().iter().next().unwrap(),
+    );
+    let planar = Loads::<Solid<2>>::new()
+        .traction(&plane, plane_side, &[2.0, 3.0].into())
+        .map_err(|message| AssertionError { message })?;
+    let extruded = Loads::<Solid<3>>::new()
+        .traction(&space, space_side, &[2.0, 3.0, 0.0].into())
+        .map_err(|message| AssertionError { message })?;
+    let mut plane_residual = NodalForcesSolid::<2>::zero(4);
+    let mut space_residual = NodalForcesSolid::<3>::zero(8);
+    planar
+        .subtract_at(
+            Time::seconds(0.0),
+            &plane.coordinates.clone().into(),
+            &mut plane_residual,
+        )
+        .map_err(|message| AssertionError { message })?;
+    extruded
+        .subtract_at(
+            Time::seconds(0.0),
+            &space.coordinates.clone().into(),
+            &mut space_residual,
+        )
+        .map_err(|message| AssertionError { message })?;
+    (0..4).try_for_each(|node| {
+        (0..2).try_for_each(|i| {
+            Assert::default().eq_within_tols(
+                plane_residual[node][i],
+                &(space_residual[node][i] + space_residual[node + 4][i]),
+            )
+        })
+    })
+}
+
+#[test]
+fn a_traction_on_a_side_is_half_of_its_length_times_the_thickness_at_each_node()
+-> Result<(), AssertionError> {
+    let (plane, _) = square_and_slab(0.3)?;
+    let loads = Loads::<Solid<2>>::new()
+        .traction(
+            &plane,
+            plane.side_sets().iter().next().unwrap(),
+            &[2.0, 3.0].into(),
+        )
+        .map_err(|message| AssertionError { message })?;
+    let mut residual = NodalForcesSolid::<2>::zero(4);
+    loads
+        .subtract_at(
+            Time::seconds(0.0),
+            &plane.coordinates.clone().into(),
+            &mut residual,
+        )
+        .map_err(|message| AssertionError { message })?;
+    Assert::default().eq_within_tols(
+        residual,
+        NodalForcesSolid::<2>::from([[0.0; 2], [-0.3, -0.45], [-0.3, -0.45], [0.0; 2]]),
+    )
 }

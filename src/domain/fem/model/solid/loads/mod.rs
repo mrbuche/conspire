@@ -11,7 +11,7 @@ use crate::{
         solid::loads::{DeadLoad, SolidLayout, TimedLoad},
     },
     fem::{
-        NodalCoordinates, NodalReferenceCoordinates,
+        Model, NodalCoordinates, NodalReferenceCoordinates,
         element::{
             ElementNodalCoordinates, ElementNodalReferenceCoordinates,
             surface::{
@@ -22,7 +22,7 @@ use crate::{
         solid::{NodalForcesSolid, NodalStiffnessesSolid},
     },
     geometry::mesh::SideSet,
-    math::{Current, Quantity, Tensor, TensorRank2List2D, TensorTuple},
+    math::{Current, Quantity, Tensor, TensorRank1, TensorRank2List2D, TensorTuple},
     mechanics::{ForceList, Traction},
     units::{Area, ForcePerLength, Stress, Time},
 };
@@ -89,48 +89,68 @@ pub fn traction_forces(
         .collect())
 }
 
-impl<L, T> Loads<L, T>
-where
-    L: SolidLayout<3>,
-{
-    /// Adds a dead traction per unit reference area on the faces of a side set.
-    pub fn traction(
+/// A model whose elements have sides, each of which has an area at its nodes.
+pub trait NodalAreas {
+    /// The area that each node has of the sides of a side set.
+    fn nodal_areas(&self, side_set: &SideSet) -> Result<Vec<Quantity<Area>>, String>;
+}
+
+impl<B> NodalAreas for Model<B, 3> {
+    /// The area that each node has of the faces of a side set.
+    ///
+    /// Fails if the side set has no faces, or a face that is not a triangle or a quadrilateral.
+    fn nodal_areas(&self, side_set: &SideSet) -> Result<Vec<Quantity<Area>>, String> {
+        nodal_areas(&self.coordinates, side_set)
+    }
+}
+
+impl<L, T> Loads<L, T> {
+    /// Adds a dead traction per unit reference area on the sides of a side set.
+    pub fn traction<B, const D: usize>(
         self,
-        coordinates: &NodalReferenceCoordinates<3>,
+        model: &Model<B, D>,
         side_set: &SideSet,
-        traction: &Traction,
-    ) -> Result<Loads<L, (T, DeadLoad)>, String> {
+        traction: &TensorRank1<D, Current, Stress>,
+    ) -> Result<Loads<L, (T, DeadLoad<D>)>, String>
+    where
+        L: SolidLayout<D>,
+        Model<B, D>: NodalAreas,
+    {
         Ok(self.with(DeadLoad::new(
-            coordinates,
-            traction_forces(coordinates, side_set, traction)?,
+            &model.coordinates,
+            model
+                .nodal_areas(side_set)?
+                .into_iter()
+                .map(|area| traction * area)
+                .collect(),
         )?))
     }
 }
 
 /// A traction per unit reference area on the faces of a side set, whose force does not change
 /// as the body deforms, and is a function of time.
-pub type TimedTraction<G> = TimedLoad<Area, G>;
+pub type TimedTraction<G, const D: usize = 3> = TimedLoad<Area, G, D>;
 
-type WithTimedTraction<L, T, G> = Result<Loads<L, (T, TimedTraction<G>)>, String>;
+type WithTimedTraction<L, T, G, const D: usize> =
+    Result<Loads<L, (T, TimedTraction<G, D>)>, String>;
 
-impl<L, T> Loads<L, T>
-where
-    L: SolidLayout<3>,
-{
-    /// Adds a dead traction per unit reference area on the faces of a side set, that is a
+impl<L, T> Loads<L, T> {
+    /// Adds a dead traction per unit reference area on the sides of a side set, that is a
     /// function of time.
-    pub fn traction_with<G>(
+    pub fn traction_with<B, G, const D: usize>(
         self,
-        coordinates: &NodalReferenceCoordinates<3>,
+        model: &Model<B, D>,
         side_set: &SideSet,
         traction: G,
-    ) -> WithTimedTraction<L, T, G>
+    ) -> WithTimedTraction<L, T, G, D>
     where
-        G: Fn(Quantity<Time>) -> Traction,
+        L: SolidLayout<D>,
+        Model<B, D>: NodalAreas,
+        G: Fn(Quantity<Time>) -> TensorRank1<D, Current, Stress>,
     {
         Ok(self.with(TimedLoad::new(
-            coordinates,
-            nodal_areas(coordinates, side_set)?,
+            &model.coordinates,
+            model.nodal_areas(side_set)?,
             traction,
         )?))
     }
