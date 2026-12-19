@@ -2,6 +2,7 @@
 mod test;
 
 pub mod cohesive;
+pub mod curve;
 #[cfg(feature = "gpu")]
 mod device;
 pub mod diffusion;
