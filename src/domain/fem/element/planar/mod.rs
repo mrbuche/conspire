@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod test;
 
+mod forward;
 mod multiphysics;
 mod quadrilateral;
 mod solid;
@@ -26,6 +27,42 @@ use crate::{
 };
 
 const M: usize = 2;
+
+/// A planar element, an element in the plane extruded by a thickness.
+///
+/// Its nodes are in the plane, and what it computes for them is the volume of the extrusion,
+/// which the element that it holds has in its integration weights. It keeps the thickness
+/// because the sides of the element, which are extruded edges, have an area that depends on it.
+#[derive(Clone, Debug)]
+pub struct Planar<const G: usize, const N: usize, const O: usize> {
+    element: Element<2, G, N, O>,
+    thickness: Quantity<Length>,
+}
+
+impl<const G: usize, const N: usize, const O: usize> Planar<G, N, O> {
+    /// The thickness that the element is extruded by.
+    pub fn thickness(&self) -> Quantity<Length> {
+        self.thickness
+    }
+}
+
+impl<const G: usize, const N: usize, const O: usize>
+    From<(PlanarElementNodalReferenceCoordinates<N>, Quantity<Length>)> for Planar<G, N, O>
+where
+    Element<2, G, N, O>: From<(PlanarElementNodalReferenceCoordinates<N>, Quantity<Length>)>,
+{
+    fn from(
+        (reference_nodal_coordinates, thickness): (
+            PlanarElementNodalReferenceCoordinates<N>,
+            Quantity<Length>,
+        ),
+    ) -> Self {
+        Self {
+            element: (reference_nodal_coordinates, thickness).into(),
+            thickness,
+        }
+    }
+}
 
 pub type PlanarElementNodalCoordinates<const N: usize> = TensorRank1List<M, Current, N, Length>;
 pub type PlanarElementNodalVelocities<const N: usize> = TensorRank1List<M, Current, N, Velocity>;

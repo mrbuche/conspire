@@ -1,5 +1,7 @@
-use crate::fem::element::{Element, solid::mass::ConsistentMass};
+use crate::fem::element::{Element, planar::Planar, solid::mass::ConsistentMass};
 
-pub type Quadrilateral = Element<2, 4, 4, 1>;
+pub type Quadrilateral = Planar<4, 4, 1>;
 
 impl ConsistentMass for Quadrilateral {}
+
+impl ConsistentMass for Element<2, 4, 4, 1> {}
