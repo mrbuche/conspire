@@ -4,8 +4,11 @@ use crate::{
     fem::element::{
         ElementNodalReferenceCoordinates, FiniteElement, GradientVectors, IntegrationWeights,
     },
-    math::{Quantity, Reference, Tensor, TensorList, TensorRank1, TensorRank1List},
-    units::{Area, Length, ReciprocalLength, Volume},
+    math::{
+        Current, Quantity, Reference, Tensor, TensorList, TensorRank1, TensorRank1List,
+        TensorRank2, TensorRank2List2D,
+    },
+    units::{Area, Length, Rate, ReciprocalLength, Velocity, Volume},
 };
 use core::fmt::{self, Debug, Formatter};
 
@@ -87,6 +90,57 @@ where
         Self::bases(nodal_coordinates)
             .into_iter()
             .map(|basis| basis.normalized())
+            .collect()
+    }
+    /// The nodal gradients of the unit tangent at each integration point.
+    fn tangent_gradients(
+        nodal_coordinates: &TensorRank1List<D, Current, P, Length>,
+    ) -> TensorRank2List2D<D, Current, Current, P, G, ReciprocalLength> {
+        Self::tangents(nodal_coordinates)
+            .into_iter()
+            .zip(Self::bases(nodal_coordinates))
+            .zip(Self::shape_functions_gradients_at_integration_points())
+            .map(|((tangent, basis), standard_gradient_operator)| {
+                let length = basis.norm();
+                standard_gradient_operator
+                    .into_iter()
+                    .map(|standard_gradient_operator_a| {
+                        standard_gradient_operator_a
+                            .into_iter()
+                            .map(|standard_gradient_operator_a_m| {
+                                (0..D)
+                                    .map(|i| {
+                                        (0..D)
+                                            .map(|j| {
+                                                (if i == j { 1.0 } else { 0.0 }
+                                                    - tangent[i] * tangent[j])
+                                                    * standard_gradient_operator_a_m
+                                                    / length
+                                            })
+                                            .collect()
+                                    })
+                                    .collect::<TensorRank2<_, _, _, _>>()
+                            })
+                            .sum()
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+    /// The rate of change of the unit tangent at each integration point, given the velocities.
+    fn tangent_rates(
+        nodal_coordinates: &TensorRank1List<D, Current, P, Length>,
+        nodal_velocities: &TensorRank1List<D, Current, P, Velocity>,
+    ) -> TensorRank1List<D, Current, G, Rate> {
+        Self::tangent_gradients(nodal_coordinates)
+            .into_iter()
+            .map(|tangent_gradients| {
+                tangent_gradients
+                    .into_iter()
+                    .zip(nodal_velocities)
+                    .map(|(tangent_gradient, nodal_velocity)| tangent_gradient * nodal_velocity)
+                    .sum()
+            })
             .collect()
     }
     /// The length of the curve that each node has, which is half of it for each node of a line.

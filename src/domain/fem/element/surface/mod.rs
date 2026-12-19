@@ -225,12 +225,12 @@ where
         let levi_civita_symbol = LEVI_CIVITA;
         let mut normalization = Quantity::<Area>::new(0.0);
         let mut normal_vector = Normal::zero();
-        Self::shape_functions_gradients_at_integration_points().iter()
+        Self::shape_functions_gradients_at_integration_points().into_iter()
         .zip(Self::bases(nodal_coordinates))
         .map(|(standard_gradient_operator, basis_vectors)|{
             normalization = basis_vectors[0].cross(&basis_vectors[1]).norm();
             normal_vector = basis_vectors[0].cross(&basis_vectors[1]) / normalization;
-            standard_gradient_operator.iter()
+            standard_gradient_operator.into_iter()
             .map(|standard_gradient_operator_a|
                 levi_civita_symbol.iter()
                 .map(|levi_civita_symbol_m|
@@ -266,13 +266,13 @@ where
         let levi_civita_symbol = LEVI_CIVITA;
         let mut normalization = Quantity::<Area>::new(0.0);
         Self::bases(nodal_coordinates)
-            .iter()
-            .zip(Self::normals(nodal_coordinates).iter()
+            .into_iter()
+            .zip(Self::normals(nodal_coordinates).into_iter()
             .zip(Self::shape_functions_gradients_at_integration_points()))
             .map(|(basis, (normal, standard_gradient_operator))| {
                 normalization = basis[0].cross(&basis[1]).norm();
                 identity.iter()
-                .zip(normal)
+                .zip(&normal)
                 .map(|(identity_i, normal_vector_i)|
                     nodal_velocities.iter()
                     .zip(&standard_gradient_operator)
@@ -286,7 +286,7 @@ where
                             .map(|(levi_civita_symbol_mn, (basis_vector_0_n, basis_vector_1_n))|
                                 levi_civita_symbol_mn.iter()
                                 .zip(identity_i.iter()
-                                .zip(normal))
+                                .zip(&normal))
                                 .map(|(levi_civita_symbol_mno, (identity_io, normal_vector_o))|
                                     levi_civita_symbol_mno * (identity_io - normal_vector_i * normal_vector_o)
                                 ).sum::<Quantity>() * (
