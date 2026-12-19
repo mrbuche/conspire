@@ -1,6 +1,7 @@
 mod solid;
 
 pub mod linear;
+pub mod planar;
 
 use crate::{
     fem::element::{
