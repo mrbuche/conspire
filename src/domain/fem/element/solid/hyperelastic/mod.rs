@@ -7,7 +7,6 @@ use crate::{
     fem::element::{
         Element, ElementNodalCoordinates, FiniteElement, FiniteElementError,
         solid::elastic::ElasticFiniteElement, stabilized::StabilizedElement,
-        surface::SurfaceElement,
     },
     math::{Quantity, Tensor},
     mechanics::DeformationGradientList,
@@ -65,21 +64,6 @@ where
                     nodal_coordinates,
                 ),
         )
-    }
-}
-
-impl<C, const G: usize, const N: usize, const O: usize> HyperelasticItem<C>
-    for SurfaceElement<G, N, O>
-where
-    C: Hyperelastic,
-    Self: ElasticFiniteElement<C, G, 2, N, N>,
-{
-    fn helmholtz_free_energy(
-        &self,
-        constitutive_model: &C,
-        nodal_coordinates: &ElementNodalCoordinates<N>,
-    ) -> Result<Quantity<Energy>, FiniteElementError> {
-        helmholtz_free_energy(self, constitutive_model, nodal_coordinates)
     }
 }
 

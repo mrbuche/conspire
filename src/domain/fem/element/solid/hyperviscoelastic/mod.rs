@@ -6,7 +6,7 @@ use crate::{
     domain::item::solid::SolidItem,
     fem::element::{
         Element, ElementNodalCoordinates, FiniteElement, FiniteElementError,
-        solid::elastic_hyperviscous::ElasticHyperviscousFiniteElement, surface::SurfaceElement,
+        solid::elastic_hyperviscous::ElasticHyperviscousFiniteElement,
     },
     math::{Quantity, Tensor},
     mechanics::DeformationGradientList,
@@ -38,21 +38,6 @@ impl<C, const G: usize, const N: usize, const O: usize> HyperviscoelasticItem<C>
 where
     C: Hyperviscoelastic,
     Self: ElasticHyperviscousFiniteElement<C, G, 3, N, N>,
-{
-    fn helmholtz_free_energy(
-        &self,
-        constitutive_model: &C,
-        nodal_coordinates: &ElementNodalCoordinates<N>,
-    ) -> Result<Quantity<Energy>, FiniteElementError> {
-        helmholtz_free_energy(self, constitutive_model, nodal_coordinates)
-    }
-}
-
-impl<C, const G: usize, const N: usize, const O: usize> HyperviscoelasticItem<C>
-    for SurfaceElement<G, N, O>
-where
-    C: Hyperviscoelastic,
-    Self: ElasticHyperviscousFiniteElement<C, G, 2, N, N>,
 {
     fn helmholtz_free_energy(
         &self,

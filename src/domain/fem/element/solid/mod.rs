@@ -14,12 +14,11 @@ use crate::{
     fem::element::{
         Element, ElementNodalCoordinates, ElementNodalVelocities, FiniteElement, GradientVectors,
         stabilized::StabilizedElement,
-        surface::{SurfaceElement, SurfaceFiniteElement},
     },
     math::{Current, Tensor, TensorRank1List, TensorRank2},
     mechanics::{
-        DampingList2D, DeformationGradient, DeformationGradientList, DeformationGradientRate,
-        DeformationGradientRateList, ForceList, StiffnessList2D,
+        DampingList2D, DeformationGradientList, DeformationGradientRateList, ForceList,
+        StiffnessList2D,
     },
     units::{Length, Velocity},
 };
@@ -137,62 +136,5 @@ impl<const N: usize> SolidItem for StabilizedElement<N> {
         nodal_velocities: &ElementNodalVelocities<N>,
     ) -> DeformationGradientRateList<1> {
         deformation_gradient_rates(self.gradient_vectors(), nodal_velocities)
-    }
-}
-
-impl<const G: usize, const N: usize, const O: usize> SolidItem for SurfaceElement<G, N, O>
-where
-    Self: SurfaceFiniteElement<G, N, N>,
-{
-    type Coordinates = ElementNodalCoordinates<N>;
-    type Velocities = ElementNodalVelocities<N>;
-    type DeformationGradients = DeformationGradientList<G>;
-    type DeformationGradientRates = DeformationGradientRateList<G>;
-    fn deformation_gradients(
-        &self,
-        nodal_coordinates: &ElementNodalCoordinates<N>,
-    ) -> DeformationGradientList<G> {
-        self.gradient_vectors()
-            .iter()
-            .zip(
-                Self::normals(nodal_coordinates)
-                    .iter()
-                    .zip(self.reference_normals()),
-            )
-            .map(|(gradient_vectors, normal_and_reference_normal)| {
-                nodal_coordinates
-                    .iter()
-                    .zip(gradient_vectors)
-                    .map(|(nodal_coordinate, gradient_vector)| {
-                        DeformationGradient::from((nodal_coordinate, gradient_vector))
-                    })
-                    .sum::<DeformationGradient>()
-                    + DeformationGradient::from(normal_and_reference_normal)
-            })
-            .collect()
-    }
-    fn deformation_gradient_rates(
-        &self,
-        nodal_coordinates: &ElementNodalCoordinates<N>,
-        nodal_velocities: &ElementNodalVelocities<N>,
-    ) -> DeformationGradientRateList<G> {
-        self.gradient_vectors()
-            .iter()
-            .zip(
-                Self::normal_rates(nodal_coordinates, nodal_velocities)
-                    .iter()
-                    .zip(self.reference_normals()),
-            )
-            .map(|(gradient_vectors, normal_rate_and_reference_normal)| {
-                nodal_velocities
-                    .iter()
-                    .zip(gradient_vectors)
-                    .map(|(nodal_velocity, gradient_vector)| {
-                        DeformationGradientRate::from((nodal_velocity, gradient_vector))
-                    })
-                    .sum::<DeformationGradientRate>()
-                    + DeformationGradientRate::from(normal_rate_and_reference_normal)
-            })
-            .collect()
     }
 }
