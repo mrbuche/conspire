@@ -13,6 +13,7 @@ pub mod linear;
 pub mod multiphysics;
 pub mod planar;
 pub mod quadratic;
+pub mod rectilinear;
 pub mod serendipity;
 pub mod solid;
 pub mod stabilized;
@@ -96,6 +97,7 @@ pub struct Element<const D: usize, const G: usize, const N: usize, const O: usiz
 impl<const D: usize, const G: usize, const N: usize, const O: usize> Debug for Element<D, G, N, O> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         let element = match (D, G, N, O) {
+            (1, 1, 2, 1) => "LinearBar",
             (2, 1, 3, 1) => "LinearTriangle",
             (2, 4, 4, 1) => "LinearQuadrilateral",
             (3, 8, 8, 1) => "LinearHexahedron",
