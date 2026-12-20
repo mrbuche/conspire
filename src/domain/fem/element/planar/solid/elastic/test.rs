@@ -10,7 +10,7 @@ use crate::{
         test::{quadrilateral, triangle},
     },
     math::{
-        Scalar,
+        Scalar, Tensor,
         assert::{Assert, AssertionError},
     },
 };

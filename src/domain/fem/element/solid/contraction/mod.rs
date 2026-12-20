@@ -1,14 +1,15 @@
-use super::{ElementNodalForcesSolid, ElementNodalStiffnessesSolid};
 use crate::{
     domain::item::solid::{
         SolidItem,
         projection::{forces, stiffnesses},
     },
     fem::element::Element,
+    math::{Current, TensorRank1List, TensorRank2List2D},
     mechanics::{
         DeformationGradientList, FirstPiolaKirchhoffStressList,
         FirstPiolaKirchhoffTangentStiffnessList,
     },
+    units::{Force, ForcePerLength},
 };
 
 /// An element that has the nodal forces and stiffnesses that come from the stresses and the
@@ -66,12 +67,20 @@ where
     ) -> Self::Stiffnesses;
 }
 
-impl<const G: usize, const N: usize, const O: usize> Contracted<G> for Element<3, G, N, O> {
-    type Forces = ElementNodalForcesSolid<N>;
-    type Stiffnesses = ElementNodalStiffnessesSolid<N>;
+impl<const D: usize, const G: usize, const N: usize, const O: usize> Contracted<G>
+    for Element<D, G, N, O>
+where
+    Self: SolidItem<DeformationGradients = DeformationGradientList<G>>,
+{
+    type Forces = TensorRank1List<D, Current, N, Force>;
+    type Stiffnesses = TensorRank2List2D<D, Current, Current, N, N, ForcePerLength>;
 }
 
-impl<const G: usize, const N: usize, const O: usize> ForcesFromStresses<G> for Element<3, G, N, O> {
+impl<const D: usize, const G: usize, const N: usize, const O: usize> ForcesFromStresses<G>
+    for Element<D, G, N, O>
+where
+    Self: SolidItem<DeformationGradients = DeformationGradientList<G>>,
+{
     #[inline]
     fn contract_forces(
         &self,
@@ -82,8 +91,10 @@ impl<const G: usize, const N: usize, const O: usize> ForcesFromStresses<G> for E
     }
 }
 
-impl<const G: usize, const N: usize, const O: usize> StiffnessesFromTangents<G>
-    for Element<3, G, N, O>
+impl<const D: usize, const G: usize, const N: usize, const O: usize> StiffnessesFromTangents<G>
+    for Element<D, G, N, O>
+where
+    Self: SolidItem<DeformationGradients = DeformationGradientList<G>>,
 {
     #[inline]
     fn contract_stiffnesses(
