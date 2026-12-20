@@ -1,15 +1,15 @@
 use crate::{
     domain::item::solid::{
         SolidItem,
-        projection::{forces, stiffnesses},
+        projection::{dampings, forces, stiffnesses},
     },
     fem::element::Element,
     math::{Current, TensorRank1List, TensorRank2List2D},
     mechanics::{
-        DeformationGradientList, FirstPiolaKirchhoffStressList,
-        FirstPiolaKirchhoffTangentStiffnessList,
+        DeformationGradientList, FirstPiolaKirchhoffRateTangentStiffnessList,
+        FirstPiolaKirchhoffStressList, FirstPiolaKirchhoffTangentStiffnessList,
     },
-    units::{Force, ForcePerLength},
+    units::{Force, ForcePerLength, ForcePerVelocity},
 };
 
 /// An element that has the nodal forces and stiffnesses that come from the stresses and the
@@ -50,6 +50,19 @@ where
         tangents: &FirstPiolaKirchhoffTangentStiffnessList<G>,
         nodal_coordinates: &Self::Coordinates,
     ) -> Self::Stiffnesses;
+}
+
+/// An element whose nodal dampings are from the rate tangents at its points.
+pub trait DampingsFromRateTangents<const G: usize>: Contracted<G> {
+    /// The nodal dampings.
+    type Dampings;
+    /// Calculates and returns the nodal dampings from the first Piola-Kirchhoff rate tangent
+    /// stiffness at each point.
+    fn contract_dampings(
+        &self,
+        rate_tangents: &FirstPiolaKirchhoffRateTangentStiffnessList<G>,
+        nodal_coordinates: &Self::Coordinates,
+    ) -> Self::Dampings;
 }
 
 /// An element whose nodal stiffnesses are from the stresses and the tangents at its points.
@@ -103,5 +116,25 @@ where
         _: &Self::Coordinates,
     ) -> Self::Stiffnesses {
         stiffnesses(tangents, &self.gradient_vectors, &self.integration_weights)
+    }
+}
+
+impl<const D: usize, const G: usize, const N: usize, const O: usize> DampingsFromRateTangents<G>
+    for Element<D, G, N, O>
+where
+    Self: SolidItem<DeformationGradients = DeformationGradientList<G>>,
+{
+    type Dampings = TensorRank2List2D<D, Current, Current, N, N, ForcePerVelocity>;
+    #[inline]
+    fn contract_dampings(
+        &self,
+        rate_tangents: &FirstPiolaKirchhoffRateTangentStiffnessList<G>,
+        _: &Self::Coordinates,
+    ) -> Self::Dampings {
+        dampings(
+            rate_tangents,
+            &self.gradient_vectors,
+            &self.integration_weights,
+        )
     }
 }
