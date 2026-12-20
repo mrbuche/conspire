@@ -3,6 +3,9 @@ mod test;
 
 pub mod internal_variables;
 
+use super::contraction::{
+    Contracted, ForcesFromStresses, StiffnessesFromStressesAndTangents, StiffnessesFromTangents,
+};
 use crate::domain::item::solid::elastic::ElasticItem;
 
 use crate::domain::error::element::AtPoints;
@@ -106,24 +109,14 @@ where
         constitutive_model: &C,
         nodal_coordinates: &ElementNodalCoordinates<N>,
     ) -> Result<ElementNodalForcesSolid<N>, FiniteElementError> {
-        nodal_forces(
-            self,
-            constitutive_model,
-            self.gradient_vectors(),
-            nodal_coordinates,
-        )
+        nodal_forces_contracted(self, constitutive_model, nodal_coordinates)
     }
     fn nodal_stiffnesses(
         &self,
         constitutive_model: &C,
         nodal_coordinates: &ElementNodalCoordinates<N>,
     ) -> Result<ElementNodalStiffnessesSolid<N>, FiniteElementError> {
-        nodal_stiffnesses(
-            self,
-            constitutive_model,
-            self.gradient_vectors(),
-            nodal_coordinates,
-        )
+        nodal_stiffnesses_contracted(self, constitutive_model, nodal_coordinates)
     }
 }
 
@@ -242,5 +235,88 @@ where
         &first_piola_kirchhoff_tangent_stiffnesses,
         gradient_vectors,
         element.integration_weights(),
+    ))
+}
+
+fn stresses<E, C, const G: usize>(
+    element: &E,
+    constitutive_model: &C,
+    nodal_coordinates: &E::Coordinates,
+) -> Result<FirstPiolaKirchhoffStressList<G>, FiniteElementError>
+where
+    C: Elastic,
+    E: Contracted<G>,
+{
+    Ok(element
+        .deformation_gradients(nodal_coordinates)
+        .iter()
+        .map(|deformation_gradient| {
+            constitutive_model.first_piola_kirchhoff_stress(deformation_gradient)
+        })
+        .collect_at_points()?)
+}
+
+fn tangents<E, C, const G: usize>(
+    element: &E,
+    constitutive_model: &C,
+    nodal_coordinates: &E::Coordinates,
+) -> Result<FirstPiolaKirchhoffTangentStiffnessList<G>, FiniteElementError>
+where
+    C: Elastic,
+    E: Contracted<G>,
+{
+    Ok(element
+        .deformation_gradients(nodal_coordinates)
+        .iter()
+        .map(|deformation_gradient| {
+            constitutive_model.first_piola_kirchhoff_tangent_stiffness(deformation_gradient)
+        })
+        .collect_at_points()?)
+}
+
+pub(crate) fn nodal_forces_contracted<E, C, const G: usize>(
+    element: &E,
+    constitutive_model: &C,
+    nodal_coordinates: &E::Coordinates,
+) -> Result<E::Forces, FiniteElementError>
+where
+    C: Elastic,
+    E: ForcesFromStresses<G>,
+{
+    Ok(element.contract_forces(
+        &stresses(element, constitutive_model, nodal_coordinates)?,
+        nodal_coordinates,
+    ))
+}
+
+pub(crate) fn nodal_stiffnesses_contracted<E, C, const G: usize>(
+    element: &E,
+    constitutive_model: &C,
+    nodal_coordinates: &E::Coordinates,
+) -> Result<E::Stiffnesses, FiniteElementError>
+where
+    C: Elastic,
+    E: StiffnessesFromTangents<G>,
+{
+    Ok(element.contract_stiffnesses(
+        &tangents(element, constitutive_model, nodal_coordinates)?,
+        nodal_coordinates,
+    ))
+}
+
+#[allow(dead_code)]
+pub(crate) fn nodal_stiffnesses_with_stresses_contracted<E, C, const G: usize>(
+    element: &E,
+    constitutive_model: &C,
+    nodal_coordinates: &E::Coordinates,
+) -> Result<E::Stiffnesses, FiniteElementError>
+where
+    C: Elastic,
+    E: StiffnessesFromStressesAndTangents<G>,
+{
+    Ok(element.contract_stiffnesses_with_stresses(
+        &stresses(element, constitutive_model, nodal_coordinates)?,
+        &tangents(element, constitutive_model, nodal_coordinates)?,
+        nodal_coordinates,
     ))
 }
