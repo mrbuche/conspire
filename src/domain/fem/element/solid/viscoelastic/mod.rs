@@ -4,12 +4,10 @@ use super::contraction::{
 use crate::domain::item::solid::viscoelastic::ViscoelasticItem;
 
 use crate::domain::error::element::AtPoints;
-use crate::domain::item::solid::projection::forces;
 use crate::{
     constitutive::solid::viscoelastic::Viscoelastic,
     fem::element::{
         Element, ElementNodalCoordinates, ElementNodalVelocities, FiniteElementError,
-        GradientVectors,
         solid::{
             ElementNodalDampingsSolid, ElementNodalForcesSolid, ElementNodalStiffnessesSolid,
             SolidFiniteElement, SolidItem,
@@ -104,37 +102,6 @@ where
             nodal_velocities,
         )
     }
-}
-
-pub(crate) fn nodal_forces<C, F, const G: usize, const M: usize, const N: usize, const P: usize>(
-    element: &F,
-    constitutive_model: &C,
-    gradient_vectors: &GradientVectors<3, G, N>,
-    nodal_coordinates: &ElementNodalCoordinates<N>,
-    nodal_velocities: &ElementNodalVelocities<N>,
-) -> Result<ElementNodalForcesSolid<N>, FiniteElementError>
-where
-    C: Viscoelastic,
-    F: SolidFiniteElement<G, M, N, P>,
-{
-    let first_piola_kirchhoff_stresses = element
-        .deformation_gradients(nodal_coordinates)
-        .iter()
-        .zip(
-            element
-                .deformation_gradient_rates(nodal_coordinates, nodal_velocities)
-                .iter(),
-        )
-        .map(|(deformation_gradient, deformation_gradient_rate)| {
-            constitutive_model
-                .first_piola_kirchhoff_stress(deformation_gradient, deformation_gradient_rate)
-        })
-        .collect_at_points::<FirstPiolaKirchhoffStressList<G>>()?;
-    Ok(forces(
-        &first_piola_kirchhoff_stresses,
-        gradient_vectors,
-        element.integration_weights(),
-    ))
 }
 
 fn stresses<E, C, const G: usize>(
