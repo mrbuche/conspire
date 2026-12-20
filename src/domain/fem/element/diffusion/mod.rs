@@ -3,10 +3,7 @@ use crate::domain::item::diffusion::projection::{forces, stiffnesses};
 
 use crate::domain::item::diffusion::DiffusionItem;
 use crate::{
-    constitutive::{
-        ConstitutiveError,
-        diffusion::{Diffusion, DiffusionFluxes, DiffusionTangents, Diffusive},
-    },
+    constitutive::diffusion::{Diffusion, DiffusionFluxes, DiffusionTangents, Diffusive},
     fem::element::{Element, FiniteElement, FiniteElementError},
     math::{Quantity, Reference, Tensor, TensorList, TensorRank1List},
     units::{ReciprocalLength, UnitMul},
@@ -117,9 +114,9 @@ where
             .iter()
             .zip(self.integration_weights())
             .map(|(gradient, integration_weight)| {
-                Ok::<_, ConstitutiveError>(
-                    constitutive_model.potential(gradient)? * integration_weight,
-                )
+                constitutive_model
+                    .potential(gradient)
+                    .map(|potential| potential * integration_weight)
             })
             .sum_at_points()
             .map_err(Into::into)

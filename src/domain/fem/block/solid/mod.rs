@@ -1,3 +1,4 @@
+pub mod averaged;
 pub(super) mod density;
 pub mod elastic;
 pub mod elastic_viscoplastic;

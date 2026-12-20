@@ -1,5 +1,5 @@
 use crate::{
-    constitutive::{ConstitutiveError, solid::hyperelastic_viscoplastic::HyperelasticViscoplastic},
+    constitutive::solid::hyperelastic_viscoplastic::HyperelasticViscoplastic,
     domain::item::solid::{
         hyperelastic_viscoplastic::HyperelasticViscoplasticItem,
         viscoplastic::ViscoplasticStateVariables,
@@ -48,12 +48,9 @@ where
             .map(
                 |((deformation_gradient, state_variable), integration_weight)| {
                     let (deformation_gradient_p, _) = state_variable.into();
-                    Ok::<_, ConstitutiveError>(
-                        constitutive_model.helmholtz_free_energy_density(
-                            deformation_gradient,
-                            deformation_gradient_p,
-                        )? * integration_weight,
-                    )
+                    constitutive_model
+                        .helmholtz_free_energy_density(deformation_gradient, deformation_gradient_p)
+                        .map(|energy| energy * integration_weight)
                 },
             )
             .sum::<Result<Quantity<Energy>, _>>()?;

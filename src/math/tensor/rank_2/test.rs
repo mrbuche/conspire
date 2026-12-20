@@ -6,6 +6,7 @@ use crate::math::assert::Assert;
 use crate::math::assert::AssertionError;
 use crate::math::{ABS_TOL, REL_TOL};
 use crate::math::{Auxiliary, Current, Intermediate, Reference};
+use crate::units::Stress;
 
 fn get_array_dim_2() -> [[TensorRank0; 2]; 2] {
     [[1.0, 2.0], [3.0, 4.0]]
@@ -1199,6 +1200,36 @@ fn transpose() {
                 },
             )
         });
+}
+
+#[test]
+fn restrict_is_the_part_in_the_first_dimensions() {
+    let tensor_rank_2 = get_tensor_rank_2_dim_4();
+    let restricted = tensor_rank_2.restrict::<3>();
+    (0..3).for_each(|i| (0..3).for_each(|j| assert_eq!(restricted[i][j], tensor_rank_2[i][j])));
+    let restricted = tensor_rank_2.restrict::<2>();
+    (0..2).for_each(|i| (0..2).for_each(|j| assert_eq!(restricted[i][j], tensor_rank_2[i][j])));
+}
+
+#[test]
+fn restrict_to_all_of_the_dimensions_is_the_tensor() {
+    let tensor_rank_2 = get_tensor_rank_2_dim_4();
+    assert_eq!(tensor_rank_2.restrict::<4>(), tensor_rank_2);
+}
+
+#[test]
+fn restrict_keeps_the_configurations_and_the_unit() {
+    let tensor_rank_2: TensorRank2<3, Current, Reference, Stress> =
+        [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]].into();
+    let restricted: TensorRank2<2, Current, Reference, Stress> = tensor_rank_2.restrict();
+    assert_eq!(restricted[1][1], Stress::pascals(5.0));
+    assert_eq!(restricted[0][1], Stress::pascals(2.0));
+}
+
+#[test]
+#[should_panic]
+fn restrict_to_more_dimensions_than_the_tensor_has_panics() {
+    let _ = get_tensor_rank_2_dim_4().restrict::<5>();
 }
 
 #[test]

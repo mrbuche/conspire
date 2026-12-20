@@ -2,6 +2,7 @@
 mod test;
 
 mod diffusion;
+mod integration;
 mod multiphysics;
 mod quadrilateral;
 mod solid;
