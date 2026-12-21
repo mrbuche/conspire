@@ -4,11 +4,12 @@ mod test;
 use super::{PlanarElementNodalForcesSolid, PlanarElementNodalStiffnessesSolid};
 use crate::{
     constitutive::solid::{PlaneStrain, elastic::Elastic},
-    domain::item::solid::elastic::ElasticItem,
+    domain::item::solid::elastic::{
+        ElasticItem, nodal_forces_contracted, nodal_stiffnesses_contracted,
+    },
     fem::element::{
         Element, FiniteElementError,
         planar::{Planar, PlanarElementNodalCoordinates},
-        solid::elastic::{nodal_forces_contracted, nodal_stiffnesses_contracted},
     },
 };
 

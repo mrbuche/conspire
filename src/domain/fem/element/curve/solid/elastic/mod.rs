@@ -3,14 +3,13 @@ mod test;
 
 use crate::{
     constitutive::solid::elastic::Elastic,
-    domain::item::solid::elastic::ElasticItem,
+    domain::item::solid::elastic::{
+        ElasticItem, nodal_forces_contracted, nodal_stiffnesses_contracted,
+    },
     fem::element::{
         ElementNodalCoordinates, FiniteElementError,
         curve::{CurveElement, CurveFiniteElement},
-        solid::{
-            ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidFiniteElement,
-            elastic::{nodal_forces_contracted, nodal_stiffnesses_contracted},
-        },
+        solid::{ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidFiniteElement},
     },
 };
 

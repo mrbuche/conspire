@@ -1,13 +1,13 @@
 use crate::{
-    domain::item::solid::projection::forces,
-    fem::element::{
-        ElementNodalCoordinates,
-        solid::{
-            ElementNodalDampingsSolid, ElementNodalForcesSolid, ElementNodalStiffnessesSolid,
-            contraction::{
-                Contracted, DampingsFromRateTangents, ForcesFromStresses, StiffnessesFromTangents,
-            },
+    domain::item::solid::{
+        contraction::{
+            Contracted, DampingsFromRateTangents, ForcesFromStresses, StiffnessesFromTangents,
         },
+        projection::forces,
+    },
+    fem::element::{
+        ElementNodalCoordinates, FiniteElementError,
+        solid::{ElementNodalDampingsSolid, ElementNodalForcesSolid, ElementNodalStiffnessesSolid},
         surface::{SurfaceElement, SurfaceFiniteElement},
     },
     math::{
@@ -21,16 +21,18 @@ use crate::{
     units::{ReciprocalLength, UnitMul, Volume},
 };
 
-impl<const G: usize, const N: usize, const O: usize> Contracted<G> for SurfaceElement<G, N, O>
+impl<const G: usize, const N: usize, const O: usize> Contracted for SurfaceElement<G, N, O>
 where
     Self: SurfaceFiniteElement<G, N, N>,
 {
     type Forces = ElementNodalForcesSolid<N>;
     type Stiffnesses = ElementNodalStiffnessesSolid<N>;
+    type Stresses = FirstPiolaKirchhoffStressList<G>;
+    type Tangents = FirstPiolaKirchhoffTangentStiffnessList<G>;
+    type Error = FiniteElementError;
 }
 
-impl<const G: usize, const N: usize, const O: usize> ForcesFromStresses<G>
-    for SurfaceElement<G, N, O>
+impl<const G: usize, const N: usize, const O: usize> ForcesFromStresses for SurfaceElement<G, N, O>
 where
     Self: SurfaceFiniteElement<G, N, N>,
 {
@@ -44,7 +46,7 @@ where
     }
 }
 
-impl<const G: usize, const N: usize, const O: usize> StiffnessesFromTangents<G>
+impl<const G: usize, const N: usize, const O: usize> StiffnessesFromTangents
     for SurfaceElement<G, N, O>
 where
     Self: SurfaceFiniteElement<G, N, N>,

@@ -1,13 +1,14 @@
 use super::{AveragedJacobianElement, Averaging, Coefficients, rescaled};
 use crate::{
-    domain::item::solid::{SolidItem, projection::restrict},
-    fem::element::{
-        FiniteElement, IntegrationData,
-        solid::contraction::{
+    domain::item::solid::{
+        SolidItem,
+        contraction::{
             Contracted, DampingsFromRateTangents, ForcesFromStresses,
             StiffnessesFromStressesAndTangents, StiffnessesFromStressesTangentsAndRateTangents,
         },
+        projection::restrict,
     },
+    fem::element::{FiniteElement, FiniteElementError, IntegrationData},
     math::{
         ContractFirstSecondWithFirstSecond, ContractSecondFourthWithFirst,
         ContractThirdFourthWithFirstSecond, Current, Projection, Quantity, Rank2, Tensor,
@@ -75,7 +76,7 @@ where
     }
 }
 
-impl<E, A, const G: usize, const M: usize, const N: usize> Contracted<G>
+impl<E, A, const G: usize, const M: usize, const N: usize> Contracted
     for AveragedJacobianElement<E, A>
 where
     E: FiniteElement<G, M, N, N>
@@ -90,9 +91,12 @@ where
 {
     type Forces = TensorRank1List<M, Current, N, Force>;
     type Stiffnesses = TensorRank2List2D<M, Current, Current, N, N, ForcePerLength>;
+    type Stresses = FirstPiolaKirchhoffStressList<G>;
+    type Tangents = FirstPiolaKirchhoffTangentStiffnessList<G>;
+    type Error = FiniteElementError;
 }
 
-impl<E, A, const G: usize, const M: usize, const N: usize> ForcesFromStresses<G>
+impl<E, A, const G: usize, const M: usize, const N: usize> ForcesFromStresses
     for AveragedJacobianElement<E, A>
 where
     E: FiniteElement<G, M, N, N>
@@ -153,7 +157,7 @@ where
     }
 }
 
-impl<E, A, const G: usize, const M: usize, const N: usize> StiffnessesFromStressesAndTangents<G>
+impl<E, A, const G: usize, const M: usize, const N: usize> StiffnessesFromStressesAndTangents
     for AveragedJacobianElement<E, A>
 where
     E: FiniteElement<G, M, N, N>

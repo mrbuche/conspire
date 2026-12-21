@@ -1,29 +1,31 @@
 use super::completion_rate;
 use crate::{
-    domain::item::solid::projection::forces,
+    domain::item::solid::{
+        contraction::{Contracted, ForcesFromStresses, StiffnessesFromTangents},
+        projection::forces,
+    },
     fem::element::{
-        ElementNodalCoordinates,
+        ElementNodalCoordinates, FiniteElementError,
         curve::{CurveElement, CurveFiniteElement},
-        solid::{
-            ElementNodalForcesSolid, ElementNodalStiffnessesSolid,
-            contraction::{Contracted, ForcesFromStresses, StiffnessesFromTangents},
-        },
+        solid::{ElementNodalForcesSolid, ElementNodalStiffnessesSolid},
     },
     math::{IDENTITY, Quantity, Tensor, TensorList, TensorRank1, TensorRank2},
     mechanics::{FirstPiolaKirchhoffStressList, FirstPiolaKirchhoffTangentStiffnessList},
     units::StressPerArea,
 };
 
-impl<const G: usize, const N: usize, const O: usize> Contracted<G> for CurveElement<3, G, N, O>
+impl<const G: usize, const N: usize, const O: usize> Contracted for CurveElement<3, G, N, O>
 where
     Self: CurveFiniteElement<3, G, N, N>,
 {
     type Forces = ElementNodalForcesSolid<N>;
     type Stiffnesses = ElementNodalStiffnessesSolid<N>;
+    type Stresses = FirstPiolaKirchhoffStressList<G>;
+    type Tangents = FirstPiolaKirchhoffTangentStiffnessList<G>;
+    type Error = FiniteElementError;
 }
 
-impl<const G: usize, const N: usize, const O: usize> ForcesFromStresses<G>
-    for CurveElement<3, G, N, O>
+impl<const G: usize, const N: usize, const O: usize> ForcesFromStresses for CurveElement<3, G, N, O>
 where
     Self: CurveFiniteElement<3, G, N, N>,
 {
@@ -37,7 +39,7 @@ where
     }
 }
 
-impl<const G: usize, const N: usize, const O: usize> StiffnessesFromTangents<G>
+impl<const G: usize, const N: usize, const O: usize> StiffnessesFromTangents
     for CurveElement<3, G, N, O>
 where
     Self: CurveFiniteElement<3, G, N, N>,

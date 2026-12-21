@@ -1,5 +1,5 @@
-use super::contraction::{
-    Contracted, DampingsFromRateTangents, ForcesFromStresses,
+use crate::domain::item::solid::contraction::{
+    Contracted, DampingsFromRateTangents, ForcesFromStresses, PointGradients,
     StiffnessesFromStressesTangentsAndRateTangents, StiffnessesFromTangents,
 };
 use crate::domain::item::solid::viscoelastic::ViscoelasticItem;
@@ -15,10 +15,7 @@ use crate::{
         },
     },
     math::Tensor,
-    mechanics::{
-        DeformationGradientRateList, FirstPiolaKirchhoffRateTangentStiffnessList,
-        FirstPiolaKirchhoffStressList, FirstPiolaKirchhoffTangentStiffnessList,
-    },
+    mechanics::{DeformationGradientRateList, FirstPiolaKirchhoffRateTangentStiffnessList},
 };
 
 pub trait ViscoelasticFiniteElement<
@@ -110,14 +107,14 @@ fn stresses<E, C, const G: usize>(
     constitutive_model: &C,
     nodal_coordinates: &E::Coordinates,
     nodal_velocities: &E::Velocities,
-) -> Result<FirstPiolaKirchhoffStressList<G>, FiniteElementError>
+) -> Result<E::Stresses, FiniteElementError>
 where
     C: Viscoelastic,
-    E: Contracted<G> + SolidItem<DeformationGradientRates = DeformationGradientRateList<G>>,
+    E: Contracted + SolidItem<DeformationGradientRates = DeformationGradientRateList<G>>,
 {
     Ok(element
         .deformation_gradients(nodal_coordinates)
-        .iter()
+        .points()
         .zip(
             element
                 .deformation_gradient_rates(nodal_coordinates, nodal_velocities)
@@ -135,14 +132,14 @@ fn tangents<E, C, const G: usize>(
     constitutive_model: &C,
     nodal_coordinates: &E::Coordinates,
     nodal_velocities: &E::Velocities,
-) -> Result<FirstPiolaKirchhoffTangentStiffnessList<G>, FiniteElementError>
+) -> Result<E::Tangents, FiniteElementError>
 where
     C: Viscoelastic,
-    E: Contracted<G> + SolidItem<DeformationGradientRates = DeformationGradientRateList<G>>,
+    E: Contracted + SolidItem<DeformationGradientRates = DeformationGradientRateList<G>>,
 {
     Ok(element
         .deformation_gradients(nodal_coordinates)
-        .iter()
+        .points()
         .zip(
             element
                 .deformation_gradient_rates(nodal_coordinates, nodal_velocities)
@@ -165,11 +162,11 @@ fn rate_tangents<E, C, const G: usize>(
 ) -> Result<FirstPiolaKirchhoffRateTangentStiffnessList<G>, FiniteElementError>
 where
     C: Viscoelastic,
-    E: Contracted<G> + SolidItem<DeformationGradientRates = DeformationGradientRateList<G>>,
+    E: Contracted + SolidItem<DeformationGradientRates = DeformationGradientRateList<G>>,
 {
     Ok(element
         .deformation_gradients(nodal_coordinates)
-        .iter()
+        .points()
         .zip(
             element
                 .deformation_gradient_rates(nodal_coordinates, nodal_velocities)
@@ -192,7 +189,7 @@ pub(crate) fn nodal_forces_contracted<E, C, const G: usize>(
 ) -> Result<E::Forces, FiniteElementError>
 where
     C: Viscoelastic,
-    E: ForcesFromStresses<G> + SolidItem<DeformationGradientRates = DeformationGradientRateList<G>>,
+    E: ForcesFromStresses + SolidItem<DeformationGradientRates = DeformationGradientRateList<G>>,
 {
     Ok(element.contract_forces(
         &stresses(
@@ -213,7 +210,7 @@ pub(crate) fn nodal_stiffnesses_contracted<E, C, const G: usize>(
 ) -> Result<E::Stiffnesses, FiniteElementError>
 where
     C: Viscoelastic,
-    E: StiffnessesFromTangents<G>
+    E: StiffnessesFromTangents
         + SolidItem<DeformationGradientRates = DeformationGradientRateList<G>>,
 {
     Ok(element.contract_stiffnesses(
