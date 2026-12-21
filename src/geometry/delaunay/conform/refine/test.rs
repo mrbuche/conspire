@@ -4,7 +4,7 @@ use super::super::{
     Boundary, Constraints,
     test::{bent, delaunay, schonhardt, slit, torus},
 };
-use super::{Refined, Refinement};
+use super::{Interior, InteriorReport, Sizing};
 use crate::{
     geometry::mesh::{
         Watertight,
@@ -17,11 +17,12 @@ use crate::{
 use alloc::collections::BTreeSet;
 use core::cmp::Ordering;
 
-const SETTINGS: Refinement = Refinement {
+const SETTINGS: Interior = Interior {
     ratio: 1.4,
     spacing: 0.7,
     points: 100_000,
     rounds: 40,
+    size: Sizing::Surface,
 };
 
 type Prepared = (Delaunay<3>, FxHashSet<[usize; 3]>, Vec<Quantity<Length>>);
@@ -151,7 +152,7 @@ fn tetrahedra_that_are_too_large_are_refined_and_the_walls_and_the_volume_stay()
 
 #[test]
 fn refinement_is_the_same_each_time() -> Result<(), AssertionError> {
-    let results: Result<Vec<(Refined, Vec<f64>)>, AssertionError> = (0..2)
+    let results: Result<Vec<(InteriorReport, Vec<f64>)>, AssertionError> = (0..2)
         .map(|_| {
             let (mut delaunay, walls, mut sizes) = prepared(&ball()?)?;
             let refined = delaunay.refine_inside(&walls, &mut sizes, SETTINGS);
@@ -175,7 +176,7 @@ fn the_points_and_the_rounds_are_limited() -> Result<(), AssertionError> {
     let few = delaunay.refine_inside(
         &walls,
         &mut sizes,
-        Refinement {
+        Interior {
             points: 3,
             ..SETTINGS
         },
@@ -185,7 +186,7 @@ fn the_points_and_the_rounds_are_limited() -> Result<(), AssertionError> {
     let once = delaunay.refine_inside(
         &walls,
         &mut sizes,
-        Refinement {
+        Interior {
             rounds: 1,
             ..SETTINGS
         },
@@ -201,7 +202,7 @@ fn no_point_is_added_where_a_node_is_nearer_than_the_spacing() -> Result<(), Ass
     let refined = delaunay.refine_inside(
         &walls,
         &mut sizes,
-        Refinement {
+        Interior {
             spacing: 100.0,
             ..SETTINGS
         },
@@ -218,7 +219,7 @@ fn a_tetrahedron_that_was_refused_is_passed_over_in_the_rounds_after() -> Result
     let refined = delaunay.refine_inside(
         &walls,
         &mut sizes,
-        Refinement {
+        Interior {
             spacing: 1.5,
             ..SETTINGS
         },
@@ -249,7 +250,7 @@ fn the_tetrahedron_that_is_the_most_too_large_is_refined_first() -> Result<(), A
     let refined = delaunay.refine_inside(
         &walls,
         &mut sizes,
-        Refinement {
+        Interior {
             points: 1,
             ..SETTINGS
         },

@@ -9,43 +9,130 @@ use crate::{
 };
 use core::array::from_fn;
 
-/// What [`Delaunay::refine_inside`] is to do.
+/// The size that tetrahedra are to be refined to.
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(not(test), expect(dead_code))]
-pub(super) struct Refinement {
-    /// The most that the radius of the sphere through the nodes of a tetrahedron is to be of
-    /// the size there, above which a point is added at its center.
-    pub(super) ratio: f64,
-    /// The least that a node of what a point replaces is to be from it, as a fraction of the size.
-    pub(super) spacing: f64,
-    /// The most points to add.
-    pub(super) points: usize,
-    /// The most rounds, in each of which every tetrahedron that is bad is considered once.
-    pub(super) rounds: usize,
+#[non_exhaustive]
+pub enum Sizing {
+    /// The size at a node is the mean length of the edges of the surface that meet there, and
+    /// the size of a point added is the mean of those at the nodes of the tetrahedron it is
+    /// added to.
+    Surface,
+    /// The same size everywhere.
+    Uniform(Quantity<Length>),
 }
 
-/// What [`Delaunay::refine_inside`] did.
+/// What [`Delaunay::refined_mesh`] is to do inside a surface, with settings that are good for a
+/// mesh that is to be improved by [`improve_tetrahedra`](crate::geometry::mesh::Mesh::improve_tetrahedra)
+/// after.
+///
+/// A point is added at the center of the sphere through the nodes of a tetrahedron if its radius
+/// is over a [ratio](Interior::ratio) of the [size](Interior::size) there, worst first and in
+/// rounds, as is done in Delaunay refinement.[^1][^2] It is not added if it is outside the space
+/// that the tetrahedron is in, which a face of the surface can be between, or if a node of what
+/// it replaces is nearer than the [spacing](Interior::spacing) allows. The surface is never
+/// changed.
+///
+/// [^1]: J. R. Ruppert, [J. Algorithms **18**, 548 (1995)](https://doi.org/10.1006/jagm.1995.1021).
+/// [^2]: J. R. Shewchuk, [Proc. 14th Ann. Symp. Comput. Geom., 86 (1998)](https://doi.org/10.1145/276884.276894).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Interior {
+    ratio: f64,
+    spacing: f64,
+    points: usize,
+    rounds: usize,
+    size: Sizing,
+}
+
+impl Default for Interior {
+    fn default() -> Self {
+        Self {
+            ratio: 1.4,
+            spacing: 0.7,
+            points: 1_000_000,
+            rounds: 40,
+            size: Sizing::Surface,
+        }
+    }
+}
+
+impl Interior {
+    /// The default settings: a ratio of 1.4, a spacing of 0.7, at most one million points in 40
+    /// rounds, and the size of the surface.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// A point is added in a tetrahedron whose sphere has a radius over this many times the size.
+    pub fn ratio(mut self, ratio: f64) -> Self {
+        self.ratio = ratio;
+        self
+    }
+    /// A point is not added if a node of what it replaces is nearer than this many times the
+    /// size.
+    pub fn spacing(mut self, spacing: f64) -> Self {
+        self.spacing = spacing;
+        self
+    }
+    /// The most points to add.
+    pub fn points(mut self, points: usize) -> Self {
+        self.points = points;
+        self
+    }
+    /// The most rounds, in each of which every tetrahedron that is too large is considered once.
+    pub fn rounds(mut self, rounds: usize) -> Self {
+        self.rounds = rounds;
+        self
+    }
+    /// The size that tetrahedra are to be refined to.
+    pub fn size(mut self, size: Sizing) -> Self {
+        self.size = size;
+        self
+    }
+    /// The size at each node of a triangulation, whose surface is made up of walls.
+    pub(super) fn sizes(
+        &self,
+        delaunay: &Delaunay<3>,
+        walls: &FxHashSet<[usize; 3]>,
+    ) -> Vec<Quantity<Length>> {
+        match self.size {
+            Sizing::Surface => delaunay.nodal_sizes(walls),
+            Sizing::Uniform(size) => vec![size; delaunay.points().len()],
+        }
+    }
+    /// Whether the ratio, spacing and a uniform size are positive and finite.
+    pub(super) fn is_valid(&self) -> bool {
+        let positive = |number: f64| number.is_finite() && number > 0.0;
+        positive(self.ratio)
+            && positive(self.spacing)
+            && match self.size {
+                Sizing::Surface => true,
+                Sizing::Uniform(size) => positive(size.value()),
+            }
+    }
+}
+
+/// What [`Delaunay::refined_mesh`] did inside the surface.
 #[derive(Debug, Default, PartialEq)]
-#[cfg_attr(not(test), expect(dead_code))]
-pub(super) struct Refined {
+pub struct InteriorReport {
     /// The points added.
-    pub(super) added: usize,
+    pub added: usize,
     /// The rounds that were made.
-    pub(super) rounds: usize,
+    pub rounds: usize,
     /// The tetrahedra with a center that was not in the space they are in.
-    pub(super) outside: usize,
+    pub outside: usize,
     /// The tetrahedra with a center that was too near to a node.
-    pub(super) too_near: usize,
+    pub too_near: usize,
     /// The times that a tetrahedron that was refused before was passed over.
-    pub(super) passed_over: usize,
-    /// The tetrahedra that are too large still.
-    pub(super) left: usize,
+    pub passed_over: usize,
+    /// The tetrahedra that are too large still, which there are none of unless the surface
+    /// allows no point to be added in them, or a limit on points or rounds was reached.
+    pub left: usize,
+    /// Whether the limit on points or on rounds was reached with tetrahedra left to refine.
+    pub limited: bool,
 }
 
 impl Delaunay<3> {
     /// The size at each node, which is the mean length of the edges of walls that meet at it, and
     /// zero for a node that is not of a wall.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub(super) fn nodal_sizes(&self, walls: &FxHashSet<[usize; 3]>) -> Vec<Quantity<Length>> {
         let mut edges: Vec<[usize; 2]> = walls
             .iter()
@@ -91,10 +178,11 @@ impl Delaunay<3> {
             .filter_map(|element| {
                 let corners = self.vertices(element);
                 let center = circumcenter_of(&corners)?;
-                let ratio = (&center - corners[0])
-                    .norm()
-                    .ratio(self.size_of(element, sizes))
-                    .value();
+                let size = self.size_of(element, sizes);
+                if size <= Quantity::default() {
+                    return None;
+                }
+                let ratio = (&center - corners[0]).norm().ratio(size).value();
                 (ratio > limit).then_some((ratio, element))
             })
             .collect()
@@ -105,14 +193,13 @@ impl Delaunay<3> {
     /// A tetrahedron that is refused is not tried again while it is as it was, and a point is
     /// not added if a node of what it replaces is nearer than the spacing allows. The tetrahedra
     /// are put in order first, and again after.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub(super) fn refine_inside(
         &mut self,
         walls: &FxHashSet<[usize; 3]>,
         sizes: &mut Vec<Quantity<Length>>,
-        settings: Refinement,
-    ) -> Refined {
-        let mut refined = Refined::default();
+        settings: Interior,
+    ) -> InteriorReport {
+        let mut refined = InteriorReport::default();
         let mut refused = FxHashSet::<[usize; 4]>::default();
         let key = |delaunay: &Self, element: usize| {
             let mut nodes: [usize; 4] = from_fn(|slot| delaunay.nodes(element)[slot]);
@@ -183,6 +270,8 @@ impl Delaunay<3> {
         }
         self.put_finite_first();
         refined.left = self.too_large(walls, sizes, settings.ratio).len();
+        refined.limited = refined.left > 0
+            && (refined.added == settings.points || refined.rounds == settings.rounds);
         refined
     }
 }

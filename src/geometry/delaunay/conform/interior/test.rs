@@ -3,13 +3,13 @@ use super::super::{
         DelaunayError,
         carve::test::{boundary, volume},
     },
-    Boundary, Delaunay,
+    Boundary, Delaunay, Interior, InteriorReport, Sizing,
     test::{bent, schonhardt, slit, surface, tetrahedron, torus, turned},
 };
 use crate::{
-    geometry::mesh::{Mesh, Watertight},
+    geometry::mesh::{Improvement, Mesh, Watertight, test::sphere},
     math::{CrossProduct, Tensor, assert::AssertionError},
-    units::Angle,
+    units::{Angle, Length},
 };
 use alloc::collections::BTreeMap;
 
@@ -28,10 +28,26 @@ fn area<'a>(faces: impl IntoIterator<Item = &'a [usize; 3]>, mesh: &Mesh<3>) -> 
 }
 
 fn meshed(solid: &Watertight) -> Result<(), AssertionError> {
-    let (mesh, report) = Delaunay::conforming_mesh(solid, Boundary::Exact, 10_000)?;
+    meshed_with(solid, None).map(|_| ())
+}
+
+fn meshed_with(
+    solid: &Watertight,
+    interior: Option<Interior>,
+) -> Result<(Mesh<3>, usize), AssertionError> {
+    let (mesh, report, inside) = match interior {
+        Some(interior) => Delaunay::refined_mesh(solid, Boundary::Exact, 10_000, interior)?,
+        None => {
+            let (mesh, report) = Delaunay::conforming_mesh(solid, Boundary::Exact, 10_000)?;
+            (mesh, report, InteriorReport::default())
+        }
+    };
     assert!(report.unrecovered.is_empty());
     let nodes = solid.mesh().coordinates();
-    assert_eq!(mesh.coordinates().len(), nodes.len() + report.added);
+    assert_eq!(
+        mesh.coordinates().len(),
+        nodes.len() + report.added + inside.added
+    );
     for (node, point) in nodes.iter().zip(mesh.coordinates()) {
         assert!((node - point).norm().value() == 0.0);
     }
@@ -53,7 +69,7 @@ fn meshed(solid: &Watertight) -> Result<(), AssertionError> {
         (of_faces - of_surface).abs() < 1e-9 * of_surface,
         "{of_faces} {of_surface}"
     );
-    Ok(())
+    Ok((mesh, inside.added))
 }
 
 fn cube(
@@ -154,4 +170,116 @@ fn too_few_points_leave_a_segment_that_is_named() {
         Delaunay::conforming_mesh(&schonhardt(), Boundary::Exact, 0),
         Err(DelaunayError::UnrecoveredSegment(_))
     ));
+}
+
+fn ball() -> Result<Watertight, AssertionError> {
+    Ok(Watertight::new(sphere(10, 20, 1.0))?)
+}
+
+#[test]
+fn points_inside_a_surface_leave_its_triangles_and_volume_as_they_are() -> Result<(), AssertionError>
+{
+    let mut added = 0;
+    for solid in [
+        ball()?,
+        torus(16, 8),
+        cubes(&[([0.0; 3], 1.0, false)]),
+        bent(),
+    ] {
+        added += meshed_with(&solid, Some(Interior::new()))?.1;
+    }
+    assert!(added > 500, "{added}");
+    let hollow = cubes(&[([0.0; 3], 2.0, false), ([0.0; 3], 1.0, true)]);
+    assert!(
+        meshed_with(&hollow, Some(Interior::new()))?
+            .0
+            .coordinates()
+            .len()
+            >= 16
+    );
+    Ok(())
+}
+
+#[test]
+fn no_points_asked_for_inside_gives_the_mesh_that_there_is_without() -> Result<(), AssertionError> {
+    let solid = ball()?;
+    let (plain, report) = Delaunay::conforming_mesh(&solid, Boundary::Exact, 10_000)?;
+    let (same, again, inside) =
+        Delaunay::refined_mesh(&solid, Boundary::Exact, 10_000, Interior::new().points(0))?;
+    assert_eq!(inside.added, 0);
+    assert!(inside.limited);
+    assert_eq!(report, again);
+    assert_eq!(plain.coordinates().len(), same.coordinates().len());
+    for (a, b) in plain.coordinates().iter().zip(same.coordinates()) {
+        assert!((a - b).norm().value() == 0.0);
+    }
+    assert_eq!(volume(&plain), volume(&same));
+    assert_eq!(boundary(&plain), boundary(&same));
+    Ok(())
+}
+
+#[test]
+fn the_limits_and_the_size_are_what_is_asked() -> Result<(), AssertionError> {
+    let solid = ball()?;
+    let refine = |interior: Interior| -> Result<InteriorReport, AssertionError> {
+        Ok(Delaunay::refined_mesh(&solid, Boundary::Exact, 10_000, interior)?.2)
+    };
+    let few = refine(Interior::new().points(25))?;
+    assert!(few.added == 25 && few.limited && few.left > 0);
+    let once = refine(Interior::new().rounds(1))?;
+    assert!(once.rounds == 1 && once.limited);
+    let all = refine(Interior::new())?;
+    assert!(all.added > 100 && !all.limited && all.left == 0);
+    let large = refine(Interior::new().size(Sizing::Uniform(Length::meters(10.0))))?;
+    assert_eq!(large.added, 0);
+    let small = refine(
+        Interior::new()
+            .size(Sizing::Uniform(Length::meters(0.08)))
+            .points(2_000),
+    )?;
+    assert!(small.added > all.added, "{} {}", small.added, all.added);
+    let loose = refine(Interior::new().ratio(3.0))?;
+    assert!(loose.added < all.added, "{} {}", loose.added, all.added);
+    Ok(())
+}
+
+#[test]
+fn a_setting_that_is_not_positive_and_finite_is_refused() -> Result<(), AssertionError> {
+    let solid = ball()?;
+    for interior in [
+        Interior::new().ratio(0.0),
+        Interior::new().ratio(f64::NAN),
+        Interior::new().spacing(-1.0),
+        Interior::new().spacing(f64::INFINITY),
+        Interior::new().size(Sizing::Uniform(Length::meters(0.0))),
+        Interior::new().size(Sizing::Uniform(Length::meters(f64::NAN))),
+    ] {
+        assert_eq!(
+            Delaunay::refined_mesh(&solid, Boundary::Exact, 10_000, interior).err(),
+            Some(DelaunayError::Invalid)
+        );
+    }
+    assert_eq!(
+        Delaunay::refined_mesh(&solid, Boundary::Features, 10_000, Interior::new()).err(),
+        Some(DelaunayError::Unsupported)
+    );
+    Ok(())
+}
+
+#[test]
+fn the_angles_of_what_is_filled_can_be_raised_without_moving_the_surface()
+-> Result<(), AssertionError> {
+    let solid = ball()?;
+    let (mut mesh, _, _) =
+        Delaunay::refined_mesh(&solid, Boundary::Exact, 10_000, Interior::new())?;
+    let whole = volume(&mesh);
+    let surface = boundary(&mesh);
+    let report = mesh
+        .improve_tetrahedra(Improvement::default())
+        .map_err(|error| AssertionError::from(error.to_string().as_str()))?;
+    assert!(report.surface_moved.value() == 0.0);
+    assert!(report.after > report.before, "{report:?}");
+    assert!((volume(&mesh) - whole).abs() < 1e-9 * whole);
+    assert_eq!(boundary(&mesh), surface);
+    Ok(())
 }

@@ -17,7 +17,6 @@ impl Delaunay<3> {
     /// none if the point is not in the space of the seed, which is so when a wall is between them.
     ///
     /// [^1]: A. Bowyer, [Comput. J. **24**, 162 (1981)](https://doi.org/10.1093/comjnl/24.2.162).
-    #[cfg_attr(not(test), expect(dead_code))]
     pub(super) fn cavity_within(
         &self,
         seed: usize,

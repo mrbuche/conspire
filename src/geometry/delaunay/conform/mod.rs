@@ -11,6 +11,7 @@ mod segments;
 mod shells;
 mod wrap;
 
+pub use refine::{Interior, InteriorReport, Sizing};
 pub use segments::ConformReport;
 
 use super::Delaunay;
