@@ -304,7 +304,6 @@ where
     ))
 }
 
-#[allow(dead_code)]
 pub(crate) fn nodal_stiffnesses_with_stresses_contracted<E, C, const G: usize>(
     element: &E,
     constitutive_model: &C,

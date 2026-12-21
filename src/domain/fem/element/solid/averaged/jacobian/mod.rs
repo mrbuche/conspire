@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod test;
 
+mod contraction;
 mod elastic;
 mod hyperelastic;
 
