@@ -39,11 +39,6 @@ fn the_message_of_an_error_says_what_happened() {
             .contains("(7)")
     );
     assert!(
-        ConstitutiveError::Unavailable(Unavailable::ViscousStiffnessesOfAveragedJacobian)
-            .to_string()
-            .contains("depends on the rates")
-    );
-    assert!(
         ConstitutiveError::Unavailable(Unavailable::StiffnessesAtNonzeroVelocity)
             .to_string()
             .contains("zero velocities")

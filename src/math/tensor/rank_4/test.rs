@@ -29,11 +29,11 @@ fn get_array() -> [[[[TensorRank0; 3]; 3]; 3]; 3] {
 }
 
 fn get_tensor_rank_4() -> TensorRank4<3, Current, Current, Current, Current> {
-    TensorRank4::from(get_array())
+    get_array().into()
 }
 
 fn get_other_tensor_rank_4() -> TensorRank4<3, Current, Current, Current, Current> {
-    TensorRank4::from([
+    [
         [
             [[2.0, 2.0, 4.0], [0.0, 0.0, 1.0], [1.0, 3.0, 3.0]],
             [[0.0, 3.0, 1.0], [0.0, 0.0, 1.0], [4.0, 2.0, 1.0]],
@@ -49,12 +49,13 @@ fn get_other_tensor_rank_4() -> TensorRank4<3, Current, Current, Current, Curren
             [[2.0, 2.0, 2.0], [4.0, 1.0, 2.0], [4.0, 2.0, 2.0]],
             [[1.0, 2.0, 3.0], [4.0, 0.0, 1.0], [4.0, 2.0, 1.0]],
         ],
-    ])
+    ]
+    .into()
 }
 
 fn get_other_tensor_rank_4_add_tensor_rank_4() -> TensorRank4<3, Current, Current, Current, Current>
 {
-    TensorRank4::from([
+    [
         [
             [[6.0, 4.0, 8.0], [1.0, 4.0, 4.0], [3.0, 7.0, 7.0]],
             [[2.0, 5.0, 3.0], [3.0, 1.0, 2.0], [5.0, 6.0, 3.0]],
@@ -70,12 +71,13 @@ fn get_other_tensor_rank_4_add_tensor_rank_4() -> TensorRank4<3, Current, Curren
             [[4.0, 5.0, 3.0], [5.0, 3.0, 2.0], [6.0, 4.0, 6.0]],
             [[4.0, 6.0, 4.0], [6.0, 1.0, 3.0], [8.0, 6.0, 2.0]],
         ],
-    ])
+    ]
+    .into()
 }
 
 fn get_other_tensor_rank_4_sub_tensor_rank_4() -> TensorRank4<3, Current, Current, Current, Current>
 {
-    TensorRank4::from([
+    [
         [
             [[2.0, 0.0, 0.0], [1.0, 4.0, 2.0], [1.0, 1.0, 1.0]],
             [[2.0, -1.0, 1.0], [3.0, 1.0, 0.0], [-3.0, 2.0, 1.0]],
@@ -91,11 +93,12 @@ fn get_other_tensor_rank_4_sub_tensor_rank_4() -> TensorRank4<3, Current, Curren
             [[0.0, 1.0, -1.0], [-3.0, 1.0, -2.0], [-2.0, 0.0, 2.0]],
             [[2.0, 2.0, -2.0], [-2.0, 1.0, 1.0], [0.0, 2.0, 0.0]],
         ],
-    ])
+    ]
+    .into()
 }
 
 fn get_tensor_rank_4_mul_tensor_rank_2() -> TensorRank4<3, Current, Current, Current, Current> {
-    TensorRank4::from([
+    [
         [
             [[54.0, 52.0, 46.0], [56.0, 36.0, 35.0], [66.0, 48.0, 44.0]],
             [[34.0, 28.0, 28.0], [19.0, 22.0, 26.0], [47.0, 28.0, 32.0]],
@@ -111,12 +114,13 @@ fn get_tensor_rank_4_mul_tensor_rank_2() -> TensorRank4<3, Current, Current, Cur
             [[32.0, 22.0, 30.0], [15.0, 8.0, 16.0], [52.0, 44.0, 34.0]],
             [[40.0, 28.0, 41.0], [27.0, 26.0, 23.0], [41.0, 32.0, 47.0]],
         ],
-    ])
+    ]
+    .into()
 }
 
 fn get_tensor_rank_4_contract_all_with_first_tensor_rank_2()
 -> TensorRank4<3, Current, Current, Current, Current> {
-    TensorRank4::from([
+    [
         [
             [
                 [19307.0, 10466.0, 16156.0],
@@ -168,12 +172,13 @@ fn get_tensor_rank_4_contract_all_with_first_tensor_rank_2()
                 [5777.0, 3200.0, 4692.0],
             ],
         ],
-    ])
+    ]
+    .into()
 }
 
 fn get_tensor_rank_4_contract_first_second_with_second_tensor_rank_2()
 -> TensorRank4<3, Current, Current, Current, Current> {
-    TensorRank4::from([
+    [
         [
             [
                 [153.0, 222.0, 207.0],
@@ -225,12 +230,13 @@ fn get_tensor_rank_4_contract_first_second_with_second_tensor_rank_2()
                 [331.0, 658.0, 398.0],
             ],
         ],
-    ])
+    ]
+    .into()
 }
 
 fn get_tensor_rank_4_contract_first_third_fourth_with_first_tensor_rank_2()
 -> TensorRank4<3, Current, Current, Current, Current> {
-    TensorRank4::from([
+    [
         [
             [
                 [3382.0, 3251.0, 2580.0],
@@ -282,12 +288,13 @@ fn get_tensor_rank_4_contract_first_third_fourth_with_first_tensor_rank_2()
                 [1008.0, 987.0, 785.0],
             ],
         ],
-    ])
+    ]
+    .into()
 }
 
 fn get_tensor_rank_4_contract_second_with_first_tensor_rank_2()
 -> TensorRank4<3, Current, Current, Current, Current> {
-    TensorRank4::from([
+    [
         [
             [[27.0, 34.0, 45.0], [40.0, 29.0, 37.0], [18.0, 41.0, 18.0]],
             [[28.0, 28.0, 44.0], [26.0, 34.0, 38.0], [18.0, 32.0, 20.0]],
@@ -303,58 +310,62 @@ fn get_tensor_rank_4_contract_second_with_first_tensor_rank_2()
             [[28.0, 42.0, 26.0], [30.0, 24.0, 28.0], [52.0, 52.0, 16.0]],
             [[19.0, 33.0, 32.0], [29.0, 31.0, 24.0], [46.0, 46.0, 23.0]],
         ],
-    ])
+    ]
+    .into()
 }
 
 fn get_tensor_rank_4_contract_first_second_with_first_second_tensor_rank_2()
 -> TensorRank2<3, Current, Current> {
-    TensorRank2::from([
+    [
         [69.0, 107.0, 113.0],
         [96.0, 99.0, 86.0],
         [99.0, 134.0, 78.0],
-    ])
+    ]
+    .into()
 }
 
 fn get_tensor_rank_4_contract_third_fourth_with_first_second_tensor_rank_2()
 -> TensorRank2<3, Current, Current> {
-    TensorRank2::from([
+    [
         [128.0, 97.0, 77.0],
         [113.0, 92.0, 99.0],
         [138.0, 77.0, 122.0],
-    ])
+    ]
+    .into()
 }
 
 fn get_tensor_rank_4_contract_second_fourth_with_first_tensors_rank_1()
 -> TensorRank2<3, Current, Current> {
-    TensorRank2::from([
+    [
         [206.0, 196.0, 151.0],
         [196.0, 195.0, 198.0],
         [201.0, 148.0, 246.0],
-    ])
+    ]
+    .into()
 }
 
 fn get_tensor_rank_1() -> TensorRank1<3, Current> {
-    TensorRank1::from([1.0, 2.0, 3.0])
+    [1.0, 2.0, 3.0].into()
 }
 
 fn get_other_tensor_rank_1() -> TensorRank1<3, Current> {
-    TensorRank1::from([4.0, 5.0, 6.0])
+    [4.0, 5.0, 6.0].into()
 }
 
 fn get_tensor_rank_2() -> TensorRank2<3, Current, Current> {
-    TensorRank2::from([[1.0, 4.0, 6.0], [7.0, 2.0, 5.0], [9.0, 8.0, 3.0]])
+    [[1.0, 4.0, 6.0], [7.0, 2.0, 5.0], [9.0, 8.0, 3.0]].into()
 }
 
 fn get_other_tensor_rank_2() -> TensorRank2<3, Current, Current> {
-    TensorRank2::from([[3.0, 2.0, 3.0], [6.0, 5.0, 2.0], [4.0, 5.0, 0.0]])
+    [[3.0, 2.0, 3.0], [6.0, 5.0, 2.0], [4.0, 5.0, 0.0]].into()
 }
 
 fn get_other_other_tensor_rank_2() -> TensorRank2<3, Current, Current> {
-    TensorRank2::from([[1.0, 2.0, 3.0], [2.0, 1.0, 0.0], [3.0, 3.0, 2.0]])
+    [[1.0, 2.0, 3.0], [2.0, 1.0, 0.0], [3.0, 3.0, 2.0]].into()
 }
 
 fn get_other_other_other_tensor_rank_2() -> TensorRank2<3, Current, Current> {
-    TensorRank2::from([[3.0, 2.0, 4.0], [1.0, 0.0, 0.0], [3.0, 2.0, 2.0]])
+    [[3.0, 2.0, 4.0], [1.0, 0.0, 0.0], [3.0, 2.0, 2.0]].into()
 }
 
 #[test]

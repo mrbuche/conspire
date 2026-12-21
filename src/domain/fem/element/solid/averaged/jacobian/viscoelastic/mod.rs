@@ -3,11 +3,14 @@ mod test;
 
 use super::{AveragedJacobianElement, Averaging};
 use crate::{
-    constitutive::{ConstitutiveError, Unavailable, solid::viscoelastic::Viscoelastic},
+    constitutive::solid::viscoelastic::Viscoelastic,
     domain::item::solid::{SolidItem, viscoelastic::ViscoelasticItem},
     fem::element::{
         FiniteElement, FiniteElementError, IntegrationData,
-        solid::viscoelastic::nodal_forces_contracted,
+        solid::viscoelastic::{
+            nodal_dampings_contracted, nodal_forces_contracted,
+            nodal_stiffnesses_with_rates_contracted,
+        },
     },
     math::{Current, TensorRank1List, TensorRank2List2D},
     mechanics::{DeformationGradientList, DeformationGradientRateList},
@@ -47,26 +50,30 @@ where
     }
     fn nodal_stiffnesses(
         &self,
-        _: &C,
-        _: &TensorRank1List<M, Current, N, Length>,
-        _: &TensorRank1List<M, Current, N, Velocity>,
+        constitutive_model: &C,
+        nodal_coordinates: &TensorRank1List<M, Current, N, Length>,
+        nodal_velocities: &TensorRank1List<M, Current, N, Velocity>,
     ) -> Result<TensorRank2List2D<M, Current, Current, N, N, ForcePerLength>, FiniteElementError>
     {
-        Err(
-            ConstitutiveError::Unavailable(Unavailable::ViscousStiffnessesOfAveragedJacobian)
-                .into(),
+        nodal_stiffnesses_with_rates_contracted(
+            self,
+            constitutive_model,
+            nodal_coordinates,
+            nodal_velocities,
         )
     }
     fn nodal_dampings(
         &self,
-        _: &C,
-        _: &TensorRank1List<M, Current, N, Length>,
-        _: &TensorRank1List<M, Current, N, Velocity>,
+        constitutive_model: &C,
+        nodal_coordinates: &TensorRank1List<M, Current, N, Length>,
+        nodal_velocities: &TensorRank1List<M, Current, N, Velocity>,
     ) -> Result<TensorRank2List2D<M, Current, Current, N, N, ForcePerVelocity>, FiniteElementError>
     {
-        Err(
-            ConstitutiveError::Unavailable(Unavailable::ViscousStiffnessesOfAveragedJacobian)
-                .into(),
+        nodal_dampings_contracted(
+            self,
+            constitutive_model,
+            nodal_coordinates,
+            nodal_velocities,
         )
     }
 }

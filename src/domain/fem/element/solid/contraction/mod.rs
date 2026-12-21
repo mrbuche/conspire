@@ -52,6 +52,21 @@ where
     ) -> Self::Stiffnesses;
 }
 
+/// An element whose nodal stiffnesses are from the stresses and the tangents at its points.
+pub trait StiffnessesFromStressesAndTangents<const G: usize>
+where
+    Self: Contracted<G>,
+{
+    /// Calculates and returns the nodal stiffnesses from the first Piola-Kirchhoff stress and
+    /// tangent stiffness at each point.
+    fn contract_stiffnesses_with_stresses(
+        &self,
+        stresses: &FirstPiolaKirchhoffStressList<G>,
+        tangents: &FirstPiolaKirchhoffTangentStiffnessList<G>,
+        nodal_coordinates: &Self::Coordinates,
+    ) -> Self::Stiffnesses;
+}
+
 /// An element whose nodal dampings are from the rate tangents at its points.
 pub trait DampingsFromRateTangents<const G: usize>: Contracted<G> {
     /// The nodal dampings.
@@ -65,18 +80,18 @@ pub trait DampingsFromRateTangents<const G: usize>: Contracted<G> {
     ) -> Self::Dampings;
 }
 
-/// An element whose nodal stiffnesses are from the stresses and the tangents at its points.
-pub trait StiffnessesFromStressesAndTangents<const G: usize>
-where
-    Self: Contracted<G>,
-{
-    /// Calculates and returns the nodal stiffnesses from the first Piola-Kirchhoff stress and
-    /// tangent stiffness at each point.
-    fn contract_stiffnesses_with_stresses(
+/// An element whose nodal stiffnesses are from the stresses, the tangents and the rate tangents at
+/// its points, and the velocities.
+pub trait StiffnessesFromStressesTangentsAndRateTangents<const G: usize>: Contracted<G> {
+    /// Calculates and returns the nodal stiffnesses from the first Piola-Kirchhoff stress, tangent
+    /// stiffness and rate tangent stiffness at each point.
+    fn contract_stiffnesses_with_rates(
         &self,
         stresses: &FirstPiolaKirchhoffStressList<G>,
         tangents: &FirstPiolaKirchhoffTangentStiffnessList<G>,
+        rate_tangents: &FirstPiolaKirchhoffRateTangentStiffnessList<G>,
         nodal_coordinates: &Self::Coordinates,
+        nodal_velocities: &Self::Velocities,
     ) -> Self::Stiffnesses;
 }
 

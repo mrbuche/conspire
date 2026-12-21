@@ -1,5 +1,6 @@
 use super::contraction::{
-    Contracted, DampingsFromRateTangents, ForcesFromStresses, StiffnessesFromTangents,
+    Contracted, DampingsFromRateTangents, ForcesFromStresses,
+    StiffnessesFromStressesTangentsAndRateTangents, StiffnessesFromTangents,
 };
 use crate::domain::item::solid::viscoelastic::ViscoelasticItem;
 
@@ -245,5 +246,40 @@ where
             nodal_velocities,
         )?,
         nodal_coordinates,
+    ))
+}
+
+pub(crate) fn nodal_stiffnesses_with_rates_contracted<E, C, const G: usize>(
+    element: &E,
+    constitutive_model: &C,
+    nodal_coordinates: &E::Coordinates,
+    nodal_velocities: &E::Velocities,
+) -> Result<E::Stiffnesses, FiniteElementError>
+where
+    C: Viscoelastic,
+    E: StiffnessesFromStressesTangentsAndRateTangents<G>
+        + SolidItem<DeformationGradientRates = DeformationGradientRateList<G>>,
+{
+    Ok(element.contract_stiffnesses_with_rates(
+        &stresses(
+            element,
+            constitutive_model,
+            nodal_coordinates,
+            nodal_velocities,
+        )?,
+        &tangents(
+            element,
+            constitutive_model,
+            nodal_coordinates,
+            nodal_velocities,
+        )?,
+        &rate_tangents(
+            element,
+            constitutive_model,
+            nodal_coordinates,
+            nodal_velocities,
+        )?,
+        nodal_coordinates,
+        nodal_velocities,
     ))
 }

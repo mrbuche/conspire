@@ -178,20 +178,128 @@ fn the_forces_of_one_point_are_the_forces_of_the_element_that_is_wrapped()
     Assert::within(1e-12).eq_within_tols(&forces, &plain_forces)
 }
 
+const STEP: f64 = 1e-6;
+
+macro_rules! the_stiffnesses_and_dampings_are_the_derivatives_of_the_forces {
+    ($wrapped:expr, $model:expr, $coordinates:expr, $velocities:expr, $D:expr, $N:expr) => {{
+        let (wrapped, model) = ($wrapped, $model);
+        let coordinates: [[f64; $D]; $N] = $coordinates;
+        let velocities: [[f64; $D]; $N] = $velocities;
+        let forces = |coordinates: [[f64; $D]; $N], velocities: [[f64; $D]; $N]| {
+            ViscoelasticItem::nodal_forces(
+                &wrapped,
+                &model,
+                &coordinates.into(),
+                &velocities.into(),
+            )
+            .unwrap()
+        };
+        let stiffnesses = ViscoelasticItem::nodal_stiffnesses(
+            &wrapped,
+            &model,
+            &coordinates.into(),
+            &velocities.into(),
+        )
+        .unwrap();
+        let dampings = ViscoelasticItem::nodal_dampings(
+            &wrapped,
+            &model,
+            &coordinates.into(),
+            &velocities.into(),
+        )
+        .unwrap();
+        (0..$N).try_for_each(|node_b| {
+            (0..$D).try_for_each(|axis| {
+                let moved = |by: f64| {
+                    let mut moved = coordinates;
+                    moved[node_b][axis] += by;
+                    moved
+                };
+                let sped = |by: f64| {
+                    let mut sped = velocities;
+                    sped[node_b][axis] += by;
+                    sped
+                };
+                let (moved_plus, moved_minus) = (
+                    forces(moved(STEP), velocities),
+                    forces(moved(-STEP), velocities),
+                );
+                let (sped_plus, sped_minus) = (
+                    forces(coordinates, sped(STEP)),
+                    forces(coordinates, sped(-STEP)),
+                );
+                (0..$N).try_for_each(|node_a| {
+                    (0..$D).try_for_each(|i| {
+                        Assert::within(1e-6).eq_within_tols(
+                            stiffnesses[node_a][node_b][i][axis].value(),
+                            &((moved_plus[node_a][i].value() - moved_minus[node_a][i].value())
+                                / (2.0 * STEP)),
+                        )?;
+                        Assert::within(1e-6).eq_within_tols(
+                            dampings[node_a][node_b][i][axis].value(),
+                            &((sped_plus[node_a][i].value() - sped_minus[node_a][i].value())
+                                / (2.0 * STEP)),
+                        )
+                    })
+                })
+            })
+        })
+    }};
+}
+
 #[test]
-fn the_stiffnesses_and_dampings_are_not_available() {
+fn the_stiffnesses_and_dampings_of_a_hexahedron_are_the_derivatives_of_the_forces()
+-> Result<(), AssertionError> {
     let hexahedron = Wrapped::from((
         Hexahedron::from(ElementNodalReferenceCoordinates::from(HEXAHEDRON)),
         VolumeAverage,
     ));
-    let (coordinates, velocities) = (pushed(HEXAHEDRON).into(), velocities(HEXAHEDRON).into());
-    assert!(
-        ViscoelasticItem::nodal_stiffnesses(&hexahedron, &model(), &coordinates, &velocities)
-            .unwrap_err()
-            .to_string()
-            .contains("depends on the rates")
+    the_stiffnesses_and_dampings_are_the_derivatives_of_the_forces!(
+        hexahedron,
+        model(),
+        pushed(HEXAHEDRON),
+        velocities(HEXAHEDRON),
+        3,
+        8
+    )
+}
+
+#[test]
+fn the_stiffnesses_and_dampings_of_a_quadrilateral_are_the_derivatives_of_the_forces()
+-> Result<(), AssertionError> {
+    let quadrilateral = Wrapped::from((
+        Quadrilateral::from((
+            ElementNodalReferenceCoordinates::from(QUADRILATERAL),
+            Length::meters(0.3),
+        )),
+        VolumeAverage,
+    ));
+    the_stiffnesses_and_dampings_are_the_derivatives_of_the_forces!(
+        quadrilateral,
+        PlaneStrain(model()),
+        pushed(QUADRILATERAL),
+        velocities(QUADRILATERAL),
+        2,
+        4
+    )
+}
+
+#[test]
+fn the_stiffnesses_and_dampings_of_one_point_are_those_of_the_element_that_is_wrapped()
+-> Result<(), AssertionError> {
+    let tetrahedron = Tetrahedron::<1>::from(ElementNodalReferenceCoordinates::from(TETRAHEDRON));
+    let wrapped = Wrapped::from((tetrahedron.clone(), VolumeAverage));
+    let (coordinates, velocities) = (pushed(TETRAHEDRON).into(), velocities(TETRAHEDRON).into());
+    let (stiffnesses, dampings) = (
+        ViscoelasticItem::nodal_stiffnesses(&wrapped, &model(), &coordinates, &velocities).unwrap(),
+        ViscoelasticItem::nodal_dampings(&wrapped, &model(), &coordinates, &velocities).unwrap(),
     );
-    assert!(
-        ViscoelasticItem::nodal_dampings(&hexahedron, &model(), &coordinates, &velocities).is_err()
+    let (plain_stiffnesses, plain_dampings) = (
+        ViscoelasticItem::nodal_stiffnesses(&tetrahedron, &model(), &coordinates, &velocities)
+            .unwrap(),
+        ViscoelasticItem::nodal_dampings(&tetrahedron, &model(), &coordinates, &velocities)
+            .unwrap(),
     );
+    Assert::within(1e-10).eq_within_tols(&stiffnesses, &plain_stiffnesses)?;
+    Assert::within(1e-10).eq_within_tols(&dampings, &plain_dampings)
 }
