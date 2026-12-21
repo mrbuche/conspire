@@ -10,12 +10,15 @@ use crate::{
         },
         surface::{SurfaceElement, SurfaceFiniteElement},
     },
-    math::{IDENTITY, Quantity, Tensor, TensorRank2},
+    math::{
+        Current, IDENTITY, Quantity, Reference, Tensor, TensorRank2, TensorRank2List2D,
+        TensorRank4List,
+    },
     mechanics::{
         FirstPiolaKirchhoffRateTangentStiffnessList, FirstPiolaKirchhoffStressList,
         FirstPiolaKirchhoffTangentStiffnessList,
     },
-    units::{StressPerArea, ViscosityPerArea},
+    units::{ReciprocalLength, UnitMul, Volume},
 };
 
 impl<const G: usize, const N: usize, const O: usize> Contracted<G> for SurfaceElement<G, N, O>
@@ -51,56 +54,7 @@ where
         tangents: &FirstPiolaKirchhoffTangentStiffnessList<G>,
         nodal_coordinates: &ElementNodalCoordinates<N>,
     ) -> Self::Stiffnesses {
-        tangents
-            .iter()
-            .zip(
-                self.gradient_vectors()
-                    .iter()
-                    .zip(self.integration_weights.iter()
-                    .zip(self.reference_normals().iter()
-                    .zip(Self::normal_gradients(nodal_coordinates))
-                )
-                ),
-            )
-            .map(
-                |(
-                    first_piola_kirchhoff_tangent_stiffness,
-                    (gradient_vectors, (integration_weight, (reference_normal, normal_gradients))),
-                )| {
-                    gradient_vectors.iter()
-                    .map(|gradient_vector_a|
-                        gradient_vectors.iter()
-                        .zip(normal_gradients.iter())
-                        .map(|(gradient_vector_b, normal_gradient_b)|
-                            first_piola_kirchhoff_tangent_stiffness.iter()
-                            .map(|first_piola_kirchhoff_tangent_stiffness_m|
-                                IDENTITY.iter()
-                                .zip(normal_gradient_b.iter())
-                                .map(|(identity_n, normal_gradient_b_n)|
-                                    first_piola_kirchhoff_tangent_stiffness_m.iter()
-                                    .zip(gradient_vector_a.iter())
-                                    .map(|(first_piola_kirchhoff_tangent_stiffness_mj, gradient_vector_a_j)|
-                                        first_piola_kirchhoff_tangent_stiffness_mj.iter()
-                                        .zip(identity_n.iter()
-                                        .zip(normal_gradient_b_n.iter()))
-                                        .map(|(first_piola_kirchhoff_tangent_stiffness_mjk, (identity_nk, normal_gradient_b_n_k))|
-                                            first_piola_kirchhoff_tangent_stiffness_mjk.iter()
-                                            .zip(gradient_vector_b.iter()
-                                            .zip(reference_normal.iter()))
-                                            .map(|(first_piola_kirchhoff_tangent_stiffness_mjkl, (gradient_vector_b_l, reference_normal_l))|
-                                                first_piola_kirchhoff_tangent_stiffness_mjkl * gradient_vector_a_j * (
-                                                    identity_nk * gradient_vector_b_l + normal_gradient_b_n_k * reference_normal_l
-                                                )
-                                            ).sum::<Quantity<StressPerArea>>()
-                                        ).sum::<Quantity<StressPerArea>>()
-                                    ).sum::<Quantity<StressPerArea>>()
-                                ).collect()
-                            ).collect::<TensorRank2<_, _, _, _>>() * integration_weight
-                        ).collect()
-                    ).collect()
-                }
-            )
-            .sum()
+        contract_tangents(self, tangents, nodal_coordinates)
     }
 }
 
@@ -115,55 +69,69 @@ where
         rate_tangents: &FirstPiolaKirchhoffRateTangentStiffnessList<G>,
         nodal_coordinates: &ElementNodalCoordinates<N>,
     ) -> Self::Dampings {
-        rate_tangents
-            .iter()
-            .zip(
-                self.gradient_vectors()
-                    .iter()
-                    .zip(self.integration_weights.iter()
-                    .zip(self.reference_normals().iter()
-                    .zip(Self::normal_gradients(nodal_coordinates))
-                )
-                ),
-            )
-            .map(
-                |(
-                    first_piola_kirchoff_rate_tangent_stiffness_mjkl,
-                    (gradient_vectors, (integration_weight, (reference_normal, normal_gradients))),
-                )| {
-                    gradient_vectors.iter()
-                    .map(|gradient_vector_a|
-                        gradient_vectors.iter()
-                        .zip(normal_gradients.iter())
-                        .map(|(gradient_vector_b, normal_gradient_b)|
-                            first_piola_kirchoff_rate_tangent_stiffness_mjkl.iter()
-                            .map(|first_piola_kirchhoff_rate_tangent_stiffness_m|
-                                IDENTITY.iter()
-                                .zip(normal_gradient_b.iter())
-                                .map(|(identity_n, normal_gradient_b_n)|
-                                    first_piola_kirchhoff_rate_tangent_stiffness_m.iter()
-                                    .zip(gradient_vector_a.iter())
-                                    .map(|(first_piola_kirchhoff_rate_tangent_stiffness_mj, gradient_vector_a_j)|
-                                        first_piola_kirchhoff_rate_tangent_stiffness_mj.iter()
-                                        .zip(identity_n.iter()
-                                        .zip(normal_gradient_b_n.iter()))
-                                        .map(|(first_piola_kirchhoff_rate_tangent_stiffness_mjk, (identity_nk, normal_gradient_b_n_k))|
-                                            first_piola_kirchhoff_rate_tangent_stiffness_mjk.iter()
-                                            .zip(gradient_vector_b.iter()
-                                            .zip(reference_normal.iter()))
-                                            .map(|(first_piola_kirchoff_rate_tangent_stiffness_mjkl, (gradient_vector_b_l, reference_normal_l))|
-                                                first_piola_kirchoff_rate_tangent_stiffness_mjkl * gradient_vector_a_j * (
-                                                    identity_nk * gradient_vector_b_l + normal_gradient_b_n_k * reference_normal_l
-                                                )
-                                            ).sum::<Quantity<ViscosityPerArea>>()
-                                        ).sum::<Quantity<ViscosityPerArea>>()
-                                    ).sum::<Quantity<ViscosityPerArea>>()
-                                ).collect()
-                            ).collect::<TensorRank2<_, _, _, _>>() * integration_weight
-                        ).collect()
-                    ).collect()
-                }
-            )
-            .sum()
+        contract_tangents(self, rate_tangents, nodal_coordinates)
     }
+}
+
+fn contract_tangents<const G: usize, const N: usize, const O: usize, U, A, P, W>(
+    element: &SurfaceElement<G, N, O>,
+    tangents: &TensorRank4List<3, Current, Reference, Current, Reference, G, U>,
+    nodal_coordinates: &ElementNodalCoordinates<N>,
+) -> TensorRank2List2D<3, Current, Current, N, N, W>
+where
+    SurfaceElement<G, N, O>: SurfaceFiniteElement<G, N, N>,
+    U: UnitMul<ReciprocalLength, Output = A>,
+    A: UnitMul<ReciprocalLength, Output = P>,
+    P: UnitMul<Volume, Output = W>,
+{
+    tangents
+        .iter()
+        .zip(
+            element.gradient_vectors()
+                .iter()
+                .zip(element.integration_weights.iter()
+                .zip(element.reference_normals().iter()
+                .zip(SurfaceElement::<G, N, O>::normal_gradients(nodal_coordinates))
+            )
+            ),
+        )
+        .map(
+            |(
+                tangent,
+                (gradient_vectors, (integration_weight, (reference_normal, normal_gradients))),
+            )| {
+                gradient_vectors.iter()
+                .map(|gradient_vector_a|
+                    gradient_vectors.iter()
+                    .zip(normal_gradients.iter())
+                    .map(|(gradient_vector_b, normal_gradient_b)|
+                        tangent.iter()
+                        .map(|tangent_m|
+                            IDENTITY.iter()
+                            .zip(normal_gradient_b.iter())
+                            .map(|(identity_n, normal_gradient_b_n)|
+                                tangent_m.iter()
+                                .zip(gradient_vector_a.iter())
+                                .map(|(tangent_mj, gradient_vector_a_j)|
+                                    tangent_mj.iter()
+                                    .zip(identity_n.iter()
+                                    .zip(normal_gradient_b_n.iter()))
+                                    .map(|(tangent_mjk, (identity_nk, normal_gradient_b_n_k))|
+                                        tangent_mjk.iter()
+                                        .zip(gradient_vector_b.iter()
+                                        .zip(reference_normal.iter()))
+                                        .map(|(tangent_mjkl, (gradient_vector_b_l, reference_normal_l))|
+                                            tangent_mjkl * gradient_vector_a_j * (
+                                                identity_nk * gradient_vector_b_l + normal_gradient_b_n_k * reference_normal_l
+                                            )
+                                        ).sum::<Quantity<P>>()
+                                    ).sum::<Quantity<P>>()
+                                ).sum::<Quantity<P>>()
+                            ).collect()
+                        ).collect::<TensorRank2<_, _, _, _>>() * integration_weight
+                    ).collect()
+                ).collect()
+            }
+        )
+        .sum()
 }
