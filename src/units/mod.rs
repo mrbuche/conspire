@@ -189,6 +189,8 @@ units!(
     Rate,
     /// A squared rate, being a squared reciprocal time.
     RateSquared,
+    /// A rate per unit length, as the change of a rate with the position is.
+    RatePerLength,
     /// A viscosity, being a stress per unit rate.
     Viscosity,
     /// A fluidity, being the reciprocal of a viscosity.
@@ -464,6 +466,14 @@ unit_products!(
     ReciprocalLength * Viscosity = ViscosityPerLength,
     ViscosityPerLength * ReciprocalLength = ViscosityPerArea,
     ViscosityPerArea * Volume = ForcePerVelocity,
+    ReciprocalLength * Rate = RatePerLength,
+    Rate * ReciprocalLength = RatePerLength,
+    Viscosity * RatePerLength = StressPerLength,
+    RatePerLength * Viscosity = StressPerLength,
+    ViscosityPerLength * RatePerLength = StressPerArea,
+    RatePerLength * ViscosityPerLength = StressPerArea,
+    ViscosityPerArea * Rate = StressPerArea,
+    Rate * ViscosityPerArea = StressPerArea,
     ForcePerVelocity * Velocity = Force,
     Length * Viscosity = ForcePerVelocity,
     ForcePerVelocity * SpecificEnergy = Power,

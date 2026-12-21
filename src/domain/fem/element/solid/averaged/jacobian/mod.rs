@@ -1,8 +1,10 @@
 #[cfg(test)]
 mod test;
 
+mod contraction;
 mod elastic;
 mod hyperelastic;
+mod viscoelastic;
 
 use crate::{
     domain::item::solid::{

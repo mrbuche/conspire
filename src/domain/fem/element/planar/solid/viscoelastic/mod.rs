@@ -7,22 +7,13 @@ use super::{
 };
 use crate::{
     constitutive::solid::{PlaneStrain, viscoelastic::Viscoelastic},
-    domain::{
-        error::element::AtPoints,
-        item::solid::{
-            SolidItem,
-            projection::{dampings, forces, stiffnesses},
-            viscoelastic::ViscoelasticItem,
-        },
-    },
+    domain::item::solid::viscoelastic::ViscoelasticItem,
     fem::element::{
         Element, FiniteElementError,
         planar::{Planar, PlanarElementNodalCoordinates, PlanarElementNodalVelocities},
-    },
-    math::Tensor,
-    mechanics::{
-        FirstPiolaKirchhoffRateTangentStiffnessList, FirstPiolaKirchhoffStressList,
-        FirstPiolaKirchhoffTangentStiffnessList,
+        solid::viscoelastic::{
+            nodal_dampings_contracted, nodal_forces_contracted, nodal_stiffnesses_contracted,
+        },
     },
 };
 
@@ -41,23 +32,12 @@ where
         nodal_coordinates: &PlanarElementNodalCoordinates<N>,
         nodal_velocities: &PlanarElementNodalVelocities<N>,
     ) -> Result<PlanarElementNodalForcesSolid<N>, FiniteElementError> {
-        let first_piola_kirchhoff_stresses = self
-            .deformation_gradients(nodal_coordinates)
-            .iter()
-            .zip(
-                self.deformation_gradient_rates(nodal_coordinates, nodal_velocities)
-                    .iter(),
-            )
-            .map(|(deformation_gradient, deformation_gradient_rate)| {
-                constitutive_model
-                    .first_piola_kirchhoff_stress(deformation_gradient, deformation_gradient_rate)
-            })
-            .collect_at_points::<FirstPiolaKirchhoffStressList<G>>()?;
-        Ok(forces(
-            &first_piola_kirchhoff_stresses,
-            &self.gradient_vectors,
-            &self.integration_weights,
-        ))
+        nodal_forces_contracted(
+            self,
+            constitutive_model,
+            nodal_coordinates,
+            nodal_velocities,
+        )
     }
     fn nodal_stiffnesses(
         &self,
@@ -65,25 +45,12 @@ where
         nodal_coordinates: &PlanarElementNodalCoordinates<N>,
         nodal_velocities: &PlanarElementNodalVelocities<N>,
     ) -> Result<PlanarElementNodalStiffnessesSolid<N>, FiniteElementError> {
-        let first_piola_kirchhoff_tangent_stiffnesses = self
-            .deformation_gradients(nodal_coordinates)
-            .iter()
-            .zip(
-                self.deformation_gradient_rates(nodal_coordinates, nodal_velocities)
-                    .iter(),
-            )
-            .map(|(deformation_gradient, deformation_gradient_rate)| {
-                constitutive_model.first_piola_kirchhoff_tangent_stiffness(
-                    deformation_gradient,
-                    deformation_gradient_rate,
-                )
-            })
-            .collect_at_points::<FirstPiolaKirchhoffTangentStiffnessList<G>>()?;
-        Ok(stiffnesses(
-            &first_piola_kirchhoff_tangent_stiffnesses,
-            &self.gradient_vectors,
-            &self.integration_weights,
-        ))
+        nodal_stiffnesses_contracted(
+            self,
+            constitutive_model,
+            nodal_coordinates,
+            nodal_velocities,
+        )
     }
     fn nodal_dampings(
         &self,
@@ -91,25 +58,12 @@ where
         nodal_coordinates: &PlanarElementNodalCoordinates<N>,
         nodal_velocities: &PlanarElementNodalVelocities<N>,
     ) -> Result<PlanarElementNodalDampingsSolid<N>, FiniteElementError> {
-        let first_piola_kirchhoff_rate_tangent_stiffnesses = self
-            .deformation_gradients(nodal_coordinates)
-            .iter()
-            .zip(
-                self.deformation_gradient_rates(nodal_coordinates, nodal_velocities)
-                    .iter(),
-            )
-            .map(|(deformation_gradient, deformation_gradient_rate)| {
-                constitutive_model.first_piola_kirchhoff_rate_tangent_stiffness(
-                    deformation_gradient,
-                    deformation_gradient_rate,
-                )
-            })
-            .collect_at_points::<FirstPiolaKirchhoffRateTangentStiffnessList<G>>()?;
-        Ok(dampings(
-            &first_piola_kirchhoff_rate_tangent_stiffnesses,
-            &self.gradient_vectors,
-            &self.integration_weights,
-        ))
+        nodal_dampings_contracted(
+            self,
+            constitutive_model,
+            nodal_coordinates,
+            nodal_velocities,
+        )
     }
 }
 

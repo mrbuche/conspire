@@ -70,10 +70,10 @@ pub use tensor::{
     },
     rank_3::{LEVI_CIVITA, TensorRank3, levi_civita},
     rank_4::{
-        ContractAllWithFirst, ContractFirstSecondWithSecond, ContractFirstThirdFourthWithFirst,
-        ContractSecondFourthWithFirst, ContractSecondWithFirst, ContractThirdFourthWithFirstSecond,
-        ContractThirdWithFirst, IDENTITY_1010, TensorRank4, list::TensorRank4List,
-        vec::TensorRank4Vec,
+        ContractAllWithFirst, ContractFirstSecondWithFirstSecond, ContractFirstSecondWithSecond,
+        ContractFirstThirdFourthWithFirst, ContractSecondFourthWithFirst, ContractSecondWithFirst,
+        ContractThirdFourthWithFirstSecond, ContractThirdWithFirst, IDENTITY_1010, TensorRank4,
+        list::TensorRank4List, vec::TensorRank4Vec,
     },
     sparse_vec::{TensorSparseVec, TensorSparseVec2D},
     tuple::{
