@@ -50,6 +50,12 @@ impl<K> From<PointError> for ElementError<K> {
     }
 }
 
+impl From<PointError> for ConstitutiveError {
+    fn from(error: PointError) -> Self {
+        error.source
+    }
+}
+
 impl<K: ElementKind> From<ElementError<K>> for AssertionError {
     fn from(error: ElementError<K>) -> Self {
         Self {

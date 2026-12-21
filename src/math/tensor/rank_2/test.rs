@@ -1389,3 +1389,11 @@ fn a_reference_goes_through_the_rows_in_order() {
             assert_eq!(tensor_rank_2_i, &TensorRank1::from(array_i))
         });
 }
+
+#[test]
+fn as_ref_is_a_slice_of_the_tensor_alone() {
+    let tensor_rank_2 = TensorRank2::<3, Current, Reference>::from(get_array_dim_3());
+    let slice: &[_] = tensor_rank_2.as_ref();
+    assert_eq!(slice.len(), 1);
+    assert_eq!(slice[0], tensor_rank_2)
+}
