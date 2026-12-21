@@ -1,21 +1,17 @@
-use crate::domain::item::solid::contraction::{
-    Contracted, DampingsFromRateTangents, ForcesFromStresses, PointGradients,
-    StiffnessesFromStressesTangentsAndRateTangents, StiffnessesFromTangents,
+use crate::domain::item::solid::viscoelastic::{
+    ViscoelasticItem, nodal_dampings_contracted, nodal_forces_contracted,
+    nodal_stiffnesses_contracted,
 };
-use crate::domain::item::solid::viscoelastic::ViscoelasticItem;
 
-use crate::domain::error::element::AtPoints;
 use crate::{
     constitutive::solid::viscoelastic::Viscoelastic,
     fem::element::{
         Element, ElementNodalCoordinates, ElementNodalVelocities, FiniteElementError,
         solid::{
             ElementNodalDampingsSolid, ElementNodalForcesSolid, ElementNodalStiffnessesSolid,
-            SolidFiniteElement, SolidItem,
+            SolidFiniteElement,
         },
     },
-    math::Tensor,
-    mechanics::{DeformationGradientRateList, FirstPiolaKirchhoffRateTangentStiffnessList},
 };
 
 pub trait ViscoelasticFiniteElement<
@@ -100,183 +96,4 @@ where
             nodal_velocities,
         )
     }
-}
-
-fn stresses<E, C, const G: usize>(
-    element: &E,
-    constitutive_model: &C,
-    nodal_coordinates: &E::Coordinates,
-    nodal_velocities: &E::Velocities,
-) -> Result<E::Stresses, FiniteElementError>
-where
-    C: Viscoelastic,
-    E: Contracted + SolidItem<DeformationGradientRates = DeformationGradientRateList<G>>,
-{
-    Ok(element
-        .deformation_gradients(nodal_coordinates)
-        .points()
-        .zip(
-            element
-                .deformation_gradient_rates(nodal_coordinates, nodal_velocities)
-                .iter(),
-        )
-        .map(|(deformation_gradient, deformation_gradient_rate)| {
-            constitutive_model
-                .first_piola_kirchhoff_stress(deformation_gradient, deformation_gradient_rate)
-        })
-        .collect_at_points()?)
-}
-
-fn tangents<E, C, const G: usize>(
-    element: &E,
-    constitutive_model: &C,
-    nodal_coordinates: &E::Coordinates,
-    nodal_velocities: &E::Velocities,
-) -> Result<E::Tangents, FiniteElementError>
-where
-    C: Viscoelastic,
-    E: Contracted + SolidItem<DeformationGradientRates = DeformationGradientRateList<G>>,
-{
-    Ok(element
-        .deformation_gradients(nodal_coordinates)
-        .points()
-        .zip(
-            element
-                .deformation_gradient_rates(nodal_coordinates, nodal_velocities)
-                .iter(),
-        )
-        .map(|(deformation_gradient, deformation_gradient_rate)| {
-            constitutive_model.first_piola_kirchhoff_tangent_stiffness(
-                deformation_gradient,
-                deformation_gradient_rate,
-            )
-        })
-        .collect_at_points()?)
-}
-
-fn rate_tangents<E, C, const G: usize>(
-    element: &E,
-    constitutive_model: &C,
-    nodal_coordinates: &E::Coordinates,
-    nodal_velocities: &E::Velocities,
-) -> Result<FirstPiolaKirchhoffRateTangentStiffnessList<G>, FiniteElementError>
-where
-    C: Viscoelastic,
-    E: Contracted + SolidItem<DeformationGradientRates = DeformationGradientRateList<G>>,
-{
-    Ok(element
-        .deformation_gradients(nodal_coordinates)
-        .points()
-        .zip(
-            element
-                .deformation_gradient_rates(nodal_coordinates, nodal_velocities)
-                .iter(),
-        )
-        .map(|(deformation_gradient, deformation_gradient_rate)| {
-            constitutive_model.first_piola_kirchhoff_rate_tangent_stiffness(
-                deformation_gradient,
-                deformation_gradient_rate,
-            )
-        })
-        .collect_at_points()?)
-}
-
-pub(crate) fn nodal_forces_contracted<E, C, const G: usize>(
-    element: &E,
-    constitutive_model: &C,
-    nodal_coordinates: &E::Coordinates,
-    nodal_velocities: &E::Velocities,
-) -> Result<E::Forces, FiniteElementError>
-where
-    C: Viscoelastic,
-    E: ForcesFromStresses + SolidItem<DeformationGradientRates = DeformationGradientRateList<G>>,
-{
-    Ok(element.contract_forces(
-        &stresses(
-            element,
-            constitutive_model,
-            nodal_coordinates,
-            nodal_velocities,
-        )?,
-        nodal_coordinates,
-    ))
-}
-
-pub(crate) fn nodal_stiffnesses_contracted<E, C, const G: usize>(
-    element: &E,
-    constitutive_model: &C,
-    nodal_coordinates: &E::Coordinates,
-    nodal_velocities: &E::Velocities,
-) -> Result<E::Stiffnesses, FiniteElementError>
-where
-    C: Viscoelastic,
-    E: StiffnessesFromTangents
-        + SolidItem<DeformationGradientRates = DeformationGradientRateList<G>>,
-{
-    Ok(element.contract_stiffnesses(
-        &tangents(
-            element,
-            constitutive_model,
-            nodal_coordinates,
-            nodal_velocities,
-        )?,
-        nodal_coordinates,
-    ))
-}
-
-pub(crate) fn nodal_dampings_contracted<E, C, const G: usize>(
-    element: &E,
-    constitutive_model: &C,
-    nodal_coordinates: &E::Coordinates,
-    nodal_velocities: &E::Velocities,
-) -> Result<E::Dampings, FiniteElementError>
-where
-    C: Viscoelastic,
-    E: DampingsFromRateTangents<G>
-        + SolidItem<DeformationGradientRates = DeformationGradientRateList<G>>,
-{
-    Ok(element.contract_dampings(
-        &rate_tangents(
-            element,
-            constitutive_model,
-            nodal_coordinates,
-            nodal_velocities,
-        )?,
-        nodal_coordinates,
-    ))
-}
-
-pub(crate) fn nodal_stiffnesses_with_rates_contracted<E, C, const G: usize>(
-    element: &E,
-    constitutive_model: &C,
-    nodal_coordinates: &E::Coordinates,
-    nodal_velocities: &E::Velocities,
-) -> Result<E::Stiffnesses, FiniteElementError>
-where
-    C: Viscoelastic,
-    E: StiffnessesFromStressesTangentsAndRateTangents<G>
-        + SolidItem<DeformationGradientRates = DeformationGradientRateList<G>>,
-{
-    Ok(element.contract_stiffnesses_with_rates(
-        &stresses(
-            element,
-            constitutive_model,
-            nodal_coordinates,
-            nodal_velocities,
-        )?,
-        &tangents(
-            element,
-            constitutive_model,
-            nodal_coordinates,
-            nodal_velocities,
-        )?,
-        &rate_tangents(
-            element,
-            constitutive_model,
-            nodal_coordinates,
-            nodal_velocities,
-        )?,
-        nodal_coordinates,
-        nodal_velocities,
-    ))
 }

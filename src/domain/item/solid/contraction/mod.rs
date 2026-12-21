@@ -1,32 +1,17 @@
 use crate::{
     domain::{error::element::PointError, item::solid::SolidItem},
     mechanics::{
-        DeformationGradient, FirstPiolaKirchhoffRateTangentStiffnessList,
+        DeformationGradient, DeformationGradientRate, FirstPiolaKirchhoffRateTangentStiffness,
         FirstPiolaKirchhoffStress, FirstPiolaKirchhoffTangentStiffness,
     },
 };
-
-/// The deformation gradients at the points of an item, which are any collection of them.
-pub trait PointGradients {
-    /// The deformation gradient at each point.
-    fn points(&self) -> impl Iterator<Item = &DeformationGradient>;
-}
-
-impl<T> PointGradients for T
-where
-    for<'a> &'a T: IntoIterator<Item = &'a DeformationGradient>,
-{
-    fn points(&self) -> impl Iterator<Item = &DeformationGradient> {
-        self.into_iter()
-    }
-}
 
 /// An element that has the nodal forces and stiffnesses that come from the stresses and the
 /// tangents at its points, which are the part of them that depends on how the element relates
 /// its nodes to its points, and not on the constitutive model.
 pub trait Contracted
 where
-    Self: SolidItem<DeformationGradients: PointGradients>,
+    Self: SolidItem<DeformationGradients: AsRef<[DeformationGradient]>>,
 {
     /// The nodal forces.
     type Forces;
@@ -83,29 +68,39 @@ where
     ) -> Self::Stiffnesses;
 }
 
+/// An element that also has the rates of the deformation gradients at its points, which a model
+/// with a rate has the stresses and the tangents from, and the tangents with the rate.
+pub trait ContractedWithRates
+where
+    Self: Contracted + SolidItem<DeformationGradientRates: AsRef<[DeformationGradientRate]>>,
+{
+    /// The first Piola-Kirchhoff rate tangent stiffnesses at the points.
+    type RateTangents: FromIterator<FirstPiolaKirchhoffRateTangentStiffness>;
+}
+
 /// An element whose nodal dampings are from the rate tangents at its points.
-pub trait DampingsFromRateTangents<const G: usize>: Contracted {
+pub trait DampingsFromRateTangents: ContractedWithRates {
     /// The nodal dampings.
     type Dampings;
     /// Calculates and returns the nodal dampings from the first Piola-Kirchhoff rate tangent
     /// stiffness at each point.
     fn contract_dampings(
         &self,
-        rate_tangents: &FirstPiolaKirchhoffRateTangentStiffnessList<G>,
+        rate_tangents: &Self::RateTangents,
         nodal_coordinates: &Self::Coordinates,
     ) -> Self::Dampings;
 }
 
 /// An element whose nodal stiffnesses are from the stresses, the tangents and the rate tangents at
 /// its points, and the velocities.
-pub trait StiffnessesFromStressesTangentsAndRateTangents<const G: usize>: Contracted {
+pub trait StiffnessesFromStressesTangentsAndRateTangents: ContractedWithRates {
     /// Calculates and returns the nodal stiffnesses from the first Piola-Kirchhoff stress, tangent
     /// stiffness and rate tangent stiffness at each point.
     fn contract_stiffnesses_with_rates(
         &self,
         stresses: &Self::Stresses,
         tangents: &Self::Tangents,
-        rate_tangents: &FirstPiolaKirchhoffRateTangentStiffnessList<G>,
+        rate_tangents: &Self::RateTangents,
         nodal_coordinates: &Self::Coordinates,
         nodal_velocities: &Self::Velocities,
     ) -> Self::Stiffnesses;

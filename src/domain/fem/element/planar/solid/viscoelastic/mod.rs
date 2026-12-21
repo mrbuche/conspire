@@ -7,13 +7,13 @@ use super::{
 };
 use crate::{
     constitutive::solid::{PlaneStrain, viscoelastic::Viscoelastic},
-    domain::item::solid::viscoelastic::ViscoelasticItem,
+    domain::item::solid::viscoelastic::{
+        ViscoelasticItem, nodal_dampings_contracted, nodal_forces_contracted,
+        nodal_stiffnesses_contracted,
+    },
     fem::element::{
         Element, FiniteElementError,
         planar::{Planar, PlanarElementNodalCoordinates, PlanarElementNodalVelocities},
-        solid::viscoelastic::{
-            nodal_dampings_contracted, nodal_forces_contracted, nodal_stiffnesses_contracted,
-        },
     },
 };
 

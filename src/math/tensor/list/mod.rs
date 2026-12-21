@@ -46,6 +46,15 @@ where
     }
 }
 
+impl<T, const N: usize> AsRef<[T]> for TensorList<T, N>
+where
+    T: Tensor,
+{
+    fn as_ref(&self) -> &[T] {
+        self.as_slice()
+    }
+}
+
 impl<T, const N: usize> Default for TensorList<T, N>
 where
     T: Tensor,

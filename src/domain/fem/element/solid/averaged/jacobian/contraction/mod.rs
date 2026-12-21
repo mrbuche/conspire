@@ -3,7 +3,7 @@ use crate::{
     domain::item::solid::{
         SolidItem,
         contraction::{
-            Contracted, DampingsFromRateTangents, ForcesFromStresses,
+            Contracted, ContractedWithRates, DampingsFromRateTangents, ForcesFromStresses,
             StiffnessesFromStressesAndTangents, StiffnessesFromStressesTangentsAndRateTangents,
         },
         projection::restrict,
@@ -281,7 +281,23 @@ where
     }
 }
 
-impl<E, A, const G: usize, const M: usize, const N: usize> DampingsFromRateTangents<G>
+impl<E, A, const G: usize, const M: usize, const N: usize> ContractedWithRates
+    for AveragedJacobianElement<E, A>
+where
+    E: FiniteElement<G, M, N, N>
+        + IntegrationData<G, N, M>
+        + SolidItem<
+            Coordinates = TensorRank1List<M, Current, N, Length>,
+            Velocities = TensorRank1List<M, Current, N, Velocity>,
+            DeformationGradients = DeformationGradientList<G>,
+            DeformationGradientRates = DeformationGradientRateList<G>,
+        >,
+    A: Averaging,
+{
+    type RateTangents = FirstPiolaKirchhoffRateTangentStiffnessList<G>;
+}
+
+impl<E, A, const G: usize, const M: usize, const N: usize> DampingsFromRateTangents
     for AveragedJacobianElement<E, A>
 where
     E: FiniteElement<G, M, N, N>
@@ -363,7 +379,7 @@ where
 }
 
 impl<E, A, const G: usize, const M: usize, const N: usize>
-    StiffnessesFromStressesTangentsAndRateTangents<G> for AveragedJacobianElement<E, A>
+    StiffnessesFromStressesTangentsAndRateTangents for AveragedJacobianElement<E, A>
 where
     E: FiniteElement<G, M, N, N>
         + IntegrationData<G, N, M>

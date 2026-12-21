@@ -2,15 +2,17 @@ use crate::{
     domain::item::solid::{
         SolidItem,
         contraction::{
-            Contracted, DampingsFromRateTangents, ForcesFromStresses, StiffnessesFromTangents,
+            Contracted, ContractedWithRates, DampingsFromRateTangents, ForcesFromStresses,
+            StiffnessesFromTangents,
         },
         projection::{dampings, forces, stiffnesses},
     },
     fem::element::{Element, FiniteElementError},
     math::{Current, TensorRank1List, TensorRank2List2D},
     mechanics::{
-        DeformationGradientList, FirstPiolaKirchhoffRateTangentStiffnessList,
-        FirstPiolaKirchhoffStressList, FirstPiolaKirchhoffTangentStiffnessList,
+        DeformationGradientList, DeformationGradientRateList,
+        FirstPiolaKirchhoffRateTangentStiffnessList, FirstPiolaKirchhoffStressList,
+        FirstPiolaKirchhoffTangentStiffnessList,
     },
     units::{Force, ForcePerLength, ForcePerVelocity},
 };
@@ -57,10 +59,24 @@ where
     }
 }
 
-impl<const D: usize, const G: usize, const N: usize, const O: usize> DampingsFromRateTangents<G>
+impl<const D: usize, const G: usize, const N: usize, const O: usize> ContractedWithRates
     for Element<D, G, N, O>
 where
-    Self: SolidItem<DeformationGradients = DeformationGradientList<G>>,
+    Self: SolidItem<
+            DeformationGradients = DeformationGradientList<G>,
+            DeformationGradientRates = DeformationGradientRateList<G>,
+        >,
+{
+    type RateTangents = FirstPiolaKirchhoffRateTangentStiffnessList<G>;
+}
+
+impl<const D: usize, const G: usize, const N: usize, const O: usize> DampingsFromRateTangents
+    for Element<D, G, N, O>
+where
+    Self: SolidItem<
+            DeformationGradients = DeformationGradientList<G>,
+            DeformationGradientRates = DeformationGradientRateList<G>,
+        >,
 {
     type Dampings = TensorRank2List2D<D, Current, Current, N, N, ForcePerVelocity>;
     #[inline]

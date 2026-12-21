@@ -1,14 +1,14 @@
 use crate::{
     constitutive::{ConstitutiveError, Unavailable, solid::viscoelastic::Viscoelastic},
-    domain::item::solid::viscoelastic::ViscoelasticItem,
+    domain::item::solid::viscoelastic::{
+        ViscoelasticItem, nodal_dampings_contracted, nodal_forces_contracted,
+        nodal_stiffnesses_contracted,
+    },
     fem::element::{
         ElementNodalCoordinates, ElementNodalVelocities, FiniteElementError,
         solid::{
             ElementNodalDampingsSolid, ElementNodalForcesSolid, ElementNodalStiffnessesSolid,
             SolidFiniteElement,
-            viscoelastic::{
-                nodal_dampings_contracted, nodal_forces_contracted, nodal_stiffnesses_contracted,
-            },
         },
         surface::SurfaceElement,
     },

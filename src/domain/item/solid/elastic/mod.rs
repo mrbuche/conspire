@@ -25,7 +25,7 @@ use crate::{
         item::solid::{
             SolidItem,
             contraction::{
-                Contracted, ForcesFromStresses, PointGradients, StiffnessesFromStressesAndTangents,
+                Contracted, ForcesFromStresses, StiffnessesFromStressesAndTangents,
                 StiffnessesFromTangents,
             },
         },
@@ -44,7 +44,8 @@ where
 {
     Ok(element
         .deformation_gradients(nodal_coordinates)
-        .points()
+        .as_ref()
+        .iter()
         .map(|deformation_gradient| {
             constitutive_model.first_piola_kirchhoff_stress(deformation_gradient)
         })
@@ -63,7 +64,8 @@ where
 {
     Ok(element
         .deformation_gradients(nodal_coordinates)
-        .points()
+        .as_ref()
+        .iter()
         .map(|deformation_gradient| {
             constitutive_model.first_piola_kirchhoff_tangent_stiffness(deformation_gradient)
         })

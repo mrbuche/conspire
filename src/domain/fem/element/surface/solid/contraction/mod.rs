@@ -1,7 +1,8 @@
 use crate::{
     domain::item::solid::{
         contraction::{
-            Contracted, DampingsFromRateTangents, ForcesFromStresses, StiffnessesFromTangents,
+            Contracted, ContractedWithRates, DampingsFromRateTangents, ForcesFromStresses,
+            StiffnessesFromTangents,
         },
         projection::forces,
     },
@@ -60,7 +61,14 @@ where
     }
 }
 
-impl<const G: usize, const N: usize, const O: usize> DampingsFromRateTangents<G>
+impl<const G: usize, const N: usize, const O: usize> ContractedWithRates for SurfaceElement<G, N, O>
+where
+    Self: SurfaceFiniteElement<G, N, N>,
+{
+    type RateTangents = FirstPiolaKirchhoffRateTangentStiffnessList<G>;
+}
+
+impl<const G: usize, const N: usize, const O: usize> DampingsFromRateTangents
     for SurfaceElement<G, N, O>
 where
     Self: SurfaceFiniteElement<G, N, N>,
