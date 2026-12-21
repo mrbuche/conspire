@@ -17,7 +17,9 @@ pub enum Sizing {
     /// the size of a point added is the mean of those at the nodes of the tetrahedron it is
     /// added to.
     Surface,
-    /// The same size everywhere.
+    /// The same size everywhere, which is not limited by the size of the surface: a size below
+    /// the lengths of its edges gives many points inside, and one above them gives few, with
+    /// tetrahedra that are as large as the surface allows.
     Uniform(Quantity<Length>),
 }
 
@@ -31,6 +33,10 @@ pub enum Sizing {
 /// that the tetrahedron is in, which a face of the surface can be between, or if a node of what
 /// it replaces is nearer than the [spacing](Interior::spacing) allows. The surface is never
 /// changed.
+///
+/// The defaults, a ratio of 1.4 and a spacing of 0.7, are not those of the papers, which bound
+/// the ratio of the radius to the shortest edge of every tetrahedron, but are what left no
+/// tetrahedron too large inside smooth surfaces in tests, with few refusals.
 ///
 /// [^1]: J. R. Ruppert, [J. Algorithms **18**, 548 (1995)](https://doi.org/10.1006/jagm.1995.1021).
 /// [^2]: J. R. Shewchuk, [Proc. 14th Ann. Symp. Comput. Geom., 86 (1998)](https://doi.org/10.1145/276884.276894).
