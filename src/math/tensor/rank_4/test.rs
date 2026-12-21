@@ -1,9 +1,9 @@
 use super::{
     super::{Tensor, TensorArray},
-    ContractAllWithFirst, ContractFirstSecondWithSecond, ContractFirstThirdFourthWithFirst,
-    ContractSecondFourthWithFirst, ContractSecondWithFirst, ContractThirdFourthWithFirstSecond,
-    ContractThirdWithFirst, IDENTITY_1010, Rank2, TensorRank0, TensorRank1, TensorRank2,
-    TensorRank3, TensorRank4,
+    ContractAllWithFirst, ContractFirstSecondWithFirstSecond, ContractFirstSecondWithSecond,
+    ContractFirstThirdFourthWithFirst, ContractSecondFourthWithFirst, ContractSecondWithFirst,
+    ContractThirdFourthWithFirstSecond, ContractThirdWithFirst, IDENTITY_1010, Rank2, TensorRank0,
+    TensorRank1, TensorRank2, TensorRank3, TensorRank4,
 };
 use crate::math::Current;
 use crate::math::{ABS_TOL, REL_TOL};
@@ -303,6 +303,15 @@ fn get_tensor_rank_4_contract_second_with_first_tensor_rank_2()
             [[28.0, 42.0, 26.0], [30.0, 24.0, 28.0], [52.0, 52.0, 16.0]],
             [[19.0, 33.0, 32.0], [29.0, 31.0, 24.0], [46.0, 46.0, 23.0]],
         ],
+    ])
+}
+
+fn get_tensor_rank_4_contract_first_second_with_first_second_tensor_rank_2()
+-> TensorRank2<3, Current, Current> {
+    TensorRank2::from([
+        [69.0, 107.0, 113.0],
+        [96.0, 99.0, 86.0],
+        [99.0, 134.0, 78.0],
     ])
 }
 
@@ -643,6 +652,39 @@ fn contract_second_fourth_with_first() {
                 assert_eq!(tensor_rank_4_ij, res_tensor_rank_4_ij)
             })
     })
+}
+
+#[test]
+fn contract_first_second_with_first_second() {
+    (get_tensor_rank_4().contract_first_second_with_first_second(&get_tensor_rank_2()))
+        .iter()
+        .zip(get_tensor_rank_4_contract_first_second_with_first_second_tensor_rank_2().iter())
+        .for_each(|(tensor_rank_2_i, res_tensor_rank_2_i)| {
+            tensor_rank_2_i
+                .iter()
+                .zip(res_tensor_rank_2_i.iter())
+                .for_each(|(tensor_rank_2_ij, res_tensor_rank_2_ij)| {
+                    assert_eq!(tensor_rank_2_ij, res_tensor_rank_2_ij)
+                })
+        })
+}
+
+#[test]
+fn contract_first_second_with_first_second_by_reference() {
+    let tensor_rank_4 = get_tensor_rank_4();
+    (&tensor_rank_4)
+        .contract_first_second_with_first_second(&get_tensor_rank_2())
+        .iter()
+        .zip(get_tensor_rank_4_contract_first_second_with_first_second_tensor_rank_2().iter())
+        .for_each(|(tensor_rank_2_i, res_tensor_rank_2_i)| {
+            tensor_rank_2_i
+                .iter()
+                .zip(res_tensor_rank_2_i.iter())
+                .for_each(|(tensor_rank_2_ij, res_tensor_rank_2_ij)| {
+                    assert_eq!(tensor_rank_2_ij, res_tensor_rank_2_ij)
+                })
+        });
+    assert_eq!(tensor_rank_4, get_tensor_rank_4())
 }
 
 #[test]

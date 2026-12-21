@@ -6,9 +6,9 @@ use crate::{
         solid::contraction::{Contracted, ForcesFromStresses, StiffnessesFromStressesAndTangents},
     },
     math::{
-        ContractSecondFourthWithFirst, ContractThirdFourthWithFirstSecond, Current, Projection,
-        Rank2, Tensor, TensorRank1, TensorRank1List, TensorRank1List2D, TensorRank2,
-        TensorRank2List2D,
+        ContractFirstSecondWithFirstSecond, ContractSecondFourthWithFirst,
+        ContractThirdFourthWithFirstSecond, Current, Projection, Rank2, Tensor, TensorRank1,
+        TensorRank1List, TensorRank1List2D, TensorRank2, TensorRank2List2D,
     },
     mechanics::{
         DeformationGradientList, DeformationGradientRateList, FirstPiolaKirchhoffStressList,
@@ -206,17 +206,8 @@ where
                         .clone()
                         .contract_third_fourth_with_first_second(&averaged_deformation_gradient)
                         + &first_piola_kirchhoff_stress;
-                    let on_stress = tangent
-                        .iter()
-                        .zip(&averaged_deformation_gradient)
-                        .flat_map(|(tangent_i, deformation_gradient_i)| {
-                            tangent_i.iter().zip(deformation_gradient_i).map(
-                                |(tangent_ij, deformation_gradient_ij)| {
-                                    tangent_ij * deformation_gradient_ij
-                                },
-                            )
-                        })
-                        .sum::<TensorRank2<_, _, _, _>>()
+                    let on_stress = (&tangent)
+                        .contract_first_second_with_first_second(&averaged_deformation_gradient)
                         + &first_piola_kirchhoff_stress;
                     let on_both = (&on_stress * averaged_deformation_gradient.transpose()).trace();
                     let gradient_vectors = self.element.gradient_vectors_at(point);
