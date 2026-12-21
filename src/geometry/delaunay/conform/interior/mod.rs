@@ -46,8 +46,10 @@ impl Delaunay<3> {
     /// Node `i` of the surface is node `i` of the mesh, followed by the points added on its
     /// segments, and then those added inside. The surface is not changed, so the triangles of its
     /// facets are still among the faces of the tetrahedra, and a tetrahedron cannot be much
-    /// better than the triangles of the surface under it: where those are long and thin, tetrahedra
-    /// are left that are too large, as the [report](InteriorReport::left) says.
+    /// better than the triangles of the surface under it: where those are long and thin, or where
+    /// the center of a tetrahedron is refused for another reason, tetrahedra are left that are too
+    /// large, as the [report](InteriorReport::left) says. There is no other place for a point in
+    /// them, so a size much smaller than the surface's can leave thousands.
     ///
     /// Tetrahedra can still be flat, with dihedral angles near zero. Raising them is what
     /// [`improve_tetrahedra`](Mesh::improve_tetrahedra) does, which leaves the surface as it is

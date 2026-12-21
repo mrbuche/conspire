@@ -18,7 +18,8 @@ pub enum Sizing {
     /// added to.
     Surface,
     /// The same size everywhere, which is not limited by the size of the surface: a size below
-    /// the lengths of its edges gives many points inside, and one above them gives few, with
+    /// the lengths of its edges gives many points inside, though many tetrahedra can still be
+    /// left too large where their centers are refused, and one above them gives few, with
     /// tetrahedra that are as large as the surface allows.
     Uniform(Quantity<Length>),
 }
@@ -123,16 +124,22 @@ pub struct InteriorReport {
     pub added: usize,
     /// The rounds that were made.
     pub rounds: usize,
-    /// The tetrahedra with a center that was not in the space they are in.
+    /// The tetrahedra refused because a wall is between them and their center, or because the
+    /// center is not seen from inside by every face of what it would replace, or because a node
+    /// would be left with no tetrahedron.
     pub outside: usize,
     /// The tetrahedra with a center that was too near to a node.
     pub too_near: usize,
-    /// The times that a tetrahedron that was refused before was passed over.
+    /// The times that a tetrahedron that was refused before was passed over, which it is while it
+    /// has the same nodes, though what is around it may have changed.
     pub passed_over: usize,
-    /// The tetrahedra that are too large still, which there are none of unless the surface
-    /// allows no point to be added in them, or a limit on points or rounds was reached.
+    /// The tetrahedra that are too large still. There are none unless a limit on points or
+    /// rounds was reached, or their centers were refused, as [`outside`](Self::outside) and
+    /// [`too_near`](Self::too_near) count. Refusals are many where the surface has long thin
+    /// triangles, and also where the size is much smaller than the lengths of its edges.
     pub left: usize,
-    /// Whether the limit on points or on rounds was reached with tetrahedra left to refine.
+    /// Whether the limit on points or on rounds was reached with tetrahedra left to refine, and
+    /// not whether refusals stopped it.
     pub limited: bool,
 }
 
@@ -196,7 +203,7 @@ impl Delaunay<3> {
     /// Adds points at the centers of the tetrahedra inside that are too large, worst first, in
     /// rounds, without crossing a wall, and sets the size at each of them to that where it is.
     ///
-    /// A tetrahedron that is refused is not tried again while it is as it was, and a point is
+    /// A tetrahedron that is refused is not tried again while it has the same nodes, and a point is
     /// not added if a node of what it replaces is nearer than the spacing allows. The tetrahedra
     /// are put in order first, and again after.
     pub(super) fn refine_inside(
@@ -206,6 +213,7 @@ impl Delaunay<3> {
         settings: Interior,
     ) -> InteriorReport {
         let mut refined = InteriorReport::default();
+        let mut stalled = false;
         let mut refused = FxHashSet::<[usize; 4]>::default();
         let key = |delaunay: &Self, element: usize| {
             let mut nodes: [usize; 4] = from_fn(|slot| delaunay.nodes(element)[slot]);
@@ -271,12 +279,14 @@ impl Delaunay<3> {
                 }
             }
             if refined.added == before {
+                stalled = true;
                 break;
             }
         }
         self.put_finite_first();
         refined.left = self.too_large(walls, sizes, settings.ratio).len();
         refined.limited = refined.left > 0
+            && !stalled
             && (refined.added == settings.points || refined.rounds == settings.rounds);
         refined
     }

@@ -13,8 +13,12 @@ impl Delaunay<3> {
     /// for any node.[^1] The triangulation is not Delaunay across walls, so these are not
     /// enough for the tetrahedra joining the point to the faces around them to fit together. Any
     /// tetrahedron with a face around them that the point does not see from inside, strictly and
-    /// exactly, is taken out of them, until none is, and the replacements are all positive. It is
-    /// none if the point is not in the space of the seed, which is so when a wall is between them.
+    /// exactly, is taken out of them, until none is, and the replacements are all positive.
+    ///
+    /// It is none if a wall is between the seed and the point, if the seed is itself taken out
+    /// because a face of it is not seen from inside by the point, if a wall would be inside what
+    /// is replaced, or if a node would be left with no tetrahedron, which cannot happen where the
+    /// triangulation is Delaunay but can where it is not.
     ///
     /// [^1]: A. Bowyer, [Comput. J. **24**, 162 (1981)](https://doi.org/10.1093/comjnl/24.2.162).
     pub(super) fn cavity_within(
@@ -98,6 +102,22 @@ impl Delaunay<3> {
                 })
             })
             .collect();
+        let boundary: Vec<_> = boundary;
+        let on_boundary: FxHashSet<usize> = boundary
+            .iter()
+            .flat_map(|&(nodes, slot, _, _)| {
+                (0..4)
+                    .filter(move |&other| other != slot)
+                    .map(move |other| nodes[other])
+            })
+            .collect();
+        if simplices.iter().any(|&simplex| {
+            self.nodes(simplex)
+                .iter()
+                .any(|other| !on_boundary.contains(other))
+        }) {
+            return None;
+        }
         Some(Cavity {
             simplices,
             boundary,

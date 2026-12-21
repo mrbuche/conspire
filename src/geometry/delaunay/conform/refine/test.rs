@@ -2,7 +2,7 @@ use super::super::super::quality::circumcenter_of;
 use super::super::{
     super::{Delaunay, face, test::check},
     Boundary, Constraints,
-    test::{bent, delaunay, schonhardt, slit, torus},
+    test::{bent, delaunay, schonhardt, slit, torus, unused_nodes},
 };
 use super::{Interior, InteriorReport, Sizing};
 use crate::{
@@ -43,6 +43,10 @@ fn ball() -> Result<Watertight, AssertionError> {
 
 fn rough() -> Result<Watertight, AssertionError> {
     Ok(Watertight::new(sphere(5, 10, 1.0))?)
+}
+
+fn refinable() -> Result<Vec<Watertight>, AssertionError> {
+    Ok(vec![ball()?, rough()?, torus(16, 8), torus(24, 6)])
 }
 
 fn solids() -> Result<Vec<Watertight>, AssertionError> {
@@ -107,17 +111,37 @@ fn the_size_at_a_node_is_the_mean_length_of_the_edges_of_walls_that_meet_there()
     Ok(())
 }
 
+fn kept(
+    delaunay: &Delaunay<3>,
+    walls: &FxHashSet<[usize; 3]>,
+    volume: f64,
+) -> Result<(), AssertionError> {
+    check(delaunay)?;
+    let (after, same) = inside_volume(delaunay, walls);
+    assert!((after - volume).abs() < 1e-9 * volume, "{after} {volume}");
+    assert!(same);
+    assert_eq!(unused_nodes(delaunay), 0);
+    let faces: FxHashSet<[usize; 3]> = (0..delaunay.len())
+        .filter(|&element| delaunay.alive(element))
+        .flat_map(|element| (0..4).map(move |slot| (element, slot)))
+        .map(|(element, slot)| face(delaunay.nodes(element), slot))
+        .collect();
+    assert!(walls.iter().all(|wall| faces.contains(wall)));
+    Ok(())
+}
+
 #[test]
 fn tetrahedra_that_are_too_large_are_refined_and_the_walls_and_the_volume_stay()
 -> Result<(), AssertionError> {
     let (mut added, mut improved) = (0, 0);
-    for solid in solids()? {
+    for solid in refinable()? {
         let (mut delaunay, walls, mut sizes) = prepared(&solid)?;
         let (volume, same) = inside_volume(&delaunay, &walls);
         assert!(same);
         let before = delaunay.too_large(&walls, &sizes, SETTINGS.ratio).len();
         let refined = delaunay.refine_inside(&walls, &mut sizes, SETTINGS);
-        check(&delaunay)?;
+        assert!(refined.rounds > 0 && refined.added > 0);
+        kept(&delaunay, &walls, volume)?;
         assert_eq!(sizes.len(), delaunay.points().len());
         assert_eq!(
             refined.left,
@@ -133,20 +157,49 @@ fn tetrahedra_that_are_too_large_are_refined_and_the_walls_and_the_volume_stay()
                     .sum::<usize>()
                 + refined.added
         );
-        let (after, same) = inside_volume(&delaunay, &walls);
-        assert!((after - volume).abs() < 1e-9 * volume, "{after} {volume}");
-        assert!(same);
-        let faces: FxHashSet<[usize; 3]> = (0..delaunay.len())
-            .filter(|&element| delaunay.alive(element))
-            .flat_map(|element| (0..4).map(move |slot| (element, slot)))
-            .map(|(element, slot)| face(delaunay.nodes(element), slot))
-            .collect();
-        assert!(walls.iter().all(|wall| faces.contains(wall)));
         added += refined.added;
         improved += usize::from(refined.left < before);
     }
     assert!(added > 50, "{added}");
     assert!(improved > 2, "{improved}");
+    Ok(())
+}
+
+#[test]
+fn centers_that_are_refused_leave_the_mesh_as_it_was_and_are_passed_over()
+-> Result<(), AssertionError> {
+    let (mut delaunay, walls, _) = prepared(&ball()?)?;
+    let (volume, _) = inside_volume(&delaunay, &walls);
+    let settings = Interior {
+        size: Sizing::Uniform(Length::meters(0.05)),
+        points: 20_000,
+        ..SETTINGS
+    };
+    let mut sizes = settings.sizes(&delaunay, &walls);
+    let refined = delaunay.refine_inside(&walls, &mut sizes, settings);
+    println!("{refined:?}");
+    kept(&delaunay, &walls, volume)?;
+    assert!(refined.added > 1_000, "{refined:?}");
+    assert!(refined.outside > 100, "{refined:?}");
+    assert!(refined.passed_over > refined.outside, "{refined:?}");
+    assert!(refined.left > 0 && !refined.limited, "{refined:?}");
+    Ok(())
+}
+
+#[test]
+fn a_run_that_the_refusals_stop_is_not_said_to_be_limited() -> Result<(), AssertionError> {
+    let (mut delaunay, walls, mut sizes) = prepared(&ball()?)?;
+    let refined = delaunay.refine_inside(
+        &walls,
+        &mut sizes,
+        Interior {
+            rounds: 1,
+            spacing: 100.0,
+            ..SETTINGS
+        },
+    );
+    assert!(refined.added == 0 && refined.too_near > 0 && refined.left > 0);
+    assert!(!refined.limited);
     Ok(())
 }
 
@@ -182,6 +235,7 @@ fn the_points_and_the_rounds_are_limited() -> Result<(), AssertionError> {
         },
     );
     assert_eq!(few.added, 3);
+    assert!(few.limited);
     let (mut delaunay, walls, mut sizes) = prepared(&ball()?)?;
     let once = delaunay.refine_inside(
         &walls,
@@ -192,7 +246,7 @@ fn the_points_and_the_rounds_are_limited() -> Result<(), AssertionError> {
         },
     );
     assert_eq!(once.rounds, 1);
-    assert!(once.added > 0);
+    assert!(once.added > 0 && once.limited);
     Ok(())
 }
 

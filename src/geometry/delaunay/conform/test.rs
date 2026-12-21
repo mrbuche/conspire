@@ -415,3 +415,10 @@ fn a_triangulation_of_only_some_of_the_nodes_is_refused() {
     let some: Coordinates<3> = solid.mesh().coordinates().iter().take(5).cloned().collect();
     Delaunay::try_from(some).unwrap().conformity(&solid);
 }
+
+pub(super) fn unused_nodes(delaunay: &Delaunay<3>) -> usize {
+    let used: BTreeSet<usize> = (0..delaunay.elements)
+        .flat_map(|element| delaunay.nodes(element).to_vec())
+        .collect();
+    delaunay.points().len() - used.len()
+}

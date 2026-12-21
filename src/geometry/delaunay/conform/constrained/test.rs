@@ -1,7 +1,7 @@
 use super::super::{
     super::{Delaunay, face, test::check},
     Boundary, Constraints,
-    test::{bent, delaunay, schonhardt, slit, torus},
+    test::{bent, delaunay, schonhardt, slit, torus, unused_nodes},
 };
 use crate::{
     geometry::{
@@ -75,6 +75,7 @@ fn points_are_added_within_the_space_without_a_wall_being_crossed() -> Result<()
         let (mut delaunay, walls) = prepared(&solid)?;
         let (before, same) = inside_volume(&delaunay, &walls);
         assert!(same);
+        assert_eq!(unused_nodes(&delaunay), 0);
         let mut random = Lcg(7);
         for step in 0..400 {
             delaunay.put_finite_first();
@@ -109,7 +110,9 @@ fn points_are_added_within_the_space_without_a_wall_being_crossed() -> Result<()
                 at_a_wall += usize::from(touching);
             }
             if step % 20 == 0 {
+                delaunay.put_finite_first();
                 check(&delaunay)?;
+                assert_eq!(unused_nodes(&delaunay), 0, "step {step}");
             }
         }
         delaunay.put_finite_first();
