@@ -39,6 +39,17 @@ fn as_array() {
 }
 
 #[test]
+fn as_ref() {
+    let list = get_tensor_rank_2_list();
+    let slice: &[TensorRank2<3, Current, Current>] = list.as_ref();
+    assert_eq!(slice.len(), 8);
+    slice
+        .iter()
+        .zip(list.iter())
+        .for_each(|(slice_entry, list_entry)| assert_eq!(slice_entry, list_entry))
+}
+
+#[test]
 fn iter() {
     get_tensor_rank_2_list()
         .iter()

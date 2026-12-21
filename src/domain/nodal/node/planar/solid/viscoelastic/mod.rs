@@ -9,13 +9,12 @@ use crate::{
     },
     domain::{
         NodalCoordinates, NodalVelocities,
-        item::solid::{
-            SolidItem,
-            projection::{force, restrict},
-            viscoelastic::ViscoelasticItem,
+        item::solid::viscoelastic::{
+            ViscoelasticItem, nodal_dampings_contracted, nodal_forces_contracted,
+            nodal_stiffnesses_contracted,
         },
     },
-    math::{ContractSecondFourthWithFirst, Current, TensorRank1, TensorRank2},
+    math::{Current, TensorRank1, TensorRank2},
     units::{Force, ForcePerLength, ForcePerVelocity},
 };
 
@@ -37,17 +36,12 @@ where
         nodal_coordinates: &NodalCoordinates<2>,
         nodal_velocities: &NodalVelocities<2>,
     ) -> Result<Vec<NodalForce>, ConstitutiveError> {
-        let first_piola_kirchhoff_stress = constitutive_model.first_piola_kirchhoff_stress(
-            &self.deformation_gradients(nodal_coordinates),
-            &self.deformation_gradient_rates(nodal_coordinates, nodal_velocities),
-        )?;
-        Ok(self
-            .gradient_vectors()
-            .iter()
-            .map(|gradient_vector| {
-                force(&first_piola_kirchhoff_stress, gradient_vector, self.volume)
-            })
-            .collect())
+        nodal_forces_contracted(
+            self,
+            constitutive_model,
+            nodal_coordinates,
+            nodal_velocities,
+        )
     }
     fn nodal_stiffnesses(
         &self,
@@ -55,25 +49,12 @@ where
         nodal_coordinates: &NodalCoordinates<2>,
         nodal_velocities: &NodalVelocities<2>,
     ) -> Result<Vec<Vec<NodalStiffness>>, ConstitutiveError> {
-        let first_piola_kirchhoff_tangent_stiffness =
-            restrict::<2, _>(&constitutive_model.first_piola_kirchhoff_tangent_stiffness(
-                &self.deformation_gradients(nodal_coordinates),
-                &self.deformation_gradient_rates(nodal_coordinates, nodal_velocities),
-            )?);
-        Ok(self
-            .gradient_vectors()
-            .iter()
-            .map(|gradient_vector_a| {
-                self.gradient_vectors()
-                    .iter()
-                    .map(|gradient_vector_b| {
-                        first_piola_kirchhoff_tangent_stiffness
-                            .contract_second_fourth_with_first(gradient_vector_a, gradient_vector_b)
-                            * self.volume
-                    })
-                    .collect()
-            })
-            .collect())
+        nodal_stiffnesses_contracted(
+            self,
+            constitutive_model,
+            nodal_coordinates,
+            nodal_velocities,
+        )
     }
     fn nodal_dampings(
         &self,
@@ -81,25 +62,11 @@ where
         nodal_coordinates: &NodalCoordinates<2>,
         nodal_velocities: &NodalVelocities<2>,
     ) -> Result<Vec<Vec<NodalDamping>>, ConstitutiveError> {
-        let first_piola_kirchhoff_rate_tangent_stiffness = restrict::<2, _>(
-            &constitutive_model.first_piola_kirchhoff_rate_tangent_stiffness(
-                &self.deformation_gradients(nodal_coordinates),
-                &self.deformation_gradient_rates(nodal_coordinates, nodal_velocities),
-            )?,
-        );
-        Ok(self
-            .gradient_vectors()
-            .iter()
-            .map(|gradient_vector_a| {
-                self.gradient_vectors()
-                    .iter()
-                    .map(|gradient_vector_b| {
-                        first_piola_kirchhoff_rate_tangent_stiffness
-                            .contract_second_fourth_with_first(gradient_vector_a, gradient_vector_b)
-                            * self.volume
-                    })
-                    .collect()
-            })
-            .collect())
+        nodal_dampings_contracted(
+            self,
+            constitutive_model,
+            nodal_coordinates,
+            nodal_velocities,
+        )
     }
 }

@@ -130,3 +130,11 @@ fn as_flat_mut_spans_all_the_entries() {
         vec![[2.0, 4.0, 6.0], [8.0, 10.0, 12.0]]
     )
 }
+
+#[test]
+fn as_ref() {
+    let tensor_rank_1_vec = get_tensor_rank_1_vec();
+    let slice: &[_] = tensor_rank_1_vec.as_ref();
+    assert_eq!(slice, tensor_rank_1_vec.as_slice());
+    assert_eq!(slice.len(), get_array().len())
+}

@@ -1,12 +1,16 @@
-use super::{super::Node, SolidItem};
+use super::super::Node;
 use crate::{
     constitutive::{ConstitutiveError, solid::viscoelastic::Viscoelastic},
-    domain::{NodalCoordinates, NodalVelocities},
-    math::{ContractSecondFourthWithFirst, Current, TensorRank1, TensorRank2},
+    domain::{
+        NodalCoordinates, NodalVelocities,
+        item::solid::viscoelastic::{
+            ViscoelasticItem, nodal_dampings_contracted, nodal_forces_contracted,
+            nodal_stiffnesses_contracted,
+        },
+    },
+    math::{Current, TensorRank1, TensorRank2},
     units::{Force, ForcePerLength, ForcePerVelocity},
 };
-
-use crate::domain::item::solid::viscoelastic::ViscoelasticItem;
 
 type NodalForce = TensorRank1<3, Current, Force>;
 type NodalStiffness = TensorRank2<3, Current, Current, ForcePerLength>;
@@ -26,15 +30,12 @@ where
         nodal_coordinates: &NodalCoordinates<3>,
         nodal_velocities: &NodalVelocities<3>,
     ) -> Result<Vec<NodalForce>, ConstitutiveError> {
-        let first_piola_kirchhoff_stress = constitutive_model.first_piola_kirchhoff_stress(
-            &self.deformation_gradients(nodal_coordinates),
-            &self.deformation_gradient_rates(nodal_coordinates, nodal_velocities),
-        )?;
-        Ok(self
-            .gradient_vectors()
-            .iter()
-            .map(|gradient_vector| (&first_piola_kirchhoff_stress * gradient_vector) * self.volume)
-            .collect())
+        nodal_forces_contracted(
+            self,
+            constitutive_model,
+            nodal_coordinates,
+            nodal_velocities,
+        )
     }
     fn nodal_stiffnesses(
         &self,
@@ -42,25 +43,12 @@ where
         nodal_coordinates: &NodalCoordinates<3>,
         nodal_velocities: &NodalVelocities<3>,
     ) -> Result<Vec<Vec<NodalStiffness>>, ConstitutiveError> {
-        let first_piola_kirchhoff_tangent_stiffness = constitutive_model
-            .first_piola_kirchhoff_tangent_stiffness(
-                &self.deformation_gradients(nodal_coordinates),
-                &self.deformation_gradient_rates(nodal_coordinates, nodal_velocities),
-            )?;
-        Ok(self
-            .gradient_vectors()
-            .iter()
-            .map(|gradient_vector_a| {
-                self.gradient_vectors()
-                    .iter()
-                    .map(|gradient_vector_b| {
-                        first_piola_kirchhoff_tangent_stiffness
-                            .contract_second_fourth_with_first(gradient_vector_a, gradient_vector_b)
-                            * self.volume
-                    })
-                    .collect()
-            })
-            .collect())
+        nodal_stiffnesses_contracted(
+            self,
+            constitutive_model,
+            nodal_coordinates,
+            nodal_velocities,
+        )
     }
     fn nodal_dampings(
         &self,
@@ -68,24 +56,11 @@ where
         nodal_coordinates: &NodalCoordinates<3>,
         nodal_velocities: &NodalVelocities<3>,
     ) -> Result<Vec<Vec<NodalDamping>>, ConstitutiveError> {
-        let first_piola_kirchhoff_rate_tangent_stiffness = constitutive_model
-            .first_piola_kirchhoff_rate_tangent_stiffness(
-                &self.deformation_gradients(nodal_coordinates),
-                &self.deformation_gradient_rates(nodal_coordinates, nodal_velocities),
-            )?;
-        Ok(self
-            .gradient_vectors()
-            .iter()
-            .map(|gradient_vector_a| {
-                self.gradient_vectors()
-                    .iter()
-                    .map(|gradient_vector_b| {
-                        first_piola_kirchhoff_rate_tangent_stiffness
-                            .contract_second_fourth_with_first(gradient_vector_a, gradient_vector_b)
-                            * self.volume
-                    })
-                    .collect()
-            })
-            .collect())
+        nodal_dampings_contracted(
+            self,
+            constitutive_model,
+            nodal_coordinates,
+            nodal_velocities,
+        )
     }
 }

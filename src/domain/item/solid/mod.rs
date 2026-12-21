@@ -1,3 +1,5 @@
+#[cfg_attr(not(feature = "fem"), allow(dead_code))]
+pub(crate) mod contraction;
 pub mod elastic;
 #[cfg_attr(not(any(feature = "fem", feature = "vem")), allow(dead_code))]
 pub mod elastic_hyperviscous;

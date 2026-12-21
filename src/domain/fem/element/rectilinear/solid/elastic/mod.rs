@@ -4,12 +4,10 @@ mod test;
 use super::{RectilinearElementNodalForcesSolid, RectilinearElementNodalStiffnessesSolid};
 use crate::{
     constitutive::solid::elastic::Elastic,
-    domain::item::solid::elastic::ElasticItem,
-    fem::element::{
-        Element, FiniteElementError,
-        rectilinear::RectilinearElementNodalCoordinates,
-        solid::elastic::{nodal_forces_contracted, nodal_stiffnesses_contracted},
+    domain::item::solid::elastic::{
+        ElasticItem, nodal_forces_contracted, nodal_stiffnesses_contracted,
     },
+    fem::element::{Element, FiniteElementError, rectilinear::RectilinearElementNodalCoordinates},
 };
 
 impl<C, const G: usize, const N: usize, const O: usize> ElasticItem<C> for Element<1, G, N, O>

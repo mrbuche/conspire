@@ -1,3 +1,4 @@
+pub mod contraction;
 pub mod elastic;
 pub mod elastic_hyperviscous;
 pub mod elastic_plastic;

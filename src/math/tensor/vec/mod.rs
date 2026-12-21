@@ -108,6 +108,15 @@ where
     }
 }
 
+impl<T> AsRef<[T]> for TensorVector<T>
+where
+    T: Tensor,
+{
+    fn as_ref(&self) -> &[T] {
+        self.as_slice()
+    }
+}
+
 impl<T> Default for TensorVector<T>
 where
     T: Tensor,

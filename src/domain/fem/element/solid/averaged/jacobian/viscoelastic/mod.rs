@@ -4,14 +4,14 @@ mod test;
 use super::{AveragedJacobianElement, Averaging};
 use crate::{
     constitutive::solid::viscoelastic::Viscoelastic,
-    domain::item::solid::{SolidItem, viscoelastic::ViscoelasticItem},
-    fem::element::{
-        FiniteElement, FiniteElementError, IntegrationData,
-        solid::viscoelastic::{
-            nodal_dampings_contracted, nodal_forces_contracted,
+    domain::item::solid::{
+        SolidItem,
+        viscoelastic::{
+            ViscoelasticItem, nodal_dampings_contracted, nodal_forces_contracted,
             nodal_stiffnesses_with_rates_contracted,
         },
     },
+    fem::element::{FiniteElement, FiniteElementError, IntegrationData},
     math::{Current, TensorRank1List, TensorRank2List2D},
     mechanics::{DeformationGradientList, DeformationGradientRateList},
     units::{Force, ForcePerLength, ForcePerVelocity, Length, Velocity},

@@ -1,17 +1,13 @@
 use crate::{
     constitutive::solid::elastic::Elastic,
-    domain::item::solid::elastic::ElasticItem,
-    math::{Tensor, TensorArray},
-    mechanics::{
-        DeformationGradient, FirstPiolaKirchhoffStresses, FirstPiolaKirchhoffTangentStiffnesses,
-        Forces, Stiffnesses,
+    domain::item::solid::elastic::{
+        ElasticItem, nodal_forces_contracted, nodal_stiffnesses_contracted,
     },
+    math::TensorArray,
+    mechanics::DeformationGradient,
     vem::element::{
-        Element, ElementNodalCoordinates, VirtualElement, VirtualElementError,
-        solid::{
-            ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidItem, SolidVirtualElement,
-            forces, stiffnesses,
-        },
+        Element, ElementNodalCoordinates, VirtualElementError,
+        solid::{ElementNodalForcesSolid, ElementNodalStiffnessesSolid, SolidVirtualElement},
     },
 };
 
@@ -53,43 +49,24 @@ where
         constitutive_model: &C,
         nodal_coordinates: &ElementNodalCoordinates,
     ) -> Result<ElementNodalForcesSolid, VirtualElementError> {
-        let stresses = self
-            .deformation_gradients(nodal_coordinates)
-            .iter()
-            .map(|deformation_gradient| {
-                constitutive_model.first_piola_kirchhoff_stress(deformation_gradient)
-            })
-            .collect::<Result<FirstPiolaKirchhoffStresses, _>>()?;
+        let forces = nodal_forces_contracted(self, constitutive_model, nodal_coordinates)?;
         let scale = self.stabilization_scale(
             constitutive_model
                 .first_piola_kirchhoff_tangent_stiffness(&DeformationGradient::identity())?,
         );
-        Ok(forces::<Forces, _, _>(
-            &stresses,
-            self.gradient_vectors(),
-            self.integration_weights(),
-        ) + self.stabilization_forces(scale, nodal_coordinates))
+        Ok(forces + self.stabilization_forces(scale, nodal_coordinates))
     }
     fn nodal_stiffnesses(
         &self,
         constitutive_model: &C,
         nodal_coordinates: &ElementNodalCoordinates,
     ) -> Result<ElementNodalStiffnessesSolid, VirtualElementError> {
-        let tangents = self
-            .deformation_gradients(nodal_coordinates)
-            .iter()
-            .map(|deformation_gradient| {
-                constitutive_model.first_piola_kirchhoff_tangent_stiffness(deformation_gradient)
-            })
-            .collect::<Result<FirstPiolaKirchhoffTangentStiffnesses, _>>()?;
+        let stiffnesses =
+            nodal_stiffnesses_contracted(self, constitutive_model, nodal_coordinates)?;
         let scale = self.stabilization_scale(
             constitutive_model
                 .first_piola_kirchhoff_tangent_stiffness(&DeformationGradient::identity())?,
         );
-        Ok(stiffnesses::<Stiffnesses, _, _, _>(
-            &tangents,
-            self.gradient_vectors(),
-            self.integration_weights(),
-        ) + self.stabilization_stiffnesses(scale))
+        Ok(stiffnesses + self.stabilization_stiffnesses(scale))
     }
 }

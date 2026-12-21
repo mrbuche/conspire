@@ -30,7 +30,7 @@ use core::{
     marker::PhantomData,
     mem::transmute,
     ops::{Add, AddAssign, Div, DivAssign, Index, IndexMut, Mul, MulAssign, Sub, SubAssign},
-    slice::Iter,
+    slice::{Iter, from_ref},
 };
 
 use super::{
@@ -72,6 +72,12 @@ impl<const D: usize, I, J, U> Debug for TensorRank2<D, I, J, U> {
 impl<const D: usize, I, J, U> PartialEq for TensorRank2<D, I, J, U> {
     fn eq(&self, other: &Self) -> bool {
         self.0 == other.0
+    }
+}
+
+impl<const D: usize, I, J, U> AsRef<[Self]> for TensorRank2<D, I, J, U> {
+    fn as_ref(&self) -> &[Self] {
+        from_ref(self)
     }
 }
 
