@@ -2,6 +2,7 @@ use crate::{
     domain::{
         NodalCoordinates, NodalCoordinatesHistory, Stepping,
         boundary::{ConstrainAt, SolidThermal},
+        motion::fixed_and_moving,
         multiphysics::solid_thermal::{NodalStatesSolidThermal, join_states},
         thermal::{NodalTemperatures, transient::NodalTemperaturesHistory},
     },
@@ -45,43 +46,12 @@ where
         integrator: &str,
         stepping: Stepping,
     ) -> Result<Self, IntegrationError> {
-        let mut fixed = BTreeSet::new();
-        let mut moving = BTreeSet::new();
-        for constraint in conditions.constraint_at(initial_time) {
-            match constraint {
-                EqualityConstraint::None => {}
-                EqualityConstraint::Fixed(indices) => fixed.extend(indices),
-                EqualityConstraint::Prescribed(entries) => {
-                    entries.into_iter().for_each(|(index, prescription)| {
-                        if prescription == Prescription::Initial {
-                            fixed.insert(index);
-                        } else {
-                            moving.insert(index);
-                        }
-                    })
-                }
-                EqualityConstraint::Multipliers(entries) if stepping == Stepping::Implicit => {
-                    entries.into_iter().for_each(|(index, prescription)| {
-                        if prescription == Prescription::Initial {
-                            fixed.insert(index);
-                        } else {
-                            moving.insert(index);
-                        }
-                    })
-                }
-                EqualityConstraint::Multipliers(_) => {
-                    return Err(IntegrationError::Intermediate(format!(
-                        "Constraints held by multipliers are not supported by {integrator}."
-                    )));
-                }
-                EqualityConstraint::Linear(..) => {
-                    return Err(IntegrationError::Intermediate(format!(
-                        "Linear constraints are not supported by {integrator}."
-                    )));
-                }
-            }
-        }
-        moving.retain(|index| !fixed.contains(index));
+        let (fixed, moving) = fixed_and_moving(
+            conditions.constraint_at(initial_time),
+            Self::STRIDE * coordinates.len(),
+            stepping,
+            integrator,
+        )?;
         let split = |indices: BTreeSet<usize>| {
             let coordinates = indices
                 .iter()

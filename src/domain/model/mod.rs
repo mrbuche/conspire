@@ -17,6 +17,7 @@ pub mod electrical;
 pub(crate) mod factor;
 pub(crate) mod from;
 pub mod lumping;
+pub(crate) mod motion;
 #[cfg_attr(not(feature = "fem"), allow(dead_code))]
 pub(crate) mod multiphysics;
 pub(crate) mod parallel;

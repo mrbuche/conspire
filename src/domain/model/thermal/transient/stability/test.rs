@@ -139,3 +139,23 @@ fn a_checked_run_with_a_longer_interval_still_checks_the_first_step() {
     };
     assert!(run(&model, checked, step).is_err());
 }
+
+#[test]
+fn a_held_temperature_that_is_not_in_the_model_is_refused() {
+    let model = model();
+    let times: Vec<_> = (0..=10)
+        .map(|step| Time::seconds(step as f64 * 0.4 * limit()))
+        .collect();
+    assert!(matches!(
+        model.integrate(
+            Unchecked,
+            Lumped,
+            &Euler::default(),
+            &times,
+            temperatures(),
+            &(),
+            &fixed_temperatures(&[NODES]),
+        ),
+        Err(IntegrationError::Intermediate(message)) if message.contains("not in the model")
+    ));
+}

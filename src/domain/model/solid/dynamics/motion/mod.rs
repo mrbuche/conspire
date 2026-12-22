@@ -5,6 +5,7 @@ use crate::{
     domain::{
         NodalCoordinates, NodalCoordinatesHistory, NodalVelocities, Stepping,
         boundary::{ConstrainAt, Solid},
+        motion::fixed_and_moving,
         solid::mass::MassMatrix,
     },
     math::{
@@ -14,7 +15,6 @@ use crate::{
     },
     units::Time,
 };
-use alloc::collections::BTreeSet;
 
 /// The degrees of freedom of a solid held in place, and the motion of those that are moved.
 ///
@@ -65,50 +65,17 @@ where
         mut velocities: NodalVelocities<D>,
         stepping: Stepping,
     ) -> Result<(Vec<usize>, NodalVelocities<D>, Self), IntegrationError> {
-        let mut fixed = BTreeSet::new();
-        let mut moving = BTreeSet::new();
-        for constraint in conditions.constraint_at(initial_time) {
-            match constraint {
-                EqualityConstraint::None => {}
-                EqualityConstraint::Fixed(indices) => fixed.extend(indices),
-                EqualityConstraint::Prescribed(entries) => {
-                    entries.into_iter().for_each(|(index, prescription)| {
-                        if prescription == Prescription::Initial {
-                            fixed.insert(index);
-                        } else {
-                            moving.insert(index);
-                        }
-                    })
-                }
-                EqualityConstraint::Multipliers(entries) if stepping == Stepping::Implicit => {
-                    entries.into_iter().for_each(|(index, prescription)| {
-                        if prescription == Prescription::Initial {
-                            fixed.insert(index);
-                        } else {
-                            moving.insert(index);
-                        }
-                    })
-                }
-                EqualityConstraint::Multipliers(_) => {
-                    return Err(IntegrationError::Intermediate(
-                        "Constraints held by multipliers are not supported by explicit dynamics."
-                            .to_string(),
-                    ));
-                }
-                EqualityConstraint::Linear(..) => {
-                    return Err(IntegrationError::Intermediate(
-                        "Linear constraints are not supported by dynamics.".to_string(),
-                    ));
-                }
-            }
-        }
-        moving.retain(|dof| !fixed.contains(dof));
+        let integrator = match stepping {
+            Stepping::Explicit => "explicit dynamics",
+            Stepping::Implicit => "implicit dynamics",
+        };
+        let (fixed, moving) = fixed_and_moving(
+            conditions.constraint_at(initial_time),
+            D * coordinates.len(),
+            stepping,
+            integrator,
+        )?;
         let held: Vec<usize> = fixed.union(&moving).copied().collect();
-        if let Some(dof) = held.iter().find(|&&dof| dof >= D * coordinates.len()) {
-            return Err(IntegrationError::Intermediate(format!(
-                "The degree of freedom {dof} that a boundary condition holds is not in the model."
-            )));
-        }
         fixed
             .iter()
             .for_each(|&dof| velocities[dof / D][dof % D] = Default::default());
