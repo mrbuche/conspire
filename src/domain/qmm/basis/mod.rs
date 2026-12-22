@@ -104,6 +104,23 @@ fn interior_radius(
     cut
 }
 
+impl Basis {
+    /// For each node of a mesh with this many, the functions that are not zero there, in order,
+    /// with their values.
+    pub(super) fn by_node(&self, number_of_nodes: usize) -> Vec<Vec<(usize, Scalar)>> {
+        let mut by_node = vec![Vec::new(); number_of_nodes];
+        self.values
+            .iter()
+            .enumerate()
+            .for_each(|(function, values)| {
+                values
+                    .iter()
+                    .for_each(|&(node, value)| by_node[node].push((function, value)))
+            });
+        by_node
+    }
+}
+
 impl<const D: usize> Mesh<D> {
     /// The reproducing basis of moving least squares on the nodes of the mesh,
     /// with a function for each seed node.[^1]
