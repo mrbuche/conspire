@@ -1,10 +1,10 @@
 use super::{
     super::{
-        super::{Delaunay, Predicates},
+        super::{Delaunay, Predicates, Split},
         Boundary, Constraints,
         test::{bent, delaunay, schonhardt, surface, torus, turned},
     },
-    Splits, sides,
+    Splits, Triangles, sides,
 };
 use crate::math::assert::AssertionError;
 use crate::units::Angle;
@@ -16,6 +16,7 @@ use crate::{
     math::{CrossProduct, Tensor},
 };
 use alloc::collections::BTreeSet;
+use core::cmp::Ordering;
 
 fn pyramid() -> Watertight {
     surface(
@@ -56,7 +57,12 @@ fn triangulated(solid: &Watertight) -> Result<(Delaunay<3>, usize), AssertionErr
     let mut delaunay = delaunay(solid)?;
     let report = delaunay.conform(solid, Boundary::Exact, 10_000)?;
     assert!(report.unrecovered.is_empty());
-    let splits: Splits = delaunay.splits_by_segment();
+    let total = checked(&delaunay, solid)?;
+    Ok((delaunay, total))
+}
+
+fn checked(delaunay: &Delaunay<3>, solid: &Watertight) -> Result<usize, AssertionError> {
+    let splits: Splits = delaunay.grouped_splits();
     let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
     let mut pieces = BTreeSet::new();
     let mut outlines = BTreeSet::new();
@@ -72,8 +78,8 @@ fn triangulated(solid: &Watertight) -> Result<(Delaunay<3>, usize), AssertionErr
     for facet in constraints.facets.iter() {
         let triangles = delaunay.facet_triangles(facet, &splits);
         total += triangles.len();
-        let whole = area(&delaunay, &facet.triangles);
-        assert!((area(&delaunay, &triangles) - whole).abs() < 1e-12 * whole);
+        let whole = area(delaunay, &facet.triangles);
+        assert!((area(delaunay, &triangles) - whole).abs() < 1e-12 * whole);
         let directed: BTreeSet<[usize; 2]> = triangles
             .iter()
             .flat_map(|&triangle| sides(triangle))
@@ -91,7 +97,7 @@ fn triangulated(solid: &Watertight) -> Result<(Delaunay<3>, usize), AssertionErr
                 delaunay.orient_nodes(|slot| {
                     let node = if slot == 3 { node } else { triangles[0][slot] };
                     (node, &points[node])
-                }) != core::cmp::Ordering::Equal
+                }) != Ordering::Equal
             })
             .ok_or("every node is in the plane of the facet")?;
         for &triangle in triangles.iter() {
@@ -120,7 +126,7 @@ fn triangulated(solid: &Watertight) -> Result<(Delaunay<3>, usize), AssertionErr
     }
 
     assert_eq!(outlines, pieces);
-    Ok((delaunay, total))
+    Ok(total)
 }
 
 #[test]
@@ -175,7 +181,7 @@ fn a_split_segment_is_there_and_its_facets_are_told_by_their_triangles()
                 [[a, b, c], [a, b, d], [a, c, d], [b, c, d]].map(sorted)
             })
             .collect();
-        let splits = delaunay.splits_by_segment();
+        let splits = delaunay.grouped_splits();
         let mut missing: Vec<[usize; 3]> =
             Constraints::of(solid.faces(), solid.mesh().coordinates())
                 .facets
@@ -190,5 +196,104 @@ fn a_split_segment_is_there_and_its_facets_are_told_by_their_triangles()
         assert_eq!(reported, missing);
         assert!(reported.len() < total);
     }
+    Ok(())
+}
+
+#[test]
+fn facets_are_triangulated_with_the_points_placed_in_them() -> Result<(), AssertionError> {
+    for solid in [
+        turned(&bent(), Angle::radians(0.37)),
+        watertight(cuboid([0.0; 3], [1.0, 2.0, 3.0])),
+    ] {
+        let mut delaunay = delaunay(&solid)?;
+        delaunay.conform(&solid, Boundary::Exact, 10_000)?;
+        let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
+        let segments: BTreeSet<[usize; 2]> = constraints.segments.iter().copied().collect();
+        let before = checked(&delaunay, &solid)?;
+        let (mut inside, mut on) = (0, 0);
+        for &corners in constraints.facets.iter().flat_map(|facet| &facet.triangles) {
+            let [a, b, c] = corners;
+            let edges = [
+                ([a, b], [0.5, 0.0]),
+                ([a, c], [0.0, 0.5]),
+                ([b, c], [0.5, 0.5]),
+            ];
+            let interior = edges
+                .into_iter()
+                .filter(|&([u, v], _)| !segments.contains(&[u.min(v), u.max(v)]))
+                .map(|(_, weights)| (weights, true));
+            let weights = [[0.25, 0.25], [0.125, 0.625], [0.5, 0.125]];
+            for (weights, edge) in interior.chain(weights.map(|weights| (weights, false))) {
+                if let Ok((_, cavity)) = delaunay.place(Split::Facet { corners, weights }, 0) {
+                    delaunay.fill(cavity);
+                    delaunay.put_finite_first();
+                    if edge { on += 1 } else { inside += 1 }
+                }
+            }
+        }
+        assert!(inside > 0 && on > 0, "{inside} {on}");
+        assert_eq!(checked(&delaunay, &solid)?, before + 2 * (inside + on));
+        let splits = delaunay.grouped_splits();
+        let used: BTreeSet<usize> = constraints
+            .facets
+            .iter()
+            .flat_map(|facet| delaunay.facet_triangles(facet, &splits))
+            .flatten()
+            .collect();
+        assert!(
+            splits
+                .triangles
+                .values()
+                .flatten()
+                .all(|node| used.contains(node))
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_point_on_an_edge_splits_the_triangles_on_both_sides_of_it() -> Result<(), AssertionError> {
+    let solid = watertight(cuboid([0.0; 3], [1.0, 2.0, 3.0]));
+    let mut delaunay = delaunay(&solid)?;
+    let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
+    let facet = &constraints.facets[0];
+    let [a, b, c] = facet.triangles[0];
+    let (corners, weights) = [
+        ([a, b], [0.5, 0.0]),
+        ([a, c], [0.0, 0.5]),
+        ([b, c], [0.5, 0.5]),
+    ]
+    .into_iter()
+    .find(|([u, v], _)| !constraints.segments.contains(&[*u.min(v), *u.max(v)]))
+    .map(|(_, weights)| ([a, b, c], weights))
+    .ok_or("the facet has no diagonal")?;
+    let (node, cavity) = delaunay.place(Split::Facet { corners, weights }, 0)?;
+    delaunay.fill(cavity);
+    delaunay.put_finite_first();
+    let mut triangles = Triangles::default();
+    facet
+        .triangles
+        .iter()
+        .enumerate()
+        .for_each(|(index, &triangle)| triangles.set(index, triangle));
+    let points = delaunay.points();
+    let (off, turn) = (0..points.len())
+        .map(|off| {
+            let turn = delaunay.orient_nodes(|slot| {
+                let node = [a, b, c, off][slot];
+                (node, &points[node])
+            });
+            (off, turn)
+        })
+        .find(|&(_, turn)| turn != Ordering::Equal)
+        .ok_or("every node is in the plane of the facet")?;
+    delaunay.add_within(&mut triangles, node, off, turn);
+    assert_eq!(triangles.nodes.len(), 4);
+    assert!(
+        triangles
+            .nodes
+            .iter()
+            .all(|&triangle| area(&delaunay, &[triangle]) > 0.1)
+    );
     Ok(())
 }

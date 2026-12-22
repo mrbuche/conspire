@@ -116,7 +116,7 @@ impl Delaunay<3> {
         }
         self.assert_begins_with(surface);
         let constraints = Constraints::of(surface.faces(), surface.mesh().coordinates());
-        let splits = self.splits_by_segment();
+        let splits = self.grouped_splits();
         let mut pieces = Vec::new();
         constraints.segments.iter().for_each(|&segment| {
             let ends: Vec<usize> = [segment[0]]

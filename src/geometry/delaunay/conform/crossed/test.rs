@@ -40,7 +40,7 @@ fn searched(delaunay: &Delaunay<3>, triangles: &[[usize; 3]]) -> BTreeSet<usize>
 
 fn check(delaunay: &Delaunay<3>, solid: &Watertight) -> Vec<Crossed> {
     let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
-    let splits = delaunay.splits_by_segment();
+    let splits = delaunay.grouped_splits();
     let absent = delaunay.absent(&constraints);
     assert!(absent.pieces.is_empty());
     let crossed = delaunay.crossed(&constraints);

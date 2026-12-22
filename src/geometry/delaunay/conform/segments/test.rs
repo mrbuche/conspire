@@ -536,7 +536,7 @@ fn points_placed_in_facets_are_exactly_in_their_planes() -> Result<(), Assertion
     let solid = turned(&blunt(), Angle::radians(0.37));
     let mut delaunay = delaunay(&solid)?;
     delaunay.conform(&solid, Boundary::Exact, 10_000)?;
-    let segments = delaunay.splits_by_segment();
+    let segments = delaunay.grouped_splits().segments;
     let added = facet_points(
         &solid,
         &mut delaunay,
@@ -558,7 +558,7 @@ fn points_placed_in_facets_are_exactly_in_their_planes() -> Result<(), Assertion
         );
     });
     assert!(off > 0);
-    assert_eq!(delaunay.splits_by_segment(), segments);
+    assert_eq!(delaunay.grouped_splits().segments, segments);
     check(&delaunay)?;
     empty_balls(&delaunay)?;
     Ok(())

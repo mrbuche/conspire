@@ -44,7 +44,7 @@ fn recovered(solid: &Watertight) -> Result<bool, AssertionError> {
         .collect();
     assert!(used.iter().all(|&used| used));
     assert_eq!(protected.len(), delaunay.len());
-    let splits = delaunay.splits_by_segment();
+    let splits = delaunay.grouped_splits();
     let triangles: usize = constraints
         .facets
         .iter()

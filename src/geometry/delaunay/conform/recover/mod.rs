@@ -67,7 +67,7 @@ impl Delaunay<3> {
     /// The triangles of the facets, with the points that split their segments, each by its nodes
     /// in increasing order.
     pub(super) fn walls(&self, constraints: &Constraints) -> FxHashSet<[usize; 3]> {
-        let splits = self.splits_by_segment();
+        let splits = self.grouped_splits();
         constraints
             .facets
             .iter()

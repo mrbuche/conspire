@@ -95,7 +95,7 @@ fn check(delaunay: &Delaunay<3>, part: &Crossed, shells: &[Shell; 2]) {
 }
 
 fn walls(delaunay: &Delaunay<3>, constraints: &Constraints) -> FxHashSet<[usize; 3]> {
-    let splits = delaunay.splits_by_segment();
+    let splits = delaunay.grouped_splits();
     constraints
         .facets
         .iter()

@@ -200,7 +200,7 @@ impl Delaunay<3> {
     }
     /// The parts of the constraints that the tetrahedra do not have.
     pub(super) fn absent(&self, constraints: &Constraints) -> Absent {
-        let splits = self.splits_by_segment();
+        let splits = self.grouped_splits();
         let pieces = |&[a, b]: &[usize; 2]| -> Vec<[usize; 2]> {
             let mut nodes = vec![a];
             nodes.extend(splits.get(&[a, b]).into_iter().flatten());
