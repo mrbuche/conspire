@@ -355,7 +355,7 @@ fn a_convection_through_the_top_of_a_held_bar_settles_between_the_ambient_and_th
 -> Result<(), AssertionError> {
     use crate::{
         fem::{
-            Root,
+            Minimize, Root,
             boundary::{BoundaryConditions, ConstrainAt as _},
             diffusion::NodalStiffnesses,
         },
@@ -387,8 +387,17 @@ fn a_convection_through_the_top_of_a_held_bar_settles_between_the_ambient_and_th
             ..Default::default()
         },
     )?;
+    let minimized = model.minimize(
+        &conditions,
+        &loads,
+        NewtonRaphson {
+            max_steps: 2,
+            ..Default::default()
+        },
+    )?;
     let top = coefficient * ambient / (coefficient + THERMAL_CONDUCTIVITY.value());
-    within(1e-9).eq_within_tols(&temperatures, &held(top))
+    within(1e-9).eq_within_tols(&temperatures, &held(top))?;
+    within(1e-9).eq_within_tols(&minimized, &held(top))
 }
 
 #[test]

@@ -4,7 +4,7 @@ use crate::{
         AtItems, Blocks, ElasticViscoplasticAndElastic, ElementModel, ElementModelError, Locate,
         Model, NodalCoordinates, NodalCoordinatesHistory,
         block::solid::{SolidItems, viscoplastic::ViscoplasticStateVariables},
-        boundary::{ConservativeAt, ConstrainAt, LoadAt, NodalState},
+        boundary::{ConservativeAt, ConstrainAt, LoadAt, LoadStiffnessAt, NodalState},
         item::solid::{
             elastic_viscoplastic::ElasticViscoplasticItem,
             hyperelastic_viscoplastic::HyperelasticViscoplasticItem,
@@ -161,6 +161,7 @@ pub trait RootRkmkDaeMinimize<const D: usize, Y = Quantity> {
         applied_loads: &(
              impl LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>>
              + ConservativeAt<NodalCoordinates<D>, Quantity<Energy>>
+             + LoadStiffnessAt<NodalCoordinates<D>, NodalStiffnessesSolid<D>>
          ),
     ) -> Result<(Times, NodalCoordinatesHistory<D>, Self::History), IntegrationError>;
     /// As [`Self::root_rkmk_dae_minimize`], but the whole span is stepped
@@ -186,6 +187,7 @@ pub trait RootRkmkDaeMinimize<const D: usize, Y = Quantity> {
         applied_loads: &(
              impl LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>>
              + ConservativeAt<NodalCoordinates<D>, Quantity<Energy>>
+             + LoadStiffnessAt<NodalCoordinates<D>, NodalStiffnessesSolid<D>>
          ),
         abs_tol: Scalar,
         rel_tol: Scalar,
@@ -219,6 +221,7 @@ where
         applied_loads: &(
              impl LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>>
              + ConservativeAt<NodalCoordinates<D>, Quantity<Energy>>
+             + LoadStiffnessAt<NodalCoordinates<D>, NodalStiffnessesSolid<D>>
          ),
     ) -> Result<(Times, NodalCoordinatesHistory<D>, Self::History), IntegrationError> {
         let blocks = self.blocks();
@@ -244,11 +247,14 @@ where
             applied_loads.subtract_at(time, nodal_coordinates, &mut nodal_forces)?;
             Ok(nodal_forces)
         };
-        let hessian = |_: Quantity<Time>,
+        let hessian = |time: Quantity<Time>,
                        state: &<B::Field as Integrable>::Point,
                        nodal_coordinates: &NodalCoordinates<D>|
          -> Result<NodalStiffnessesSolid<D>, String> {
-            Ok(blocks.nodal_stiffnesses(nodal_coordinates, &B::unflatten(state))?)
+            let mut nodal_stiffnesses =
+                blocks.nodal_stiffnesses(nodal_coordinates, &B::unflatten(state))?;
+            applied_loads.add_stiffness_at(time, nodal_coordinates, &mut nodal_stiffnesses)?;
+            Ok(nodal_stiffnesses)
         };
         let rate =
             |t: Quantity<Time>,
@@ -326,6 +332,7 @@ where
         applied_loads: &(
              impl LoadAt<NodalCoordinates<D>, NodalForcesSolid<D>>
              + ConservativeAt<NodalCoordinates<D>, Quantity<Energy>>
+             + LoadStiffnessAt<NodalCoordinates<D>, NodalStiffnessesSolid<D>>
          ),
         abs_tol: Scalar,
         rel_tol: Scalar,
@@ -353,11 +360,14 @@ where
             applied_loads.subtract_at(time, nodal_coordinates, &mut nodal_forces)?;
             Ok(nodal_forces)
         };
-        let hessian = |_: Quantity<Time>,
+        let hessian = |time: Quantity<Time>,
                        state: &<B::Field as Integrable>::Point,
                        nodal_coordinates: &NodalCoordinates<D>|
          -> Result<NodalStiffnessesSolid<D>, String> {
-            Ok(blocks.nodal_stiffnesses(nodal_coordinates, &B::unflatten(state))?)
+            let mut nodal_stiffnesses =
+                blocks.nodal_stiffnesses(nodal_coordinates, &B::unflatten(state))?;
+            applied_loads.add_stiffness_at(time, nodal_coordinates, &mut nodal_stiffnesses)?;
+            Ok(nodal_stiffnesses)
         };
         let rate =
             |t: Quantity<Time>,

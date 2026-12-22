@@ -4,7 +4,7 @@ use crate::{
         AtItems, Blocks, ElementModel, ElementModelError, Locate, Minimize, Model,
         NodalCoordinates, ProvidesTangent, SolverFor,
         block::solid::SolidItems,
-        boundary::{Conservative, Constrain, Load, NodalState},
+        boundary::{Conservative, Constrain, Load, LoadStiffness, NodalState},
         item::solid::{elastic::ElasticItem, hyperelastic::HyperelasticItem},
         solid::{
             NodalForcesSolid, NodalStiffnessesSolidSymmetric,
@@ -168,6 +168,7 @@ where
         applied_loads: &(
              impl Load<NodalCoordinates<D>, NodalForcesSolid<D>>
              + Conservative<NodalCoordinates<D>, Quantity<Energy>>
+             + LoadStiffness<NodalCoordinates<D>, S::Tangent>
          ),
         solver: S,
     ) -> Result<NodalCoordinates<D>, OptimizationError>
@@ -188,7 +189,11 @@ where
                 applied_loads.subtract_from(nodal_coordinates, &mut nodal_forces)?;
                 Ok(nodal_forces)
             },
-            |nodal_coordinates| Ok(self.provide_tangent(nodal_coordinates)?),
+            |nodal_coordinates| {
+                let mut tangent = self.provide_tangent(nodal_coordinates)?;
+                applied_loads.add_stiffness_to(nodal_coordinates, &mut tangent)?;
+                Ok(tangent)
+            },
             self.coordinates().clone().into(),
             equality_constraint,
             sparse,

@@ -232,7 +232,7 @@ where
     fn minimize<S>(
         &self,
         boundary_conditions: &impl Constrain<X::Layout>,
-        applied_loads: &(impl Load<X, J> + Conservative<X, F>),
+        applied_loads: &(impl Load<X, J> + Conservative<X, F> + LoadStiffness<X, S::Tangent>),
         solver: S,
     ) -> Result<X, OptimizationError>
     where
