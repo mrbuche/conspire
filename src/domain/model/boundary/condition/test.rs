@@ -280,7 +280,7 @@ mod solve_with {
         fn minimize<S>(
             &self,
             boundary_conditions: &impl Constrain<X::Layout>,
-            _: &(impl Load<X, ()> + Conservative<X, ()>),
+            _: &(impl Load<X, ()> + Conservative<X, ()> + LoadStiffness<X, S::Tangent>),
             solver: S,
         ) -> Result<X, OptimizationError>
         where

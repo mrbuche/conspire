@@ -12,7 +12,6 @@ use super::super::{
         rigid_projector::{RigidProjector, add_rigid_motion, rigid_rhs},
     },
     interface::build_interfaces,
-    parallel::parallel_map,
     pcg::{Preconditioner, primal_recovery, projected_pcg_with, rigid_projected_pcg},
     subdomain::{DirichletLocal, Subdomain},
 };
@@ -23,6 +22,7 @@ use crate::{
     math::{
         Quantity, Scalar, SquareMatrix, Vector,
         optimize::{KrylovError, KrylovMethod},
+        parallel::parallel_map,
     },
 };
 use core::{error::Error, fmt};

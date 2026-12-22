@@ -266,6 +266,7 @@ where
         applied_loads: &(
              impl Load<NodalFields<L>, NodalForces<L>>
              + Conservative<NodalFields<L>, Quantity<L::Energy>>
+             + LoadStiffness<NodalFields<L>, S::Tangent>
          ),
         solver: S,
     ) -> Result<NodalFields<L>, OptimizationError>
@@ -285,7 +286,11 @@ where
                 applied_loads.subtract_from(nodal_fields, &mut nodal_forces)?;
                 Ok(nodal_forces)
             },
-            |nodal_fields| Ok(self.provide_tangent(nodal_fields)?),
+            |nodal_fields| {
+                let mut tangent = self.provide_tangent(nodal_fields)?;
+                applied_loads.add_stiffness_to(nodal_fields, &mut tangent)?;
+                Ok(tangent)
+            },
             NodalFields::<L>::zero(self.coordinates().len()),
             equality_constraint,
             sparse,
