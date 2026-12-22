@@ -1,7 +1,11 @@
 #[cfg(test)]
 mod test;
 
-use core::{cell::Cell, f64::consts::TAU};
+use crate::math::special::erf;
+use core::{
+    cell::Cell,
+    f64::consts::{PI, SQRT_2, TAU},
+};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 thread_local! {
@@ -22,17 +26,52 @@ fn seed() -> u64 {
     s
 }
 
+/// A seedable pseudorandom number generator, deterministic in its seed.
+///
+/// This is the xorshift64* generator.[^1] It is not for cryptography.
+///
+/// [^1]: S. Vigna, [ACM Trans. Math. Softw. **42**, 30 (2016)](https://doi.org/10.1145/2845077).
+#[derive(Clone, Debug)]
+pub struct Rng(u64);
+
+impl Rng {
+    /// Constructs a generator from a seed, where a seed of zero is the same as one.
+    pub fn new(seed: u64) -> Self {
+        Self(seed.max(1))
+    }
+    /// Returns a uniformly random `u64`.
+    pub fn next_u64(&mut self) -> u64 {
+        self.0 ^= self.0 >> 12;
+        self.0 ^= self.0 << 25;
+        self.0 ^= self.0 >> 27;
+        self.0.wrapping_mul(0x2545F4914F6CDD1D)
+    }
+    /// Returns a uniformly random `f64` in `[0, 1)`.
+    pub fn uniform(&mut self) -> f64 {
+        unit(self.next_u64())
+    }
+    /// Shuffles a slice in place, uniformly over its permutations.
+    pub fn shuffle<T>(&mut self, items: &mut [T]) {
+        (1..items.len()).rev().for_each(|k| {
+            let j = (self.next_u64() % (k as u64 + 1)) as usize;
+            items.swap(k, j)
+        })
+    }
+}
+
+fn unit(x: u64) -> f64 {
+    ((x >> 11) as f64) * (1.0 / ((1u64 << 53) as f64))
+}
+
 fn next_u64() -> u64 {
     STATE.with(|st| {
-        let mut s = st.get();
-        if s == 0 {
-            s = seed();
-        }
-        s ^= s >> 12;
-        s ^= s << 25;
-        s ^= s >> 27;
-        st.set(s);
-        s.wrapping_mul(0x2545F4914F6CDD1D)
+        let mut rng = Rng(match st.get() {
+            0 => seed(),
+            s => s,
+        });
+        let x = rng.next_u64();
+        st.set(rng.0);
+        x
     })
 }
 
@@ -62,8 +101,7 @@ pub fn random_u64() -> u64 {
 
 /// Returns a uniformly random `f64` in `[0, 1)`.
 pub fn random_uniform() -> f64 {
-    let x = next_u64() >> 11;
-    (x as f64) * (1.0 / ((1u64 << 53) as f64))
+    unit(next_u64())
 }
 
 thread_local! {
@@ -94,10 +132,6 @@ pub fn random_normal_standard() -> f64 {
 pub fn random_normal(mean: f64, std: f64) -> f64 {
     mean + std * random_normal_standard()
 }
-
-use crate::math::special::erf;
-
-use core::f64::consts::{PI, SQRT_2};
 
 fn x2_normal_primitive(lambda: f64, mean: f64, std: f64) -> f64 {
     let t = (lambda - mean) / (std * SQRT_2);
