@@ -5,7 +5,7 @@ mod test;
 
 use crate::domain::{lumping::Lumped, solid::mass::MassChoice};
 
-use crate::domain::stability::{Checked, Unchecked};
+use crate::domain::stability::{Checked, Estimates, Unchecked};
 
 use crate::{
     domain::{
@@ -14,7 +14,7 @@ use crate::{
         solid::{dynamics::Solution, mass::LumpedMassElements, time_scale::TimeScaleElements},
     },
     math::{
-        Quantity, Scalar,
+        Quantity,
         integrate::{ExplicitDynamics, IntegrationError},
     },
     units::Time,
@@ -99,24 +99,15 @@ where
     ) -> Result<Solution<D>, IntegrationError> {
         let Self { safety, interval } = self;
         let (initial_coordinates, initial_velocities) = initial_state;
-        if interval == 0 {
-            return Err(IntegrationError::Intermediate(
-                "The interval between estimates of the time scale must be at least one."
-                    .to_string(),
-            ));
-        }
-        let mut evaluations = 0;
-        let mut time_scale = Time::seconds(Scalar::INFINITY);
+        let mut estimates = Estimates::new(interval)?;
         integrator.integrate_bounded(
             function,
             |time, coordinates, _| {
-                if evaluations % interval == 0 {
-                    time_scale = model
+                estimates.at_evaluation(|| {
+                    model
                         .fastest_time_scale(&model.coordinates, &held(time, coordinates))
-                        .map_err(|error| error.to_string())?;
-                }
-                evaluations += 1;
-                Ok(time_scale)
+                        .map_err(|error| error.to_string())
+                })
             },
             safety,
             time,

@@ -8,7 +8,7 @@ use crate::{
     domain::{
         Model,
         lumping::Lumped,
-        stability::{Checked, Unchecked},
+        stability::{Checked, Estimates, Unchecked},
         thermal::{
             NodalTemperatures,
             capacity::{CapacityChoice, LumpedHeatCapacityElements, NodalTemperatureRates},
@@ -94,23 +94,15 @@ where
         initial_temperatures: NodalTemperatures,
     ) -> Result<Solution, IntegrationError> {
         let Self { safety, interval } = self;
-        if interval == 0 {
-            return Err(IntegrationError::Intermediate(
-                "The interval between estimates of the time scale must be at least one."
-                    .to_string(),
-            ));
-        }
-        let mut evaluations = 0;
-        let mut time_scale = Time::seconds(f64::INFINITY);
+        let mut estimates = Estimates::new(interval)?;
         integrator.integrate_bounded(
             function,
             |time, temperatures| {
-                if evaluations % interval == 0 {
-                    time_scale = model
+                let time_scale = estimates.at_evaluation(|| {
+                    model
                         .fastest_diffusive_time_scale(&model.coordinates, &held(time, temperatures))
-                        .map_err(|error| error.to_string())?;
-                }
-                evaluations += 1;
+                        .map_err(|error| error.to_string())
+                })?;
                 Ok(Spectrum::Real(time_scale))
             },
             safety,

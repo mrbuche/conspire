@@ -3,6 +3,7 @@ use crate::{
     domain::{
         Stepping,
         boundary::{ConstrainAt, Field},
+        motion::fixed_and_moving,
         thermal::{NodalTemperatures, capacity::HeatCapacityMatrix},
     },
     math::{
@@ -12,7 +13,7 @@ use crate::{
     },
     units::{Temperature, Time},
 };
-use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::collections::BTreeMap;
 
 /// The temperatures of a model held in place, and the motion of those that are moved.
 ///
@@ -43,43 +44,12 @@ where
     where
         M: HeatCapacityMatrix,
     {
-        let mut fixed = BTreeSet::new();
-        let mut moving = BTreeSet::new();
-        for constraint in conditions.constraint_at(initial_time) {
-            match constraint {
-                EqualityConstraint::None => {}
-                EqualityConstraint::Fixed(indices) => fixed.extend(indices),
-                EqualityConstraint::Prescribed(entries) => {
-                    entries.into_iter().for_each(|(index, prescription)| {
-                        if prescription == Prescription::Initial {
-                            fixed.insert(index);
-                        } else {
-                            moving.insert(index);
-                        }
-                    })
-                }
-                EqualityConstraint::Multipliers(entries) if stepping == Stepping::Implicit => {
-                    entries.into_iter().for_each(|(index, prescription)| {
-                        if prescription == Prescription::Initial {
-                            fixed.insert(index);
-                        } else {
-                            moving.insert(index);
-                        }
-                    })
-                }
-                EqualityConstraint::Multipliers(_) => {
-                    return Err(IntegrationError::Intermediate(format!(
-                        "Constraints held by multipliers are not supported by {integrator}."
-                    )));
-                }
-                EqualityConstraint::Linear(..) => {
-                    return Err(IntegrationError::Intermediate(format!(
-                        "Linear constraints are not supported by {integrator}."
-                    )));
-                }
-            }
-        }
-        moving.retain(|node| !fixed.contains(node));
+        let (fixed, moving) = fixed_and_moving(
+            conditions.constraint_at(initial_time),
+            temperatures.len(),
+            stepping,
+            integrator,
+        )?;
         let held: Vec<usize> = fixed.union(&moving).copied().collect();
         let inverse = capacities
             .inverse(&held)
