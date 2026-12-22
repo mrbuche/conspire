@@ -9,7 +9,6 @@ pub(crate) mod block;
 pub(crate) mod dual;
 pub(crate) mod dual_primal;
 pub(crate) mod interface;
-pub(crate) mod parallel;
 pub(crate) mod pcg;
 pub(crate) mod solid;
 pub(crate) mod subdomain;

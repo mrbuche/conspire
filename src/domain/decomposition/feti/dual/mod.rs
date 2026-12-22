@@ -1,7 +1,5 @@
-use crate::domain::decomposition::feti::{
-    dual_primal::coarse::Coarse, parallel::thread_count, subdomain::Subdomain,
-};
-use crate::math::{Tensor, Vector};
+use crate::domain::decomposition::feti::{dual_primal::coarse::Coarse, subdomain::Subdomain};
+use crate::math::{Tensor, Vector, parallel::thread_count};
 use std::thread::scope;
 
 /// Which jump operator a dual reduction goes through on either side of its
