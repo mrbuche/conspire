@@ -99,18 +99,21 @@ mod patch {
         fem::{
             Minimize, Model, NodalCoordinates, Root,
             block::Block,
-            boundary::{BoundaryConditions, ConstrainAt, Displacement, Loads, Solid},
+            boundary::{
+                BoundaryConditions, Conservative, ConservativeAt, ConstrainAt, Displacement, Load,
+                LoadAt, LoadStiffness, LoadStiffnessAt, Loads, Solid,
+            },
             element::linear::Hexahedron,
             solid::{NodalForcesSolid, loads::DeadLoad},
         },
         geometry::mesh::{Connectivity, Mesh, NodeSet, SideSet},
         math::{
-            Quantity,
+            Current, HessianAccumulate, Quantity, TensorRank2,
             assert::{Assert, AssertionError},
             optimize::NewtonRaphson,
         },
-        mechanics::Traction,
-        units::{Length, Stress, Time},
+        mechanics::{Force, Traction},
+        units::{Energy, ForcePerLength, Length, Stress, Time},
     };
     type Hex = Block<NeoHookean, Hexahedron, 8, 3, 8, 8>;
     const PULL: f64 = 1e-3;
@@ -175,6 +178,111 @@ mod patch {
         let by_minimize = model.minimize(&conditions, &loads, NewtonRaphson::default())?;
         let youngs = 9.0 * BULK * SHEAR / (3.0 * BULK + SHEAR);
         let stretch = PULL / youngs;
+        (4..8).try_for_each(|node| {
+            Assert {
+                abs_tol: 1e-9,
+                rel_tol: 1e-9,
+                ..Default::default()
+            }
+            .eq_within_tols(by_root[node][2], &by_minimize[node][2])?;
+            Assert {
+                abs_tol: 1e-3 * stretch,
+                ..Default::default()
+            }
+            .eq_within_tols(by_root[node][2], &Quantity::<Length>::new(1.0 + stretch))
+        })
+    }
+    struct Springs(f64);
+    impl Springs {
+        const NODES: [usize; 4] = [4, 5, 6, 7];
+        fn stretch(coordinates: &NodalCoordinates<3>, node: usize) -> f64 {
+            coordinates[node][2].value() - 1.0
+        }
+    }
+    impl LoadAt<NodalCoordinates<3>, NodalForcesSolid<3>> for Springs {
+        fn subtract_at(
+            &self,
+            _: Quantity<Time>,
+            coordinates: &NodalCoordinates<3>,
+            residual: &mut NodalForcesSolid<3>,
+        ) -> Result<(), String> {
+            self.subtract_from(coordinates, residual)
+        }
+    }
+    impl Load<NodalCoordinates<3>, NodalForcesSolid<3>> for Springs {
+        fn subtract_from(
+            &self,
+            coordinates: &NodalCoordinates<3>,
+            residual: &mut NodalForcesSolid<3>,
+        ) -> Result<(), String> {
+            Self::NODES.into_iter().for_each(|node| {
+                residual[node] += Force::from([0.0, 0.0, self.0 * Self::stretch(coordinates, node)])
+            });
+            Ok(())
+        }
+    }
+    impl<J> LoadStiffnessAt<NodalCoordinates<3>, J> for Springs
+    where
+        J: HessianAccumulate<3, Current, ForcePerLength>,
+    {
+        fn add_stiffness_at(
+            &self,
+            _: Quantity<Time>,
+            coordinates: &NodalCoordinates<3>,
+            tangent: &mut J,
+        ) -> Result<(), String> {
+            self.add_stiffness_to(coordinates, tangent)
+        }
+    }
+    impl<J> LoadStiffness<NodalCoordinates<3>, J> for Springs
+    where
+        J: HessianAccumulate<3, Current, ForcePerLength>,
+    {
+        fn add_stiffness_to(&self, _: &NodalCoordinates<3>, tangent: &mut J) -> Result<(), String> {
+            let block = TensorRank2::from([[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, self.0]]);
+            Self::NODES
+                .into_iter()
+                .for_each(|node| tangent.accumulate(node, node, &block));
+            Ok(())
+        }
+    }
+    impl ConservativeAt<NodalCoordinates<3>, Quantity<Energy>> for Springs {
+        fn potential_energy_at(
+            &self,
+            _: Quantity<Time>,
+            coordinates: &NodalCoordinates<3>,
+        ) -> Result<Quantity<Energy>, String> {
+            self.potential_energy(coordinates)
+        }
+    }
+    impl Conservative<NodalCoordinates<3>, Quantity<Energy>> for Springs {
+        fn potential_energy(
+            &self,
+            coordinates: &NodalCoordinates<3>,
+        ) -> Result<Quantity<Energy>, String> {
+            Ok(Quantity::new(
+                Self::NODES
+                    .into_iter()
+                    .map(|node| 0.5 * self.0 * Self::stretch(coordinates, node).powi(2))
+                    .sum(),
+            ))
+        }
+    }
+    #[test]
+    fn a_load_with_stiffness_is_minimized_with_it() -> Result<(), AssertionError> {
+        const STIFFNESS: f64 = 3.0;
+        let model = model();
+        let [bottom, pinned, along_x, along_y] = supports();
+        let conditions = BoundaryConditions::<Solid<3>>::new()
+            .fix(Displacement::<2>, &bottom)
+            .fix(Displacement::<0>, &pinned)
+            .fix(Displacement::<1>, &along_x)
+            .fix(Displacement::<0>, &along_y);
+        let loads = loads(&model).with(Springs(STIFFNESS));
+        let by_root = model.root(&conditions, &loads, NewtonRaphson::default())?;
+        let by_minimize = model.minimize(&conditions, &loads, NewtonRaphson::default())?;
+        let youngs = 9.0 * BULK * SHEAR / (3.0 * BULK + SHEAR);
+        let stretch = PULL / (youngs + 4.0 * STIFFNESS);
         (4..8).try_for_each(|node| {
             Assert {
                 abs_tol: 1e-9,
