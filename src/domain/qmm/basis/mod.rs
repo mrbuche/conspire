@@ -4,10 +4,7 @@ mod test;
 use crate::{
     geometry::{
         Coordinate,
-        mesh::{
-            Connectivity, Mesh, Patch, differential::geodesic::geodesic_distances_among,
-            simplex::Simplex,
-        },
+        mesh::{Connectivity, Mesh, Patch},
     },
     math::{
         FxHashMap, FxHashSet, Quantity, Scalar, Vector,
@@ -125,91 +122,76 @@ impl<const D: usize> Mesh<D> {
         degree: usize,
         threads: usize,
     ) -> Result<Basis, &'static str> {
-        let elements: Vec<usize> = (0..self.number_of_elements()).collect();
-        if let Some(triangles) = self.simplices_over::<3>(&elements) {
-            basis(self, &triangles, seeds, radius, degree, threads)
-        } else if let Some(tetrahedra) = self.simplices_over::<4>(&elements) {
-            basis(self, &tetrahedra, seeds, radius, degree, threads)
-        } else {
-            Err(NOT_SIMPLICIAL)
+        let simplices = self.simplices().ok_or(NOT_SIMPLICIAL)?;
+        let patcher = self.patcher(radius);
+        let exterior: FxHashSet<Vec<usize>> =
+            self.exterior_faces().into_iter().map(sorted).collect();
+        let elements: Vec<(&Connectivity, &[usize])> = self
+            .iter()
+            .flat_map(|block| block.iter().map(move |element| (block, element)))
+            .collect();
+        let faces = Faces::new(&elements, &exterior);
+        let coordinates = self.coordinates();
+        let weights = parallel_map_init(
+            seeds,
+            threads,
+            || (patcher.scratch(), vec![0_u8; faces.nodes.len()]),
+            |(scratch, counts), &seed| -> Result<Vec<(usize, Scalar)>, &'static str> {
+                let patch = patcher.patch(scratch, seed);
+                let distances = simplices.geodesic_distances_among(seed, &patch.elements)?;
+                let cut = interior_radius(&faces, counts, &patch, &distances, radius);
+                if cut <= Quantity::new(0.0) {
+                    return Err("seed is on the interior boundary of its own patch");
+                }
+                Ok(distances
+                    .into_iter()
+                    .map(|(node, distance)| (node, quartic_weight(distance, cut)))
+                    .filter(|&(_, weight)| weight > 0.0)
+                    .collect())
+            },
+        );
+        let mut nodes_seeds = vec![Vec::new(); self.number_of_nodes()];
+        weights
+            .into_iter()
+            .enumerate()
+            .try_for_each(|(index, entries)| {
+                entries?
+                    .into_iter()
+                    .for_each(|(node, weight)| nodes_seeds[node].push((index, weight)));
+                Ok::<_, &'static str>(())
+            })?;
+        let covered = self
+            .node_element_connectivity()
+            .iter()
+            .zip(&nodes_seeds)
+            .all(|(elements, entries)| elements.is_empty() || !entries.is_empty());
+        if !covered {
+            return Err("seeds do not cover the mesh");
         }
+        let mut values = vec![Vec::new(); seeds.len()];
+        nodes_seeds
+            .iter()
+            .enumerate()
+            .filter(|(_, entries)| !entries.is_empty())
+            .try_for_each(|(node, entries)| {
+                let centers: Vec<Coordinate<D>> = entries
+                    .iter()
+                    .map(|&(index, _)| coordinates[seeds[index]].clone())
+                    .collect();
+                let weights: Vector = entries.iter().map(|&(_, weight)| weight).collect();
+                let functions =
+                    moving_least_squares(&coordinates[node], &centers, &weights, degree).map_err(
+                        |_| "too few seeds reach a node; enlarge the radius or add seeds",
+                    )?;
+                entries
+                    .iter()
+                    .zip(functions)
+                    .for_each(|(&(index, _), value)| values[index].push((node, value)));
+                Ok::<_, &'static str>(())
+            })?;
+        Ok(Basis {
+            seeds: seeds.to_vec(),
+            values,
+        })
     }
-}
-
-fn basis<const D: usize, const N: usize>(
-    mesh: &Mesh<D>,
-    simplices: &[Simplex<D, N>],
-    seeds: &[usize],
-    radius: Quantity<Length>,
-    degree: usize,
-    threads: usize,
-) -> Result<Basis, &'static str> {
-    let patcher = mesh.patcher(radius);
-    let exterior: FxHashSet<Vec<usize>> = mesh.exterior_faces().into_iter().map(sorted).collect();
-    let elements: Vec<(&Connectivity, &[usize])> = mesh
-        .iter()
-        .flat_map(|block| block.iter().map(move |element| (block, element)))
-        .collect();
-    let faces = Faces::new(&elements, &exterior);
-    let coordinates = mesh.coordinates();
-    let weights = parallel_map_init(
-        seeds,
-        threads,
-        || (patcher.scratch(), vec![0_u8; faces.nodes.len()]),
-        |(scratch, counts), &seed| -> Result<Vec<(usize, Scalar)>, &'static str> {
-            let patch = patcher.patch(scratch, seed);
-            let distances =
-                geodesic_distances_among(coordinates, seed, simplices, &patch.elements)?;
-            let cut = interior_radius(&faces, counts, &patch, &distances, radius);
-            if cut <= Quantity::new(0.0) {
-                return Err("seed is on the interior boundary of its own patch");
-            }
-            Ok(distances
-                .into_iter()
-                .map(|(node, distance)| (node, quartic_weight(distance, cut)))
-                .filter(|&(_, weight)| weight > 0.0)
-                .collect())
-        },
-    );
-    let mut nodes_seeds = vec![Vec::new(); mesh.number_of_nodes()];
-    weights
-        .into_iter()
-        .enumerate()
-        .try_for_each(|(index, entries)| {
-            entries?
-                .into_iter()
-                .for_each(|(node, weight)| nodes_seeds[node].push((index, weight)));
-            Ok::<_, &'static str>(())
-        })?;
-    let covered = mesh
-        .node_element_connectivity()
-        .iter()
-        .zip(&nodes_seeds)
-        .all(|(elements, entries)| elements.is_empty() || !entries.is_empty());
-    if !covered {
-        return Err("seeds do not cover the mesh");
-    }
-    let mut values = vec![Vec::new(); seeds.len()];
-    nodes_seeds
-        .iter()
-        .enumerate()
-        .filter(|(_, entries)| !entries.is_empty())
-        .try_for_each(|(node, entries)| {
-            let centers: Vec<Coordinate<D>> = entries
-                .iter()
-                .map(|&(index, _)| coordinates[seeds[index]].clone())
-                .collect();
-            let weights: Vector = entries.iter().map(|&(_, weight)| weight).collect();
-            let functions = moving_least_squares(&coordinates[node], &centers, &weights, degree)
-                .map_err(|_| "too few seeds reach a node; enlarge the radius or add seeds")?;
-            entries
-                .iter()
-                .zip(functions)
-                .for_each(|(&(index, _), value)| values[index].push((node, value)));
-            Ok::<_, &'static str>(())
-        })?;
-    Ok(Basis {
-        seeds: seeds.to_vec(),
-        values,
-    })
 }

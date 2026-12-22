@@ -200,7 +200,11 @@ fn interior_radius_ignores_the_domain_boundary() {
     let radius_at = |target: [f64; 2]| {
         let seed = nearest(&mesh, target);
         let patch = mesh.patch(seed, radius);
-        let distances = mesh.geodesic_distances_over(seed, &patch.elements).unwrap();
+        let distances = mesh
+            .simplices()
+            .unwrap()
+            .geodesic_distances_among(seed, &patch.elements)
+            .unwrap();
         interior_radius(
             &faces,
             &mut vec![0; faces.nodes.len()],

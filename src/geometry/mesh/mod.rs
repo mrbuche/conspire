@@ -14,7 +14,6 @@ mod patch;
 mod quality;
 mod read;
 mod remesh;
-mod reproducing;
 pub(crate) mod retain;
 mod sampling;
 mod sets;
@@ -43,7 +42,7 @@ pub use self::{
     },
     read::Input,
     remesh::{AnisotropicSizing, IsotropicSizing, Remeshing, RemeshingMetric},
-    reproducing::Basis,
+    simplex::{ShapeGradient, Simplex, Simplices, SimplicialElements},
     smooth::Smoothing,
     tessellation::{
         Tessellation,

@@ -68,6 +68,12 @@ repos:
         args: ['--features', 'fem', '--tests', '--', '-D',  'warnings']
         name: cargo clippy fem tests
     -   id: clippy
+        args: ['--features', 'qmm', '--', '-D',  'warnings']
+        name: cargo clippy qmm
+    -   id: clippy
+        args: ['--features', 'qmm', '--tests', '--', '-D',  'warnings']
+        name: cargo clippy qmm tests
+    -   id: clippy
         args: ['--features', 'sph', '--', '-D',  'warnings']
         name: cargo clippy sph
     -   id: clippy

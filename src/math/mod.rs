@@ -16,7 +16,7 @@ pub mod interpolate;
 /// Optimization and root finding.
 pub mod optimize;
 
-#[cfg(feature = "geometry")]
+#[cfg(any(feature = "fem", feature = "qmm"))]
 pub(crate) mod parallel;
 
 /// Random number generation.
