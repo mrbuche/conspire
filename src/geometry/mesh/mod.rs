@@ -10,12 +10,15 @@ mod error;
 mod fit;
 mod from;
 mod into;
+mod patch;
 mod quality;
 mod read;
 mod remesh;
 pub(crate) mod retain;
+mod sampling;
 mod sets;
 mod sheets;
+mod simplex;
 mod smooth;
 mod tessellation;
 mod write;
@@ -32,6 +35,7 @@ pub use self::{
     differential::{laplace::Weighting, sizing::Tolerance},
     error::MeshError,
     fit::Fitting,
+    patch::Patch,
     quality::{
         metrics::Verdict,
         topology::{FlipReport, Improvement, ImprovementReport, InsertionReport, SliverReport},
