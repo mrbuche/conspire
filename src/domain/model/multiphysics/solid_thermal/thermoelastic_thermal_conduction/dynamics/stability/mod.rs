@@ -7,7 +7,7 @@ use crate::{
         NodalCoordinatesHistory, NodalVelocities, NodalVelocitiesHistory,
         lumping::Lumped,
         solid::mass::{LumpedMassElements, MassChoice},
-        stability::{Checked, Unchecked},
+        stability::{Checked, Estimates, Unchecked},
         thermal::{
             NodalTemperatures,
             capacity::{CapacityChoice, LumpedHeatCapacityElements, NodalTemperatureRates},
@@ -136,24 +136,16 @@ where
         initial_temperatures: NodalTemperatures,
     ) -> Result<Solution<D>, IntegrationError> {
         let Self { safety, interval } = self;
-        if interval == 0 {
-            return Err(IntegrationError::Intermediate(
-                "The interval between estimates of the time scales must be at least one."
-                    .to_string(),
-            ));
-        }
-        let mut evaluations = 0;
-        let mut time_scales = (Time::seconds(f64::INFINITY), Time::seconds(f64::INFINITY));
+        let mut estimates = Estimates::new(interval)?;
         integrator.integrate_coupled_bounded(
             function,
             |time, coordinates, _, temperatures| {
-                if evaluations % interval == 0 {
+                let time_scales = estimates.at_evaluation(|| {
                     let (coordinates, temperatures) = held(time, coordinates, temperatures);
-                    time_scales = model
+                    model
                         .fastest_time_scales(&model.coordinates, &coordinates, &temperatures)
-                        .map_err(|error| error.to_string())?;
-                }
-                evaluations += 1;
+                        .map_err(|error| error.to_string())
+                })?;
                 Ok(Spectrum::Mixed(time_scales.1, time_scales.0))
             },
             safety,

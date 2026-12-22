@@ -1,6 +1,9 @@
 //! Whether a run of explicit integration checks that its time step is stable.
 
-use crate::math::Scalar;
+#[cfg(test)]
+mod test;
+
+use crate::math::{Scalar, integrate::IntegrationError};
 
 /// Takes the steps that are given, however large they are.
 #[derive(Clone, Copy, Debug, Default)]
@@ -17,4 +20,42 @@ pub struct Unchecked;
 pub struct Checked {
     pub safety: Scalar,
     pub interval: usize,
+}
+
+/// The latest estimate of what bounds the step, which is made anew every `interval`
+/// evaluations of the bound, starting with the first.
+pub(crate) struct Estimates<T> {
+    interval: usize,
+    evaluations: usize,
+    latest: Option<T>,
+}
+
+impl<T: Copy> Estimates<T> {
+    pub(crate) fn new(interval: usize) -> Result<Self, IntegrationError> {
+        if interval == 0 {
+            Err(IntegrationError::Intermediate(
+                "The interval between estimates of the time scale must be at least one."
+                    .to_string(),
+            ))
+        } else {
+            Ok(Self {
+                interval,
+                evaluations: 0,
+                latest: None,
+            })
+        }
+    }
+    /// The estimate for this evaluation, from `estimate` when one is due.
+    pub(crate) fn at_evaluation(
+        &mut self,
+        estimate: impl FnOnce() -> Result<T, String>,
+    ) -> Result<T, String> {
+        let latest = match self.latest {
+            Some(latest) if !self.evaluations.is_multiple_of(self.interval) => latest,
+            _ => estimate()?,
+        };
+        self.latest = Some(latest);
+        self.evaluations += 1;
+        Ok(latest)
+    }
 }
