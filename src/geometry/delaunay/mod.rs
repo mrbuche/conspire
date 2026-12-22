@@ -18,7 +18,7 @@ mod seed;
 mod surface;
 mod volume;
 
-pub use conform::{Boundary, ConformReport, Conformity};
+pub use conform::{Boundary, ConformReport, Conformity, Interior, InteriorReport, Sizing};
 pub use error::DelaunayError;
 pub(crate) use quality::{circumsphere, shortest_edge};
 pub use refine::{Refinement, RefinementReport};

@@ -8,7 +8,7 @@ use core::cmp::Ordering;
 /// The simplices whose balls hold a point, with the faces that surround them.
 pub(super) struct Cavity {
     pub(super) simplices: Vec<usize>,
-    boundary: Vec<([usize; 4], usize, usize, usize)>,
+    pub(super) boundary: Vec<([usize; 4], usize, usize, usize)>,
 }
 
 impl<const D: usize> Delaunay<D>

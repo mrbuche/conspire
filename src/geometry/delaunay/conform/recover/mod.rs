@@ -24,16 +24,7 @@ impl Delaunay<3> {
         &mut self,
         constraints: &Constraints,
     ) -> Result<Vec<[bool; 4]>, DelaunayError> {
-        let splits = self.splits_by_segment();
-        let walls: FxHashSet<[usize; 3]> = constraints
-            .facets
-            .iter()
-            .flat_map(|facet| self.facet_triangles(facet, &splits))
-            .map(|mut triangle| {
-                triangle.sort_unstable();
-                triangle
-            })
-            .collect();
+        let walls = self.walls(constraints);
         for _ in 0..walls.len() {
             let mut taken = FxHashSet::default();
             let parts: Vec<Crossed> = self
@@ -71,9 +62,27 @@ impl Delaunay<3> {
         if let Some(&triangle) = self.absent(constraints).facets.iter().flatten().next() {
             return Err(DelaunayError::Unrecovered(triangle));
         }
-        Ok((0..self.len())
+        Ok(self.marks(&walls))
+    }
+    /// The triangles of the facets, with the points that split their segments, each by its nodes
+    /// in increasing order.
+    pub(super) fn walls(&self, constraints: &Constraints) -> FxHashSet<[usize; 3]> {
+        let splits = self.splits_by_segment();
+        constraints
+            .facets
+            .iter()
+            .flat_map(|facet| self.facet_triangles(facet, &splits))
+            .map(|mut triangle| {
+                triangle.sort_unstable();
+                triangle
+            })
+            .collect()
+    }
+    /// For each slot of each tetrahedron, whether the face opposite it is one of the walls.
+    pub(super) fn marks(&self, walls: &FxHashSet<[usize; 3]>) -> Vec<[bool; 4]> {
+        (0..self.len())
             .map(|element| from_fn(|slot| walls.contains(&face(self.nodes(element), slot))))
-            .collect())
+            .collect()
     }
     /// Replaces tetrahedra with others that fill the same space, perhaps out of order.
     ///

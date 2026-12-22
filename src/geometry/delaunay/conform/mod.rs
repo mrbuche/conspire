@@ -1,14 +1,17 @@
 #[cfg(test)]
 mod test;
 
+mod constrained;
 mod crossed;
 mod facets;
 mod interior;
 mod recover;
+mod refine;
 mod segments;
 mod shells;
 mod wrap;
 
+pub use refine::{Interior, InteriorReport, Sizing};
 pub use segments::ConformReport;
 
 use super::Delaunay;

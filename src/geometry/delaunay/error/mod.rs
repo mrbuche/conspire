@@ -23,6 +23,8 @@ pub enum DelaunayError {
     Unrecovered([usize; 3]),
     /// A segment of a surface, by its nodes, could not be made up of edges of tetrahedra.
     UnrecoveredSegment([usize; 2]),
+    /// A setting is not a positive and finite number.
+    Invalid,
 }
 
 impl Display for DelaunayError {
@@ -38,6 +40,7 @@ impl Display for DelaunayError {
                     "The triangle of points {a}, {b} and {c} could not be recovered."
                 )
             }
+            Self::Invalid => write!(f, "A setting is not a positive and finite number."),
             Self::UnrecoveredSegment([a, b]) => {
                 write!(
                     f,
