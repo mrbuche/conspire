@@ -23,6 +23,7 @@ jobs:
           - elements
           - cbm
           - fem
+          - qmm
           - sph
           - vem
           - all

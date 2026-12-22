@@ -13,6 +13,7 @@ pub(crate) fn thread_count(requested: usize) -> usize {
 }
 
 /// The results of a function of items, in the order of the items, computed on several threads.
+#[cfg(any(feature = "fem", test))]
 pub(crate) fn parallel_map<T, R>(items: &[T], threads: usize, f: impl Fn(&T) -> R + Sync) -> Vec<R>
 where
     T: Sync,

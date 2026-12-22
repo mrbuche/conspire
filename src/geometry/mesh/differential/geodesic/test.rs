@@ -175,7 +175,11 @@ fn subset_of_elements() {
                 .all(|&node| distance(&mesh, node, source) < Quantity::new(0.3))
         })
         .collect();
-    let distances = mesh.geodesic_distances_over(source, &elements).unwrap();
+    let distances = mesh
+        .simplices()
+        .unwrap()
+        .geodesic_distances_among(source, &elements)
+        .unwrap();
     assert!(distances.len() < mesh.number_of_nodes());
     assert!(distances.windows(2).all(|w| w[0].0 < w[1].0));
     let worst = worst_relative_error(&mesh, source, &distances);
@@ -201,10 +205,18 @@ fn unreached_nodes_are_infinitely_far() {
 #[test]
 fn errors() {
     let mesh = flat(4, false);
-    assert!(mesh.geodesic_distances_over(0, &[]).is_err());
+    assert!(
+        mesh.simplices()
+            .unwrap()
+            .geodesic_distances_among(0, &[])
+            .is_err()
+    );
     let far = mesh.number_of_nodes() - 1;
     assert_eq!(
-        mesh.geodesic_distances_over(far, &[0]).unwrap_err(),
+        mesh.simplices()
+            .unwrap()
+            .geodesic_distances_among(far, &[0])
+            .unwrap_err(),
         "source node is not in the elements"
     );
     let hexahedron = Mesh::from_voxels(Voxels::new(vec![1u8], [1, 1, 1]), None);

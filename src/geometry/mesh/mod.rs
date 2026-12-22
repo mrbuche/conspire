@@ -42,6 +42,7 @@ pub use self::{
     },
     read::Input,
     remesh::{AnisotropicSizing, IsotropicSizing, Remeshing, RemeshingMetric},
+    simplex::{ShapeGradient, Simplex, Simplices, SimplicialElements},
     smooth::Smoothing,
     tessellation::{
         Tessellation,

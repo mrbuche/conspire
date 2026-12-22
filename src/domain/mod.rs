@@ -16,6 +16,8 @@ pub mod item;
 mod model;
 #[cfg(any(feature = "cbm", feature = "sph"))]
 pub mod nodal;
+#[cfg(feature = "qmm")]
+pub mod qmm;
 #[cfg(feature = "sph")]
 pub mod sph;
 pub(crate) mod time_scale;

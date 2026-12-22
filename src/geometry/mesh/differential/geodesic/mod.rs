@@ -6,7 +6,7 @@ use crate::{
         Coordinates,
         mesh::{
             Mesh,
-            simplex::{ShapeGradient, Simplex},
+            simplex::{ShapeGradient, Simplex, Simplices, SimplicialElements},
         },
     },
     math::{FxHashMap, Quantity, Tensor, Vector, sparse::SparseSolver},
@@ -29,6 +29,16 @@ fn solve(
     solver
         .solve(value, b)
         .map_err(|_| "geodesic linear solve failed")
+}
+
+fn subset<const D: usize, const N: usize>(
+    simplices: &[Simplex<D, N>],
+    elements: &[usize],
+) -> Vec<Simplex<D, N>> {
+    elements
+        .iter()
+        .map(|&element| simplices[element].clone())
+        .collect()
 }
 
 fn heat<const D: usize, const N: usize>(
@@ -118,32 +128,38 @@ fn heat<const D: usize, const N: usize>(
         .collect())
 }
 
+impl<const D: usize> Simplices<'_, D> {
+    /// As [`Mesh::geodesic_distances`], but through only a subset of elements, returning the
+    /// distance to each of their nodes in ascending node order.
+    pub fn geodesic_distances_among(
+        &self,
+        source: usize,
+        elements: &[usize],
+    ) -> Result<Vec<(usize, Quantity<Length>)>, &'static str> {
+        match self.elements() {
+            SimplicialElements::Triangles(all) => {
+                heat(self.coordinates(), source, &subset(all, elements))
+            }
+            SimplicialElements::Tetrahedra(all) => {
+                heat(self.coordinates(), source, &subset(all, elements))
+            }
+        }
+    }
+}
+
 impl<const D: usize> Mesh<D> {
     /// Approximate geodesic distances from a source node to every node,
     /// through a mesh of triangles or tetrahedra, by the heat method.[^1]
     ///
     /// [^1]: K. Crane, C. Weischedel, and M. Wardetzky, [ACM Trans. Graph. **32**, 152 (2013)](https://doi.org/10.1145/2516971.2516977).
     pub fn geodesic_distances(&self, source: usize) -> Result<Vec<Quantity<Length>>, &'static str> {
+        let simplices = self.simplices().ok_or(NOT_SIMPLICIAL)?;
         let elements: Vec<usize> = (0..self.number_of_elements()).collect();
         let mut distances = vec![Quantity::new(f64::INFINITY); self.number_of_nodes()];
-        self.geodesic_distances_over(source, &elements)?
+        simplices
+            .geodesic_distances_among(source, &elements)?
             .into_iter()
             .for_each(|(node, distance)| distances[node] = distance);
         Ok(distances)
-    }
-    /// As [`Mesh::geodesic_distances`], but through only a subset of elements,
-    /// returning the distance to each of their nodes in ascending node order.
-    pub(crate) fn geodesic_distances_over(
-        &self,
-        source: usize,
-        elements: &[usize],
-    ) -> Result<Vec<(usize, Quantity<Length>)>, &'static str> {
-        if let Some(triangles) = self.simplices_over::<3>(elements) {
-            heat(self.coordinates(), source, &triangles)
-        } else if let Some(tetrahedra) = self.simplices_over::<4>(elements) {
-            heat(self.coordinates(), source, &tetrahedra)
-        } else {
-            Err(NOT_SIMPLICIAL)
-        }
     }
 }
