@@ -4,7 +4,8 @@ use super::{
         Boundary, Constraints,
         test::{bent, delaunay, schonhardt, surface, torus, turned},
     },
-    Splits, Triangles, sides,
+    Splits,
+    mesh::{FacetMesh, sides},
 };
 use crate::math::assert::AssertionError;
 use crate::units::Angle;
@@ -270,30 +271,94 @@ fn a_point_on_an_edge_splits_the_triangles_on_both_sides_of_it() -> Result<(), A
     let (node, cavity) = delaunay.place(Split::Facet { corners, weights }, 0)?;
     delaunay.fill(cavity);
     delaunay.put_finite_first();
-    let mut triangles = Triangles::default();
-    facet
-        .triangles
-        .iter()
-        .enumerate()
-        .for_each(|(index, &triangle)| triangles.set(index, triangle));
-    let points = delaunay.points();
-    let (off, turn) = (0..points.len())
-        .map(|off| {
-            let turn = delaunay.orient_nodes(|slot| {
-                let node = [a, b, c, off][slot];
-                (node, &points[node])
-            });
-            (off, turn)
-        })
-        .find(|&(_, turn)| turn != Ordering::Equal)
-        .ok_or("every node is in the plane of the facet")?;
-    delaunay.add_within(&mut triangles, node, off, turn);
-    assert_eq!(triangles.nodes.len(), 4);
+    let mut mesh = FacetMesh::new(&delaunay, facet, &Splits::default());
+    mesh.add(&delaunay, node);
+    assert_eq!(mesh.triangles().len(), 4);
     assert!(
-        triangles
-            .nodes
+        mesh.triangles()
             .iter()
             .all(|&triangle| area(&delaunay, &[triangle]) > 0.1)
     );
+    Ok(())
+}
+
+fn turned_to_start_least(mut triangle: [usize; 3]) -> [usize; 3] {
+    let least = (0..3)
+        .min_by_key(|&slot| triangle[slot])
+        .unwrap_or_default();
+    triangle.rotate_left(least);
+    triangle
+}
+
+fn sorted_turns(triangles: &[[usize; 3]]) -> Vec<[usize; 3]> {
+    let mut triangles: Vec<[usize; 3]> = triangles
+        .iter()
+        .map(|&triangle| turned_to_start_least(triangle))
+        .collect();
+    triangles.sort_unstable();
+    triangles
+}
+
+#[test]
+fn points_added_one_at_a_time_give_the_triangles_made_at_once() -> Result<(), AssertionError> {
+    for solid in [
+        turned(&bent(), Angle::radians(0.37)),
+        watertight(cuboid([0.0; 3], [1.0, 2.0, 3.0])),
+    ] {
+        let mut delaunay = delaunay(&solid)?;
+        delaunay.conform(&solid, Boundary::Exact, 10_000)?;
+        let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
+        let splits = delaunay.grouped_splits();
+        let mut meshes: Vec<FacetMesh> = constraints
+            .facets
+            .iter()
+            .map(|facet| FacetMesh::new(&delaunay, facet, &splits))
+            .collect();
+        let weights = [[0.25, 0.25], [0.125, 0.625], [0.5, 0.125], [0.3, 0.3]];
+        let (mut inside, mut outline) = (0, 0);
+        for round in 0..weights.len() {
+            for (index, facet) in constraints.facets.iter().enumerate() {
+                let corners = facet.triangles[round % facet.triangles.len()];
+                let split = Split::Facet {
+                    corners,
+                    weights: weights[round],
+                };
+                if let Ok((node, cavity)) = delaunay.place(split, 0) {
+                    delaunay.fill(cavity);
+                    delaunay.put_finite_first();
+                    meshes[index].insert(&delaunay, node);
+                    inside += 1;
+                }
+            }
+            for &segment in &constraints.segments {
+                let nodes = delaunay.grouped_splits();
+                let end = nodes
+                    .get(&segment)
+                    .and_then(|points| points.first().copied())
+                    .unwrap_or(segment[1]);
+                let split = Split::Segment {
+                    ends: segment,
+                    fraction: 0.5_f64.powi(round as i32 + 3),
+                };
+                if let Ok((node, cavity)) = delaunay.place(split, 0) {
+                    delaunay.fill(cavity);
+                    delaunay.put_finite_first();
+                    meshes
+                        .iter_mut()
+                        .for_each(|mesh| mesh.split_edge(&delaunay, [segment[0], end], node));
+                    outline += 1;
+                }
+            }
+            let splits = delaunay.grouped_splits();
+            for (mesh, facet) in meshes.iter().zip(&constraints.facets) {
+                assert_eq!(
+                    sorted_turns(mesh.triangles()),
+                    sorted_turns(&delaunay.facet_triangles(facet, &splits))
+                );
+            }
+        }
+        assert!(inside > 0 && outline > 0, "{inside} {outline}");
+        checked(&delaunay, &solid)?;
+    }
     Ok(())
 }
