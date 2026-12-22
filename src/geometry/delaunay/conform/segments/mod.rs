@@ -11,11 +11,12 @@ use crate::{
     math::{Quantity, Tensor},
     units::Length,
 };
+use core::mem::take;
 
 /// How far inside the diametral sphere of a piece a point has to be to split it, as the square of
 /// the distance from the sphere against the square of the length, so that a point on the sphere,
 /// as at a right angle, is not moved inside by rounding.
-const INSIDE: f64 = 1e-12;
+pub(super) const INSIDE: f64 = 1e-12;
 
 /// How far the cosine of the angle between two segments has to be above zero for their corner to
 /// be sharp, so that rounding does not make a right angle sharp.
@@ -79,6 +80,83 @@ pub(super) struct Piece {
     pub(super) ends: [usize; 2],
     /// The nodes of the segment that it is a part of.
     pub(super) segment: [usize; 2],
+}
+
+/// The pieces of segments, split one at a time, with count kept of which are encroached.
+pub(super) struct Splitter {
+    pub(super) pieces: Vec<Piece>,
+    /// The nodes where two of the segments meet at less than a right angle.
+    sharp: FxHashSet<usize>,
+    crowding: Crowding,
+    /// A tetrahedron near the last point added.
+    hint: usize,
+}
+
+impl Splitter {
+    /// The pieces as the tetrahedra have them now.
+    pub(super) fn new(delaunay: &Delaunay<3>, pieces: Vec<Piece>) -> Self {
+        Self {
+            sharp: sharp_corners(&pieces, &delaunay.points),
+            crowding: Crowding::new(delaunay, &pieces),
+            pieces,
+            hint: 0,
+        }
+    }
+    /// The pieces that are not edges, or that have a node inside their diametral spheres.
+    pub(super) fn bad(&self) -> Vec<usize> {
+        self.crowding.bad()
+    }
+    /// Where the piece with two nodes as its ends is.
+    pub(super) fn piece(&self, ends: [usize; 2]) -> Option<usize> {
+        self.crowding.piece(ends)
+    }
+    /// Splits a piece, returning the node added, or none if it is too short or a node is there.
+    pub(super) fn split(&mut self, delaunay: &mut Delaunay<3>, index: usize) -> Option<usize> {
+        let Piece {
+            ends: [a, b],
+            segment,
+        } = self.pieces[index];
+        let local = match (self.sharp.contains(&a), self.sharp.contains(&b)) {
+            (true, false) => on_shell(&delaunay.points[a], &delaunay.points[b]),
+            (false, true) => 1.0 - on_shell(&delaunay.points[b], &delaunay.points[a]),
+            _ => 0.5,
+        };
+        let [from, to] = [a, b].map(|node| delaunay.fraction(node, segment));
+        let fraction = from + (to - from) * local;
+        if fraction == from || fraction == to {
+            return None;
+        }
+        let split = Split::Segment {
+            ends: segment,
+            fraction,
+        };
+        let (node, made) = self.insert(delaunay, split)?;
+        self.pieces[index].ends = [a, node];
+        self.pieces.push(Piece {
+            ends: [b, node],
+            segment,
+        });
+        self.crowding.split(index, [a, b], node);
+        self.count(delaunay, made);
+        Some(node)
+    }
+    /// Adds a placed point, returning its node and where the tetrahedra to be counted for it start.
+    pub(super) fn insert(
+        &mut self,
+        delaunay: &mut Delaunay<3>,
+        split: Split,
+    ) -> Option<(usize, usize)> {
+        let (node, cavity) = delaunay.place(split, self.hint).ok()?;
+        self.crowding.leave(delaunay, &cavity.simplices);
+        let made = delaunay.created.len();
+        self.hint = delaunay.fill(cavity);
+        Some((node, made))
+    }
+    /// Counts in the tetrahedra made by the last insertion.
+    pub(super) fn count(&mut self, delaunay: &mut Delaunay<3>, made: usize) {
+        self.crowding.enter(delaunay, &delaunay.created[made..]);
+        delaunay.created.truncate(made)
+    }
 }
 
 impl Delaunay<3> {
@@ -168,54 +246,22 @@ impl Delaunay<3> {
     /// Splits the pieces that are encroached, in rounds, returning the number of points added.
     pub(super) fn split_pieces(&mut self, pieces: &mut Vec<Piece>, points: usize) -> usize {
         let mut added = 0;
-        let sharp = sharp_corners(pieces, &self.points);
-        let mut crowding = Crowding::new(self, pieces);
-        let mut hint = 0;
+        let mut splitter = Splitter::new(self, take(pieces));
         loop {
             let before = added;
             #[cfg(test)]
-            assert_eq!(crowding.bad(), Crowding::new(self, pieces).bad());
-            for index in crowding.bad() {
+            assert_eq!(splitter.bad(), Crowding::new(self, &splitter.pieces).bad());
+            for index in splitter.bad() {
                 if added == points {
                     break;
                 }
-                let Piece {
-                    ends: [a, b],
-                    segment,
-                } = pieces[index];
-                let local = match (sharp.contains(&a), sharp.contains(&b)) {
-                    (true, false) => on_shell(&self.points[a], &self.points[b]),
-                    (false, true) => 1.0 - on_shell(&self.points[b], &self.points[a]),
-                    _ => 0.5,
-                };
-                let [from, to] = [a, b].map(|node| self.fraction(node, segment));
-                let fraction = from + (to - from) * local;
-                if fraction == from || fraction == to {
-                    continue;
-                }
-                let split = Split::Segment {
-                    ends: segment,
-                    fraction,
-                };
-                if let Ok((node, cavity)) = self.place(split, hint) {
-                    crowding.leave(self, &cavity.simplices);
-                    let made = self.created.len();
-                    hint = self.fill(cavity);
-                    added += 1;
-                    pieces[index].ends = [a, node];
-                    pieces.push(Piece {
-                        ends: [b, node],
-                        segment,
-                    });
-                    crowding.split(index, [a, b], node);
-                    crowding.enter(self, &self.created[made..]);
-                    self.created.truncate(made)
-                }
+                added += usize::from(splitter.split(self, index).is_some());
             }
             if added == before {
                 if added > 0 {
                     self.put_finite_first();
                 }
+                *pieces = splitter.pieces;
                 return added;
             }
         }

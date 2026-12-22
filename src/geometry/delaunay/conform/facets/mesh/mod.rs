@@ -146,23 +146,33 @@ impl FacetMesh {
         mesh
     }
     /// The nodes of the triangles.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub(super) fn triangles(&self) -> &[[usize; 3]] {
         &self.triangles.nodes
+    }
+    /// The edges of the triangles that have no triangle across them.
+    pub(super) fn outline(&self) -> impl Iterator<Item = [usize; 2]> {
+        self.triangles
+            .nodes
+            .iter()
+            .flat_map(|&triangle| sides(triangle))
+            .filter(|&[u, v]| !self.triangles.owners.contains_key(&[v, u]))
+    }
+    /// Whether a triangle is still one of the facet.
+    pub(super) fn has(&self, triangle: [usize; 3]) -> bool {
+        let owner = self.triangles.owners.get(&[triangle[0], triangle[1]]);
+        owner.is_some_and(|&index| self.triangles.nodes[index] == triangle)
     }
     /// The nodes of the triangles, without the rest.
     pub(super) fn into_triangles(self) -> Vec<[usize; 3]> {
         self.triangles.nodes
     }
     /// Adds a point placed in the facet.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub(super) fn insert(&mut self, delaunay: &Delaunay<3>, node: usize) {
         let made = self.add(delaunay, node);
         self.flip_around(delaunay, &made)
     }
     /// Adds a point that splits an edge of the outline, which is nothing where the facet does not
     /// have the edge.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub(super) fn split_edge(&mut self, delaunay: &Delaunay<3>, [a, b]: [usize; 2], node: usize) {
         let edge = [[a, b], [b, a]]
             .into_iter()

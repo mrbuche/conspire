@@ -2,6 +2,7 @@
 mod test;
 
 mod mesh;
+mod refine;
 
 use self::mesh::FacetMesh;
 use super::{super::Split, Delaunay, Facet};

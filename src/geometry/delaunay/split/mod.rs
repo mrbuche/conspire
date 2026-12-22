@@ -13,7 +13,7 @@ pub(super) enum Split {
         /// How far from the first end to the second.
         fraction: f64,
     },
-    /// In the triangle of three nodes of the surface.
+    /// In the plane of the triangle of three nodes of the surface, inside its facet.
     #[cfg_attr(not(test), expect(dead_code))]
     Facet {
         corners: [usize; 3],
@@ -56,15 +56,6 @@ impl Delaunay<3> {
         split: Split,
         hint: usize,
     ) -> Result<(usize, Cavity), DelaunayError> {
-        if let Split::Facet {
-            weights: [s, t], ..
-        } = split
-        {
-            debug_assert!(
-                s >= 0.0 && t >= 0.0 && s + t <= 1.0,
-                "a point of a facet is in its triangle"
-            )
-        }
         let node = self.points.len();
         let point = split.position(&self.points);
         self.points.push(point);
