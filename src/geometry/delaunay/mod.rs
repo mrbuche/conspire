@@ -15,6 +15,7 @@ mod pending;
 mod quality;
 mod refine;
 mod seed;
+mod split;
 mod surface;
 mod volume;
 
@@ -25,7 +26,7 @@ pub use refine::{Refinement, RefinementReport};
 pub use surface::{SurfaceCriteria, SurfaceFacet, SurfaceReport};
 pub use volume::{VolumeCriteria, VolumeReport};
 
-use self::kernel::Predicates;
+use self::{kernel::Predicates, split::Split};
 use crate::{
     geometry::{Coordinate, Coordinates},
     hash::FxHashMap,
@@ -69,24 +70,6 @@ pub struct Delaunay<const D: usize> {
     /// For each node up to the last that splits a segment or a facet, where it is placed, if it
     /// is, which the predicates use in place of its coordinates, as those are rounded from it.
     splits: Vec<Option<Split>>,
-}
-
-/// Where a point is that is placed among nodes, rather than given by its coordinates.
-#[derive(Clone, Copy)]
-enum Split {
-    /// On the segment between two nodes.
-    Segment {
-        ends: [usize; 2],
-        /// How far from the first end to the second.
-        fraction: f64,
-    },
-    /// In the triangle of three nodes of the surface.
-    #[cfg_attr(not(test), expect(dead_code))]
-    Facet {
-        corners: [usize; 3],
-        /// How far from the first corner toward the second and toward the third.
-        weights: [f64; 2],
-    },
 }
 
 impl<const D: usize> Delaunay<D>

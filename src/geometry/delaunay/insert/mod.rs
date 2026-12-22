@@ -1,12 +1,8 @@
 #[cfg(test)]
 mod test;
 
-use super::{DEAD, Delaunay, DelaunayError, INFINITE, Predicates, Split};
-use crate::{
-    geometry::{Coordinate, Coordinates},
-    hash::FxHashMap,
-    math::{Tensor, TensorVec},
-};
+use super::{DEAD, Delaunay, DelaunayError, INFINITE, Predicates};
+use crate::{geometry::Coordinate, hash::FxHashMap};
 use core::cmp::Ordering;
 
 /// The simplices whose balls hold a point, with the faces that surround them.
@@ -162,64 +158,5 @@ where
             self.free.push(hole);
         });
         indices[0]
-    }
-}
-
-impl Split {
-    /// The nodes that the point is placed among.
-    pub(super) fn nodes(&self) -> &[usize] {
-        match self {
-            Self::Segment { ends, .. } => ends,
-            Self::Facet { corners, .. } => corners,
-        }
-    }
-    /// The coordinates that the point rounds to.
-    fn position(&self, points: &Coordinates<3>) -> Coordinate<3> {
-        match *self {
-            Self::Segment { ends, fraction } => {
-                let [a, b] = ends.map(|end| &points[end]);
-                a + &(b - a) * fraction
-            }
-            Self::Facet {
-                corners,
-                weights: [s, t],
-            } => {
-                let [a, b, c] = corners.map(|corner| &points[corner]);
-                &(a + &(b - a) * s) + &((c - a) * t)
-            }
-        }
-    }
-}
-
-impl Delaunay<3> {
-    /// Adds the point of a split and finds what inserting it would replace, or neither if a node
-    /// is there already.
-    pub(super) fn place(
-        &mut self,
-        split: Split,
-        hint: usize,
-    ) -> Result<(usize, Cavity), DelaunayError> {
-        if let Split::Facet {
-            weights: [s, t], ..
-        } = split
-        {
-            debug_assert!(
-                s >= 0.0 && t >= 0.0 && s + t <= 1.0,
-                "a point of a facet is in its triangle"
-            )
-        }
-        let node = self.points.len();
-        let point = split.position(&self.points);
-        self.points.push(point);
-        self.splits.resize(node, None);
-        self.splits.push(Some(split));
-        match self.cavity(node, hint) {
-            Ok(cavity) => Ok((node, cavity)),
-            Err(error) => {
-                self.points.swap_remove(node);
-                self.splits.pop();
-                Err(error)
-            }
-        }
     }
 }
