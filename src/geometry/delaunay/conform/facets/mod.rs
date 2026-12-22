@@ -1,7 +1,10 @@
 #[cfg(test)]
 mod test;
 
-use super::{super::Predicates, Delaunay, Facet};
+use super::{
+    super::{Predicates, Split},
+    Delaunay, Facet,
+};
 use crate::{hash::FxHashMap, math::Tensor};
 use core::cmp::Ordering;
 
@@ -65,12 +68,10 @@ impl Delaunay<3> {
             .iter()
             .take(self.points.len())
             .enumerate()
-            .filter_map(|(node, split)| split.map(|split| (node, split)))
             .for_each(|(node, split)| {
-                splits
-                    .entry(split.ends)
-                    .or_default()
-                    .push((split.fraction, node))
+                if let Some(Split::Segment { ends, fraction }) = *split {
+                    splits.entry(ends).or_default().push((fraction, node))
+                }
             });
         splits
             .into_iter()

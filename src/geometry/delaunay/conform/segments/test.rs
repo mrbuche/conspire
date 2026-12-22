@@ -1,6 +1,6 @@
 use super::{
     super::{
-        super::{Delaunay, Predicates},
+        super::{Delaunay, Predicates, Split},
         Constraints,
         test::{bent, delaunay, schonhardt, surface, tetrahedron, torus, turned},
     },
@@ -326,9 +326,9 @@ fn a_split_point_is_exactly_on_its_segment_though_its_coordinates_are_not()
     let inputs = solid.mesh().coordinates().len();
     let mut off = 0;
     for node in inputs..points.len() {
-        let [a, b] = delaunay.splits[node]
-            .ok_or("an added point splits nothing")?
-            .ends;
+        let Some(Split::Segment { ends: [a, b], .. }) = delaunay.splits[node] else {
+            return Err("an added point splits no segment".into());
+        };
         (0..inputs).for_each(|other| {
             assert_eq!(
                 delaunay.orient_nodes(|slot| {
@@ -383,10 +383,10 @@ fn a_split_that_falls_on_a_point_is_not_made() -> Result<(), AssertionError> {
     let report = delaunay.conform(&solid, Boundary::Exact, 10_000)?;
     assert!(report.unrecovered.contains(&[0, 1]));
     (0..delaunay.points().len()).for_each(|node| {
-        if let Some(Some(split)) = delaunay.splits.get(node) {
-            assert!(split.fraction > 0.0 && split.fraction < 1.0);
-            let [a, b] = split.ends.map(|end| &delaunay.points()[end]);
-            let point = a + &(b - a) * split.fraction;
+        if let Some(&Some(Split::Segment { ends, fraction })) = delaunay.splits.get(node) {
+            assert!(fraction > 0.0 && fraction < 1.0);
+            let [a, b] = ends.map(|end| &delaunay.points()[end]);
+            let point = a + &(b - a) * fraction;
             assert!((&point - &delaunay.points()[node]).norm().value() < 1e-12)
         }
     });
@@ -494,12 +494,108 @@ fn a_point_at_a_split_is_refused_though_its_coordinates_are_not_those_of_the_spl
     let mut delaunay = delaunay(&solid)?;
     delaunay.conform(&solid, Boundary::Exact, 10_000)?;
     let split = (0..delaunay.points().len())
-        .find(|&node| matches!(delaunay.splits.get(node), Some(Some(split)) if split.ends == [0, 1] && split.fraction == 0.5))
+        .find(|&node| matches!(delaunay.splits.get(node), Some(&Some(Split::Segment { ends: [0, 1], fraction })) if fraction == 0.5))
         .ok_or("the segment was not split in half")?;
     let nodes = delaunay.points().len();
     let error = delaunay.insert([middle, 0.0, 0.0].into());
     assert_eq!(error, Err(DelaunayError::Duplicate([split, nodes])));
     assert_eq!(delaunay.points().len(), nodes);
+    check(&delaunay)?;
+    Ok(())
+}
+
+fn facet_points(
+    solid: &Watertight,
+    delaunay: &mut Delaunay<3>,
+    weights: &[[f64; 2]],
+) -> Vec<(usize, [usize; 3])> {
+    let constraints = Constraints::of(
+        &solid
+            .mesh()
+            .iter()
+            .flat_map(|block| block.iter())
+            .map(|face| [face[0], face[1], face[2]])
+            .collect::<Vec<_>>(),
+        solid.mesh().coordinates(),
+    );
+    let mut added = Vec::new();
+    for &corners in constraints.facets.iter().flat_map(|facet| &facet.triangles) {
+        for &weights in weights {
+            if let Ok((node, cavity)) = delaunay.place(Split::Facet { corners, weights }, 0) {
+                delaunay.fill(cavity);
+                delaunay.put_finite_first();
+                added.push((node, corners));
+            }
+        }
+    }
+    added
+}
+
+#[test]
+fn points_placed_in_facets_are_exactly_in_their_planes() -> Result<(), AssertionError> {
+    let solid = turned(&blunt(), Angle::radians(0.37));
+    let mut delaunay = delaunay(&solid)?;
+    delaunay.conform(&solid, Boundary::Exact, 10_000)?;
+    let segments = delaunay.splits_by_segment();
+    let added = facet_points(
+        &solid,
+        &mut delaunay,
+        &[[0.3, 0.3], [0.1, 0.7], [0.45, 0.05]],
+    );
+    assert!(!added.is_empty());
+    let points = delaunay.points();
+    let mut off = 0;
+    added.iter().for_each(|&(node, [a, b, c])| {
+        assert_eq!(
+            delaunay.orient_nodes(|slot| {
+                let node = [a, b, c, node][slot];
+                (node, &points[node])
+            }),
+            Ordering::Equal
+        );
+        off += usize::from(
+            orient3d(&points[a], &points[b], &points[c], &points[node]) != Ordering::Equal,
+        );
+    });
+    assert!(off > 0);
+    assert_eq!(delaunay.splits_by_segment(), segments);
+    check(&delaunay)?;
+    empty_balls(&delaunay)?;
+    Ok(())
+}
+
+#[test]
+fn a_point_of_a_facet_that_is_where_a_node_is_is_not_placed() -> Result<(), AssertionError> {
+    let solid = turned(&blunt(), Angle::radians(0.37));
+    let mut delaunay = delaunay(&solid)?;
+    let corners = [0, 1, 4];
+    let mut differed = 0;
+    for steps in 1..32 {
+        let fraction = steps as f64 / 32.0;
+        let (node, cavity) = delaunay.place(
+            Split::Segment {
+                ends: [1, 4],
+                fraction,
+            },
+            0,
+        )?;
+        delaunay.fill(cavity);
+        delaunay.put_finite_first();
+        let nodes = delaunay.points().len();
+        let within = Split::Facet {
+            corners,
+            weights: [1.0 - fraction, fraction],
+        };
+        let error = delaunay.place(within, 0).err();
+        assert_eq!(error, Some(DelaunayError::Duplicate([node, nodes])));
+        assert_eq!(delaunay.points().len(), nodes);
+        assert_eq!(delaunay.splits.len(), nodes);
+        let points = delaunay.points();
+        let [a, b, c] = corners.map(|corner| &points[corner]);
+        let rounded = &(a + &(b - a) * (1.0 - fraction)) + &((c - a) * fraction);
+        differed += usize::from((0..3).any(|axis| rounded[axis] != points[node][axis]));
+    }
+    assert!(differed > 0);
     check(&delaunay)?;
     Ok(())
 }

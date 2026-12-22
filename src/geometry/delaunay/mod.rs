@@ -66,17 +66,27 @@ pub struct Delaunay<const D: usize> {
     generation: Vec<u32>,
     /// The slots made into simplices since this was last taken.
     created: Vec<usize>,
-    /// For each node up to the last that splits a segment, where on its segment it does, if it
-    /// does, which the predicates use in place of its coordinates, as those are rounded from it.
+    /// For each node up to the last that splits a segment or a facet, where it is placed, if it
+    /// is, which the predicates use in place of its coordinates, as those are rounded from it.
     splits: Vec<Option<Split>>,
 }
 
-/// A point of the segment between two nodes.
+/// Where a point is that is placed among nodes, rather than given by its coordinates.
 #[derive(Clone, Copy)]
-struct Split {
-    ends: [usize; 2],
-    /// How far from the first end to the second.
-    fraction: f64,
+enum Split {
+    /// On the segment between two nodes.
+    Segment {
+        ends: [usize; 2],
+        /// How far from the first end to the second.
+        fraction: f64,
+    },
+    /// In the triangle of three nodes of the surface.
+    #[cfg_attr(not(test), expect(dead_code))]
+    Facet {
+        corners: [usize; 3],
+        /// How far from the first corner toward the second and toward the third.
+        weights: [f64; 2],
+    },
 }
 
 impl<const D: usize> Delaunay<D>

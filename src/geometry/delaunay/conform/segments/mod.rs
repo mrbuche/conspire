@@ -8,7 +8,7 @@ use super::{super::Split, Boundary, Constraints, Delaunay};
 use crate::{
     geometry::{Coordinate, Coordinates, delaunay::DelaunayError, mesh::Watertight},
     hash::{FxHashMap, FxHashSet},
-    math::{Quantity, Tensor, TensorVec},
+    math::{Quantity, Tensor},
     units::Length,
 };
 
@@ -159,9 +159,10 @@ impl Delaunay<3> {
         } else if node == segment[1] {
             1.0
         } else {
-            self.splits[node]
-                .expect("a node inside a segment splits it")
-                .fraction
+            let Some(Split::Segment { fraction, .. }) = self.splits[node] else {
+                unreachable!("a node inside a segment splits it")
+            };
+            fraction
         }
     }
     /// Splits the pieces that are encroached, in rounds, returning the number of points added.
@@ -192,34 +193,23 @@ impl Delaunay<3> {
                 if fraction == from || fraction == to {
                     continue;
                 }
-                let node = self.points.len();
-                let [start, end] = segment.map(|node| &self.points[node]);
-                let split = start + &(end - start) * fraction;
-                self.points.push(split);
-                self.splits.resize(node, None);
-                self.splits.push(Some(Split {
+                let split = Split::Segment {
                     ends: segment,
                     fraction,
-                }));
-                match self.cavity(node, hint) {
-                    Ok(cavity) => {
-                        crowding.leave(self, &cavity.simplices);
-                        let made = self.created.len();
-                        hint = self.fill(cavity);
-                        added += 1;
-                        pieces[index].ends = [a, node];
-                        pieces.push(Piece {
-                            ends: [b, node],
-                            segment,
-                        });
-                        crowding.split(index, [a, b], node);
-                        crowding.enter(self, &self.created[made..]);
-                        self.created.truncate(made)
-                    }
-                    Err(_) => {
-                        self.points.swap_remove(node);
-                        self.splits.pop();
-                    }
+                };
+                if let Ok((node, cavity)) = self.place(split, hint) {
+                    crowding.leave(self, &cavity.simplices);
+                    let made = self.created.len();
+                    hint = self.fill(cavity);
+                    added += 1;
+                    pieces[index].ends = [a, node];
+                    pieces.push(Piece {
+                        ends: [b, node],
+                        segment,
+                    });
+                    crowding.split(index, [a, b], node);
+                    crowding.enter(self, &self.created[made..]);
+                    self.created.truncate(made)
                 }
             }
             if added == before {

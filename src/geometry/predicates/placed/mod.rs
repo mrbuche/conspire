@@ -31,7 +31,6 @@ pub enum Placed<'a> {
     },
     /// The point `a + s (b - a) + t (c - a)` of the plane through `a`, `b` and `c`, which is
     /// in the triangle of those where `s` and `t` are not negative and add up to at most one.
-    #[cfg_attr(not(test), expect(dead_code))]
     Within {
         /// The corners of the triangle, `a`, `b` and `c`.
         corners: [&'a Coordinate<3>; 3],
