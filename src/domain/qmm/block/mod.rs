@@ -7,7 +7,7 @@ use crate::{
     domain::{
         nodal,
         nodal::block::solid::density::TakeDensity,
-        qmm::{Discretization, InnerProducts},
+        qmm::{Discretization, InnerProducts, Planar},
     },
     units::Volume,
 };
@@ -45,5 +45,11 @@ impl<C, const D: usize> From<(C, Discretization<D>)> for Block<C, (), D> {
                 density: (),
             },
         )
+    }
+}
+
+impl<C> From<(C, Planar)> for Block<C, (), 2> {
+    fn from((constitutive_model, planar): (C, Planar)) -> Self {
+        (constitutive_model, planar.discretization).into()
     }
 }

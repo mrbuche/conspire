@@ -13,7 +13,7 @@ mod penalty;
 mod products;
 
 pub use basis::Basis;
-pub use discretization::{Discretization, Support};
+pub use discretization::{Discretization, Planar, Support};
 pub use gradient::{GradientVector, Gradients};
 pub use model::*;
 pub use penalty::Penalty;

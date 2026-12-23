@@ -357,6 +357,7 @@ fn a_step_of_the_body_alone_is_unstable_with_a_stiff_penalty() {
 
 mod planar {
     use super::*;
+    use crate::domain::qmm::Planar;
     use crate::{constitutive::solid::PlaneStrain, domain::qmm::test::square};
 
     #[test]
@@ -366,7 +367,7 @@ mod planar {
             spacing: Quantity::new(spacing),
             reach,
         };
-        let discretization = Discretization::extruded(
+        let discretization = Planar::new(
             &mesh,
             Quantity::new(0.5),
             support(0.3, 2.6),
