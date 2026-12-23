@@ -19,7 +19,10 @@ mod split;
 mod surface;
 mod volume;
 
-pub use conform::{Boundary, ConformReport, Conformity, Interior, InteriorReport, Sizing};
+pub use conform::{
+    Boundary, ConformReport, Conformity, FacetReport, Facets, Interior, InteriorReport,
+    MeshRefinement, MeshRefinementReport, Sizing,
+};
 pub use error::DelaunayError;
 pub(crate) use quality::{circumsphere, shortest_edge};
 pub use refine::{Refinement, RefinementReport};

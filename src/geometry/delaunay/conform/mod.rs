@@ -11,6 +11,8 @@ mod segments;
 mod shells;
 mod wrap;
 
+pub use facets::{FacetReport, Facets};
+pub use interior::{MeshRefinement, MeshRefinementReport};
 pub use refine::{Interior, InteriorReport, Sizing};
 pub use segments::ConformReport;
 

@@ -2,9 +2,29 @@
 mod test;
 
 use super::{
-    super::DelaunayError, Boundary, ConformReport, Constraints, Delaunay, Interior, InteriorReport,
+    super::DelaunayError, Boundary, ConformReport, Constraints, Delaunay, FacetReport, Facets,
+    Interior, InteriorReport,
 };
 use crate::geometry::mesh::{Mesh, Watertight};
+
+/// What [`Delaunay::refined_mesh`] is to do beyond filling a surface, each part of which is done
+/// only if it is asked for.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct MeshRefinement {
+    /// How the triangles on the surface are to be refined.
+    pub facets: Option<Facets>,
+    /// Where points are to be added inside.
+    pub interior: Option<Interior>,
+}
+
+/// What [`Delaunay::refined_mesh`] did, with a report for each part that was asked for.
+#[derive(Debug, Default, PartialEq)]
+pub struct MeshRefinementReport {
+    /// What was done to the facets.
+    pub facets: Option<FacetReport>,
+    /// What was done inside.
+    pub interior: Option<InteriorReport>,
+}
 
 impl Delaunay<3> {
     /// A mesh of the tetrahedra that fill a surface, with every triangle of every
@@ -37,43 +57,49 @@ impl Delaunay<3> {
         boundary: Boundary,
         points: usize,
     ) -> Result<(Mesh<3>, ConformReport), DelaunayError> {
-        Self::filled(surface, boundary, points, None).map(|(mesh, report, _)| (mesh, report))
+        Self::filled(surface, boundary, points, MeshRefinement::default())
+            .map(|(mesh, report, _)| (mesh, report))
     }
     /// A mesh of the tetrahedra that fill a surface, as [`conforming_mesh`](Self::conforming_mesh)
-    /// makes, with points added inside it where tetrahedra are too large for the
-    /// [size](Interior::size), as [`Interior`] describes.
+    /// makes, refined as [`MeshRefinement`] asks: first the triangles on the surface, as
+    /// [`Facets`] describes, and then what is inside, as [`Interior`] describes.
     ///
     /// Node `i` of the surface is node `i` of the mesh, followed by the points added on its
-    /// segments, and then those added inside. The surface is not changed, so the triangles of its
-    /// facets are still among the faces of the tetrahedra, and a tetrahedron cannot be much
-    /// better than the triangles of the surface under it: where those are long and thin, or where
-    /// the center of a tetrahedron is refused for another reason, tetrahedra are left that are too
-    /// large, as the [report](InteriorReport::left) says. There is no other place for a point in
-    /// them, so a size much smaller than the surface's can leave thousands.
+    /// segments, then those added to its facets and their segments, and then those added inside.
+    /// The shape of the surface and its volume are not changed, so every
+    /// [facet](super::Conformity) of the surface is still made up of faces of the tetrahedra.
     ///
-    /// Tetrahedra can still be flat, with dihedral angles near zero. Raising them is what
-    /// [`improve_tetrahedra`](Mesh::improve_tetrahedra) does, which leaves the surface as it is
-    /// unless it is told otherwise, and is left to be called on the mesh that is returned.
+    /// Without the facets being refined, a tetrahedron cannot be much better than the triangles of
+    /// the surface under it: where those are long and thin, or where the center of a tetrahedron is
+    /// refused for another reason, tetrahedra are left that are too large, as the
+    /// [report](InteriorReport::left) says. There is no other place for a point in them, so a size
+    /// much smaller than the surface's can leave thousands. Refining the facets leaves thin
+    /// triangles only where the surface has sharp corners, or where it is limited.
+    ///
+    /// Tetrahedra can still be flat, with dihedral angles near zero, whatever is asked. Raising
+    /// them is what [`improve_tetrahedra`](Mesh::improve_tetrahedra) does, which leaves the surface
+    /// as it is unless it is told otherwise, and is left to be called on the mesh that is returned.
     ///
     /// The errors are those of [`conforming_mesh`](Self::conforming_mesh), and
-    /// [`Invalid`](DelaunayError::Invalid) for a ratio, a spacing or a uniform size that is not
-    /// positive and finite.
+    /// [`Invalid`](DelaunayError::Invalid) for a ratio of the facets below the square root of two,
+    /// or for a ratio, a spacing or a uniform size of the interior that is not positive and finite.
     pub fn refined_mesh(
         surface: &Watertight,
         boundary: Boundary,
         points: usize,
-        interior: Interior,
-    ) -> Result<(Mesh<3>, ConformReport, InteriorReport), DelaunayError> {
-        Self::filled(surface, boundary, points, Some(interior))
-            .map(|(mesh, report, interior)| (mesh, report, interior.unwrap_or_default()))
+        refinement: MeshRefinement,
+    ) -> Result<(Mesh<3>, ConformReport, MeshRefinementReport), DelaunayError> {
+        Self::filled(surface, boundary, points, refinement)
     }
     fn filled(
         surface: &Watertight,
         boundary: Boundary,
         points: usize,
-        interior: Option<Interior>,
-    ) -> Result<(Mesh<3>, ConformReport, Option<InteriorReport>), DelaunayError> {
-        if interior.is_some_and(|interior| !interior.is_valid()) {
+        MeshRefinement { facets, interior }: MeshRefinement,
+    ) -> Result<(Mesh<3>, ConformReport, MeshRefinementReport), DelaunayError> {
+        if facets.is_some_and(|facets| !facets.is_valid())
+            || interior.is_some_and(|interior| !interior.is_valid())
+        {
             return Err(DelaunayError::Invalid);
         }
         let nodes = surface.mesh().coordinates();
@@ -83,17 +109,22 @@ impl Delaunay<3> {
         if let Some(&segment) = report.unrecovered.first() {
             return Err(DelaunayError::UnrecoveredSegment(segment));
         }
+        let facets = facets.map(|facets| delaunay.refine_facets(&constraints, facets));
         let protected = delaunay.recover(&constraints)?;
-        let refined = interior.map(|interior| {
+        let interior = interior.map(|interior| {
             let walls = delaunay.walls(&constraints);
             let mut sizes = interior.sizes(&delaunay, &walls);
             delaunay.refine_inside(&walls, &mut sizes, interior)
         });
-        let inside = match refined {
+        let inside = match interior {
             Some(_) => delaunay.enclosed(&delaunay.marks(&delaunay.walls(&constraints))),
             None => delaunay.enclosed(&protected),
         };
-        Ok((delaunay.keep(|_, element| inside[element]), report, refined))
+        Ok((
+            delaunay.keep(|_, element| inside[element]),
+            report,
+            MeshRefinementReport { facets, interior },
+        ))
     }
     /// Whether each tetrahedron is reached from outside the convex hull by crossing protected
     /// faces an odd number of times.

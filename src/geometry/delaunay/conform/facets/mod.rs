@@ -4,6 +4,8 @@ mod test;
 mod mesh;
 mod refine;
 
+pub use refine::{FacetReport, Facets};
+
 use self::mesh::FacetMesh;
 use super::{super::Split, Delaunay, Facet};
 use crate::{hash::FxHashMap, math::Tensor};

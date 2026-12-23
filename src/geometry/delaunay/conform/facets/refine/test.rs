@@ -4,7 +4,7 @@ use super::{
         Boundary, Constraints,
         test::{delaunay, surface, tetrahedron, turned},
     },
-    FacetReport, Refiner,
+    FacetReport, Facets, Refiner,
 };
 use crate::math::assert::AssertionError;
 use crate::units::Angle;
@@ -45,8 +45,8 @@ fn refined(
     let conform = delaunay.conform(solid, Boundary::Exact, 10_000)?;
     assert!(conform.unrecovered.is_empty());
     let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
-    let report = delaunay.refine_facets(&constraints, points);
-    let refiner = Refiner::new(&delaunay, &constraints, 0);
+    let report = delaunay.refine_facets(&constraints, Facets::new().points(points));
+    let refiner = Refiner::new(&delaunay, &constraints, Facets::new().points(0));
     assert!(refiner.segments.bad().is_empty());
     assert_eq!(refiner.over(&delaunay).len(), report.sharp + report.left);
     let protected = delaunay.recover(&constraints)?;
@@ -75,6 +75,7 @@ fn no_more_points_are_added_than_the_limit() -> Result<(), AssertionError> {
     let solid = watertight(cuboid([0.0; 3], [8.0, 1.0, 1.0]));
     let (_, report) = refined(&solid, 3)?;
     assert!(report.points <= 3, "{report:?}");
+    assert!(report.limited, "{report:?}");
     assert!(report.left > 0);
     Ok(())
 }
@@ -149,7 +150,7 @@ fn a_center_that_rounding_cannot_tell_from_a_segment_is_not_placed() -> Result<(
     let solid = tetrahedron();
     let delaunay = delaunay(&solid)?;
     let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
-    let refiner = Refiner::new(&delaunay, &constraints, 0);
+    let refiner = Refiner::new(&delaunay, &constraints, Facets::new().points(0));
     let facet = constraints
         .facets
         .iter()
@@ -200,7 +201,7 @@ fn a_triangle_is_across_a_corner_that_is_sharp_where_its_ends_are_at_one_distanc
             delaunay.put_finite_first();
             ends[index] = node;
         }
-        let refiner = Refiner::new(&delaunay, &constraints, 0);
+        let refiner = Refiner::new(&delaunay, &constraints, Facets::new().points(0));
         let [u, v] = ends;
         for triangle in [[u, v, 4], [4, u, v], [v, 4, u]] {
             assert_eq!(

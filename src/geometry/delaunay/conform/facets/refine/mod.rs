@@ -16,10 +16,6 @@ use crate::{
 };
 use core::f64::consts::SQRT_2;
 
-/// The largest ratio of the radius of the circle of a triangle to its shortest edge that is left
-/// alone, which is a smallest angle of 20.7 degrees.
-const RATIO: f64 = SQRT_2;
-
 /// How close to a side of a triangle of the surface, in its weights, a center is taken to be on it.
 const NEAR: f64 = 1e-9;
 
@@ -30,17 +26,72 @@ const ACUTE: f64 = 0.5;
 /// How far, as a fraction, the distances of two points from a corner can differ and be the same.
 const SHELL: f64 = 1e-6;
 
-/// What refining the facets did.
-#[derive(Debug, Default, PartialEq)]
-pub(in super::super) struct FacetReport {
-    /// The number of points added inside facets.
-    pub(in super::super) points: usize,
-    /// The number of points added on segments.
-    pub(in super::super) splits: usize,
-    /// The number of triangles of facets still over the ratio that are across a sharp corner.
-    pub(in super::super) sharp: usize,
-    /// The number of other triangles of facets still over the ratio.
-    pub(in super::super) left: usize,
+/// What [`Delaunay::refined_mesh`] is to do to the [facets](super::super::Conformity) of a surface,
+/// so that the triangles of the mesh on it are not thin, which matches the shape of the surface.
+///
+/// A point is added at the center of the circle of a triangle of a facet if the radius of the
+/// circle is over a [ratio](Facets::ratio) of the shortest edge of the triangle, as is done in
+/// Delaunay refinement, or, where that is inside the diametral sphere of a piece of a segment of
+/// the facet, one that splits the piece.[^1] A triangle whose shortest edge is across a corner
+/// where segments meet at a sharp angle, with its ends at one distance from the corner, is left,
+/// since splitting it only brings like ones nearer the corner without end.[^2]
+///
+/// [^1]: J. Ruppert, [J. Algorithms **18**, 548 (1995)](https://doi.org/10.1006/jagm.1995.1021).
+/// [^2]: J. R. Shewchuk, [Proc. 14th Ann. Symp. Comput. Geom., 86 (1998)](https://doi.org/10.1145/276884.276894).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Facets {
+    ratio: f64,
+    points: usize,
+}
+
+impl Default for Facets {
+    fn default() -> Self {
+        Self {
+            ratio: SQRT_2,
+            points: 1_000_000,
+        }
+    }
+}
+
+impl Facets {
+    /// The default settings: a ratio of the square root of two, which is a smallest angle of 20.7
+    /// degrees, and at most one million points.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// A triangle is refined if the radius of its circle is over this many times its shortest
+    /// edge. It has to be at least the square root of two, below which refinement can go on
+    /// without end.
+    pub fn ratio(mut self, ratio: f64) -> Self {
+        self.ratio = ratio;
+        self
+    }
+    /// The most points to add for triangles, though the segments that they encroach are split
+    /// beyond it.
+    pub fn points(mut self, points: usize) -> Self {
+        self.points = points;
+        self
+    }
+    /// Whether the ratio is finite and at least the square root of two.
+    pub(in super::super) fn is_valid(&self) -> bool {
+        self.ratio.is_finite() && self.ratio >= SQRT_2
+    }
+}
+
+/// What [`Delaunay::refined_mesh`] did to the facets of a surface.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FacetReport {
+    /// The points added inside facets.
+    pub points: usize,
+    /// The points added on segments.
+    pub splits: usize,
+    /// The triangles of facets still over the ratio that are across a sharp corner.
+    pub sharp: usize,
+    /// The other triangles of facets still over the ratio, which there are none of unless the
+    /// limit on points was reached, or a point could not be added.
+    pub left: usize,
+    /// Whether the limit on points was reached with triangles left to refine.
+    pub limited: bool,
 }
 
 /// The facets as they are refined, with the segments between them.
@@ -57,29 +108,18 @@ struct Refiner<'a> {
     report: FacetReport,
     /// The number of points that can still be added for triangles.
     budget: usize,
+    /// The largest ratio of the radius of a circle to a shortest edge that is left.
+    ratio: f64,
 }
 
 impl Delaunay<3> {
-    /// Adds points inside the facets, and on their segments, until no triangle of a facet is over
-    /// the ratio or the limit on points is reached,[^1] after the segments are conformed. Segments
-    /// that the points encroach are split even beyond the limit.
-    ///
-    /// The point for a triangle is the center of its circle, or, where that is inside the
-    /// diametral sphere of a piece of a segment of the facet, one that splits the piece.
-    ///
-    /// A triangle whose shortest edge is across a corner where segments meet at a sharp angle,
-    /// with its ends at one distance from the corner, is left, since splitting it only brings
-    /// like ones nearer the corner without end.[^2]
-    ///
-    /// [^1]: J. Ruppert, [J. Algorithms **18**, 548 (1995)](https://doi.org/10.1006/jagm.1995.1021).
-    /// [^2]: J. R. Shewchuk, [Proc. 14th Symp. Comput. Geom., 86 (1998)](https://doi.org/10.1145/276884.276894).
-    #[cfg_attr(not(test), expect(dead_code))]
+    /// Refines the facets as [`Facets`] describes, after the segments are conformed.
     pub(in super::super) fn refine_facets(
         &mut self,
         constraints: &Constraints,
-        points: usize,
+        settings: Facets,
     ) -> FacetReport {
-        let mut refiner = Refiner::new(self, constraints, points);
+        let mut refiner = Refiner::new(self, constraints, settings);
         refiner.settle(self);
         loop {
             let mut progressed = false;
@@ -101,6 +141,7 @@ impl Delaunay<3> {
             .into_iter()
             .partition::<Vec<_>, _>(|&(.., triangle)| refiner.across(self, triangle));
         (refiner.report.sharp, refiner.report.left) = (sharp.len(), left.len());
+        refiner.report.limited = refiner.budget == 0 && !left.is_empty();
         self.put_finite_first();
         refiner.report
     }
@@ -108,7 +149,7 @@ impl Delaunay<3> {
 
 impl<'a> Refiner<'a> {
     /// The facets and pieces of segments as they are.
-    fn new(delaunay: &Delaunay<3>, constraints: &'a Constraints, budget: usize) -> Self {
+    fn new(delaunay: &Delaunay<3>, constraints: &'a Constraints, settings: Facets) -> Self {
         let splits = delaunay.grouped_splits();
         let meshes = constraints
             .facets
@@ -149,7 +190,8 @@ impl<'a> Refiner<'a> {
             segments: Splitter::new(delaunay, pieces),
             bounding,
             report: FacetReport::default(),
-            budget,
+            budget: settings.points,
+            ratio: settings.ratio,
         }
     }
     /// The triangles of the facets to be refined, worst first.
@@ -175,7 +217,7 @@ impl<'a> Refiner<'a> {
                 let corners = triangle.map(|node| &delaunay.points()[node]);
                 let (_, radius) = Delaunay::face_sphere(corners);
                 let ratio = radius.ratio(shortest_edge(&corners)).value();
-                (ratio > RATIO).then_some((ratio, facet, triangle))
+                (ratio > self.ratio).then_some((ratio, facet, triangle))
             })
             .collect()
     }
@@ -257,11 +299,10 @@ impl<'a> Refiner<'a> {
             })
             .max_by(|a, b| a.0.total_cmp(&b.0))
             .filter(|&(least, [a, b, c], [s, t])| {
-                let sides = [([b, c], 1.0 - s - t), ([a, c], s), ([a, b], t)];
-                least >= -NEAR
-                    && sides.into_iter().all(|([u, v], weight)| {
-                        weight > NEAR || !self.bounding.contains_key(&[u.min(v), u.max(v)])
-                    })
+                let clear = |u: usize, v, weight| {
+                    weight > NEAR || !self.bounding.contains_key(&[u.min(v), u.max(v)])
+                };
+                least >= -NEAR && clear(b, c, 1.0 - s - t) && clear(a, c, s) && clear(a, b, t)
             })
             .map(|(_, corners, weights)| (corners, weights))
     }

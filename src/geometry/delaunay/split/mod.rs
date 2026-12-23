@@ -14,7 +14,6 @@ pub(super) enum Split {
         fraction: f64,
     },
     /// In the plane of the triangle of three nodes of the surface, inside its facet.
-    #[cfg_attr(not(test), expect(dead_code))]
     Facet {
         corners: [usize; 3],
         /// How far from the first corner toward the second and toward the third.
