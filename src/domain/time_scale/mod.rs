@@ -29,33 +29,6 @@ pub(crate) fn largest_eigenvalue<K, M>(
 where
     K: UnitDiv<M>,
 {
-    largest_eigenvalue_by_product(
-        size,
-        |vector| {
-            (0..size)
-                .map(|row| {
-                    (0..size)
-                        .map(|column| stiffness(row, column).value() * vector[column])
-                        .sum()
-                })
-                .collect()
-        },
-        masses,
-    )
-}
-
-/// The largest eigenvalue of $`M^{-1}K`$ like [`largest_eigenvalue`], for a stiffness
-/// $`K`$ given by its product with a vector, which a sparse stiffness can supply
-/// without visiting every entry.
-#[cfg_attr(
-    not(any(feature = "fem", feature = "vem", feature = "qmm")),
-    allow(dead_code)
-)]
-pub(crate) fn largest_eigenvalue_by_product<M, E>(
-    size: usize,
-    stiffness_product: impl Fn(&[Scalar]) -> Vec<Scalar>,
-    masses: &[Quantity<M>],
-) -> Quantity<E> {
     assert_eq!(
         size,
         masses.len(),
@@ -67,7 +40,13 @@ pub(crate) fn largest_eigenvalue_by_product<M, E>(
         .collect();
     let mut eigenvalue = 0.0;
     for _ in 0..MAXIMUM_ITERATIONS {
-        let product = stiffness_product(&vector);
+        let product: Vec<Scalar> = (0..size)
+            .map(|row| {
+                (0..size)
+                    .map(|column| stiffness(row, column).value() * vector[column])
+                    .sum()
+            })
+            .collect();
         let energy: Scalar = vector.iter().zip(&product).map(|(v, p)| v * p).sum();
         let mass: Scalar = vector.iter().zip(&masses).map(|(v, m)| v * v * m).sum();
         let previous = eigenvalue;

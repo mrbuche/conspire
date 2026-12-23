@@ -1,4 +1,4 @@
-use crate::domain::nodal::block::Block;
+use crate::domain::nodal::block::{Block, solid::density::TakeDensity};
 use crate::domain::nodal::node::Node;
 use crate::{
     domain::{NodalReferenceCoordinates, block::lumped::LumpedItems},
@@ -25,9 +25,10 @@ impl HeatCapacities for Quantity<VolumetricHeatCapacity> {
 }
 
 impl<C, R, const D: usize> Block<C, R, D> {
-    pub fn with_heat_capacity<S>(self, heat_capacity: S) -> Block<C, S, D>
+    pub fn with_heat_capacity<S>(self, heat_capacity: S) -> Block<C, R::Output, D>
     where
         S: HeatCapacities,
+        R: TakeDensity<S>,
     {
         self.with_density(heat_capacity)
     }

@@ -275,17 +275,18 @@ mod time_scale {
         .in_seconds()
     }
     #[test]
-    fn the_sparse_estimate_matches_the_dense_one() -> Result<(), AssertionError> {
+    fn the_bound_is_no_longer_than_the_exact_step() {
         let model = model();
-        let sparse = model
+        let bound = model
             .fastest_time_scale(
                 &NodalReferenceCoordinates::from(reference()),
                 &NodalCoordinates::from(reference()),
             )
             .unwrap()
             .in_seconds();
-        assert!(sparse.is_finite() && sparse > 0.0);
-        within(1e-9).eq_within_tols(sparse / dense_time_scale(&model), &1.0)
+        let ratio = bound / dense_time_scale(&model);
+        println!("bound over exact {ratio}");
+        assert!(ratio > 0.2 && ratio <= 1.0 + 1e-8, "{ratio}");
     }
     #[test]
     fn the_time_scale_follows_the_square_root_of_the_density() -> Result<(), AssertionError> {

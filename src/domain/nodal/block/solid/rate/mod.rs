@@ -4,6 +4,7 @@ use crate::{
         block::lumped::LumpedItems,
         nodal::block::Block,
         solid::{
+            NodalStiffnessesSolid,
             elastic::{ElasticElements, ElasticItems},
             time_scale::ElasticRateItems,
         },
@@ -11,6 +12,33 @@ use crate::{
     math::Quantity,
     units::{Density, Mass, RateSquared},
 };
+
+/// The largest sum of a row of a stiffness over the mass of the node of the row, which bounds the
+/// largest eigenvalue of the masses inverted against the stiffness.
+pub(crate) fn row_sum_bound<const D: usize>(
+    stiffnesses: NodalStiffnessesSolid<D>,
+    mass_of: impl Fn(usize) -> Quantity<Mass>,
+) -> Quantity<RateSquared> {
+    stiffnesses
+        .into_iter()
+        .enumerate()
+        .map(|(node, row)| {
+            let mass = mass_of(node);
+            (0..D)
+                .map(|component| {
+                    row.entries()
+                        .map(|(_, block)| {
+                            (0..D)
+                                .map(|other| block[component][other].abs())
+                                .sum::<Quantity<_>>()
+                        })
+                        .sum::<Quantity<_>>()
+                        / mass
+                })
+                .fold(Quantity::default(), Quantity::max)
+        })
+        .fold(Quantity::default(), Quantity::max)
+}
 
 /// The rate squared of a block of nodes is bounded by the sums of the rows of its assembled
 /// stiffness.
@@ -34,25 +62,9 @@ where
         reference_coordinates: &NodalReferenceCoordinates<D>,
         nodal_coordinates: &NodalCoordinates<D>,
     ) -> Result<Quantity<RateSquared>, ElementModelError> {
-        let stiffnesses = ElasticElements::nodal_stiffnesses(self, nodal_coordinates)?;
-        Ok(stiffnesses
-            .into_iter()
-            .enumerate()
-            .map(|(node, row)| {
-                let mass = self.own_lump(node, reference_coordinates);
-                (0..D)
-                    .map(|component| {
-                        row.entries()
-                            .map(|(_, block)| {
-                                (0..D)
-                                    .map(|other| block[component][other].abs())
-                                    .sum::<Quantity<_>>()
-                            })
-                            .sum::<Quantity<_>>()
-                            / mass
-                    })
-                    .fold(Quantity::default(), Quantity::max)
-            })
-            .fold(Quantity::default(), Quantity::max))
+        Ok(row_sum_bound(
+            ElasticElements::nodal_stiffnesses(self, nodal_coordinates)?,
+            |node| self.own_lump(node, reference_coordinates),
+        ))
     }
 }

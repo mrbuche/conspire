@@ -77,7 +77,7 @@ impl<C, R, const D: usize> Block<C, R, D> {
 
 impl<C, R, const D: usize> Debug for Block<C, R, D> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        write!(f, "Block {{ {} particles }}", self.nodes.len())
+        write!(f, "Block {{ {} points }}", self.nodes.len())
     }
 }
 
