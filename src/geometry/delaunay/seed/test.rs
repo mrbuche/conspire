@@ -170,7 +170,7 @@ impl SolidOracle for Counting<'_> {
 #[test]
 fn a_solid_is_meshed_by_which_side_of_its_surface_points_are_on_not_how_far()
 -> Result<(), AssertionError> {
-    let sphere = Watertight::new(sphere(8, 16, 1.0))?;
+    let sphere = Watertight::try_from(sphere(8, 16, 1.0))?;
     let counting = Counting {
         solid: &sphere,
         distances: Count::new(0),
@@ -191,7 +191,7 @@ fn a_solid_is_meshed_by_which_side_of_its_surface_points_are_on_not_how_far()
 #[test]
 fn the_corners_of_the_box_that_is_seeded_are_nodes_of_no_element_and_can_be_taken_out()
 -> Result<(), AssertionError> {
-    let sphere = Watertight::new(sphere(8, 16, 1.0))?;
+    let sphere = Watertight::try_from(sphere(8, 16, 1.0))?;
     let (mut mesh, _) = Delaunay::mesh(
         &sphere,
         &bounds([-1.0; 3], [1.0; 3]),

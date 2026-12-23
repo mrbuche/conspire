@@ -3,7 +3,7 @@ mod test;
 
 mod shell;
 
-use super::{D, NORMALIZED_DIRECTIONS, Tessellation, features::crease_nodes};
+use super::{D, NORMALIZED_DIRECTIONS, Tessellation, features::crease_nodes, manifold::Manifold};
 use crate::math::assert::AssertionError;
 use crate::{
     geometry::{
@@ -61,16 +61,24 @@ impl Tessellation {
     /// Everything that keeps this tessellation from being closed, manifold, non-self-intersecting
     /// and outward oriented, which inside/outside queries by ray parity rely on.
     pub fn defects(&self) -> Defects {
+        Defects {
+            boundary_edges: self.mesh().boundary_edges(),
+            inward_shells: self.inward_shells(),
+            ..self.manifold_defects()
+        }
+    }
+    /// The [`Defects`] that keep this tessellation from being a manifold, closed or not.
+    pub(super) fn manifold_defects(&self) -> Defects {
         let mesh = self.mesh();
         let degenerate_faces = mesh.degenerate_faces();
         Defects {
-            boundary_edges: mesh.boundary_edges(),
+            boundary_edges: Vec::new(),
             non_manifold_edges: mesh.non_manifold_edges(),
             non_manifold_vertices: mesh.non_manifold_vertices(),
             inconsistent_edges: mesh.inconsistent_edges(),
             self_intersections: mesh.self_intersections_without(&degenerate_faces),
             degenerate_faces,
-            inward_shells: self.inward_shells(),
+            inward_shells: Vec::new(),
         }
     }
     /// The volume enclosed by the faces, positive when they are oriented outward.
@@ -91,22 +99,25 @@ impl Tessellation {
 ///
 /// This is the only way to query a tessellation as a [`SolidOracle`], because the inside/outside
 /// test by ray parity is wrong on a surface that is not closed, manifold and outward oriented.
-pub struct Watertight(Tessellation, OnceLock<Vec<f64>>);
+pub struct Watertight(Manifold, OnceLock<Vec<f64>>);
 
-impl Watertight {
-    #[allow(clippy::result_large_err)]
-    pub fn new(tessellation: Tessellation) -> Result<Self, Defects> {
+impl TryFrom<Tessellation> for Watertight {
+    type Error = Defects;
+    fn try_from(tessellation: Tessellation) -> Result<Self, Defects> {
         let defects = tessellation.defects();
         defects
             .is_empty()
-            .then_some(Self(tessellation, OnceLock::new()))
+            .then_some(Self(Manifold(tessellation), OnceLock::new()))
             .ok_or(defects)
     }
+}
+
+impl Watertight {
     pub fn tessellation(&self) -> &Tessellation {
         &self.0
     }
     pub fn into_inner(self) -> Tessellation {
-        self.0
+        self.0.into_inner()
     }
     /// The largest absolute principal curvature at each node, found once, from the nodes around
     /// it. A node of a crease is given the greatest of those of the nodes beside it that are not,
@@ -137,9 +148,22 @@ impl Watertight {
 }
 
 impl Deref for Watertight {
-    type Target = Tessellation;
-    fn deref(&self) -> &Tessellation {
+    type Target = Manifold;
+    fn deref(&self) -> &Manifold {
         &self.0
+    }
+}
+
+impl From<Watertight> for Manifold {
+    fn from(watertight: Watertight) -> Self {
+        watertight.0
+    }
+}
+
+impl TryFrom<Manifold> for Watertight {
+    type Error = Defects;
+    fn try_from(manifold: Manifold) -> Result<Self, Defects> {
+        Self::try_from(manifold.into_inner())
     }
 }
 

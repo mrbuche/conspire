@@ -144,7 +144,7 @@ fn zero_normals_leave_the_inside_inside() -> Result<(), AssertionError> {
     let tessellation = ascii(&box_facets(|_| [0.0; 3]))?;
     let nodes = tessellation.mesh().coordinates();
     let centre = nodes.iter().cloned().sum::<Coordinate<3>>() / nodes.len() as f64;
-    let watertight = Watertight::new(tessellation).expect("the box is watertight");
+    let watertight = Watertight::try_from(tessellation).expect("the box is watertight");
     assert!(watertight.signed_distance(&centre) < Quantity::default());
     Ok(())
 }
@@ -227,7 +227,7 @@ fn a_negative_zero_is_the_same_vertex_as_zero() -> Result<(), AssertionError> {
         .into_iter()
         .for_each(|tessellation| {
             assert_eq!(tessellation.mesh().number_of_nodes(), 8);
-            assert!(Watertight::new(tessellation).is_ok())
+            assert!(Watertight::try_from(tessellation).is_ok())
         });
     Ok(())
 }

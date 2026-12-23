@@ -54,11 +54,11 @@ pub fn cuboid(minimum: [f64; 3], maximum: [f64; 3]) -> Tessellation {
 }
 
 pub fn watertight(tessellation: Tessellation) -> Watertight {
-    Watertight::new(tessellation).unwrap()
+    tessellation.try_into().unwrap()
 }
 
 pub fn solid(minimum: [f64; 3], maximum: [f64; 3]) -> Watertight {
-    Watertight::new(cuboid(minimum, maximum)).unwrap()
+    cuboid(minimum, maximum).try_into().unwrap()
 }
 
 pub fn sphere(stacks: usize, slices: usize, radius: f64) -> Tessellation {

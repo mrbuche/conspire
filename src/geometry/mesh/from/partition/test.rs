@@ -228,7 +228,7 @@ fn labeling_is_refused_without_a_single_block_or_an_owner() {
 fn box_with_a_ball() -> Vec<Watertight> {
     vec![
         solid([-0.5; 3], [0.5; 3]),
-        Watertight::new(sphere(24, 48, 0.25)).unwrap(),
+        sphere(24, 48, 0.25).try_into().unwrap(),
     ]
 }
 

@@ -29,7 +29,7 @@ fn ball(center: [f64; 3], tessellation: Tessellation) -> Watertight {
         .flatten()
         .map(|nodes| [nodes[0], nodes[1], nodes[2]])
         .collect();
-    Watertight::new((faces, points).into()).unwrap()
+    Tessellation::from((faces, points)).try_into().unwrap()
 }
 
 fn box_with_one_ball() -> Vec<Watertight> {

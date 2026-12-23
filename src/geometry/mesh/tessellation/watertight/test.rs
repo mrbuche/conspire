@@ -173,23 +173,23 @@ fn a_face_with_no_area_is_degenerate_and_leaves_its_neighbors_touching() {
 
 #[test]
 fn watertight_accepts_closed_surfaces() {
-    assert!(Watertight::new(cuboid([0.0; 3], [1.0; 3])).is_ok());
-    assert!(Watertight::new(sphere(8, 16, 1.0)).is_ok());
+    assert!(Watertight::try_from(cuboid([0.0; 3], [1.0; 3])).is_ok());
+    assert!(Watertight::try_from(sphere(8, 16, 1.0)).is_ok());
 }
 
 #[test]
 fn watertight_rejects_a_flipped_face_and_an_inside_out_surface() {
     let mut faces = unit();
     faces[4] = flipped(faces[4]);
-    assert!(Watertight::new(cube(faces)).is_err());
-    assert!(Watertight::new(cube(unit().into_iter().map(flipped).collect())).is_err());
+    assert!(Watertight::try_from(cube(faces)).is_err());
+    assert!(Watertight::try_from(cube(unit().into_iter().map(flipped).collect())).is_err());
 }
 
 #[test]
 fn watertight_returns_the_defects_of_an_open_surface() {
     let mut faces = unit();
     faces.pop();
-    let Err(defects): Result<Watertight, Defects> = Watertight::new(cube(faces)) else {
+    let Err(defects): Result<Watertight, Defects> = cube(faces).try_into() else {
         panic!("an open surface was accepted")
     };
     assert_eq!(defects.boundary_edges.len(), 3);
@@ -197,13 +197,13 @@ fn watertight_returns_the_defects_of_an_open_surface() {
 
 #[test]
 fn watertight_gives_the_tessellation_back() {
-    let watertight = Watertight::new(cuboid([0.0; 3], [1.0; 3])).unwrap();
+    let watertight = Watertight::try_from(cuboid([0.0; 3], [1.0; 3])).unwrap();
     assert_eq!(watertight.tessellation().mesh().number_of_nodes(), 8);
     assert_eq!(watertight.into_inner().mesh().number_of_nodes(), 8);
 }
 
 fn cube_solid() -> Watertight {
-    Watertight::new(mesh().into()).unwrap()
+    Tessellation::from(mesh()).try_into().unwrap()
 }
 
 fn box_distance(point: [f64; 3]) -> Quantity<Length> {
@@ -312,7 +312,7 @@ fn a_point_is_inside_a_cube_where_the_box_distance_is_negative() {
 
 #[test]
 fn a_point_is_inside_a_sphere_where_its_radius_is_less_than_that_of_the_sphere() {
-    let sphere = Watertight::new(sphere(8, 16, 1.0)).unwrap();
+    let sphere = Watertight::try_from(sphere(8, 16, 1.0)).unwrap();
     inside_agrees_with(&sphere, &grid(-1.3, 1.3, 12), |point| {
         let radius = point.norm().value();
         (!(0.9..=1.01).contains(&radius)).then_some(radius < 1.0)
@@ -354,7 +354,7 @@ fn a_crossing_of_a_cube_is_on_the_segment_and_the_surface_where_halving_finds_it
 
 #[test]
 fn a_crossing_of_a_sphere_is_on_the_segment_and_the_surface_where_halving_finds_it() {
-    crossings(&Watertight::new(sphere(8, 16, 1.0)).unwrap(), 0.0, 1.0);
+    crossings(&Watertight::try_from(sphere(8, 16, 1.0)).unwrap(), 0.0, 1.0);
 }
 
 #[test]
@@ -412,9 +412,9 @@ fn answers(solid: &Watertight, points: &[Coordinate<3>]) -> Vec<(bool, Option<Co
 #[test]
 fn a_solid_asked_from_several_threads_at_once_as_it_is_built_answers_as_it_does_alone() {
     let points = grid(-1.3, 1.3, 14);
-    let alone = answers(&Watertight::new(sphere(8, 16, 1.0)).unwrap(), &points);
+    let alone = answers(&Watertight::try_from(sphere(8, 16, 1.0)).unwrap(), &points);
     assert!(alone.iter().any(|(inside, _)| *inside) && alone.iter().any(|(inside, _)| !inside));
-    let shared = Watertight::new(sphere(8, 16, 1.0)).unwrap();
+    let shared = Watertight::try_from(sphere(8, 16, 1.0)).unwrap();
     let start = Barrier::new(4);
     let together: Vec<_> = scope(|scope| {
         let threads: Vec<_> = (0..4)
@@ -439,7 +439,7 @@ fn a_solid_asked_from_several_threads_at_once_as_it_is_built_answers_as_it_does_
 fn the_curvature_of_a_watertight_sphere_is_found_from_its_nodes_and_is_the_reciprocal_of_the_radius()
 -> Result<(), AssertionError> {
     let radius = 2.0;
-    let ball = Watertight::new(sphere(24, 48, radius))?;
+    let ball = Watertight::try_from(sphere(24, 48, radius))?;
     for point in grid(-1.3 * radius, 1.3 * radius, 7)
         .iter()
         .filter(|point| point.norm().value() > 0.5)
@@ -466,7 +466,7 @@ fn the_curvature_of_a_watertight_cube_is_zero_where_it_is_flat_and_known_at_its_
 #[test]
 fn the_curvature_at_a_node_of_a_watertight_surface_is_that_found_for_the_node()
 -> Result<(), AssertionError> {
-    let solid = Watertight::new(sphere(10, 20, 1.5))?;
+    let solid = Watertight::try_from(sphere(10, 20, 1.5))?;
     let curvatures = solid.curvatures().to_vec();
     assert!(curvatures.windows(2).any(|pair| pair[0] != pair[1]));
     for (node, point) in solid.mesh().coordinates().iter().enumerate() {

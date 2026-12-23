@@ -94,7 +94,7 @@ fn a_solid_says_what_the_ray_cast_does_for_points_everywhere() {
         .into_iter()
         .for_each(|(surface, low, high)| {
             let points = points(&mut random, low, high, 20_000);
-            let solid = Watertight::new(surface).unwrap();
+            let solid = Watertight::try_from(surface).unwrap();
             let inside = points
                 .iter()
                 .filter(|point| {

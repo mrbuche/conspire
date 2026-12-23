@@ -177,7 +177,7 @@ fn a_union_of_unions_is_a_union() -> Result<(), AssertionError> {
 
 #[test]
 fn a_surface_in_a_volume_finds_the_side_and_the_crossing_as_the_surface_does() {
-    let surface = || Watertight::new(sphere(8, 16, 1.0)).unwrap();
+    let surface = || Watertight::try_from(sphere(8, 16, 1.0)).unwrap();
     let (bare, wrapped) = (surface(), Volume::from(surface()));
     let bits = |point: &Coordinate<3>| {
         (0..3)
@@ -224,7 +224,7 @@ fn a_volume_knows_the_curvature_of_the_solid_it_holds() -> Result<(), AssertionE
         .curvature(&point([2.0, 0.0, 0.0]))
         .ok_or("a sphere knows its curvature")?;
     assert!((found.value() - 0.5).abs() < 1e-12);
-    let surface = Volume::from(Watertight::new(sphere(24, 48, 2.0))?);
+    let surface = Volume::from(Watertight::try_from(sphere(24, 48, 2.0))?);
     let found = surface
         .curvature(&point([2.0, 0.0, 0.0]))
         .ok_or("a surface knows its curvature")?;

@@ -8,6 +8,7 @@ pub(super) mod features;
 pub(super) mod from;
 pub(super) mod interior;
 pub(super) mod into;
+pub(super) mod manifold;
 pub(super) mod read;
 pub(super) mod sdf;
 pub(super) mod trim;
