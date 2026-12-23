@@ -9,8 +9,8 @@ use crate::{
 };
 
 const NOT_SIMPLICIAL: &str = "integrals require a triangular or tetrahedral mesh";
-const NOT_TRIANGULAR: &str = "surface integrals require triangular faces";
-const NOT_EDGES: &str = "line integrals require faces that are edges";
+const NOT_TRIANGULAR: &str = "face integrals require triangular faces";
+const NOT_EDGES: &str = "face integrals require faces that are edges";
 
 /// The share of the mesh assigned to each node, which is an equal part of the area or volume of
 /// each element the node belongs to.
@@ -28,40 +28,53 @@ fn node_shares<const D: usize, const N: usize>(
     shares
 }
 
-/// The share of the area of the faces that is assigned to each node.
-fn area_shares(mesh: &Mesh<3>, faces: &[Vec<usize>]) -> Result<Vec<Quantity<Area>>, &'static str> {
+/// The nodes of each face and its measure.
+pub(super) type Faces<const N: usize, U> = Vec<([usize; N], Quantity<U>)>;
+
+/// The nodes and area of each face, which must be a triangle.
+pub(super) fn triangle_faces(
+    mesh: &Mesh<3>,
+    faces: &[Vec<usize>],
+) -> Result<Faces<3, Area>, &'static str> {
     let coordinates = mesh.coordinates();
-    let mut shares = vec![Quantity::default(); mesh.number_of_nodes()];
-    faces.iter().try_for_each(|face| {
-        let [a, b, c]: [usize; 3] = face.as_slice().try_into().map_err(|_| NOT_TRIANGULAR)?;
-        let area = (&coordinates[b] - &coordinates[a])
-            .cross(&coordinates[c] - &coordinates[a])
-            .norm()
-            * 0.5;
-        [a, b, c]
-            .into_iter()
-            .for_each(|node| shares[node] += area / 3.0);
-        Ok::<_, &'static str>(())
-    })?;
-    Ok(shares)
+    faces
+        .iter()
+        .map(|face| {
+            let [a, b, c]: [usize; 3] = face.as_slice().try_into().map_err(|_| NOT_TRIANGULAR)?;
+            let area = (&coordinates[b] - &coordinates[a])
+                .cross(&coordinates[c] - &coordinates[a])
+                .norm()
+                * 0.5;
+            Ok(([a, b, c], area))
+        })
+        .collect()
 }
 
-/// The share of the length of the edges that is assigned to each node.
-fn length_shares(
+/// The nodes and length of each face, which must be an edge.
+pub(super) fn edge_faces(
     mesh: &Mesh<2>,
     faces: &[Vec<usize>],
-) -> Result<Vec<Quantity<Length>>, &'static str> {
+) -> Result<Faces<2, Length>, &'static str> {
     let coordinates = mesh.coordinates();
-    let mut shares = vec![Quantity::default(); mesh.number_of_nodes()];
-    faces.iter().try_for_each(|face| {
-        let [a, b]: [usize; 2] = face.as_slice().try_into().map_err(|_| NOT_EDGES)?;
-        let length = (&coordinates[b] - &coordinates[a]).norm();
-        [a, b]
+    faces
+        .iter()
+        .map(|face| {
+            let [a, b]: [usize; 2] = face.as_slice().try_into().map_err(|_| NOT_EDGES)?;
+            Ok(([a, b], (&coordinates[b] - &coordinates[a]).norm()))
+        })
+        .collect()
+}
+
+/// The share of the faces that is assigned to each node, which is an equal part of each face
+/// the node belongs to.
+fn face_shares<const N: usize, U>(faces: Faces<N, U>, number_of_nodes: usize) -> Vec<Quantity<U>> {
+    let mut shares = vec![Quantity::default(); number_of_nodes];
+    faces.into_iter().for_each(|(nodes, measure)| {
+        nodes
             .into_iter()
-            .for_each(|node| shares[node] += length / 2.0);
-        Ok::<_, &'static str>(())
-    })?;
-    Ok(shares)
+            .for_each(|node| shares[node] += measure / N as Scalar)
+    });
+    shares
 }
 
 /// The integral of each basis function against the shares of the nodes of some faces.
@@ -105,13 +118,14 @@ impl Mesh<2> {
     pub fn integrals(&self, basis: &Basis) -> Result<Vec<Quantity<Area>>, &'static str> {
         integrals(self, basis)
     }
-    /// The integral of each basis function over edges of the mesh, which is exact.
+    /// The integral of each basis function over faces of the mesh, which are edges, and exact.
     pub fn face_integrals(
         &self,
         basis: &Basis,
         faces: &[Vec<usize>],
     ) -> Result<Vec<Quantity<Length>>, &'static str> {
-        Ok(integrals_over_faces(basis, length_shares(self, faces)?))
+        let shares = face_shares(edge_faces(self, faces)?, self.number_of_nodes());
+        Ok(integrals_over_faces(basis, shares))
     }
 }
 
@@ -126,6 +140,7 @@ impl Mesh<3> {
         basis: &Basis,
         faces: &[Vec<usize>],
     ) -> Result<Vec<Quantity<Area>>, &'static str> {
-        Ok(integrals_over_faces(basis, area_shares(self, faces)?))
+        let shares = face_shares(triangle_faces(self, faces)?, self.number_of_nodes());
+        Ok(integrals_over_faces(basis, shares))
     }
 }

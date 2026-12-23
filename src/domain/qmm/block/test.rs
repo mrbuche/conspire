@@ -299,6 +299,7 @@ fn solve_recovers_an_affine_field_exactly_with_tractions_on_a_finer_seeding()
 
 mod planar {
     use super::*;
+    use crate::domain::qmm::Planar;
     use crate::{
         constitutive::solid::PlaneStrain,
         domain::{
@@ -319,9 +320,9 @@ mod planar {
         })
     }
 
-    fn discretization(mesh: &Mesh<2>) -> Discretization<2> {
+    fn discretization(mesh: &Mesh<2>) -> Planar {
         let [approximation, quadrature] = supports();
-        Discretization::extruded(
+        Planar::new(
             mesh,
             Quantity::new(THICKNESS),
             approximation,
@@ -345,7 +346,7 @@ mod planar {
         let [approximation, quadrature] = supports();
         [0.0, -1.0, f64::NAN].into_iter().for_each(|thickness| {
             assert!(
-                Discretization::extruded(
+                Planar::new(
                     &square(8),
                     Quantity::new(thickness),
                     approximation,

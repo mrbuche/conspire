@@ -461,6 +461,8 @@ unit_products!(
     StressPerLength * Area = ForcePerLength,
     Volume * StressPerLength = Force,
     StressPerLength * Volume = Force,
+    StressPerLength * SecondMomentOfArea = Energy,
+    SecondMomentOfArea * StressPerLength = Energy,
     StressPerArea * Volume = ForcePerLength,
     Viscosity * ReciprocalLength = ViscosityPerLength,
     ReciprocalLength * Viscosity = ViscosityPerLength,

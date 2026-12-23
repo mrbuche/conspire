@@ -42,7 +42,6 @@ fn the_thickness_is_the_one_that_the_element_is_made_with() -> Result<(), Assert
         quadrilateral(0.7).thickness(),
         &Quantity::<Length>::new(0.7),
     )?;
-    // The volume is the area times it, so the area follows from the two.
     Assert::default().eq_within_tols(
         triangle(0.3).volume() / triangle(0.3).thickness(),
         &Quantity::<Area>::new(1.0),

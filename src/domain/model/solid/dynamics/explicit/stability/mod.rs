@@ -12,13 +12,26 @@ use crate::{
         Model, NodalAccelerations, NodalAccelerationsHistory, NodalCoordinates,
         NodalCoordinatesHistory, NodalVelocities, NodalVelocitiesHistory,
         solid::{dynamics::Solution, mass::LumpedMassElements, time_scale::TimeScaleElements},
+        time_scale::time_scale_from_eigenvalue,
     },
     math::{
         Quantity,
         integrate::{ExplicitDynamics, IntegrationError},
     },
-    units::Time,
+    units::{Mass, RateSquared, Time},
 };
+
+/// The time scale of a motion whose largest rate squared is that of a time scale and more.
+///
+/// The largest eigenvalue of a sum of stiffnesses is no larger than the sum of theirs.
+fn with_added_rate(time_scale: Quantity<Time>, added: Quantity<RateSquared>) -> Quantity<Time> {
+    if added > Quantity::default() {
+        let seconds = time_scale.value();
+        time_scale_from_eigenvalue(Quantity::new(1.0 / (seconds * seconds)) + added)
+    } else {
+        time_scale
+    }
+}
 
 /// Whether a run of explicit dynamics checks that its time step is stable, for a choice of
 /// masses, which a policy that checks may not support.
@@ -27,7 +40,9 @@ where
     C: MassChoice<M, D>,
 {
     /// Takes the steps, with the accelerations from `function`, and `held` gives the coordinates
-    /// as the motion that holds some of them has them.
+    /// as the motion that holds some of them has them. The loads give the rate squared that
+    /// they add to that of the model, from its lumped masses.
+    #[expect(clippy::too_many_arguments)]
     fn integrate(
         self,
         model: &M,
@@ -45,6 +60,7 @@ where
         ) -> Result<NodalAccelerations<D>, String>,
         time: &[Quantity<Time>],
         initial_state: (NodalCoordinates<D>, NodalVelocities<D>),
+        load_rate: impl Fn(&[Quantity<Mass>]) -> Quantity<RateSquared>,
     ) -> Result<Solution<D>, IntegrationError>;
 }
 
@@ -69,6 +85,7 @@ where
         ) -> Result<NodalAccelerations<D>, String>,
         time: &[Quantity<Time>],
         initial_state: (NodalCoordinates<D>, NodalVelocities<D>),
+        _: impl Fn(&[Quantity<Mass>]) -> Quantity<RateSquared>,
     ) -> Result<Solution<D>, IntegrationError> {
         let (initial_coordinates, initial_velocities) = initial_state;
         integrator.integrate(function, time, initial_coordinates, initial_velocities)
@@ -96,8 +113,10 @@ where
         ) -> Result<NodalAccelerations<D>, String>,
         time: &[Quantity<Time>],
         initial_state: (NodalCoordinates<D>, NodalVelocities<D>),
+        load_rate: impl Fn(&[Quantity<Mass>]) -> Quantity<RateSquared>,
     ) -> Result<Solution<D>, IntegrationError> {
         let Self { safety, interval } = self;
+        let added = load_rate(model.nodal_lumped_masses().as_slice());
         let (initial_coordinates, initial_velocities) = initial_state;
         let mut estimates = Estimates::new(interval)?;
         integrator.integrate_bounded(
@@ -106,6 +125,7 @@ where
                 estimates.at_evaluation(|| {
                     model
                         .fastest_time_scale(&model.coordinates, &held(time, coordinates))
+                        .map(|time_scale| with_added_rate(time_scale, added))
                         .map_err(|error| error.to_string())
                 })
             },

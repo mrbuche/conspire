@@ -481,6 +481,7 @@ mod implicit {
 
 mod planar {
     use super::*;
+    use crate::domain::qmm::Planar;
     use crate::{
         constitutive::solid::PlaneStrain,
         domain::qmm::test::square,
@@ -496,7 +497,7 @@ mod planar {
             spacing: Quantity::new(spacing),
             reach,
         };
-        let discretization = Discretization::extruded(
+        let discretization = Planar::new(
             &square(16),
             Quantity::new(0.5),
             support(0.3, 2.6),

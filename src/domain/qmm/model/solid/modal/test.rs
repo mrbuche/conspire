@@ -99,6 +99,7 @@ fn the_lowest_elastic_mode_with_consistent_masses_is_of_the_order_of_the_scale()
 
 mod planar {
     use super::*;
+    use crate::domain::qmm::Planar;
     use crate::{constitutive::solid::PlaneStrain, domain::qmm::test::square};
 
     #[test]
@@ -107,7 +108,7 @@ mod planar {
             spacing: Quantity::new(spacing),
             reach,
         };
-        let discretization = Discretization::extruded(
+        let discretization = Planar::new(
             &square(16),
             Quantity::new(0.5),
             support(0.3, 2.6),

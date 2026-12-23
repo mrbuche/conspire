@@ -130,6 +130,7 @@ where
             },
             time,
             (initial_coordinates, initial_velocities),
+            |lumped_masses| applied_loads.largest_squared_rate(lumped_masses),
         )?;
         motion.record(&times, &mut coordinates);
         Ok((times, coordinates, velocities, accelerations))

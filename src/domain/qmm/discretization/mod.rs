@@ -1,3 +1,7 @@
+mod planar;
+
+pub use planar::Planar;
+
 use crate::{
     domain::{
         Model, NodalReferenceCoordinates,
@@ -7,9 +11,9 @@ use crate::{
         solid::NodalForcesSolid,
     },
     geometry::mesh::Mesh,
-    math::{Current, Quantity, Scalar, TensorRank1},
+    math::{Quantity, Scalar},
     mechanics::Traction,
-    units::{Length, Stress, Volume},
+    units::{Length, Volume},
 };
 
 /// The seeds of a basis, by their spacing and how many spacings their support reaches.
@@ -28,15 +32,13 @@ type Measure = (Vec<Quantity<Volume>>, InnerProducts<Volume>);
 #[derive(Clone, Debug)]
 pub struct Discretization<const D: usize = 3> {
     /// The reference coordinates of the seeds, which are the nodes of the discretization.
-    coordinates: NodalReferenceCoordinates<D>,
+    pub(super) coordinates: NodalReferenceCoordinates<D>,
     /// The approximation functions, one for each seed, on the nodes of the fine mesh.
-    basis: Basis,
+    pub(super) basis: Basis,
     /// The quadrature points, each with its volume and the gradients of the functions it sees.
     points: Vec<Node<D>>,
     /// The integrals of the products of the functions, from which the masses come.
     inner_products: InnerProducts<Volume>,
-    /// The depth that a mesh in two dimensions is extruded to.
-    thickness: Option<Quantity<Length>>,
 }
 
 impl<const D: usize> Discretization<D> {
@@ -78,7 +80,6 @@ impl<const D: usize> Discretization<D> {
             basis: approximation,
             points,
             inner_products,
-            thickness: None,
         })
     }
     pub fn coordinates(&self) -> &NodalReferenceCoordinates<D> {
@@ -126,66 +127,6 @@ impl Discretization {
             .face_integrals(&self.basis, faces)?
             .into_iter()
             .map(|area| traction * area)
-            .collect())
-    }
-}
-
-impl Discretization<2> {
-    /// The discretization of a mesh of triangles extruded to a thickness, for plane strain.
-    pub fn extruded(
-        mesh: &Mesh<2>,
-        thickness: Quantity<Length>,
-        approximation: Support,
-        quadrature: Support,
-        seed: u64,
-        threads: usize,
-    ) -> Result<Self, &'static str> {
-        if thickness.is_nan() || thickness <= Quantity::default() {
-            return Err("the thickness must be positive");
-        }
-        let discretization = Self::assemble(
-            mesh,
-            approximation,
-            quadrature,
-            seed,
-            threads,
-            |approximation, quadrature| {
-                let weights = mesh
-                    .integrals(quadrature)?
-                    .into_iter()
-                    .map(|area| area * thickness)
-                    .collect();
-                let inner_products = mesh
-                    .inner_products(approximation)?
-                    .into_iter()
-                    .map(|row| {
-                        row.into_iter()
-                            .map(|(function, area)| (function, area * thickness))
-                            .collect()
-                    })
-                    .collect();
-                Ok((weights, inner_products))
-            },
-        )?;
-        Ok(Self {
-            thickness: Some(thickness),
-            ..discretization
-        })
-    }
-    /// The nodal forces of a traction on edges of the mesh, through the thickness.
-    pub fn traction(
-        &self,
-        mesh: &Mesh<2>,
-        faces: &[Vec<usize>],
-        traction: &TensorRank1<2, Current, Stress>,
-    ) -> Result<NodalForcesSolid<2>, &'static str> {
-        let thickness = self
-            .thickness
-            .expect("an extruded discretization has a thickness");
-        Ok(mesh
-            .face_integrals(&self.basis, faces)?
-            .into_iter()
-            .map(|length| traction * (length * thickness))
             .collect())
     }
 }
