@@ -1,6 +1,5 @@
 use super::Block;
 use crate::{
-    constitutive::solid::elastic::Elastic,
     domain::{
         ElementModelError, NodalCoordinates, NodalReferenceCoordinates,
         nodal::block::solid::rate::row_sum_bound,
@@ -15,14 +14,14 @@ use crate::{
     units::{Density, Time},
 };
 
-impl<C> TimeScaleElements<3> for Block<C, Quantity<Density>>
+impl<C, const D: usize> TimeScaleElements<D> for Block<C, Quantity<Density>, D>
 where
-    C: Elastic,
+    Self: LumpedMassElements<D> + ElasticElements<D>,
 {
     fn fastest_time_scale(
         &self,
-        reference_coordinates: &NodalReferenceCoordinates<3>,
-        nodal_coordinates: &NodalCoordinates<3>,
+        reference_coordinates: &NodalReferenceCoordinates<D>,
+        nodal_coordinates: &NodalCoordinates<D>,
     ) -> Result<Quantity<Time>, ElementModelError> {
         let mut masses = NodalLumpedMasses::zero(nodal_coordinates.len());
         self.nodal_lumped_masses_into(reference_coordinates, &mut masses);

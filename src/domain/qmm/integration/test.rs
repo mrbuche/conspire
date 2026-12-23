@@ -114,3 +114,34 @@ fn only_triangular_faces() {
         .into_iter()
         .for_each(|face| assert_eq!(mesh.face_integrals(&basis, &[face]).unwrap_err(), error));
 }
+
+#[test]
+fn face_integrals_over_edges_of_a_linear_reproducing_basis() {
+    let mesh = square(8);
+    let coordinates = mesh.coordinates();
+    let seeds = mesh.sample(Quantity::new(0.3), 3);
+    let basis = mesh
+        .reproducing_basis(&seeds, Quantity::new(0.8), 1, 1)
+        .unwrap();
+    let faces: Vec<Vec<usize>> = mesh
+        .exterior_faces()
+        .into_iter()
+        .filter(|face| {
+            face.iter()
+                .all(|&node| (coordinates[node][0].value() - 1.0).abs() < 1e-12)
+        })
+        .collect();
+    let integrals = mesh.face_integrals(&basis, &faces).unwrap();
+    let length: f64 = integrals.iter().map(|integral| integral.value()).sum();
+    let moment: f64 = integrals
+        .iter()
+        .zip(&seeds)
+        .map(|(integral, &seed)| integral.value() * coordinates[seed][1].value())
+        .sum();
+    assert!((length - 1.0).abs() < 1e-9, "{length}");
+    assert!((moment - 0.5).abs() < 1e-9, "{moment}");
+    assert!(
+        mesh.face_integrals(&basis, &[vec![0, 1, 2]]).is_err(),
+        "triangles are not edges"
+    );
+}

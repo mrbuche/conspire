@@ -11,10 +11,10 @@ use crate::{
     units::{Density, Volume},
 };
 
-impl<C> LumpedMassElements<3> for Block<C, Quantity<Density>> {
+impl<C, const D: usize> LumpedMassElements<D> for Block<C, Quantity<Density>, D> {
     fn nodal_lumped_masses_into(
         &self,
-        _reference_coordinates: &NodalReferenceCoordinates<3>,
+        _reference_coordinates: &NodalReferenceCoordinates<D>,
         nodal_lumped_masses: &mut NodalLumpedMasses,
     ) {
         let Masses {
@@ -43,7 +43,7 @@ impl<C> LumpedMassElements<3> for Block<C, Quantity<Density>> {
     }
 }
 
-impl<C> ConsistentMassElements for Block<C, Quantity<Density>> {
+impl<C, const D: usize> ConsistentMassElements for Block<C, Quantity<Density>, D> {
     fn nodal_masses_into(&self, nodal_masses: &mut NodalMasses) {
         let Masses {
             inner_products,

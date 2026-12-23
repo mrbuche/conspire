@@ -5,11 +5,12 @@ use crate::{
     domain::qmm::Basis,
     geometry::mesh::{Mesh, Simplex, SimplicialElements},
     math::{CrossProduct, Quantity, Scalar, Tensor},
-    units::{Area, Volume},
+    units::{Area, Length, Volume},
 };
 
 const NOT_SIMPLICIAL: &str = "integrals require a triangular or tetrahedral mesh";
 const NOT_TRIANGULAR: &str = "surface integrals require triangular faces";
+const NOT_EDGES: &str = "line integrals require faces that are edges";
 
 /// The share of the mesh assigned to each node, which is an equal part of the area or volume of
 /// each element the node belongs to.
@@ -45,6 +46,38 @@ fn area_shares(mesh: &Mesh<3>, faces: &[Vec<usize>]) -> Result<Vec<Quantity<Area
     Ok(shares)
 }
 
+/// The share of the length of the edges that is assigned to each node.
+fn length_shares(
+    mesh: &Mesh<2>,
+    faces: &[Vec<usize>],
+) -> Result<Vec<Quantity<Length>>, &'static str> {
+    let coordinates = mesh.coordinates();
+    let mut shares = vec![Quantity::default(); mesh.number_of_nodes()];
+    faces.iter().try_for_each(|face| {
+        let [a, b]: [usize; 2] = face.as_slice().try_into().map_err(|_| NOT_EDGES)?;
+        let length = (&coordinates[b] - &coordinates[a]).norm();
+        [a, b]
+            .into_iter()
+            .for_each(|node| shares[node] += length / 2.0);
+        Ok::<_, &'static str>(())
+    })?;
+    Ok(shares)
+}
+
+/// The integral of each basis function against the shares of the nodes of some faces.
+fn integrals_over_faces<U>(basis: &Basis, shares: Vec<Quantity<U>>) -> Vec<Quantity<U>> {
+    basis
+        .values
+        .iter()
+        .map(|values| {
+            values
+                .iter()
+                .map(|&(node, value)| shares[node] * value)
+                .sum()
+        })
+        .collect()
+}
+
 fn integrals<const D: usize, U>(
     mesh: &Mesh<D>,
     basis: &Basis,
@@ -72,6 +105,14 @@ impl Mesh<2> {
     pub fn integrals(&self, basis: &Basis) -> Result<Vec<Quantity<Area>>, &'static str> {
         integrals(self, basis)
     }
+    /// The integral of each basis function over edges of the mesh, which is exact.
+    pub fn face_integrals(
+        &self,
+        basis: &Basis,
+        faces: &[Vec<usize>],
+    ) -> Result<Vec<Quantity<Length>>, &'static str> {
+        Ok(integrals_over_faces(basis, length_shares(self, faces)?))
+    }
 }
 
 impl Mesh<3> {
@@ -85,16 +126,6 @@ impl Mesh<3> {
         basis: &Basis,
         faces: &[Vec<usize>],
     ) -> Result<Vec<Quantity<Area>>, &'static str> {
-        let shares = area_shares(self, faces)?;
-        Ok(basis
-            .values
-            .iter()
-            .map(|values| {
-                values
-                    .iter()
-                    .map(|&(node, value)| shares[node] * value)
-                    .sum()
-            })
-            .collect())
+        Ok(integrals_over_faces(basis, area_shares(self, faces)?))
     }
 }

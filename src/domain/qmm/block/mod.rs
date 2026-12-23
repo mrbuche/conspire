@@ -13,13 +13,14 @@ use crate::{
 };
 
 /// The nodal block over the quadrature points of a discretization.
-pub type Block<C, R = ()> = nodal::block::Block<C, Masses<R>>;
+pub type Block<C, R = (), const D: usize = 3> = nodal::block::Block<C, Masses<R>, D>;
 
 /// What the masses of a block come from.
 #[derive(Clone, Debug)]
 pub struct Masses<R> {
     /// The integrals of the products of the approximation functions.
     inner_products: InnerProducts<Volume>,
+    /// The mass density, which is `()` until the block is given one.
     density: R,
 }
 
@@ -33,8 +34,8 @@ impl<R, S> TakeDensity<S> for Masses<R> {
     }
 }
 
-impl<C> From<(C, Discretization)> for Block<C> {
-    fn from((constitutive_model, discretization): (C, Discretization)) -> Self {
+impl<C, const D: usize> From<(C, Discretization<D>)> for Block<C, (), D> {
+    fn from((constitutive_model, discretization): (C, Discretization<D>)) -> Self {
         let (points, inner_products) = discretization.into_parts();
         Self::new(
             constitutive_model,

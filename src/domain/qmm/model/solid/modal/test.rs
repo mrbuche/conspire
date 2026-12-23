@@ -96,3 +96,57 @@ fn the_lowest_elastic_mode_with_consistent_masses_is_of_the_order_of_the_scale()
         "{frequencies:?}"
     );
 }
+
+mod planar {
+    use super::*;
+    use crate::{constitutive::solid::PlaneStrain, domain::qmm::test::square};
+
+    #[test]
+    fn a_free_body_in_plane_strain_has_the_three_rigid_body_modes() {
+        let support = |spacing, reach| Support {
+            spacing: Quantity::new(spacing),
+            reach,
+        };
+        let discretization = Discretization::extruded(
+            &square(16),
+            Quantity::new(0.5),
+            support(0.3, 2.6),
+            support(0.15, 3.6),
+            3,
+            1,
+        )
+        .unwrap();
+        let coordinates = discretization.coordinates().clone();
+        let reference: NodalCoordinates<2> = coordinates
+            .iter()
+            .map(|coordinate| [0, 1].map(|c| coordinate[c].value()))
+            .collect::<Vec<_>>()
+            .into();
+        let model: Model<_, 2> = (
+            Block::from((
+                PlaneStrain(NeoHookean {
+                    shear_modulus: Stress::pascals(3.0e9),
+                    bulk_modulus: Stress::pascals(13.0e9),
+                }),
+                discretization,
+            ))
+            .with_density(Density::kilograms_per_cubic_meter(DENSITY)),
+            coordinates,
+        )
+            .into();
+        let frequencies: Vec<f64> = model
+            .modes(
+                &reference,
+                &model.nodal_masses(),
+                &[],
+                Quantity::<Rate>::new(0.01 * scale()),
+                8,
+            )
+            .unwrap()
+            .frequencies
+            .iter()
+            .map(|frequency| frequency.value() / scale())
+            .collect();
+        assert_eq!(rigid(&frequencies), 3, "{frequencies:?}");
+    }
+}

@@ -478,3 +478,84 @@ mod implicit {
             .for_each(|&component| assert!(component.abs() < 1e-6 * scale, "{total:?}"));
     }
 }
+
+mod planar {
+    use super::*;
+    use crate::{
+        constitutive::solid::PlaneStrain,
+        domain::qmm::test::square,
+        domain::{
+            boundary::{Enforcement, Rows, Solid},
+            solid::time_scale::TimeScaleElements,
+        },
+    };
+
+    #[test]
+    fn a_free_body_in_plane_strain_keeps_its_momentum_at_stable_steps() {
+        let support = |spacing, reach| Support {
+            spacing: Quantity::new(spacing),
+            reach,
+        };
+        let discretization = Discretization::extruded(
+            &square(16),
+            Quantity::new(0.5),
+            support(0.3, 2.6),
+            support(0.15, 3.6),
+            3,
+            1,
+        )
+        .unwrap();
+        let coordinates = discretization.coordinates().clone();
+        let reference: Vec<[f64; 2]> = coordinates
+            .iter()
+            .map(|coordinate| [0, 1].map(|c| coordinate[c].value()))
+            .collect();
+        let model: Model<_, 2> = (
+            Block::from((
+                PlaneStrain(NeoHookean {
+                    shear_modulus: Stress::pascals(3.0e9),
+                    bulk_modulus: Stress::pascals(13.0e9),
+                }),
+                discretization,
+            ))
+            .with_density(DENSITY),
+            coordinates.clone(),
+        )
+            .into();
+        let mut stretched: NodalCoordinates<2> = reference.clone().into();
+        stretched[1][0] += Quantity::new(0.01);
+        let step = model
+            .fastest_time_scale(&coordinates, &stretched)
+            .unwrap()
+            .in_seconds();
+        let velocities: NodalVelocities<2> = vec![[0.0; 2]; reference.len()].into();
+        let (_, _, velocities, _) = ElasticExplicitDynamics::integrate(
+            &model,
+            Execution::Serial,
+            Checked {
+                safety: 0.9,
+                interval: 1,
+            },
+            Lumped,
+            &VelocityVerlet::new(Time::seconds(step)),
+            &[Time::seconds(0.0), Time::seconds(STEPS as f64 * step)],
+            (stretched, velocities),
+            &(),
+            &Rows::<Solid<2>>::new(Enforcement::Elimination),
+        )
+        .unwrap();
+        let masses = model.nodal_lumped_masses();
+        let last = &velocities[velocities.len() - 1];
+        let speed = last.iter().map(|v| v.norm().value()).fold(0.0, f64::max);
+        assert!(speed > 0.0, "the stretch did not move the body");
+        let scale = masses.iter().map(|mass| mass.value()).sum::<f64>() * speed;
+        (0..2).for_each(|c| {
+            let momentum: f64 = masses
+                .iter()
+                .zip(last.iter())
+                .map(|(mass, velocity)| mass.value() * velocity[c].value())
+                .sum();
+            assert!(momentum.abs() < 1e-9 * scale, "{momentum}");
+        });
+    }
+}
