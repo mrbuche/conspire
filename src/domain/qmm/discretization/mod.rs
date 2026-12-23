@@ -28,15 +28,15 @@ type Measure = (Vec<Quantity<Volume>>, InnerProducts<Volume>);
 #[derive(Clone, Debug)]
 pub struct Discretization<const D: usize = 3> {
     /// The reference coordinates of the seeds, which are the nodes of the discretization.
-    coordinates: NodalReferenceCoordinates<D>,
+    pub(super) coordinates: NodalReferenceCoordinates<D>,
     /// The approximation functions, one for each seed, on the nodes of the fine mesh.
-    basis: Basis,
+    pub(super) basis: Basis,
     /// The quadrature points, each with its volume and the gradients of the functions it sees.
     points: Vec<Node<D>>,
     /// The integrals of the products of the functions, from which the masses come.
     inner_products: InnerProducts<Volume>,
     /// The depth that a mesh in two dimensions is extruded to.
-    thickness: Option<Quantity<Length>>,
+    pub(super) thickness: Option<Quantity<Length>>,
 }
 
 impl<const D: usize> Discretization<D> {

@@ -1,7 +1,11 @@
 #[cfg(test)]
 mod test;
 
-use crate::{domain::boundary::NodalState, math::Quantity, units::Time};
+use crate::{
+    domain::boundary::NodalState,
+    math::Quantity,
+    units::{Mass, RateSquared, Time},
+};
 use core::{marker::PhantomData, ops::Add};
 
 /// An external force that a device subtracts from the forces of a model, which does not depend on
@@ -71,6 +75,14 @@ pub trait DeviceLoads {
 pub trait LoadAt<X, R> {
     /// Subtracts the external forces at a time and a state from a residual.
     fn subtract_at(&self, time: Quantity<Time>, state: &X, residual: &mut R) -> Result<(), String>;
+    /// The largest rate squared that the stiffness of the forces gives to the motion of the
+    /// lumped masses of the nodes, or a bound of it, which a checked run of explicit dynamics
+    /// adds to that of the body.
+    ///
+    /// By default the forces are taken to add none.
+    fn largest_squared_rate(&self, _lumped_masses: &[Quantity<Mass>]) -> Quantity<RateSquared> {
+        Quantity::default()
+    }
 }
 
 /// External forces on the degrees of freedom of a state, which a residual of type `R` takes up.
@@ -290,6 +302,9 @@ where
         self.0.subtract_at(time, state, residual)?;
         self.1.subtract_at(time, state, residual)
     }
+    fn largest_squared_rate(&self, lumped_masses: &[Quantity<Mass>]) -> Quantity<RateSquared> {
+        self.0.largest_squared_rate(lumped_masses) + self.1.largest_squared_rate(lumped_masses)
+    }
 }
 
 #[cfg(feature = "gpu")]
@@ -355,6 +370,9 @@ where
 {
     fn subtract_at(&self, time: Quantity<Time>, state: &X, residual: &mut R) -> Result<(), String> {
         self.0.subtract_at(time, state, residual)
+    }
+    fn largest_squared_rate(&self, lumped_masses: &[Quantity<Mass>]) -> Quantity<RateSquared> {
+        self.0.largest_squared_rate(lumped_masses)
     }
 }
 

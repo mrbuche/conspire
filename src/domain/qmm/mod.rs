@@ -9,10 +9,12 @@ mod discretization;
 mod gradient;
 mod integration;
 mod model;
+mod penalty;
 mod products;
 
 pub use basis::Basis;
 pub use discretization::{Discretization, Support};
 pub use gradient::{GradientVector, Gradients};
 pub use model::*;
+pub use penalty::Penalty;
 pub use products::InnerProducts;
