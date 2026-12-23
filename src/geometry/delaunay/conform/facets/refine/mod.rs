@@ -3,7 +3,7 @@ mod test;
 
 use super::{
     super::{
-        super::{Predicates, Split, quality::shortest_edge},
+        super::{DelaunayError, Predicates, Split, quality::shortest_edge},
         Constraints,
         segments::{INSIDE, Piece, Splitter},
     },
@@ -66,8 +66,8 @@ impl Facets {
         self.ratio = ratio;
         self
     }
-    /// The most points to add for triangles, though the segments that they encroach are split
-    /// beyond it.
+    /// The most points to add, both inside facets and on segments, though segments that are left
+    /// encroached are split beyond it.
     pub fn points(mut self, points: usize) -> Self {
         self.points = points;
         self
@@ -113,12 +113,13 @@ struct Refiner<'a> {
 }
 
 impl Delaunay<3> {
-    /// Refines the facets as [`Facets`] describes, after the segments are conformed.
+    /// Refines the facets as [`Facets`] describes, after the segments are conformed. A segment
+    /// with a piece that is encroached and cannot be split is an error.
     pub(in super::super) fn refine_facets(
         &mut self,
         constraints: &Constraints,
         settings: Facets,
-    ) -> FacetReport {
+    ) -> Result<FacetReport, DelaunayError> {
         let mut refiner = Refiner::new(self, constraints, settings);
         refiner.settle(self);
         loop {
@@ -142,8 +143,13 @@ impl Delaunay<3> {
             .partition::<Vec<_>, _>(|&(.., triangle)| refiner.across(self, triangle));
         (refiner.report.sharp, refiner.report.left) = (sharp.len(), left.len());
         refiner.report.limited = refiner.budget == 0 && !left.is_empty();
+        if let Some(&index) = refiner.segments.bad().first() {
+            return Err(DelaunayError::UnrecoveredSegment(
+                refiner.segments.pieces[index].segment,
+            ));
+        }
         self.put_finite_first();
-        refiner.report
+        Ok(refiner.report)
     }
 }
 
@@ -217,7 +223,7 @@ impl<'a> Refiner<'a> {
                 let corners = triangle.map(|node| &delaunay.points()[node]);
                 let (_, radius) = Delaunay::face_sphere(corners);
                 let ratio = radius.ratio(shortest_edge(&corners)).value();
-                (ratio > self.ratio).then_some((ratio, facet, triangle))
+                (ratio.is_nan() || ratio > self.ratio).then_some((ratio, facet, triangle))
             })
             .collect()
     }

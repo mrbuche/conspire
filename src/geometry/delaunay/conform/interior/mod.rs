@@ -66,8 +66,10 @@ impl Delaunay<3> {
     ///
     /// Node `i` of the surface is node `i` of the mesh, followed by the points added on its
     /// segments, then those added to its facets and their segments, and then those added inside.
-    /// The shape of the surface and its volume are not changed, so every
-    /// [facet](super::Conformity) of the surface is still made up of faces of the tetrahedra.
+    /// The points added are exactly on the surface in every decision, so every
+    /// [facet](super::Conformity) of the surface is still made up of faces of the tetrahedra, though
+    /// their coordinates are rounded, which changes the area and volume computed in floating point by
+    /// as much.
     ///
     /// Without the facets being refined, a tetrahedron cannot be much better than the triangles of
     /// the surface under it: where those are long and thin, or where the center of a tetrahedron is
@@ -80,7 +82,8 @@ impl Delaunay<3> {
     /// them is what [`improve_tetrahedra`](Mesh::improve_tetrahedra) does, which leaves the surface
     /// as it is unless it is told otherwise, and is left to be called on the mesh that is returned.
     ///
-    /// The errors are those of [`conforming_mesh`](Self::conforming_mesh), and
+    /// The errors are those of [`conforming_mesh`](Self::conforming_mesh), where refining the
+    /// facets can also leave a segment encroached that cannot be split, and
     /// [`Invalid`](DelaunayError::Invalid) for a ratio of the facets below the square root of two,
     /// or for a ratio, a spacing or a uniform size of the interior that is not positive and finite.
     pub fn refined_mesh(
@@ -109,7 +112,9 @@ impl Delaunay<3> {
         if let Some(&segment) = report.unrecovered.first() {
             return Err(DelaunayError::UnrecoveredSegment(segment));
         }
-        let facets = facets.map(|facets| delaunay.refine_facets(&constraints, facets));
+        let facets = facets
+            .map(|facets| delaunay.refine_facets(&constraints, facets))
+            .transpose()?;
         let protected = delaunay.recover(&constraints)?;
         let interior = interior.map(|interior| {
             let walls = delaunay.walls(&constraints);

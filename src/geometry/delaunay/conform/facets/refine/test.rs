@@ -13,7 +13,7 @@ use crate::{
         Watertight,
         test::{cuboid, watertight},
     },
-    math::CrossProduct,
+    math::{CrossProduct, Tensor},
 };
 
 fn volume(delaunay: &Delaunay<3>, inside: &[bool]) -> f64 {
@@ -45,7 +45,7 @@ fn refined(
     let conform = delaunay.conform(solid, Boundary::Exact, 10_000)?;
     assert!(conform.unrecovered.is_empty());
     let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
-    let report = delaunay.refine_facets(&constraints, Facets::new().points(points));
+    let report = delaunay.refine_facets(&constraints, Facets::new().points(points))?;
     let refiner = Refiner::new(&delaunay, &constraints, Facets::new().points(0));
     assert!(refiner.segments.bad().is_empty());
     assert_eq!(refiner.over(&delaunay).len(), report.sharp + report.left);
@@ -77,6 +77,71 @@ fn no_more_points_are_added_than_the_limit() -> Result<(), AssertionError> {
     assert!(report.points <= 3, "{report:?}");
     assert!(report.limited, "{report:?}");
     assert!(report.left > 0);
+    Ok(())
+}
+
+#[test]
+fn a_limit_that_is_just_enough_is_not_reported_as_reached() -> Result<(), AssertionError> {
+    let solid = watertight(cuboid([0.0; 3], [8.0, 1.0, 1.0]));
+    let (_, report) = refined(&solid, 10_000)?;
+    let (_, again) = refined(&solid, report.points + report.splits)?;
+    assert_eq!(again, report);
+    assert!(!again.limited);
+    Ok(())
+}
+
+#[test]
+fn the_worst_triangles_are_refined_first() -> Result<(), AssertionError> {
+    let solid = watertight(cuboid([0.0; 3], [20.0, 1.0, 3.0]));
+    let delaunay = delaunay(&solid)?;
+    let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
+    let refiner = Refiner::new(&delaunay, &constraints, Facets::new());
+    let over = refiner.over(&delaunay);
+    let ratios: Vec<f64> = refiner
+        .bad(&delaunay)
+        .into_iter()
+        .filter_map(|(facet, triangle)| {
+            over.iter()
+                .find(|&&(_, other, nodes)| (other, nodes) == (facet, triangle))
+                .map(|&(ratio, ..)| ratio)
+        })
+        .collect();
+    assert!(
+        ratios.windows(2).all(|pair| pair[0] >= pair[1]),
+        "{ratios:?}"
+    );
+    assert!(ratios.first() > ratios.last(), "{ratios:?}");
+    Ok(())
+}
+
+#[test]
+fn a_triangle_whose_corners_round_onto_a_line_is_counted() -> Result<(), AssertionError> {
+    let points = [
+        [0.0, 0.0, 0.0],
+        [13.0, 0.0, 0.0],
+        [13.0, 5.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [1.0, 0.0, 1.0],
+    ]
+    .map(|point| point.map(|coordinate| coordinate + 1e14));
+    let solid = surface(
+        &points,
+        &[
+            [0, 2, 1],
+            [0, 3, 2],
+            [0, 1, 4],
+            [1, 2, 4],
+            [2, 3, 4],
+            [3, 0, 4],
+        ],
+    );
+    let mut delaunay = delaunay(&solid)?;
+    delaunay.conform(&solid, Boundary::Exact, 10_000)?;
+    let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
+    let report = delaunay.refine_facets(&constraints, Facets::new())?;
+    let over = Refiner::new(&delaunay, &constraints, Facets::new()).over(&delaunay);
+    assert!(over.iter().any(|(ratio, ..)| ratio.is_nan()));
+    assert_eq!(over.len(), report.sharp + report.left);
     Ok(())
 }
 
@@ -176,6 +241,37 @@ fn a_center_that_rounding_cannot_tell_from_a_segment_is_not_placed() -> Result<(
             .locate(&delaunay, facet, &[0.25, 0.25, 0.0].into())
             .is_some()
     );
+    Ok(())
+}
+
+#[test]
+fn a_center_that_rounding_puts_just_outside_the_triangles_of_a_facet_is_placed()
+-> Result<(), AssertionError> {
+    let solid = watertight(cuboid([0.0; 3], [1.0, 1.0, 1.0]));
+    let delaunay = delaunay(&solid)?;
+    let mut constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
+    constraints.facets[0].triangles.truncate(1);
+    let [a, b, c] = constraints.facets[0].triangles[0].map(|node| &delaunay.points()[node]);
+    let sides = [[a, b, c], [b, c, a], [c, a, b]];
+    let [u, v, opposite] = sides
+        .into_iter()
+        .max_by(|[u, v, _], [w, x, _]| {
+            (*v - *u)
+                .norm()
+                .value()
+                .total_cmp(&(*x - *w).norm().value())
+        })
+        .ok_or("a triangle has sides")?;
+    let middle = (u + v) * 0.5;
+    let refiner = Refiner::new(&delaunay, &constraints, Facets::new());
+    for (past, placed) in [(1e-12, true), (1e-6, false)] {
+        let point = &middle + &(&middle - opposite) * past;
+        assert_eq!(
+            refiner.locate(&delaunay, 0, &point).is_some(),
+            placed,
+            "{past}"
+        );
+    }
     Ok(())
 }
 

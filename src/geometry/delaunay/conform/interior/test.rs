@@ -346,6 +346,39 @@ fn nothing_asked_for_gives_the_conforming_mesh() -> Result<(), AssertionError> {
 }
 
 #[test]
+fn a_segment_that_refining_the_facets_leaves_encroached_is_named() -> Result<(), AssertionError> {
+    let points = [
+        [0.0, 0.0, 0.0],
+        [7.0, 0.0, 0.0],
+        [7.0, 3.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [7.0, 3.0, 1.0],
+    ]
+    .map(|point| point.map(|coordinate| coordinate + 1e14));
+    let solid = surface(
+        &points,
+        &[
+            [0, 2, 1],
+            [0, 3, 2],
+            [0, 1, 4],
+            [1, 2, 4],
+            [2, 3, 4],
+            [3, 0, 4],
+        ],
+    );
+    Delaunay::conforming_mesh(&solid, Boundary::Exact, 10_000)?;
+    let refinement = MeshRefinement {
+        facets: Some(Facets::new()),
+        ..Default::default()
+    };
+    assert_eq!(
+        Delaunay::refined_mesh(&solid, Boundary::Exact, 10_000, refinement).err(),
+        Some(DelaunayError::UnrecoveredSegment([3, 4]))
+    );
+    Ok(())
+}
+
+#[test]
 fn a_ratio_of_facets_below_the_square_root_of_two_is_refused() {
     let solid = tetrahedron();
     for ratio in [1.4, 0.0, -1.0, f64::NAN, f64::INFINITY] {
