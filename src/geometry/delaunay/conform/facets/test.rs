@@ -2,7 +2,7 @@ use super::{
     super::{
         super::{Delaunay, Predicates, Split},
         Boundary, Constraints,
-        test::{bent, delaunay, schonhardt, surface, torus, turned},
+        test::{bent, blunt, delaunay, empty_balls, schonhardt, surface, torus, turned},
     },
     Splits,
     mesh::{FacetMesh, sides},
@@ -10,9 +10,13 @@ use super::{
 use crate::math::assert::AssertionError;
 use crate::units::Angle;
 use crate::{
-    geometry::mesh::{
-        Watertight,
-        test::{cuboid, watertight},
+    geometry::{
+        delaunay::{DelaunayError, test::check},
+        mesh::{
+            Watertight,
+            test::{cuboid, watertight},
+        },
+        predicates::orient3d,
     },
     math::{CrossProduct, Tensor},
 };
@@ -360,5 +364,101 @@ fn points_added_one_at_a_time_give_the_triangles_made_at_once() -> Result<(), As
         assert!(inside > 0 && outline > 0, "{inside} {outline}");
         checked(&delaunay, &solid)?;
     }
+    Ok(())
+}
+
+fn facet_points(
+    solid: &Watertight,
+    delaunay: &mut Delaunay<3>,
+    weights: &[[f64; 2]],
+) -> Vec<(usize, [usize; 3])> {
+    let constraints = Constraints::of(
+        &solid
+            .mesh()
+            .iter()
+            .flat_map(|block| block.iter())
+            .map(|face| [face[0], face[1], face[2]])
+            .collect::<Vec<_>>(),
+        solid.mesh().coordinates(),
+    );
+    let mut added = Vec::new();
+    for &corners in constraints.facets.iter().flat_map(|facet| &facet.triangles) {
+        for &weights in weights {
+            if let Ok((node, cavity)) = delaunay.place(Split::Facet { corners, weights }, 0) {
+                delaunay.fill(cavity);
+                delaunay.put_finite_first();
+                added.push((node, corners));
+            }
+        }
+    }
+    added
+}
+
+#[test]
+fn points_placed_in_facets_are_exactly_in_their_planes() -> Result<(), AssertionError> {
+    let solid = turned(&blunt(), Angle::radians(0.37));
+    let mut delaunay = delaunay(&solid)?;
+    delaunay.conform(&solid, Boundary::Exact, 10_000)?;
+    let segments = delaunay.grouped_splits().segments;
+    let added = facet_points(
+        &solid,
+        &mut delaunay,
+        &[[0.3, 0.3], [0.1, 0.7], [0.45, 0.05]],
+    );
+    assert!(!added.is_empty());
+    let points = delaunay.points();
+    let mut off = 0;
+    added.iter().for_each(|&(node, [a, b, c])| {
+        assert_eq!(
+            delaunay.orient_nodes(|slot| {
+                let node = [a, b, c, node][slot];
+                (node, &points[node])
+            }),
+            Ordering::Equal
+        );
+        off += usize::from(
+            orient3d(&points[a], &points[b], &points[c], &points[node]) != Ordering::Equal,
+        );
+    });
+    assert!(off > 0);
+    assert_eq!(delaunay.grouped_splits().segments, segments);
+    check(&delaunay)?;
+    empty_balls(&delaunay)?;
+    Ok(())
+}
+
+#[test]
+fn a_point_of_a_facet_that_is_where_a_node_is_is_not_placed() -> Result<(), AssertionError> {
+    let solid = turned(&blunt(), Angle::radians(0.37));
+    let mut delaunay = delaunay(&solid)?;
+    let corners = [0, 1, 4];
+    let mut differed = 0;
+    for steps in 1..32 {
+        let fraction = steps as f64 / 32.0;
+        let (node, cavity) = delaunay.place(
+            Split::Segment {
+                ends: [1, 4],
+                fraction,
+            },
+            0,
+        )?;
+        delaunay.fill(cavity);
+        delaunay.put_finite_first();
+        let nodes = delaunay.points().len();
+        let within = Split::Facet {
+            corners,
+            weights: [1.0 - fraction, fraction],
+        };
+        let error = delaunay.place(within, 0).err();
+        assert_eq!(error, Some(DelaunayError::Duplicate([node, nodes])));
+        assert_eq!(delaunay.points().len(), nodes);
+        assert_eq!(delaunay.splits.len(), nodes);
+        let points = delaunay.points();
+        let [a, b, c] = corners.map(|corner| &points[corner]);
+        let rounded = &(a + &(b - a) * (1.0 - fraction)) + &((c - a) * fraction);
+        differed += usize::from((0..3).any(|axis| rounded[axis] != points[node][axis]));
+    }
+    assert!(differed > 0);
+    check(&delaunay)?;
     Ok(())
 }
