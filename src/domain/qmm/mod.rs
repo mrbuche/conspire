@@ -4,10 +4,15 @@
 mod test;
 
 mod basis;
+pub mod block;
+mod discretization;
 mod gradient;
 mod integration;
+mod model;
 mod products;
 
 pub use basis::Basis;
+pub use discretization::{Discretization, Support};
 pub use gradient::{GradientVector, Gradients};
+pub use model::*;
 pub use products::InnerProducts;
