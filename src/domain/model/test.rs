@@ -3,6 +3,7 @@ const FINITE_ELEMENT: &str = include_str!("../fem/model/mod.rs");
 const VIRTUAL_ELEMENT: &str = include_str!("../vem/model/mod.rs");
 const CONTINUUM_BOND: &str = include_str!("../cbm/model/mod.rs");
 const PARTICLES: &str = include_str!("../sph/model/mod.rs");
+const QUASI_MESHFREE: &str = include_str!("../qmm/model/mod.rs");
 
 fn unix(text: &str) -> String {
     text.replace("\r\n", "\n")
@@ -52,6 +53,7 @@ fn the_facades_name_the_volumes_the_boundaries_and_the_diffusion_alike() {
         ("the virtual element", VIRTUAL_ELEMENT),
         ("the continuum bond method", CONTINUUM_BOND),
         ("the particles", PARTICLES),
+        ("the quasi-meshfree method", QUASI_MESHFREE),
     ];
     ["volume", "boundary", "diffusion"]
         .iter()
@@ -64,6 +66,7 @@ fn the_facades_without_files_for_them_name_the_chemical_and_the_electrical_alike
         ("the virtual element", VIRTUAL_ELEMENT),
         ("the continuum bond method", CONTINUUM_BOND),
         ("the particles", PARTICLES),
+        ("the quasi-meshfree method", QUASI_MESHFREE),
     ];
     ["chemical", "electrical"]
         .iter()

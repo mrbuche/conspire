@@ -31,7 +31,7 @@ use no_std::prelude::*;
 #[doc(hidden)]
 pub use domain::cbm;
 
-#[cfg(any(feature = "cbm", feature = "sph"))]
+#[cfg(any(feature = "cbm", feature = "qmm", feature = "sph"))]
 #[doc(hidden)]
 pub use domain::nodal;
 
