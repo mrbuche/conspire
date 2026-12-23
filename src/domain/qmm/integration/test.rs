@@ -109,7 +109,7 @@ fn one_face_of_the_cube() -> Result<(), AssertionError> {
 #[test]
 fn only_triangular_faces() {
     let (mesh, basis) = cube_and_basis();
-    let error = "surface integrals require triangular faces";
+    let error = "face integrals require triangular faces";
     [vec![0, 1], vec![0, 1, 2, 3]]
         .into_iter()
         .for_each(|face| assert_eq!(mesh.face_integrals(&basis, &[face]).unwrap_err(), error));
