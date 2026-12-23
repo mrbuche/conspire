@@ -43,7 +43,7 @@ fn check(delaunay: &Delaunay<3>, solid: &Watertight) -> Vec<Crossed> {
     let splits = delaunay.grouped_splits();
     let absent = delaunay.absent(&constraints);
     assert!(absent.pieces.is_empty());
-    let crossed = delaunay.crossed(&constraints);
+    let crossed = delaunay.crossed(delaunay.absent(&constraints));
     constraints
         .facets
         .iter()
@@ -150,13 +150,18 @@ fn a_facet_with_a_segment_missing_is_left_out() -> Result<(), AssertionError> {
     let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
     let absent = delaunay.absent(&constraints);
     assert!(!absent.pieces.is_empty());
-    assert!(delaunay.crossed(&constraints).iter().all(|part| {
-        part.triangles.iter().all(|&[a, b, c]| {
-            [[a, b], [a, c], [b, c]]
-                .iter()
-                .all(|edge| !absent.pieces.contains(edge))
-        })
-    }));
+    assert!(
+        delaunay
+            .crossed(delaunay.absent(&constraints))
+            .iter()
+            .all(|part| {
+                part.triangles.iter().all(|&[a, b, c]| {
+                    [[a, b], [a, c], [b, c]]
+                        .iter()
+                        .all(|edge| !absent.pieces.contains(edge))
+                })
+            })
+    );
     Ok(())
 }
 

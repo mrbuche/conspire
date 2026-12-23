@@ -219,7 +219,7 @@ fn filled(delaunay: &Delaunay<3>, solid: &Watertight) -> Result<usize, Assertion
         .map(sorted)
         .collect();
     let mut shells = 0;
-    for part in delaunay.crossed(&constraints).iter() {
+    for part in delaunay.crossed(delaunay.absent(&constraints)).iter() {
         for shell in delaunay.shells(part, &walls).iter() {
             shells += 1;
             check_fill(delaunay, shell)?;

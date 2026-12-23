@@ -116,14 +116,15 @@ impl Delaunay<3> {
             .map(|facets| delaunay.refine_facets(&constraints, facets))
             .transpose()?;
         let protected = delaunay.recover(&constraints)?;
-        let interior = interior.map(|interior| {
-            let walls = delaunay.walls(&constraints);
-            let mut sizes = interior.sizes(&delaunay, &walls);
-            delaunay.refine_inside(&walls, &mut sizes, interior)
-        });
-        let inside = match interior {
-            Some(_) => delaunay.enclosed(&delaunay.marks(&delaunay.walls(&constraints))),
-            None => delaunay.enclosed(&protected),
+        let (interior, inside) = match interior {
+            Some(interior) => {
+                let walls = delaunay.walls(&constraints);
+                let mut sizes = interior.sizes(&delaunay, &walls);
+                let report = delaunay.refine_inside(&walls, &mut sizes, interior);
+                let inside = delaunay.enclosed(&delaunay.marks(&walls));
+                (Some(report), inside)
+            }
+            None => (None, delaunay.enclosed(&protected)),
         };
         Ok((
             delaunay.keep(|_, element| inside[element]),

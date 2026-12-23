@@ -7,7 +7,7 @@ mod refine;
 pub use refine::{FacetReport, Facets};
 
 use self::mesh::FacetMesh;
-use super::{super::Split, Delaunay, Facet};
+use super::{super::Split, Constraints, Delaunay, Facet};
 use crate::{hash::FxHashMap, math::Tensor};
 
 /// The points that split segments and facets, by what they were placed on.
@@ -58,6 +58,20 @@ impl Delaunay<3> {
             })
             .collect();
         splits
+    }
+    /// The triangles of each facet with the points on it, each by its nodes in increasing order,
+    /// which stay as they are until a point is added to a segment or a facet.
+    pub(super) fn tessellated(&self, constraints: &Constraints) -> Vec<Vec<[usize; 3]>> {
+        let splits = self.grouped_splits();
+        constraints
+            .facets
+            .iter()
+            .map(|facet| {
+                let mut triangles = self.facet_triangles(facet, &splits);
+                triangles.iter_mut().for_each(|nodes| nodes.sort_unstable());
+                triangles
+            })
+            .collect()
     }
     /// The constrained Delaunay triangulation of a facet with the points that split its segments
     /// and those placed in it, each triangle turning as those of the surface do.

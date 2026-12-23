@@ -83,14 +83,17 @@ pub(super) struct FacetMesh {
     off: usize,
     /// How the triangles turn with that node.
     turn: Ordering,
+    /// The edges of the triangles that have no triangle across them.
+    outline: Vec<[usize; 2]>,
+    /// The last triangle made.
+    last: usize,
 }
 
 impl FacetMesh {
     /// The triangulation of a facet with the points that split segments and those placed in it.
     ///
     /// It starts from the triangles of the surface, splits those with a segment that has points
-    /// on it, adds the points placed in the facet to the triangles that hold them, and flips
-    /// edges.
+    /// on it, flips edges, and then adds the points placed in the facet one at a time.
     pub(super) fn new(delaunay: &Delaunay<3>, facet: &Facet, splits: &Splits) -> Self {
         let mut triangles = Triangles::default();
         facet
@@ -124,51 +127,69 @@ impl FacetMesh {
             })
             .find(|&(_, turn)| turn != Ordering::Equal)
             .expect("the points are not in one plane");
+        let edges: Vec<[usize; 2]> = triangles
+            .nodes
+            .iter()
+            .flat_map(|&triangle| sides(triangle))
+            .collect();
+        let outline = edges
+            .iter()
+            .copied()
+            .filter(|&[u, v]| !triangles.owners.contains_key(&[v, u]))
+            .collect();
         let mut mesh = Self {
             triangles,
             off,
             turn,
+            outline,
+            last: 0,
         };
+        mesh.flip(delaunay, edges);
         facet
             .triangles
             .iter()
             .flat_map(|&triangle| splits.within(triangle))
             .for_each(|&node| {
-                mesh.add(delaunay, node);
+                let made = mesh.add(delaunay, node, mesh.last);
+                mesh.flip_around(delaunay, &made)
             });
-        let edges = mesh
-            .triangles
-            .nodes
-            .iter()
-            .flat_map(|&triangle| sides(triangle))
-            .collect();
-        mesh.flip(delaunay, edges);
         mesh
     }
     /// The nodes of the triangles.
     pub(super) fn triangles(&self) -> &[[usize; 3]] {
         &self.triangles.nodes
     }
-    /// The edges of the triangles that have no triangle across them.
+    /// The edges of the triangles that have no triangle across them, in no order.
     pub(super) fn outline(&self) -> impl Iterator<Item = [usize; 2]> {
-        self.triangles
-            .nodes
+        self.outline.iter().copied()
+    }
+    /// Where a directed edge of a triangle is among those of all of them.
+    pub(super) fn place(&self, edge: [usize; 2]) -> (usize, usize) {
+        let index = self.triangles.owners[&edge];
+        let side = sides(self.triangles.nodes[index])
             .iter()
-            .flat_map(|&triangle| sides(triangle))
-            .filter(|&[u, v]| !self.triangles.owners.contains_key(&[v, u]))
+            .position(|&side| side == edge);
+        (index, side.expect("a triangle has its edges"))
+    }
+    /// The index of a triangle of the facet.
+    fn index(&self, triangle: [usize; 3]) -> Option<usize> {
+        let owner = self.triangles.owners.get(&[triangle[0], triangle[1]]);
+        owner
+            .copied()
+            .filter(|&index| self.triangles.nodes[index] == triangle)
     }
     /// Whether a triangle is still one of the facet.
     pub(super) fn has(&self, triangle: [usize; 3]) -> bool {
-        let owner = self.triangles.owners.get(&[triangle[0], triangle[1]]);
-        owner.is_some_and(|&index| self.triangles.nodes[index] == triangle)
+        self.index(triangle).is_some()
     }
     /// The nodes of the triangles, without the rest.
     pub(super) fn into_triangles(self) -> Vec<[usize; 3]> {
         self.triangles.nodes
     }
-    /// Adds a point placed in the facet.
-    pub(super) fn insert(&mut self, delaunay: &Delaunay<3>, node: usize) {
-        let made = self.add(delaunay, node);
+    /// Adds a point placed in the facet, looking for it from a triangle near it.
+    pub(super) fn insert(&mut self, delaunay: &Delaunay<3>, node: usize, near: [usize; 3]) {
+        let from = self.index(near).unwrap_or(self.last);
+        let made = self.add(delaunay, node, from);
         self.flip_around(delaunay, &made)
     }
     /// Adds a point that splits an edge of the outline, which is nothing where the facet does not
@@ -178,42 +199,86 @@ impl FacetMesh {
             .into_iter()
             .find(|edge| self.triangles.owners.contains_key(edge));
         if let Some(edge) = edge {
-            let made = self.triangles.split(edge, once(node));
+            let made = self.split_side(edge, node);
             self.flip_around(delaunay, &made)
         }
+    }
+    /// Splits the triangle with a directed edge at a point on it, returning where the parts are.
+    fn split_side(&mut self, [u, v]: [usize; 2], node: usize) -> Vec<usize> {
+        if let Some(edge) = self.outline.iter().position(|&edge| edge == [u, v]) {
+            self.outline[edge] = [u, node];
+            self.outline.push([node, v])
+        }
+        self.triangles.split([u, v], once(node))
+    }
+    /// The sides of a triangle, each with the side of it that a point is on.
+    ///
+    /// The point is on the inner side of an edge where it turns with the node off the plane as
+    /// the triangle does.
+    fn sided(
+        &self,
+        delaunay: &Delaunay<3>,
+        index: usize,
+        node: usize,
+    ) -> [([usize; 2], Ordering); 3] {
+        let point = |node: usize| (node, &delaunay.points()[node]);
+        sides(self.triangles.nodes[index]).map(|[u, v]| {
+            let side = delaunay.orient_nodes(|slot| point([u, v, node, self.off][slot]));
+            ([u, v], side)
+        })
+    }
+    /// The triangle that holds a point, found by going from one triangle to the next across a
+    /// side that the point is beyond, and then by trying them all if that leaves the facet or goes
+    /// on for longer than there are triangles.
+    fn holding(&self, delaunay: &Delaunay<3>, node: usize, from: usize) -> Option<usize> {
+        let mut index = from;
+        for _ in 0..self.triangles.nodes.len() {
+            let sided = self.sided(delaunay, index, node);
+            if sided.iter().all(|&(_, side)| side != self.turn.reverse()) {
+                return Some(index);
+            }
+            let across = sided
+                .into_iter()
+                .filter(|&(_, side)| side == self.turn.reverse())
+                .find_map(|([u, v], _)| self.triangles.owners.get(&[v, u]));
+            let Some(&next) = across else { break };
+            index = next
+        }
+        (0..self.triangles.nodes.len()).find(|&index| {
+            self.sided(delaunay, index, node)
+                .iter()
+                .all(|&(_, side)| side != self.turn.reverse())
+        })
     }
     /// Splits the triangle that holds a point in three, or, where the point is on an edge, the
     /// triangles with that edge in two each, returning where the parts are.
     ///
-    /// The point is on the inner side of an edge where it turns with the node off the plane as
-    /// the triangle does.
-    pub(super) fn add(&mut self, delaunay: &Delaunay<3>, node: usize) -> Vec<usize> {
-        let point = |node: usize| (node, &delaunay.points()[node]);
-        let (index, on) = (0..self.triangles.nodes.len())
-            .find_map(|index| {
-                let sided = sides(self.triangles.nodes[index]).map(|[u, v]| {
-                    let side = delaunay.orient_nodes(|slot| point([u, v, node, self.off][slot]));
-                    ([u, v], side)
-                });
-                sided
-                    .iter()
-                    .all(|&(_, side)| side != self.turn.reverse())
-                    .then(|| {
-                        let on = sided.into_iter().find(|&(_, side)| side == Ordering::Equal);
-                        (index, on.map(|(edge, _)| edge))
-                    })
-            })
+    /// Of two triangles with a point on their edge, the one earlier among them is split first.
+    fn add(&mut self, delaunay: &Delaunay<3>, node: usize, from: usize) -> Vec<usize> {
+        let index = self
+            .holding(delaunay, node, from)
             .expect("a point of a facet is in one of its triangles");
-        match on {
-            Some([u, v]) => {
-                let mut made = self.triangles.split([u, v], once(node));
-                if self.triangles.owners.contains_key(&[v, u]) {
-                    made.extend(self.triangles.split([v, u], once(node)))
+        let on = self
+            .sided(delaunay, index, node)
+            .into_iter()
+            .find(|&(_, side)| side == Ordering::Equal);
+        let made = match on {
+            Some(([u, v], _)) => {
+                let other = self.triangles.owners.get(&[v, u]).copied();
+                let [first, second] = match other {
+                    Some(other) if other < index => [[v, u], [u, v]],
+                    _ => [[u, v], [v, u]],
+                };
+                let mut made = self.split_side(first, node);
+                if other.is_some() {
+                    made.extend(self.split_side(second, node))
                 }
                 made
             }
             None => self.triangles.divide(index, node),
-        }
+        };
+        self.last = made[made.len() - 1];
+        made
     }
     /// Flips from the edges of some triangles.
     fn flip_around(&mut self, delaunay: &Delaunay<3>, triangles: &[usize]) {

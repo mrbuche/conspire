@@ -258,10 +258,14 @@ impl<'a> Refiner<'a> {
     fn refine(&mut self, delaunay: &mut Delaunay<3>, facet: usize, triangle: [usize; 3]) -> bool {
         let points = delaunay.points();
         let (center, _) = Delaunay::face_sphere(triangle.map(|node| &points[node]));
-        let encroached = self.meshes[facet].outline().find(|&[u, v]| {
-            let [from_u, from_v] = [u, v].map(|node| &points[node] - &center);
-            from_u * from_v < (&points[u] - &points[v]).norm_squared() * -INSIDE
-        });
+        let mesh = &self.meshes[facet];
+        let encroached = mesh
+            .outline()
+            .filter(|&[u, v]| {
+                let [from_u, from_v] = [u, v].map(|node| &points[node] - &center);
+                from_u * from_v < (&points[u] - &points[v]).norm_squared() * -INSIDE
+            })
+            .min_by_key(|&edge| mesh.place(edge));
         if let Some(edge) = encroached {
             let index = self
                 .segments
@@ -277,7 +281,7 @@ impl<'a> Refiner<'a> {
             return false;
         };
         self.segments.count(delaunay, made);
-        self.meshes[facet].insert(delaunay, node);
+        self.meshes[facet].insert(delaunay, node, triangle);
         self.report.points += 1;
         self.budget -= 1;
         true

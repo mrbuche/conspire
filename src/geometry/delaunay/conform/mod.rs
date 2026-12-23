@@ -202,6 +202,11 @@ impl Delaunay<3> {
     }
     /// The parts of the constraints that the tetrahedra do not have.
     pub(super) fn absent(&self, constraints: &Constraints) -> Absent {
+        self.absent_of(constraints, &self.tessellated(constraints))
+    }
+    /// The parts of the constraints that the tetrahedra do not have, with the triangles of the
+    /// facets already found.
+    fn absent_of(&self, constraints: &Constraints, facets: &[Vec<[usize; 3]>]) -> Absent {
         let splits = self.grouped_splits();
         let pieces = |&[a, b]: &[usize; 2]| -> Vec<[usize; 2]> {
             let mut nodes = vec![a];
@@ -212,16 +217,6 @@ impl Delaunay<3> {
                 .map(|ends| [ends[0].min(ends[1]), ends[0].max(ends[1])])
                 .collect()
         };
-        let facets: Vec<Vec<[usize; 3]>> = constraints
-            .facets
-            .iter()
-            .map(|facet| {
-                let mut triangles = self.facet_triangles(facet, &splits);
-                triangles.iter_mut().for_each(|nodes| nodes.sort_unstable());
-                triangles.sort_unstable();
-                triangles
-            })
-            .collect();
         let mut edges: FxHashSet<[usize; 2]> =
             constraints.segments.iter().flat_map(pieces).collect();
         let mut faces: FxHashSet<[usize; 3]> = facets.iter().flatten().copied().collect();
@@ -247,12 +242,15 @@ impl Delaunay<3> {
             .filter(|segment| pieces(segment).iter().any(|piece| edges.contains(piece)))
             .collect();
         let facets = facets
-            .into_iter()
+            .iter()
             .map(|triangles| {
-                triangles
-                    .into_iter()
+                let mut missing: Vec<[usize; 3]> = triangles
+                    .iter()
+                    .copied()
                     .filter(|triangle| faces.contains(triangle))
-                    .collect()
+                    .collect();
+                missing.sort_unstable();
+                missing
             })
             .collect();
         Absent {

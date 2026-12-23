@@ -276,13 +276,78 @@ fn a_point_on_an_edge_splits_the_triangles_on_both_sides_of_it() -> Result<(), A
     delaunay.fill(cavity);
     delaunay.put_finite_first();
     let mut mesh = FacetMesh::new(&delaunay, facet, &Splits::default());
-    mesh.add(&delaunay, node);
+    mesh.insert(&delaunay, node, facet.triangles[0]);
     assert_eq!(mesh.triangles().len(), 4);
     assert!(
         mesh.triangles()
             .iter()
             .all(|&triangle| area(&delaunay, &[triangle]) > 0.1)
     );
+    Ok(())
+}
+
+fn frame() -> Watertight {
+    let ring = [[0.0, 0.0], [3.0, 0.0], [3.0, 3.0], [0.0, 3.0]]
+        .into_iter()
+        .chain([[1.0, 1.0], [2.0, 1.0], [2.0, 2.0], [1.0, 2.0]]);
+    let points: Vec<[f64; 3]> = [0.0, 1.0]
+        .into_iter()
+        .flat_map(|z| ring.clone().map(move |[x, y]| [x, y, z]))
+        .collect();
+    let faces: Vec<[usize; 3]> = (0..4)
+        .flat_map(|k| {
+            let n = (k + 1) % 4;
+            let (inner, next) = (k + 4, n + 4);
+            [
+                [k + 8, n + 8, next + 8],
+                [k + 8, next + 8, inner + 8],
+                [k, next, n],
+                [k, inner, next],
+                [k, n, n + 8],
+                [k, n + 8, k + 8],
+                [inner, next + 8, next],
+                [inner, inner + 8, next + 8],
+            ]
+        })
+        .collect();
+    surface(&points, &faces)
+}
+
+#[test]
+fn a_point_is_found_from_a_triangle_across_a_hole_in_its_facet() -> Result<(), AssertionError> {
+    let solid = frame();
+    let mut delaunay = delaunay(&solid)?;
+    let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
+    let facet = constraints
+        .facets
+        .iter()
+        .find(|facet| facet.triangles.len() == 8)
+        .ok_or("no facet has a hole")?;
+    let nodes: Vec<usize> = facet
+        .triangles
+        .iter()
+        .map(|&corners| {
+            let split = Split::Facet {
+                corners,
+                weights: [0.3, 0.3],
+            };
+            let (node, cavity) = delaunay.place(split, 0)?;
+            delaunay.fill(cavity);
+            delaunay.put_finite_first();
+            Ok(node)
+        })
+        .collect::<Result<_, DelaunayError>>()?;
+    let empty = Splits::default();
+    let triangles = FacetMesh::new(&delaunay, facet, &empty)
+        .triangles()
+        .to_vec();
+    for &near in &triangles {
+        for &node in &nodes {
+            let mut mesh = FacetMesh::new(&delaunay, facet, &empty);
+            mesh.insert(&delaunay, node, near);
+            assert_eq!(mesh.triangles().len(), triangles.len() + 2);
+        }
+    }
     Ok(())
 }
 
@@ -330,7 +395,7 @@ fn points_added_one_at_a_time_give_the_triangles_made_at_once() -> Result<(), As
                 if let Ok((node, cavity)) = delaunay.place(split, 0) {
                     delaunay.fill(cavity);
                     delaunay.put_finite_first();
-                    meshes[index].insert(&delaunay, node);
+                    meshes[index].insert(&delaunay, node, corners);
                     inside += 1;
                 }
             }

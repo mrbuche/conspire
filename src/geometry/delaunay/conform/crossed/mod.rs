@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod test;
 
-use super::{super::Predicates, Constraints, Delaunay, edges};
+use super::{super::Predicates, Absent, Delaunay, edges};
 use crate::hash::{FxHashMap, FxHashSet};
 use core::{array::from_fn, cmp::Ordering};
 
@@ -56,15 +56,14 @@ fn parts(triangles: Vec<[usize; 3]>, open: &FxHashSet<[usize; 2]>) -> Vec<Vec<[u
 }
 
 impl Delaunay<3> {
-    /// The tetrahedra that pass through the facets that are missing, for those facets whose
-    /// segments are all there.
+    /// The tetrahedra that pass through the facets that are missing, as
+    /// [`absent`](Self::absent) finds them, for those facets whose segments are all there.
     ///
     /// Missing triangles of a facet that share an edge that no tetrahedron has are passed through
     /// by the same ones. No tetrahedron passes across an edge of one, so one around an edge of the
     /// part, on its side of the edge, is found, and from it the others, across faces that have
     /// nodes on both sides of the facet.
-    pub(super) fn crossed(&self, constraints: &Constraints) -> Vec<Crossed> {
-        let absent = self.absent(constraints);
+    pub(super) fn crossed(&self, absent: Absent) -> Vec<Crossed> {
         let mut open: FxHashSet<[usize; 2]> = absent
             .facets
             .iter()
