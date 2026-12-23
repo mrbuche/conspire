@@ -1,8 +1,8 @@
 use super::{
     super::super::{
-        super::Delaunay,
+        super::{Delaunay, Split},
         Boundary, Constraints,
-        test::{delaunay, tetrahedron, turned},
+        test::{delaunay, surface, tetrahedron, turned},
     },
     FacetReport, Refiner,
 };
@@ -48,7 +48,7 @@ fn refined(
     let report = delaunay.refine_facets(&constraints, points);
     let refiner = Refiner::new(&delaunay, &constraints, 0);
     assert!(refiner.segments.bad().is_empty());
-    assert_eq!(refiner.bad(&delaunay).len(), report.left);
+    assert_eq!(refiner.over(&delaunay).len(), report.sharp + report.left);
     let protected = delaunay.recover(&constraints)?;
     let inside = delaunay.enclosed(&protected);
     let whole = enclosed_volume(solid);
@@ -64,7 +64,7 @@ fn long_facets_are_refined_until_none_of_their_triangles_is_thin() -> Result<(),
         watertight(cuboid([0.0; 3], [20.0, 1.0, 3.0])),
     ] {
         let (_, report) = refined(&solid, 10_000)?;
-        assert_eq!(report.left, 0, "{report:?}");
+        assert_eq!((report.sharp, report.left), (0, 0), "{report:?}");
         assert!(report.points + report.splits > 0);
     }
     Ok(())
@@ -87,18 +87,63 @@ fn facets_without_thin_triangles_are_left_as_they_are() -> Result<(), AssertionE
     Ok(())
 }
 
-#[test]
-fn facets_at_sharp_angles_are_refined_up_to_the_limit_and_recovered() -> Result<(), AssertionError>
-{
-    let solid = turned(
-        &watertight(cuboid([0.0; 3], [8.0, 1.0, 1.0])),
-        Angle::radians(0.37),
-    );
-    let (_, report) = refined(&solid, 500)?;
-    assert!(report.points > 0 && report.left > 0, "{report:?}");
-    Ok(())
+fn wedge(degrees: f64) -> Watertight {
+    let (sine, cosine) = degrees.to_radians().sin_cos();
+    let points: Vec<[f64; 3]> = [0.0, 4.0]
+        .iter()
+        .flat_map(|&z| {
+            [[0.0, 0.0], [10.0, 0.0], [10.0 * cosine, 10.0 * sine]].map(|[x, y]| [x, y, z])
+        })
+        .collect();
+    surface(
+        &points,
+        &[
+            [0, 2, 1],
+            [3, 4, 5],
+            [0, 1, 4],
+            [0, 4, 3],
+            [1, 2, 5],
+            [1, 5, 4],
+            [2, 0, 3],
+            [2, 3, 5],
+        ],
+    )
 }
 
+fn spike(degrees: f64) -> Watertight {
+    let (sine, cosine) = degrees.to_radians().sin_cos();
+    let (x, y) = (10.0 * cosine, 10.0 * sine);
+    surface(
+        &[
+            [0.0, 0.0, 0.0],
+            [10.0, 0.0, 0.0],
+            [x, y, 0.0],
+            [x, y / 2.0, y],
+        ],
+        &[[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]],
+    )
+}
+
+#[test]
+fn refinement_ends_at_sharp_corners_and_leaves_the_triangles_across_them()
+-> Result<(), AssertionError> {
+    let turn = Angle::radians(0.37);
+    let beam = watertight(cuboid([0.0; 3], [8.0, 1.0, 1.0]));
+    for solid in [
+        turned(&beam, turn),
+        wedge(10.0),
+        wedge(1.0),
+        turned(&wedge(1.0), turn),
+        spike(10.0),
+        turned(&spike(3.0), turn),
+    ] {
+        let (_, report) = refined(&solid, 10_000)?;
+        assert!(report.sharp > 0, "{report:?}");
+        assert_eq!(report.left, 0, "{report:?}");
+        assert!(report.points + report.splits < 500, "{report:?}");
+    }
+    Ok(())
+}
 #[test]
 fn a_center_that_rounding_cannot_tell_from_a_segment_is_not_placed() -> Result<(), AssertionError> {
     let solid = tetrahedron();
@@ -130,5 +175,40 @@ fn a_center_that_rounding_cannot_tell_from_a_segment_is_not_placed() -> Result<(
             .locate(&delaunay, facet, &[0.25, 0.25, 0.0].into())
             .is_some()
     );
+    Ok(())
+}
+
+#[test]
+fn a_triangle_is_across_a_corner_that_is_sharp_where_its_ends_are_at_one_distance_from_it()
+-> Result<(), AssertionError> {
+    for (degrees, fractions, across) in [
+        (10.0, [0.1, 0.1], true),
+        (10.0, [0.1, 0.2], false),
+        (70.0, [0.1, 0.1], false),
+    ] {
+        let solid = wedge(degrees);
+        let mut delaunay = delaunay(&solid)?;
+        let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
+        let mut ends = [0; 2];
+        for (index, fraction) in fractions.into_iter().enumerate() {
+            let split = Split::Segment {
+                ends: [0, index + 1],
+                fraction,
+            };
+            let (node, cavity) = delaunay.place(split, 0)?;
+            delaunay.fill(cavity);
+            delaunay.put_finite_first();
+            ends[index] = node;
+        }
+        let refiner = Refiner::new(&delaunay, &constraints, 0);
+        let [u, v] = ends;
+        for triangle in [[u, v, 4], [4, u, v], [v, 4, u]] {
+            assert_eq!(
+                refiner.across(&delaunay, triangle),
+                across,
+                "{degrees} {fractions:?}"
+            );
+        }
+    }
     Ok(())
 }
