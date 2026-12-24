@@ -17,3 +17,16 @@ pub trait SurfaceOracle {
         self.project(point)
     }
 }
+
+impl<S: SurfaceOracle + ?Sized> SurfaceOracle for &S {
+    fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
+        (**self).project(point)
+    }
+    fn project_tied(
+        &self,
+        point: &Coordinate<3>,
+        tolerance: Quantity<Length>,
+    ) -> Option<Projection> {
+        (**self).project_tied(point, tolerance)
+    }
+}

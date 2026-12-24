@@ -4,7 +4,7 @@ mod test;
 mod restrict;
 mod targeted;
 
-use super::{Connectivity, Fitting, Mesh, Watertight};
+use super::{Connectivity, FitTarget, Fitting, Mesh};
 use crate::math::{FxHashMap, FxHashSet};
 use core::array::from_fn;
 
@@ -113,9 +113,9 @@ impl Mesh<3> {
             .then_some(())
             .ok_or("buffer_hexes requires a single hexahedral block")
     }
-    pub fn buffer_hexes(
+    pub fn buffer_hexes<T: FitTarget>(
         mut self,
-        target: &Watertight,
+        target: &T,
         fitting: Fitting,
     ) -> Result<Self, &'static str> {
         self.one_hexahedral_block()?;
@@ -123,7 +123,7 @@ impl Mesh<3> {
         let count = self.number_of_nodes();
         let (mut mesh, nodes) = self.peel_boundary()?;
         let layer = &nodes[..mesh.number_of_nodes() - count];
-        mesh.fit_to(&nodes, layer, target, &[], fitting)?;
+        mesh.fit_to_oracles(&nodes, layer, &target.oracle(), &[], fitting)?;
         Ok(mesh)
     }
     /// Adds a buffer layer of tetrahedra to a tetrahedral mesh and fits it to
@@ -137,7 +137,11 @@ impl Mesh<3> {
     /// defined on hexahedral boundary quadrilaterals and has no tetrahedral
     /// analogue yet, so a boundary leaving some node no feasible direction is
     /// fitted here rather than pruned first.
-    pub fn buffer_tets(self, target: &Watertight, fitting: Fitting) -> Result<Self, &'static str> {
+    pub fn buffer_tets<T: FitTarget>(
+        self,
+        target: &T,
+        fitting: Fitting,
+    ) -> Result<Self, &'static str> {
         if !matches!(self.connectivities(), [Connectivity::Tetrahedral(_)]) {
             return Err("buffer_tets requires a single tetrahedral block");
         }
@@ -146,7 +150,7 @@ impl Mesh<3> {
         let count = cleaned.number_of_nodes();
         let (mut mesh, nodes) = cleaned.peel_boundary()?;
         let layer = &nodes[..mesh.number_of_nodes() - count];
-        mesh.fit_to(&nodes, layer, target, &[], fitting)?;
+        mesh.fit_to_oracles(&nodes, layer, &target.oracle(), &[], fitting)?;
         Ok(mesh)
     }
 }

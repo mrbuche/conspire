@@ -1,4 +1,3 @@
-use super::super::{SNAP_SWEEPS, SWEEPS};
 use crate::{
     geometry::{
         Coordinate, Direction,
@@ -63,45 +62,42 @@ fn ball() -> Result<Sphere, &'static str> {
     Sphere::new(Coordinate::const_from([0.0; 3]), Quantity::new(RADIUS))
 }
 
-fn buffered<S: SurfaceOracle + Sync>(
-    cells: usize,
-    surface: &S,
-    fitting: Fitting,
-) -> Result<(Mesh<3>, Vec<usize>), &'static str> {
-    let mut grid = Mesh::from_partition(
-        &Partition::new(vec![ball()?]),
-        &Coordinate::from([-0.3; 3]),
-        &Coordinate::from([0.3; 3]),
-        [cells; 3],
-    )?;
-    grid.restrict()?;
-    let count = grid.number_of_nodes();
-    let (mut mesh, nodes) = grid.peel_boundary()?;
-    let layer = &nodes[..mesh.number_of_nodes() - count];
-    let patches = [(surface, mesh.exterior_faces())];
-    match fitting {
-        Fitting::Soft => mesh.fit_patches(&nodes, &patches, SWEEPS)?,
-        Fitting::Snap => {
-            mesh.fit_patches(&nodes, &patches, SNAP_SWEEPS)?;
-            mesh.project(surface, layer)?;
-            let interior: Vec<usize> = nodes
-                .iter()
-                .copied()
-                .filter(|node| !layer.contains(node))
-                .collect();
-            mesh.fit_patches(&interior, &patches, SWEEPS)?;
-        }
-    }
-    Ok((mesh, layer.to_vec()))
+const MINIMUM: [f64; 3] = [-0.3; 3];
+const MAXIMUM: [f64; 3] = [0.3; 3];
+const CELLS: [usize; 3] = [8; 3];
+
+fn assert_on_the_ball(mesh: &Mesh<3>) -> Result<(), AssertionError> {
+    mesh.exterior_faces()
+        .into_iter()
+        .flatten()
+        .try_for_each(|node| {
+            Assert::default().eq_within_tols(
+                (&mesh.coordinates()[node] - &Coordinate::const_from([0.0; 3])).norm(),
+                &Quantity::<Length>::new(RADIUS),
+            )
+        })
 }
 
 #[test]
-fn a_ball_is_snapped_to_without_triangles() -> Result<(), AssertionError> {
-    let (mesh, layer) = buffered(8, &ball()?, Fitting::Snap)?;
-    layer.iter().try_for_each(|&node| {
-        Assert::default().eq_within_tols(
-            (&mesh.coordinates()[node] - &Coordinate::const_from([0.0; 3])).norm(),
-            &Quantity::<Length>::new(RADIUS),
-        )
-    })
+fn hexahedra_are_snapped_to_a_ball_without_triangles() -> Result<(), AssertionError> {
+    let mesh = Mesh::from_partition(
+        &Partition::new(vec![ball()?]),
+        &Coordinate::from(MINIMUM),
+        &Coordinate::from(MAXIMUM),
+        CELLS,
+    )?
+    .buffer_hexes(&ball()?, Fitting::Snap)?;
+    assert_on_the_ball(&mesh)
+}
+
+#[test]
+fn tetrahedra_are_snapped_to_a_ball_without_triangles() -> Result<(), AssertionError> {
+    let mesh = Mesh::from_partition_tets(
+        &Partition::new(vec![ball()?]),
+        &Coordinate::from(MINIMUM),
+        &Coordinate::from(MAXIMUM),
+        CELLS,
+    )?
+    .buffer_tets(&ball()?, Fitting::Snap)?;
+    assert_on_the_ball(&mesh)
 }

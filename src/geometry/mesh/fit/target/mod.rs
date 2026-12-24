@@ -1,12 +1,35 @@
 #[cfg(test)]
 mod test;
 
-use super::Target;
+use super::{Target, oracle::TessellationOracle};
 use crate::{
-    geometry::{Coordinate, Coordinates, oracle::Projection, oracle::SurfaceOracle},
+    geometry::{
+        Coordinate, Coordinates,
+        csg::Sphere,
+        mesh::Watertight,
+        oracle::{Projection, SurfaceOracle},
+    },
     math::{Quantity, Scalar, Tensor},
 };
 use std::thread::scope;
+
+/// What a mesh can be fitted to.
+pub trait FitTarget {
+    /// What answers for the surface while a mesh is fitted to it.
+    fn oracle(&self) -> impl SurfaceOracle + Sync + '_;
+}
+
+impl FitTarget for Watertight {
+    fn oracle(&self) -> impl SurfaceOracle + Sync + '_ {
+        TessellationOracle::new(self)
+    }
+}
+
+impl FitTarget for Sphere {
+    fn oracle(&self) -> impl SurfaceOracle + Sync + '_ {
+        self
+    }
+}
 
 const TIE_TOLERANCE: Scalar = 1.0e-6;
 

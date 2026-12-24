@@ -23,6 +23,7 @@ mod smooth;
 mod tessellation;
 mod write;
 
+pub use fit::FitTarget;
 pub use from::Dualization;
 pub use sets::{NodeSet, NodeSets, SideSet, SideSets};
 
