@@ -4,7 +4,7 @@ mod test;
 use crate::{
     geometry::{
         Coordinate,
-        oracle::{Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle, nearest_surviving},
+        oracle::{Projection, SolidOracle, SurfaceOracle, nearest_surviving},
     },
     math::Quantity,
     units::{Length, ReciprocalLength},
@@ -56,11 +56,5 @@ impl<A: SolidOracle, B: SolidOracle> SurfaceOracle for Intersection<A, B> {
                 }),
             ],
         )
-    }
-}
-
-impl<A: SolidOracle + Sync, B: SolidOracle + Sync> ToSurfaceOracle for Intersection<A, B> {
-    fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
-        self
     }
 }

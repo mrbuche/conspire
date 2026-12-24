@@ -1,7 +1,7 @@
 use crate::{
     geometry::{
         Coordinate, Direction,
-        csg::{Cone, Cuboid, Cylinder, Ellipsoid, Sphere, Torus, ops::Difference},
+        csg::{Cone, Cuboid, Cylinder, Ellipsoid, Sphere, Torus},
         mesh::{Connectivity, Fitting, Mesh},
         oracle::{Partition, Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
@@ -179,16 +179,6 @@ fn cone() -> Result<Cone, &'static str> {
     )
 }
 
-fn bored() -> Result<Difference<Cuboid, Cylinder>, &'static str> {
-    let bore = Cylinder::new(
-        Coordinate::const_from([0.013, -0.007, -0.3]),
-        Direction::const_from([0.0, 0.0, 1.0]),
-        Quantity::new(0.08),
-        Quantity::new(0.6),
-    )?;
-    Ok(Difference::new(cuboid()?, bore))
-}
-
 #[test]
 fn hexahedra_are_snapped_to_a_cuboid_without_triangles() -> Result<(), AssertionError> {
     assert_on(&snapped(cuboid)?, &cuboid()?)
@@ -202,9 +192,4 @@ fn hexahedra_are_snapped_to_a_cylinder_without_triangles() -> Result<(), Asserti
 #[test]
 fn hexahedra_are_snapped_to_a_frustum_without_triangles() -> Result<(), AssertionError> {
     assert_on(&snapped(cone)?, &cone()?)
-}
-
-#[test]
-fn hexahedra_are_snapped_to_a_difference_without_triangles() -> Result<(), AssertionError> {
-    assert_on(&snapped(bored)?, &bored()?)
 }
