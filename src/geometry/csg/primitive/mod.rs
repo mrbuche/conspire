@@ -1,6 +1,3 @@
-//! A closed enum over the analytic primitives, so a single [`Union`](super::ops::Union) or
-//! [`Partition`](crate::geometry::oracle::Partition) can mix shapes without trait objects.
-
 #[cfg(test)]
 mod test;
 
@@ -15,7 +12,8 @@ use crate::{
     units::{Length, ReciprocalLength},
 };
 
-/// Any one analytic primitive.
+/// Any one analytic primitive, so a single [`Union`](crate::geometry::csg::ops::Union) or
+/// [`Partition`](crate::geometry::oracle::Partition) can mix shapes.
 pub enum Primitive {
     Cone(Cone),
     Cuboid(Cuboid),

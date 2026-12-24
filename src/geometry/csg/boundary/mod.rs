@@ -1,6 +1,3 @@
-//! The boundary of a solid made of primitives, from the surfaces they are made of and which side
-//! of each is in the solid.
-
 #[cfg(test)]
 mod test;
 
@@ -68,7 +65,8 @@ impl Tree {
     }
 }
 
-/// The boundary of a solid.
+/// The boundary of a solid made of primitives, from the surfaces they are made of and which side
+/// of each is in the solid.
 pub struct Boundary {
     surfaces: Vec<Surface>,
     tree: Tree,

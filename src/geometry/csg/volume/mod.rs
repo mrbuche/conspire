@@ -1,7 +1,3 @@
-//! A solid that is an analytic primitive, a closed surface, or the union of solids that are, so
-//! that a single [`Partition`](crate::geometry::oracle::Partition) can mix them without trait
-//! objects.
-
 #[cfg(test)]
 mod test;
 
@@ -17,7 +13,8 @@ use crate::{
     units::{Length, ReciprocalLength},
 };
 
-/// A solid known through its signed distance.
+/// A solid that is an analytic primitive, a closed surface, or the union of solids that are, so
+/// that a single [`Partition`](crate::geometry::oracle::Partition) can mix them.
 pub enum Volume {
     /// An analytic primitive.
     Primitive(Primitive),
