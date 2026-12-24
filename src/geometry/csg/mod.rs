@@ -1,16 +1,18 @@
+#[cfg(test)]
+mod test;
+
 mod axis;
 mod boundary;
 mod cone;
-#[cfg(test)]
-mod contract;
 mod cuboid;
 mod cylinder;
 mod ellipsoid;
-pub mod ops;
 mod primitive;
 mod sphere;
 mod torus;
 mod volume;
+
+pub mod ops;
 
 pub use boundary::{Boundary, HalfSpaces, Surface, ToHalfSpaces};
 pub use cone::Cone;

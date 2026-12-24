@@ -2,7 +2,7 @@ use super::Cone;
 use crate::{
     geometry::{
         Coordinate, Direction,
-        csg::contract::{
+        csg::test::{
             along_polyline, assert_against_samples, assert_contract, assert_lipschitz, grid, local,
             revolved,
         },

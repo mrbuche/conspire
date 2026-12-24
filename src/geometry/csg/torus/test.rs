@@ -2,7 +2,7 @@ use super::Torus;
 use crate::{
     geometry::{
         Coordinate, Direction,
-        csg::contract::{
+        csg::test::{
             assert_against_samples, assert_contract, assert_lipschitz, grid, local, revolved,
         },
         oracle::{SolidOracle, SurfaceOracle},
