@@ -1,4 +1,5 @@
 mod axis;
+mod boundary;
 mod cone;
 #[cfg(test)]
 mod contract;
@@ -11,6 +12,7 @@ mod sphere;
 mod torus;
 mod volume;
 
+pub use boundary::{Boundary, HalfSpaces, Surface, ToHalfSpaces};
 pub use cone::Cone;
 pub use cuboid::Cuboid;
 pub use cylinder::Cylinder;

@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod test;
 
+use crate::geometry::csg::{HalfSpaces, ToHalfSpaces};
 use crate::{
     geometry::{
         Coordinate,
@@ -66,5 +67,14 @@ impl<A: SolidOracle, B: SolidOracle> SurfaceOracle for Difference<A, B> {
                 }),
             ],
         )
+    }
+}
+
+impl<A: ToHalfSpaces, B: ToHalfSpaces> ToHalfSpaces for Difference<A, B> {
+    fn to_half_spaces(&self) -> Result<HalfSpaces, &'static str> {
+        Ok(HalfSpaces::Intersection(vec![
+            self.outer.to_half_spaces()?,
+            self.inner.to_half_spaces()?.complement(),
+        ]))
     }
 }

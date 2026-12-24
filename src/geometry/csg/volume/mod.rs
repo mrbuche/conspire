@@ -6,6 +6,7 @@
 mod test;
 
 use super::{Primitive, ops::UnionAll};
+use crate::geometry::csg::{HalfSpaces, ToHalfSpaces};
 use crate::{
     geometry::{
         Coordinate,
@@ -94,5 +95,15 @@ impl SurfaceOracle for Volume {
 impl ToSurfaceOracle for Volume {
     fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
         self
+    }
+}
+
+impl ToHalfSpaces for Volume {
+    fn to_half_spaces(&self) -> Result<HalfSpaces, &'static str> {
+        match self {
+            Self::Primitive(solid) => solid.to_half_spaces(),
+            Self::Surface(_) => Err("a triangulated surface is not booleans of exact surfaces"),
+            Self::Union(solid) => solid.to_half_spaces(),
+        }
     }
 }

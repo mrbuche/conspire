@@ -1,12 +1,13 @@
 #[cfg(test)]
 mod test;
 
+use crate::geometry::csg::{HalfSpaces, Surface, ToHalfSpaces};
 use crate::{
     geometry::{
         Coordinate, Direction,
         oracle::{Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
-    math::{Quantity, Tensor},
+    math::{Quantity, Tensor, TensorArray},
     units::Length,
 };
 use core::array::from_fn;
@@ -68,11 +69,11 @@ impl SurfaceOracle for Cuboid {
         } else {
             self.high[axis]
         };
-        let mut normal = [0.0; 3];
-        normal[axis] = sign;
+        let mut normal = Direction::zero();
+        normal[axis] = sign.into();
         Some(Projection {
             point: on_face,
-            normal: Direction::const_from(normal),
+            normal,
             exact: true,
         })
     }
@@ -81,5 +82,24 @@ impl SurfaceOracle for Cuboid {
 impl ToSurfaceOracle for Cuboid {
     fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
         self
+    }
+}
+
+impl ToHalfSpaces for Cuboid {
+    fn to_half_spaces(&self) -> Result<HalfSpaces, &'static str> {
+        Ok(HalfSpaces::Intersection(
+            (0..3)
+                .flat_map(|axis| {
+                    [(&self.low, -1.0), (&self.high, 1.0)].map(|(point, sign)| {
+                        let mut normal = Direction::zero();
+                        normal[axis] = sign.into();
+                        HalfSpaces::Inside(Surface::Plane {
+                            point: point.clone(),
+                            normal,
+                        })
+                    })
+                })
+                .collect(),
+        ))
     }
 }
