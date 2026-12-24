@@ -48,6 +48,7 @@ pub use self::{
         Tessellation,
         corefine::{Constraint, Corefined, Crossing, Interfaces, Polyline, Region, Side},
         cut::Class,
+        manifold::Manifold,
         watertight::{Defects, Watertight},
         write::Stl,
     },

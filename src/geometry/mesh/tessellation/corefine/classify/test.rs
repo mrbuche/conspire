@@ -174,8 +174,8 @@ fn assert_sides(
 fn a_sphere_and_a_cube_are_classified_by_the_side_their_triangles_are_on()
 -> Result<(), AssertionError> {
     use crate::geometry::mesh::test::{cuboid, sphere};
-    let ball = Watertight::new(sphere(12, 16, 0.8)).unwrap();
-    let cube = Watertight::new(cuboid([-0.3, -0.3, -0.2], [0.7, 0.6, 0.9])).unwrap();
+    let ball = Watertight::try_from(sphere(12, 16, 0.8)).unwrap();
+    let cube = Watertight::try_from(cuboid([-0.3, -0.3, -0.2], [0.7, 0.6, 0.9])).unwrap();
     let corefined = corefine(&ball, &cube);
     assert_sides(&corefined, &ball, &cube)?;
     let [first, second] = areas(&corefined);

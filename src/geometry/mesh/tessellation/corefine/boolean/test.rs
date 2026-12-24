@@ -130,8 +130,8 @@ fn assert_inclusion_exclusion(
 
 #[test]
 fn a_sphere_and_a_cube() -> Result<(), AssertionError> {
-    let ball = Watertight::new(sphere(12, 16, 0.8)).unwrap();
-    let cube = Watertight::new(cuboid([-0.3, -0.3, -0.2], [0.7, 0.6, 0.9])).unwrap();
+    let ball = Watertight::try_from(sphere(12, 16, 0.8)).unwrap();
+    let cube = Watertight::try_from(cuboid([-0.3, -0.3, -0.2], [0.7, 0.6, 0.9])).unwrap();
     assert_inclusion_exclusion(&ball, &cube, false)?;
     let [union, intersection, ..] = volumes(&ball, &cube, false);
     assert!(intersection > Quantity::default());

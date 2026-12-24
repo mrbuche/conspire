@@ -252,7 +252,7 @@ fn tilted(low: [f64; 3], high: [f64; 3], angles: [f64; 3]) -> Watertight {
         .flatten()
         .map(|nodes| [nodes[0], nodes[1], nodes[2]])
         .collect();
-    Watertight::new((faces, vertices).into()).unwrap()
+    Tessellation::from((faces, vertices)).try_into().unwrap()
 }
 
 fn assert_sampled(interfaces: &Interfaces, samples: usize) {
@@ -356,7 +356,9 @@ fn tetrahedron(corners: [[f64; 3]; 4]) -> Watertight {
     let handed = ((&b - &a).cross(&(&c - &a)) * &(&d - &a)).value();
     let (b, c) = if handed > 0.0 { (b, c) } else { (c, b) };
     let faces = vec![[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]];
-    Watertight::new((faces, vec![a, b, c, d]).into()).unwrap()
+    Tessellation::from((faces, vec![a, b, c, d]))
+        .try_into()
+        .unwrap()
 }
 
 #[test]

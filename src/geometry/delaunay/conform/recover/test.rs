@@ -7,7 +7,7 @@ use crate::hash::FxHashSet;
 use crate::{
     geometry::{
         Coordinates,
-        mesh::{Watertight, test::sphere},
+        mesh::{Tessellation, Watertight, test::sphere},
         predicates::test::Lcg,
     },
     math::{CrossProduct, Tensor, assert::AssertionError},
@@ -120,7 +120,7 @@ fn flattened(
     [stacks, slices]: [usize; 2],
     [flat, lift, wobble, tilt]: [f64; 4],
 ) -> Result<Body, AssertionError> {
-    let sphere = Watertight::new(sphere(stacks, slices, 1.0))?;
+    let sphere = Watertight::try_from(sphere(stacks, slices, 1.0))?;
     let (sine, cosine) = tilt.sin_cos();
     let mut jitter = || wobble * (random.unit() - 0.5);
     let points = sphere
@@ -156,7 +156,7 @@ fn stacked(seed: u64) -> Result<Watertight, AssertionError> {
     points.extend(above);
     faces.extend(other.iter().map(|face| face.map(|node| node + base)));
     let coordinates: Coordinates<3> = points.iter().map(|&point| point.into()).collect();
-    Ok(Watertight::new((faces, coordinates).into())?)
+    Ok(Tessellation::from((faces, coordinates)).try_into()?)
 }
 
 #[test]

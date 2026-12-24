@@ -38,11 +38,11 @@ fn prepared(solid: &Watertight) -> Result<Prepared, AssertionError> {
 }
 
 fn ball() -> Result<Watertight, AssertionError> {
-    Ok(Watertight::new(sphere(10, 20, 1.0))?)
+    Ok(sphere(10, 20, 1.0).try_into()?)
 }
 
 fn rough() -> Result<Watertight, AssertionError> {
-    Ok(Watertight::new(sphere(5, 10, 1.0))?)
+    Ok(sphere(5, 10, 1.0).try_into()?)
 }
 
 fn refinable() -> Result<Vec<Watertight>, AssertionError> {

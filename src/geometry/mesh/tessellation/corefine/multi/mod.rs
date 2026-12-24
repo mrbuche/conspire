@@ -82,7 +82,8 @@ impl Interfaces {
                 let surface = self
                     .pick(|_, outside| outside.is_none().then_some(false))
                     .ok_or("the materials have no outside")?;
-                Watertight::new(surface)
+                surface
+                    .try_into()
                     .map_err(|_| "the outside of the materials is not a closed surface")
             })
             .as_ref()

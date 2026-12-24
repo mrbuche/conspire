@@ -190,7 +190,7 @@ fn too_few_points_leave_a_segment_that_is_named() {
 }
 
 fn ball() -> Result<Watertight, AssertionError> {
-    Ok(Watertight::new(sphere(10, 20, 1.0))?)
+    Ok(sphere(10, 20, 1.0).try_into()?)
 }
 
 #[test]

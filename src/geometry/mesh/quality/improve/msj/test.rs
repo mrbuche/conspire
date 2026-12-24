@@ -280,7 +280,7 @@ fn torus(major: Scalar, minor: Scalar, around: usize, tube: usize) -> Watertight
         coordinates.into(),
     ))
     .into();
-    Watertight::new(tessellation).unwrap()
+    tessellation.try_into().unwrap()
 }
 
 fn gap(mesh: &Mesh<3>, target: &Tessellation) -> Scalar {
