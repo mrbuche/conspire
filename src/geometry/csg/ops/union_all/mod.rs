@@ -4,7 +4,7 @@ mod test;
 use crate::{
     geometry::{
         Coordinate,
-        oracle::{Projection, SolidOracle, SurfaceOracle, nearest_surviving},
+        oracle::{Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle, nearest_surviving},
     },
     math::Quantity,
     units::{Length, ReciprocalLength},
@@ -58,5 +58,11 @@ impl<S: SolidOracle> SurfaceOracle for UnionAll<S> {
                 })
             }),
         )
+    }
+}
+
+impl<S: SolidOracle + Sync> ToSurfaceOracle for UnionAll<S> {
+    fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
+        self
     }
 }

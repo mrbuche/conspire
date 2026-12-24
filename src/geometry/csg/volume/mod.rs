@@ -10,7 +10,7 @@ use crate::{
     geometry::{
         Coordinate,
         mesh::Watertight,
-        oracle::{Projection, SolidOracle, SurfaceOracle},
+        oracle::{Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
     math::Quantity,
     units::{Length, ReciprocalLength},
@@ -88,5 +88,11 @@ impl SurfaceOracle for Volume {
             Self::Surface(solid) => solid.project(point),
             Self::Union(solid) => solid.project(point),
         }
+    }
+}
+
+impl ToSurfaceOracle for Volume {
+    fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
+        self
     }
 }

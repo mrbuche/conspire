@@ -1,7 +1,7 @@
 use crate::{
     geometry::{
         Coordinate, Direction,
-        csg::{Ellipsoid, Sphere, Torus},
+        csg::{Cone, Cuboid, Cylinder, Ellipsoid, Sphere, Torus, ops::Difference},
         mesh::{Connectivity, Fitting, Mesh},
         oracle::{Partition, Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
@@ -151,4 +151,60 @@ fn hexahedra_are_snapped_to_an_ellipsoid_without_triangles() -> Result<(), Asser
 #[test]
 fn hexahedra_are_snapped_to_a_torus_without_triangles() -> Result<(), AssertionError> {
     assert_on(&snapped(torus)?, &torus()?)
+}
+
+fn cuboid() -> Result<Cuboid, &'static str> {
+    Cuboid::new(
+        Coordinate::const_from([-0.197, -0.177, -0.126]),
+        Coordinate::const_from([0.223, 0.163, 0.134]),
+    )
+}
+
+fn cylinder() -> Result<Cylinder, &'static str> {
+    Cylinder::new(
+        Coordinate::const_from([0.013, -0.007, -0.146]),
+        Direction::const_from([0.0, 0.0, 1.0]),
+        Quantity::new(0.17),
+        Quantity::new(0.3),
+    )
+}
+
+fn cone() -> Result<Cone, &'static str> {
+    Cone::new(
+        Coordinate::const_from([0.013, -0.007, -0.146]),
+        Direction::const_from([0.0, 0.0, 1.0]),
+        Quantity::new(0.2),
+        Quantity::new(0.08),
+        Quantity::new(0.3),
+    )
+}
+
+fn bored() -> Result<Difference<Cuboid, Cylinder>, &'static str> {
+    let bore = Cylinder::new(
+        Coordinate::const_from([0.013, -0.007, -0.3]),
+        Direction::const_from([0.0, 0.0, 1.0]),
+        Quantity::new(0.08),
+        Quantity::new(0.6),
+    )?;
+    Ok(Difference::new(cuboid()?, bore))
+}
+
+#[test]
+fn hexahedra_are_snapped_to_a_cuboid_without_triangles() -> Result<(), AssertionError> {
+    assert_on(&snapped(cuboid)?, &cuboid()?)
+}
+
+#[test]
+fn hexahedra_are_snapped_to_a_cylinder_without_triangles() -> Result<(), AssertionError> {
+    assert_on(&snapped(cylinder)?, &cylinder()?)
+}
+
+#[test]
+fn hexahedra_are_snapped_to_a_frustum_without_triangles() -> Result<(), AssertionError> {
+    assert_on(&snapped(cone)?, &cone()?)
+}
+
+#[test]
+fn hexahedra_are_snapped_to_a_difference_without_triangles() -> Result<(), AssertionError> {
+    assert_on(&snapped(bored)?, &bored()?)
 }

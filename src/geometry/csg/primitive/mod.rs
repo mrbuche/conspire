@@ -8,7 +8,7 @@ use super::{Cone, Cuboid, Cylinder, Ellipsoid, Sphere, Torus};
 use crate::{
     geometry::{
         Coordinate,
-        oracle::{Projection, SolidOracle, SurfaceOracle},
+        oracle::{Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
     math::Quantity,
     units::{Length, ReciprocalLength},
@@ -118,5 +118,11 @@ impl SurfaceOracle for Primitive {
             Self::Sphere(primitive) => primitive.project(point),
             Self::Torus(primitive) => primitive.project(point),
         }
+    }
+}
+
+impl ToSurfaceOracle for Primitive {
+    fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
+        self
     }
 }

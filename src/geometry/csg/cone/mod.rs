@@ -5,7 +5,7 @@ use super::axis::Axis;
 use crate::{
     geometry::{
         Coordinate, Direction,
-        oracle::{Projection, SolidOracle, SurfaceOracle},
+        oracle::{Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
     math::{Quantity, Tensor},
     units::Length,
@@ -142,5 +142,11 @@ impl SurfaceOracle for Cone {
             normal,
             exact: true,
         })
+    }
+}
+
+impl ToSurfaceOracle for Cone {
+    fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
+        self
     }
 }
