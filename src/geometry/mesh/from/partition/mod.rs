@@ -5,7 +5,7 @@ use crate::{
     geometry::{
         Coordinate, Coordinates,
         mesh::{Connectivities, Connectivity, Mesh, from::kuhn, retain::subset},
-        solid::{Partition, SolidOracle},
+        oracle::{Partition, SolidOracle},
     },
     math::{Quantity, Tensor, TensorVec},
 };

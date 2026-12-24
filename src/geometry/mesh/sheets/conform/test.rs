@@ -7,7 +7,7 @@ use crate::{
             test::{solid, sphere, watertight},
         },
         ntree::{Balancing, Pairing},
-        solid::Partition,
+        oracle::Partition,
     },
     math::{FxHashSet, Quantity, Tensor},
 };

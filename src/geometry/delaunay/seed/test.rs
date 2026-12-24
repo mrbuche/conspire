@@ -10,7 +10,7 @@ use crate::{
         Coordinate,
         csg::{Sphere, ops::Union},
         mesh::{Mesh, Watertight, test::sphere},
-        solid::{Projection, SolidOracle},
+        oracle::{Projection, SolidOracle, SurfaceOracle},
     },
     math::{Quantity, Tensor},
     units::Length,
@@ -162,6 +162,9 @@ impl SolidOracle for Counting<'_> {
         self.crossings.add();
         self.solid.crossing(inside, outside, resolution)
     }
+}
+
+impl SurfaceOracle for Counting<'_> {
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         self.solid.project(point)
     }

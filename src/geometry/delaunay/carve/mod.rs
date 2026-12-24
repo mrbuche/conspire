@@ -6,7 +6,7 @@ use crate::{
     geometry::{
         Coordinate,
         mesh::{Connectivity, Mesh},
-        solid::SolidOracle,
+        oracle::SolidOracle,
     },
     hash::FxHashSet,
     math::{Quantity, Tensor},

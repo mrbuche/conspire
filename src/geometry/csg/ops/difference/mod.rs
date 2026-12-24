@@ -4,7 +4,7 @@ mod test;
 use crate::{
     geometry::{
         Coordinate,
-        solid::{Projection, SolidOracle, nearest_surviving},
+        oracle::{Projection, SolidOracle, SurfaceOracle, nearest_surviving},
     },
     math::Quantity,
     units::{Length, ReciprocalLength},
@@ -41,6 +41,9 @@ impl<A: SolidOracle, B: SolidOracle> SolidOracle for Difference<A, B> {
             self.outer.curvature(point)
         }
     }
+}
+
+impl<A: SolidOracle, B: SolidOracle> SurfaceOracle for Difference<A, B> {
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         let zero = Quantity::default();
         nearest_surviving(

@@ -9,7 +9,7 @@ use crate::{
             test::{check, grid},
         },
         mesh::{Watertight, test::solid},
-        solid::SolidOracle,
+        oracle::{SolidOracle, SurfaceOracle},
     },
     math::{
         Tensor,

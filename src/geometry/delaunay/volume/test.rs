@@ -7,7 +7,7 @@ use super::super::{
 };
 use crate::math::assert::AssertionError;
 use crate::{
-    geometry::{Coordinate, csg::Sphere, predicates::test::Lcg, solid::SolidOracle},
+    geometry::{Coordinate, csg::Sphere, oracle::SolidOracle, predicates::test::Lcg},
     math::{Tensor, TensorVec},
     units::{Angle, Length},
 };

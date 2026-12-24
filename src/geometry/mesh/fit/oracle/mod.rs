@@ -1,12 +1,12 @@
 #[cfg(test)]
 mod test;
 
-use super::surface::SurfaceOracle;
 use crate::{
     geometry::{
         Coordinate, Coordinates, Direction, DirectionsRef,
         bvh::BoundingVolumeHierarchy,
         mesh::{Mesh, Tessellation},
+        oracle::{Projection, SurfaceOracle},
     },
     math::{ContractWith, Quantity, Scalar, Tensor},
     units::{Dimensionless, Length},
@@ -71,11 +71,11 @@ impl<'a> TessellationOracle<'a> {
 }
 
 impl SurfaceOracle for TessellationOracle<'_> {
-    fn target(
+    fn project_tied(
         &self,
         centroid: &Coordinate<3>,
         tolerance: Quantity<Length>,
-    ) -> Option<(Coordinate<3>, Direction<3>)> {
+    ) -> Option<Projection> {
         let ties = self
             .bvh
             .closest_points(centroid, self.coordinates, &self.elements, tolerance);
@@ -83,7 +83,11 @@ impl SurfaceOracle for TessellationOracle<'_> {
             .iter()
             .min_by(|(a, _), (b, _)| (a - centroid).norm().total_cmp(&(b - centroid).norm()))?;
         if ties.len() == 1 {
-            return Some((nearest.clone(), self.smooth_normal(*index, nearest)));
+            return Some(Projection {
+                point: nearest.clone(),
+                normal: self.smooth_normal(*index, nearest),
+                exact: true,
+            });
         }
         let point =
             ties.iter().map(|(point, _)| point).sum::<Coordinate<_>>() / ties.len() as Scalar;
@@ -91,16 +95,28 @@ impl SurfaceOracle for TessellationOracle<'_> {
             .iter()
             .map(|&(_, index)| &self.normals[index])
             .sum::<Direction<_>>();
-        if normal.norm() > NORMAL_FLOOR {
-            Some((point, normal.normalized()))
+        Some(if normal.norm() > NORMAL_FLOOR {
+            Projection {
+                point,
+                normal: normal.normalized(),
+                exact: false,
+            }
         } else {
-            Some((nearest.clone(), self.smooth_normal(*index, nearest)))
-        }
+            Projection {
+                point: nearest.clone(),
+                normal: self.smooth_normal(*index, nearest),
+                exact: true,
+            }
+        })
     }
-    fn project(&self, point: &Coordinate<3>) -> Option<Coordinate<3>> {
+    fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         self.bvh
             .closest_point(point, self.coordinates, &self.elements)
-            .map(|(point, _)| point)
+            .map(|(point, index)| Projection {
+                normal: self.smooth_normal(index, &point),
+                point,
+                exact: true,
+            })
     }
 }
 

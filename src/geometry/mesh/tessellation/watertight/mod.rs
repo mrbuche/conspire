@@ -9,7 +9,7 @@ use crate::{
     geometry::{
         Coordinate,
         mesh::differential::jet::vertex_jets,
-        solid::{Projection, SolidOracle, halved_crossing},
+        oracle::{Projection, SolidOracle, SurfaceOracle, halved_crossing},
     },
     math::{CrossProduct, Quantity, Tensor},
     units::{Length, ReciprocalLength, Volume},
@@ -245,6 +245,9 @@ impl SolidOracle for Watertight {
                 / total,
         ))
     }
+}
+
+impl SurfaceOracle for Watertight {
     fn project(&self, point: &Coordinate<D>) -> Option<Projection> {
         self.0
             .bvh()

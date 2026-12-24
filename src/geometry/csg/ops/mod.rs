@@ -1,5 +1,5 @@
 //! Boolean combinations of solids. Each combinator is itself a
-//! [`SolidOracle`](crate::geometry::solid::SolidOracle), so they nest.
+//! [`SolidOracle`](crate::geometry::oracle::SolidOracle), so they nest.
 //!
 //! A combinator's closest boundary point is the nearest of its operands' closest points that
 //! lies on the boundary of the combination. It is always a boundary point, and is marked exact

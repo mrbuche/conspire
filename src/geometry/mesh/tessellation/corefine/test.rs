@@ -7,7 +7,7 @@ use crate::{
         Coordinate,
         bvh::closest_point_on_triangle,
         mesh::test::{cuboid, solid},
-        solid::SolidOracle,
+        oracle::SolidOracle,
     },
     math::{
         Tensor,

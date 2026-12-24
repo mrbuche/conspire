@@ -1,4 +1,4 @@
-use super::super::{oracle::TessellationOracle, surface::targets};
+use super::super::{oracle::TessellationOracle, target::targets};
 use crate::{
     geometry::mesh::{Connectivity, Mesh, Tessellation},
     math::assert::{Assert, AssertionError},

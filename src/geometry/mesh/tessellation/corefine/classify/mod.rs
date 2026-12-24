@@ -11,8 +11,8 @@ use crate::{
     geometry::{
         Coordinate,
         mesh::{Tessellation, Watertight},
+        oracle::SolidOracle,
         predicates::orient2d,
-        solid::SolidOracle,
     },
     math::{CrossProduct, FxHashMap, FxHashSet, Quantity, Reference, Scalar, Tensor, TensorRank1},
     units::{Area, Length},

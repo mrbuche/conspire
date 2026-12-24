@@ -3,13 +3,16 @@ mod test;
 
 use super::{
     CornerTable, STAGNATION, TOLERANCE, WINDOW,
-    surface::{self, SurfaceOracle},
     sweep::{Elements, Sweep, schedule, sizes},
+    target,
 };
 use crate::{
-    geometry::mesh::{
-        Connectivity, Mesh,
-        quality::metrics::{hexahedron, pyramid, tetrahedron, wedge},
+    geometry::{
+        mesh::{
+            Connectivity, Mesh,
+            quality::metrics::{hexahedron, pyramid, tetrahedron, wedge},
+        },
+        oracle::SurfaceOracle,
     },
     math::{Quantity, Scalar},
     units::Length,
@@ -28,7 +31,7 @@ impl Mesh<3> {
         sweeps: usize,
     ) -> Result<(), &'static str>
     where
-        S: SurfaceOracle,
+        S: SurfaceOracle + Sync,
     {
         let mut elements = Elements {
             corners: Vec::new(),
@@ -107,7 +110,7 @@ impl Mesh<3> {
                 nodes,
                 scales,
                 slot: &slot,
-                targets: surface::targets(&oracles, &owners, &faces, coordinates, face_chunk)?,
+                targets: target::targets(&oracles, &owners, &faces, coordinates, face_chunk)?,
                 tracked: &tracked,
                 unknowns,
             };

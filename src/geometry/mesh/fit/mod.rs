@@ -1,13 +1,14 @@
 mod oracle;
 mod patch;
-mod surface;
 mod sweep;
+mod target;
 
-use self::{oracle::TessellationOracle, surface::SurfaceOracle};
+use self::oracle::TessellationOracle;
 use crate::{
     geometry::{
         Coordinate, Direction,
         mesh::{Mesh, Tessellation},
+        oracle::SurfaceOracle,
     },
     math::{FxHashSet, Quantity, Scalar},
     units::Area,
@@ -87,7 +88,8 @@ impl Mesh<3> {
         nodes.iter().try_for_each(|&node| {
             coordinates[node] = target
                 .project(&coordinates[node])
-                .ok_or("the surface has no nearest point")?;
+                .ok_or("the surface has no nearest point")?
+                .point;
             Ok(())
         })
     }

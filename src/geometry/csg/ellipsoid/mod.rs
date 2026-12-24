@@ -4,7 +4,7 @@ mod test;
 use crate::{
     geometry::{
         Coordinate, Direction,
-        solid::{Projection, SolidOracle},
+        oracle::{Projection, SolidOracle, SurfaceOracle},
     },
     math::{Quantity, Tensor},
     units::Length,
@@ -102,6 +102,9 @@ impl SolidOracle for Ellipsoid {
         let distance = (point - &on_surface).norm();
         if inside { -distance } else { distance }
     }
+}
+
+impl SurfaceOracle for Ellipsoid {
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         let (point, normal, _) = self.nearest(point);
         Some(Projection {

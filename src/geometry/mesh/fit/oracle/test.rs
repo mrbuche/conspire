@@ -1,4 +1,4 @@
-use super::{super::surface::targets as targets_of, TessellationOracle};
+use super::{super::target::targets as targets_of, TessellationOracle};
 use crate::geometry::{
     Coordinates,
     mesh::{Connectivity, Mesh, Tessellation, test::octahedron},

@@ -2,24 +2,18 @@ mod partition;
 
 pub use partition::Partition;
 
+use super::{Projection, SurfaceOracle};
 use crate::{
-    geometry::{Coordinate, Direction},
+    geometry::Coordinate,
     math::{Quantity, Tensor},
     units::{Length, ReciprocalLength},
 };
 
-/// A closest boundary point of a solid, with the outward unit normal there.
-pub struct Projection {
-    /// A point on the boundary of the solid.
-    pub point: Coordinate<3>,
-    /// The outward unit normal of the boundary at the point.
-    pub normal: Direction<3>,
-    /// Whether the point is provably the closest boundary point, not only one on the boundary.
-    pub exact: bool,
-}
-
-/// A solid known through its signed distance, negative inside.
-pub trait SolidOracle {
+/// A solid known through its signed distance, negative inside, and boundary normals, outward.
+pub trait SolidOracle
+where
+    Self: SurfaceOracle,
+{
     /// Signed distance from the point to the boundary, negative inside the solid.
     fn signed_distance(&self, point: &Coordinate<3>) -> Quantity<Length>;
     /// Whether the point is inside the solid, which is where its signed distance is negative.
@@ -52,8 +46,6 @@ pub trait SolidOracle {
     fn curvature(&self, _point: &Coordinate<3>) -> Option<Quantity<ReciprocalLength>> {
         None
     }
-    /// A boundary point near the point, and the outward unit normal there.
-    fn project(&self, point: &Coordinate<3>) -> Option<Projection>;
 }
 
 /// The most times that the interval between a point inside and a point outside is halved.

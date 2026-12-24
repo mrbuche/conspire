@@ -1,7 +1,7 @@
 //! What every solid known through its signed distance must satisfy, as checks over many points.
 
 use crate::{
-    geometry::{Coordinate, Direction, solid::SolidOracle},
+    geometry::{Coordinate, Direction, oracle::SolidOracle},
     math::{
         CrossProduct, Quantity, Tensor,
         assert::{Assert, AssertionError},

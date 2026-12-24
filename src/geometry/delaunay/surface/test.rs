@@ -11,8 +11,8 @@ use crate::{
     geometry::{
         Coordinate, Direction,
         csg::{Sphere, Torus},
+        oracle::{Projection, SolidOracle, SurfaceOracle},
         predicates::test::Lcg,
-        solid::{Projection, SolidOracle},
     },
     math::{CrossProduct, Quantity, Tensor},
     units::{Angle, Length},
@@ -223,6 +223,9 @@ impl<S: SolidOracle> SolidOracle for Asked<'_, S> {
     ) -> Coordinate<3> {
         self.solid.crossing(inside, outside, resolution)
     }
+}
+
+impl<S: SolidOracle> SurfaceOracle for Asked<'_, S> {
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         self.solid.project(point)
     }
@@ -310,6 +313,9 @@ impl<S: SolidOracle> SolidOracle for Counting<'_, S> {
         self.asked.add();
         self.solid.inside(point)
     }
+}
+
+impl<S: SolidOracle> SurfaceOracle for Counting<'_, S> {
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         self.solid.project(point)
     }
