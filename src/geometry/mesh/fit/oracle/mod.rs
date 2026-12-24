@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod test;
 
-use super::Target;
+use super::surface::SurfaceOracle;
 use crate::{
     geometry::{
         Coordinate, Coordinates, Direction, DirectionsRef,
@@ -12,14 +12,13 @@ use crate::{
     units::{Dimensionless, Length},
 };
 use core::array::from_fn;
-use std::thread::scope;
 
 const CREASE: Quantity = Dimensionless::of(0.866);
 const DEGENERACY: Quantity = Dimensionless::of(1.0e-12);
 const NORMAL_FLOOR: Quantity = Dimensionless::of(1.0e-9);
-const TIE_TOLERANCE: Scalar = 1.0e-6;
 
-pub(super) struct Oracle<'a> {
+/// A triangulated surface, as what the fitting asks of it.
+pub(super) struct TessellationOracle<'a> {
     bvh: &'a BoundingVolumeHierarchy<3>,
     coordinates: &'a Coordinates<3>,
     elements: Vec<&'a [usize]>,
@@ -27,7 +26,7 @@ pub(super) struct Oracle<'a> {
     corners: Vec<[Direction<3>; 3]>,
 }
 
-impl<'a> Oracle<'a> {
+impl<'a> TessellationOracle<'a> {
     pub(super) fn new(target: &'a Tessellation) -> Self {
         let surface = target.mesh();
         let normals: Vec<&Direction<3>> = target.normals().iter().flatten().collect();
@@ -37,32 +36,6 @@ impl<'a> Oracle<'a> {
             corners: corner_normals(surface, &normals),
             elements: surface.connectivities().iter().flatten().collect(),
             normals: normals.into_iter().collect(),
-        }
-    }
-    fn tied_target(
-        &self,
-        centroid: &Coordinate<3>,
-        tolerance: Quantity<Length>,
-    ) -> Option<(Coordinate<3>, Direction<3>)> {
-        let ties = self
-            .bvh
-            .closest_points(centroid, self.coordinates, &self.elements, tolerance);
-        let (nearest, index) = ties
-            .iter()
-            .min_by(|(a, _), (b, _)| (a - centroid).norm().total_cmp(&(b - centroid).norm()))?;
-        if ties.len() == 1 {
-            return Some((nearest.clone(), self.smooth_normal(*index, nearest)));
-        }
-        let point =
-            ties.iter().map(|(point, _)| point).sum::<Coordinate<3>>() / ties.len() as Scalar;
-        let normal = ties
-            .iter()
-            .map(|&(_, index)| &self.normals[index])
-            .sum::<Direction<3>>();
-        if normal.norm() > NORMAL_FLOOR {
-            Some((point, normal.normalized()))
-        } else {
-            Some((nearest.clone(), self.smooth_normal(*index, nearest)))
         }
     }
     fn smooth_normal(&self, index: usize, point: &Coordinate<3>) -> Direction<3> {
@@ -95,56 +68,39 @@ impl<'a> Oracle<'a> {
             normal.normalized()
         }
     }
-    pub(super) fn targets(
-        oracles: &[Self],
-        owners: &[usize],
-        faces: &[Vec<usize>],
-        coordinates: &Coordinates<3>,
-        chunk: usize,
-    ) -> Result<Vec<Target>, &'static str> {
-        let mut targets = vec![None; faces.len()];
-        scope(|scope| {
-            targets
-                .chunks_mut(chunk)
-                .zip(faces.chunks(chunk))
-                .zip(owners.chunks(chunk))
-                .for_each(|((targets, faces), owners)| {
-                    scope.spawn(move || {
-                        targets.iter_mut().zip(faces).zip(owners).for_each(
-                            |((target, face), &owner)| {
-                                let centroid = face
-                                    .iter()
-                                    .map(|&node| &coordinates[node])
-                                    .sum::<Coordinate<3>>()
-                                    / face.len() as Scalar;
-                                let tolerance = face
-                                    .iter()
-                                    .map(|&node| (&coordinates[node] - &centroid).norm())
-                                    .sum::<Quantity<Length>>()
-                                    / face.len() as Scalar
-                                    * TIE_TOLERANCE;
-                                *target = oracles[owner].tied_target(&centroid, tolerance).map(
-                                    |(point, normal)| {
-                                        let distance = face
-                                            .iter()
-                                            .map(|&node| {
-                                                let deviation =
-                                                    (&coordinates[node] - &point) * &normal;
-                                                deviation * deviation
-                                            })
-                                            .fold(Quantity::default(), Quantity::max);
-                                        (point, normal, distance)
-                                    },
-                                );
-                            },
-                        )
-                    });
-                });
-        });
-        targets
-            .into_iter()
-            .collect::<Option<_>>()
-            .ok_or("empty tessellation")
+}
+
+impl SurfaceOracle for TessellationOracle<'_> {
+    fn target(
+        &self,
+        centroid: &Coordinate<3>,
+        tolerance: Quantity<Length>,
+    ) -> Option<(Coordinate<3>, Direction<3>)> {
+        let ties = self
+            .bvh
+            .closest_points(centroid, self.coordinates, &self.elements, tolerance);
+        let (nearest, index) = ties
+            .iter()
+            .min_by(|(a, _), (b, _)| (a - centroid).norm().total_cmp(&(b - centroid).norm()))?;
+        if ties.len() == 1 {
+            return Some((nearest.clone(), self.smooth_normal(*index, nearest)));
+        }
+        let point =
+            ties.iter().map(|(point, _)| point).sum::<Coordinate<_>>() / ties.len() as Scalar;
+        let normal = ties
+            .iter()
+            .map(|&(_, index)| &self.normals[index])
+            .sum::<Direction<_>>();
+        if normal.norm() > NORMAL_FLOOR {
+            Some((point, normal.normalized()))
+        } else {
+            Some((nearest.clone(), self.smooth_normal(*index, nearest)))
+        }
+    }
+    fn project(&self, point: &Coordinate<3>) -> Option<Coordinate<3>> {
+        self.bvh
+            .closest_point(point, self.coordinates, &self.elements)
+            .map(|(point, _)| point)
     }
 }
 

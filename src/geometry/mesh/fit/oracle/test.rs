@@ -1,13 +1,13 @@
-use super::Oracle;
+use super::{super::surface::targets as targets_of, TessellationOracle};
 use crate::geometry::{
     Coordinates,
     mesh::{Connectivity, Mesh, Tessellation, test::octahedron},
 };
-use core::{array::from_fn, slice::from_ref};
+use core::array::from_fn;
 
 fn targets(queries: &[[f64; 3]]) -> Vec<([f64; 3], [f64; 3])> {
     let tessellation = octahedron(0);
-    let oracle = Oracle::new(&tessellation);
+    let oracle = TessellationOracle::new(&tessellation);
     let offsets = [
         [0.01, 0.0, 0.0],
         [-0.01, 0.0, 0.0],
@@ -22,22 +22,16 @@ fn targets(queries: &[[f64; 3]]) -> Vec<([f64; 3], [f64; 3])> {
     let faces: Vec<_> = (0..queries.len())
         .map(|query| (4 * query..4 * query + 4).collect())
         .collect();
-    Oracle::targets(
-        from_ref(&oracle),
-        &vec![0; faces.len()],
-        &faces,
-        &coordinates,
-        1,
-    )
-    .unwrap()
-    .into_iter()
-    .map(|(point, normal, _)| {
-        (
-            from_fn(|i| point[i].value()),
-            from_fn(|i| normal[i].value()),
-        )
-    })
-    .collect()
+    targets_of(&[&oracle], &vec![0; faces.len()], &faces, &coordinates, 1)
+        .unwrap()
+        .into_iter()
+        .map(|(point, normal, _)| {
+            (
+                from_fn(|i| point[i].value()),
+                from_fn(|i| normal[i].value()),
+            )
+        })
+        .collect()
 }
 
 fn close(a: [f64; 3], b: [f64; 3]) -> bool {
@@ -83,18 +77,18 @@ fn bent(angle: f64) -> Tessellation {
     .into()
 }
 
-fn corner(oracle: &Oracle, triangle: usize, corner: usize) -> [f64; 3] {
+fn corner(oracle: &TessellationOracle, triangle: usize, corner: usize) -> [f64; 3] {
     from_fn(|i| oracle.corners[triangle][corner][i].value())
 }
 
-fn facet(oracle: &Oracle, triangle: usize) -> [f64; 3] {
+fn facet(oracle: &TessellationOracle, triangle: usize) -> [f64; 3] {
     from_fn(|i| oracle.normals[triangle][i].value())
 }
 
 #[test]
 fn shallow_bend_shares_one_normal_across_the_edge() {
     let tessellation = bent(0.2);
-    let oracle = Oracle::new(&tessellation);
+    let oracle = TessellationOracle::new(&tessellation);
     assert!(close(corner(&oracle, 0, 0), corner(&oracle, 1, 1)));
     assert!(close(corner(&oracle, 0, 1), corner(&oracle, 1, 0)));
     assert!(!close(corner(&oracle, 0, 0), facet(&oracle, 0)));
@@ -103,7 +97,7 @@ fn shallow_bend_shares_one_normal_across_the_edge() {
 #[test]
 fn sharp_bend_keeps_each_facet_normal_at_the_edge() {
     let tessellation = bent(1.5);
-    let oracle = Oracle::new(&tessellation);
+    let oracle = TessellationOracle::new(&tessellation);
     (0..2).for_each(|triangle| {
         (0..3).for_each(|at| {
             assert!(
@@ -117,7 +111,7 @@ fn sharp_bend_keeps_each_facet_normal_at_the_edge() {
 #[test]
 fn smooth_surfaces_return_a_normal_closer_to_the_true_one_than_the_facet() {
     let tessellation = octahedron(2);
-    let oracle = Oracle::new(&tessellation);
+    let oracle = TessellationOracle::new(&tessellation);
     let queries: Vec<_> = (0..40)
         .map(|k| {
             let (u, v) = (0.37 * k as f64 + 0.2, 0.61 * k as f64 + 0.1);
@@ -132,33 +126,27 @@ fn smooth_surfaces_return_a_normal_closer_to_the_true_one_than_the_facet() {
     let coordinates = queries.clone().into();
     let faces: Vec<_> = (0..queries.len()).map(|query| vec![query]).collect();
     let (mut smooth, mut flat) = (0.0, 0.0);
-    Oracle::targets(
-        from_ref(&oracle),
-        &vec![0; faces.len()],
-        &faces,
-        &coordinates,
-        1,
-    )
-    .unwrap()
-    .into_iter()
-    .zip(&queries)
-    .for_each(|((_, normal, _), query)| {
-        let radial = {
-            let norm = query.iter().map(|entry| entry * entry).sum::<f64>().sqrt();
-            query.map(|entry| entry / norm)
-        };
-        let (_, index) = oracle
-            .bvh
-            .closest_point(
-                &Coordinates::from(vec![*query])[0],
-                oracle.coordinates,
-                &oracle.elements,
-            )
-            .unwrap();
-        let facet = &oracle.normals[index];
-        smooth += (0..3).map(|i| normal[i].value() * radial[i]).sum::<f64>();
-        flat += (0..3).map(|i| facet[i].value() * radial[i]).sum::<f64>();
-    });
+    targets_of(&[&oracle], &vec![0; faces.len()], &faces, &coordinates, 1)
+        .unwrap()
+        .into_iter()
+        .zip(&queries)
+        .for_each(|((_, normal, _), query)| {
+            let radial = {
+                let norm = query.iter().map(|entry| entry * entry).sum::<f64>().sqrt();
+                query.map(|entry| entry / norm)
+            };
+            let (_, index) = oracle
+                .bvh
+                .closest_point(
+                    &Coordinates::from(vec![*query])[0],
+                    oracle.coordinates,
+                    &oracle.elements,
+                )
+                .unwrap();
+            let facet = &oracle.normals[index];
+            smooth += (0..3).map(|i| normal[i].value() * radial[i]).sum::<f64>();
+            flat += (0..3).map(|i| facet[i].value() * radial[i]).sum::<f64>();
+        });
     assert!(smooth > flat, "smooth {smooth} vs flat {flat}");
 }
 
