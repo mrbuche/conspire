@@ -95,7 +95,7 @@ where
     }
     /// The node of a simplex that a node is exactly at, though their coordinates differ, which
     /// is one when the point is on all the faces that meet there. That is so only if one of the two
-    /// splits a segment, since the coordinates of any other are exact.
+    /// is placed, since the coordinates of any other are exact.
     fn exactly_at(&self, node: usize, point: &Coordinate<D>, simplex: usize) -> Option<usize> {
         let splits = |node: usize| self.splits.get(node).is_some_and(Option::is_some);
         if self.infinite(simplex).is_some()

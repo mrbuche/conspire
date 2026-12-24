@@ -211,7 +211,7 @@ fn check_fill(delaunay: &Delaunay<3>, shell: &Shell) -> Result<(), AssertionErro
 
 fn filled(delaunay: &Delaunay<3>, solid: &Watertight) -> Result<usize, AssertionError> {
     let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
-    let splits = delaunay.splits_by_segment();
+    let splits = delaunay.grouped_splits();
     let walls: FxHashSet<[usize; 3]> = constraints
         .facets
         .iter()
@@ -219,7 +219,7 @@ fn filled(delaunay: &Delaunay<3>, solid: &Watertight) -> Result<usize, Assertion
         .map(sorted)
         .collect();
     let mut shells = 0;
-    for part in delaunay.crossed(&constraints).iter() {
+    for part in delaunay.crossed(delaunay.absent(&constraints)).iter() {
         for shell in delaunay.shells(part, &walls).iter() {
             shells += 1;
             check_fill(delaunay, shell)?;
@@ -278,7 +278,7 @@ fn filled_whole(solid: &Watertight) -> Result<bool, AssertionError> {
     let mut delaunay = delaunay(solid)?;
     let report = delaunay.conform(solid, Boundary::Exact, 10_000)?;
     assert!(report.unrecovered.is_empty());
-    let splits = delaunay.splits_by_segment();
+    let splits = delaunay.grouped_splits();
     let shell = Shell {
         faces: Constraints::of(solid.faces(), solid.mesh().coordinates())
             .facets

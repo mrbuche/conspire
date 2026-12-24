@@ -1,13 +1,13 @@
 #[cfg(test)]
 mod test;
 
-use super::{Delaunay, DelaunayError, Split};
+use super::{Delaunay, DelaunayError};
 use crate::{
     geometry::{
         Coordinate, Coordinates,
         predicates::{
-            Placed, collinear, incircle_perturbed_planar, insphere_perturbed,
-            insphere_perturbed_placed, orient2d_planar, orient3d, orient3d_placed,
+            collinear, incircle_perturbed_planar, insphere_perturbed, insphere_perturbed_placed,
+            orient2d_planar, orient3d, orient3d_placed,
         },
     },
     math::{CrossProduct, Quantity, Tensor},
@@ -25,11 +25,11 @@ pub trait Predicates<const D: usize> {
         point: impl Fn(usize) -> &'a Coordinate<D>,
         rank: impl Fn(usize) -> usize,
     ) -> Ordering;
-    /// [`orient`](Self::orient) of points given with their nodes, where one that splits a segment
-    /// is taken to be exactly on it.
+    /// [`orient`](Self::orient) of points given with their nodes, where one that is placed is
+    /// taken to be exactly where it is placed.
     fn orient_nodes<'a>(&'a self, point: impl Fn(usize) -> (usize, &'a Coordinate<D>)) -> Ordering;
-    /// [`ball`](Self::ball) of points given with their nodes, which rank them, where one that
-    /// splits a segment is taken to be exactly on it.
+    /// [`ball`](Self::ball) of points given with their nodes, which rank them, where one that is
+    /// placed is taken to be exactly where it is placed.
     fn ball_nodes<'a>(&'a self, point: impl Fn(usize) -> (usize, &'a Coordinate<D>)) -> Ordering;
     /// The nodes of a simplex of the points that is not flat.
     fn first(points: &Coordinates<D>) -> Result<Vec<usize>, DelaunayError>;
@@ -112,20 +112,6 @@ impl Predicates<3> for Delaunay<3> {
         let offset = (&c * b.norm_squared() - b * c.norm_squared()).cross(normal.normalized())
             / (normal.norm() * 2.0);
         (a + &offset, offset.norm())
-    }
-}
-
-impl Delaunay<3> {
-    /// A point as the predicates are to take it, which is its coordinates unless its node splits
-    /// a segment.
-    fn placed<'a>(&'a self, (node, point): (usize, &'a Coordinate<3>)) -> Placed<'a> {
-        match self.splits.get(node).copied().flatten() {
-            Some(Split { ends, fraction }) => Placed::Between {
-                ends: ends.map(|end| &self.points[end]),
-                fraction,
-            },
-            None => Placed::Given(point),
-        }
     }
 }
 

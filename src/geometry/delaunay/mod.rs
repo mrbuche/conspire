@@ -15,17 +15,21 @@ mod pending;
 mod quality;
 mod refine;
 mod seed;
+mod split;
 mod surface;
 mod volume;
 
-pub use conform::{Boundary, ConformReport, Conformity, Interior, InteriorReport, Sizing};
+pub use conform::{
+    Boundary, ConformReport, Conformity, FacetReport, Facets, Interior, InteriorReport,
+    MeshRefinement, MeshRefinementReport, Sizing,
+};
 pub use error::DelaunayError;
 pub(crate) use quality::{circumsphere, shortest_edge};
 pub use refine::{Refinement, RefinementReport};
 pub use surface::{SurfaceCriteria, SurfaceFacet, SurfaceReport};
 pub use volume::{VolumeCriteria, VolumeReport};
 
-use self::kernel::Predicates;
+use self::{kernel::Predicates, split::Split};
 use crate::{
     geometry::{Coordinate, Coordinates},
     hash::FxHashMap,
@@ -66,17 +70,9 @@ pub struct Delaunay<const D: usize> {
     generation: Vec<u32>,
     /// The slots made into simplices since this was last taken.
     created: Vec<usize>,
-    /// For each node up to the last that splits a segment, where on its segment it does, if it
-    /// does, which the predicates use in place of its coordinates, as those are rounded from it.
+    /// For each node up to the last that splits a segment or a facet, where it is placed, if it
+    /// is, which the predicates use in place of its coordinates, as those are rounded from it.
     splits: Vec<Option<Split>>,
-}
-
-/// A point of the segment between two nodes.
-#[derive(Clone, Copy)]
-struct Split {
-    ends: [usize; 2],
-    /// How far from the first end to the second.
-    fraction: f64,
 }
 
 impl<const D: usize> Delaunay<D>

@@ -107,6 +107,10 @@ impl Crowding {
         self.edges.push(0);
         self.crowded.push(0);
     }
+    /// Where the piece with two nodes as its ends is.
+    pub(super) fn piece(&self, ends: [usize; 2]) -> Option<usize> {
+        self.index.get(&sorted(ends)).copied()
+    }
     /// The pieces that are not edges, or that have a node inside their diametral spheres, in
     /// increasing order.
     pub(super) fn bad(&self) -> Vec<usize> {

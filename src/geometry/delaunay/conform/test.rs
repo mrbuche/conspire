@@ -17,6 +17,49 @@ use core::{cmp::Ordering, f64::consts::TAU};
 
 type Rotation = TensorRank2<3, Reference, Reference>;
 
+pub(super) fn blunt() -> Watertight {
+    let points: Vec<[f64; 3]> = [0.0, 4.0]
+        .iter()
+        .flat_map(|&z| {
+            [[0.0, 0.0], [10.0, 0.0], [5.0, 1.0]]
+                .iter()
+                .map(move |&[x, y]| [x, y, z])
+        })
+        .collect();
+    surface(
+        &points,
+        &[
+            [0, 2, 1],
+            [3, 4, 5],
+            [0, 1, 4],
+            [0, 4, 3],
+            [1, 2, 5],
+            [1, 5, 4],
+            [2, 0, 3],
+            [2, 3, 5],
+        ],
+    )
+}
+
+pub(super) fn empty_balls(delaunay: &Delaunay<3>) -> Result<(), AssertionError> {
+    for element in 0..delaunay.elements {
+        for &neighbor in delaunay.neighbors(element).iter() {
+            if delaunay.infinite(neighbor).is_none() {
+                let &opposite = delaunay
+                    .nodes(neighbor)
+                    .iter()
+                    .find(|node| !delaunay.nodes(element).contains(node))
+                    .ok_or("a neighbor has no node of its own")?;
+                assert!(
+                    !delaunay.conflicts(element, opposite, &delaunay.points[opposite]),
+                    "{opposite} is in the ball of {element}"
+                )
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn surface(points: &[[f64; 3]], faces: &[[usize; 3]]) -> Watertight {
     let coordinates: Coordinates<3> = points.iter().map(|&point| point.into()).collect();
     watertight((faces.to_vec(), coordinates).into())

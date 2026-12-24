@@ -2,24 +2,23 @@
 mod test;
 
 mod crowding;
+mod splitter;
+
+pub(super) use self::splitter::Splitter;
 
 use self::crowding::Crowding;
-use super::{super::Split, Boundary, Constraints, Delaunay};
+use super::{Boundary, Constraints, Delaunay};
 use crate::{
-    geometry::{Coordinate, Coordinates, delaunay::DelaunayError, mesh::Watertight},
-    hash::{FxHashMap, FxHashSet},
-    math::{Quantity, Tensor, TensorVec},
+    geometry::{delaunay::DelaunayError, mesh::Watertight},
+    math::{Quantity, Tensor},
     units::Length,
 };
+use core::mem::take;
 
 /// How far inside the diametral sphere of a piece a point has to be to split it, as the square of
 /// the distance from the sphere against the square of the length, so that a point on the sphere,
 /// as at a right angle, is not moved inside by rounding.
-const INSIDE: f64 = 1e-12;
-
-/// How far the cosine of the angle between two segments has to be above zero for their corner to
-/// be sharp, so that rounding does not make a right angle sharp.
-const SHARP: f64 = 1e-12;
+pub(super) const INSIDE: f64 = 1e-12;
 
 /// What [`Delaunay::conform`] did.
 #[derive(Debug, PartialEq)]
@@ -32,45 +31,6 @@ pub struct ConformReport {
     pub unrecovered: Vec<[usize; 2]>,
     /// The length of the shortest part that any segment was left in.
     pub shortest: Quantity<Length>,
-}
-
-/// The nodes where two of the segments meet at less than a right angle.
-fn sharp_corners(pieces: &[Piece], points: &Coordinates<3>) -> FxHashSet<usize> {
-    let mut meeting: FxHashMap<usize, Vec<usize>> = FxHashMap::default();
-    pieces
-        .iter()
-        .map(|piece| piece.segment)
-        .collect::<FxHashSet<_>>()
-        .into_iter()
-        .for_each(|[a, b]| {
-            meeting.entry(a).or_default().push(b);
-            meeting.entry(b).or_default().push(a);
-        });
-    meeting
-        .into_iter()
-        .filter(|(corner, others)| {
-            let arms = others
-                .iter()
-                .map(|&other| &points[other] - &points[*corner])
-                .collect::<Vec<_>>();
-            arms.iter().enumerate().any(|(index, arm)| {
-                arms[index + 1..]
-                    .iter()
-                    .any(|next| arm * next > arm.norm() * next.norm() * SHARP)
-            })
-        })
-        .map(|(corner, _)| corner)
-        .collect()
-}
-
-/// How far along a piece from a sharp corner is the point at a distance from it that is a power of
-/// two, between a third and two thirds of the length of the piece.
-///
-/// Parts of different segments that leave a corner then come to have the same length, and no
-/// point of one is inside the diametral sphere of another.
-fn on_shell(corner: &Coordinate<3>, other: &Coordinate<3>) -> f64 {
-    let length = (other - corner).norm().value();
-    (length / 1.5).log2().floor().exp2() / length
 }
 
 /// A part of a segment.
@@ -116,7 +76,7 @@ impl Delaunay<3> {
         }
         self.assert_begins_with(surface);
         let constraints = Constraints::of(surface.faces(), surface.mesh().coordinates());
-        let splits = self.splits_by_segment();
+        let splits = self.grouped_splits();
         let mut pieces = Vec::new();
         constraints.segments.iter().for_each(|&segment| {
             let ends: Vec<usize> = [segment[0]]
@@ -152,80 +112,25 @@ impl Delaunay<3> {
             shortest,
         })
     }
-    /// How far along its segment a node of a piece of it is.
-    fn fraction(&self, node: usize, segment: [usize; 2]) -> f64 {
-        if node == segment[0] {
-            0.0
-        } else if node == segment[1] {
-            1.0
-        } else {
-            self.splits[node]
-                .expect("a node inside a segment splits it")
-                .fraction
-        }
-    }
     /// Splits the pieces that are encroached, in rounds, returning the number of points added.
     pub(super) fn split_pieces(&mut self, pieces: &mut Vec<Piece>, points: usize) -> usize {
         let mut added = 0;
-        let sharp = sharp_corners(pieces, &self.points);
-        let mut crowding = Crowding::new(self, pieces);
-        let mut hint = 0;
+        let mut splitter = Splitter::new(self, take(pieces));
         loop {
             let before = added;
             #[cfg(test)]
-            assert_eq!(crowding.bad(), Crowding::new(self, pieces).bad());
-            for index in crowding.bad() {
+            assert_eq!(splitter.bad(), Crowding::new(self, &splitter.pieces).bad());
+            for index in splitter.bad() {
                 if added == points {
                     break;
                 }
-                let Piece {
-                    ends: [a, b],
-                    segment,
-                } = pieces[index];
-                let local = match (sharp.contains(&a), sharp.contains(&b)) {
-                    (true, false) => on_shell(&self.points[a], &self.points[b]),
-                    (false, true) => 1.0 - on_shell(&self.points[b], &self.points[a]),
-                    _ => 0.5,
-                };
-                let [from, to] = [a, b].map(|node| self.fraction(node, segment));
-                let fraction = from + (to - from) * local;
-                if fraction == from || fraction == to {
-                    continue;
-                }
-                let node = self.points.len();
-                let [start, end] = segment.map(|node| &self.points[node]);
-                let split = start + &(end - start) * fraction;
-                self.points.push(split);
-                self.splits.resize(node, None);
-                self.splits.push(Some(Split {
-                    ends: segment,
-                    fraction,
-                }));
-                match self.cavity(node, hint) {
-                    Ok(cavity) => {
-                        crowding.leave(self, &cavity.simplices);
-                        let made = self.created.len();
-                        hint = self.fill(cavity);
-                        added += 1;
-                        pieces[index].ends = [a, node];
-                        pieces.push(Piece {
-                            ends: [b, node],
-                            segment,
-                        });
-                        crowding.split(index, [a, b], node);
-                        crowding.enter(self, &self.created[made..]);
-                        self.created.truncate(made)
-                    }
-                    Err(_) => {
-                        self.points.swap_remove(node);
-                        self.splits.pop();
-                    }
-                }
+                added += usize::from(splitter.split(self, index).is_some());
             }
             if added == before {
                 if added > 0 {
                     self.put_finite_first();
                 }
+                *pieces = splitter.pieces;
                 return added;
             }
         }

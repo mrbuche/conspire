@@ -1,10 +1,13 @@
 use super::{
     super::{
-        super::{Delaunay, Predicates},
+        super::{Delaunay, Predicates, Split},
         Constraints,
-        test::{bent, delaunay, schonhardt, surface, tetrahedron, torus, turned},
+        test::{
+            bent, blunt, delaunay, empty_balls, schonhardt, surface, tetrahedron, torus, turned,
+        },
     },
-    Boundary, ConformReport, Piece, on_shell, sharp_corners,
+    Boundary, ConformReport, Piece,
+    splitter::{on_shell, sharp_corners},
 };
 use crate::math::assert::AssertionError;
 use crate::units::Angle;
@@ -22,49 +25,6 @@ use crate::{
     units::Length,
 };
 use core::cmp::Ordering;
-
-fn blunt() -> Watertight {
-    let points: Vec<[f64; 3]> = [0.0, 4.0]
-        .iter()
-        .flat_map(|&z| {
-            [[0.0, 0.0], [10.0, 0.0], [5.0, 1.0]]
-                .iter()
-                .map(move |&[x, y]| [x, y, z])
-        })
-        .collect();
-    surface(
-        &points,
-        &[
-            [0, 2, 1],
-            [3, 4, 5],
-            [0, 1, 4],
-            [0, 4, 3],
-            [1, 2, 5],
-            [1, 5, 4],
-            [2, 0, 3],
-            [2, 3, 5],
-        ],
-    )
-}
-
-fn empty_balls(delaunay: &Delaunay<3>) -> Result<(), AssertionError> {
-    for element in 0..delaunay.elements {
-        for &neighbor in delaunay.neighbors(element).iter() {
-            if delaunay.infinite(neighbor).is_none() {
-                let &opposite = delaunay
-                    .nodes(neighbor)
-                    .iter()
-                    .find(|node| !delaunay.nodes(element).contains(node))
-                    .ok_or("a neighbor has no node of its own")?;
-                assert!(
-                    !delaunay.conflicts(element, opposite, &delaunay.points[opposite]),
-                    "{opposite} is in the ball of {element}"
-                )
-            }
-        }
-    }
-    Ok(())
-}
 
 fn split(solid: &Watertight) -> Result<usize, AssertionError> {
     let mut delaunay = delaunay(solid)?;
@@ -326,9 +286,9 @@ fn a_split_point_is_exactly_on_its_segment_though_its_coordinates_are_not()
     let inputs = solid.mesh().coordinates().len();
     let mut off = 0;
     for node in inputs..points.len() {
-        let [a, b] = delaunay.splits[node]
-            .ok_or("an added point splits nothing")?
-            .ends;
+        let Some(Split::Segment { ends: [a, b], .. }) = delaunay.splits[node] else {
+            return Err("an added point splits no segment".into());
+        };
         (0..inputs).for_each(|other| {
             assert_eq!(
                 delaunay.orient_nodes(|slot| {
@@ -383,10 +343,10 @@ fn a_split_that_falls_on_a_point_is_not_made() -> Result<(), AssertionError> {
     let report = delaunay.conform(&solid, Boundary::Exact, 10_000)?;
     assert!(report.unrecovered.contains(&[0, 1]));
     (0..delaunay.points().len()).for_each(|node| {
-        if let Some(Some(split)) = delaunay.splits.get(node) {
-            assert!(split.fraction > 0.0 && split.fraction < 1.0);
-            let [a, b] = split.ends.map(|end| &delaunay.points()[end]);
-            let point = a + &(b - a) * split.fraction;
+        if let Some(&Some(Split::Segment { ends, fraction })) = delaunay.splits.get(node) {
+            assert!(fraction > 0.0 && fraction < 1.0);
+            let [a, b] = ends.map(|end| &delaunay.points()[end]);
+            let point = a + &(b - a) * fraction;
             assert!((&point - &delaunay.points()[node]).norm().value() < 1e-12)
         }
     });
@@ -494,7 +454,7 @@ fn a_point_at_a_split_is_refused_though_its_coordinates_are_not_those_of_the_spl
     let mut delaunay = delaunay(&solid)?;
     delaunay.conform(&solid, Boundary::Exact, 10_000)?;
     let split = (0..delaunay.points().len())
-        .find(|&node| matches!(delaunay.splits.get(node), Some(Some(split)) if split.ends == [0, 1] && split.fraction == 0.5))
+        .find(|&node| matches!(delaunay.splits.get(node), Some(&Some(Split::Segment { ends: [0, 1], fraction })) if fraction == 0.5))
         .ok_or("the segment was not split in half")?;
     let nodes = delaunay.points().len();
     let error = delaunay.insert([middle, 0.0, 0.0].into());

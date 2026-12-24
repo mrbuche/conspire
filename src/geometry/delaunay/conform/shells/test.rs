@@ -95,7 +95,7 @@ fn check(delaunay: &Delaunay<3>, part: &Crossed, shells: &[Shell; 2]) {
 }
 
 fn walls(delaunay: &Delaunay<3>, constraints: &Constraints) -> FxHashSet<[usize; 3]> {
-    let splits = delaunay.splits_by_segment();
+    let splits = delaunay.grouped_splits();
     constraints
         .facets
         .iter()
@@ -107,7 +107,7 @@ fn walls(delaunay: &Delaunay<3>, constraints: &Constraints) -> FxHashSet<[usize;
 fn parts(delaunay: &Delaunay<3>, solid: &Watertight) -> usize {
     let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
     let walls = walls(delaunay, &constraints);
-    let crossed = delaunay.crossed(&constraints);
+    let crossed = delaunay.crossed(delaunay.absent(&constraints));
     crossed
         .iter()
         .for_each(|part| check(delaunay, part, &delaunay.shells(part, &walls)));
@@ -198,44 +198,47 @@ fn a_wall_within_what_is_taken_out_is_in_its_shell_turned_both_ways() -> Result<
     for seed in 1..4 {
         let (solid, triangulation) = scattered(seed)?;
         let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
-        triangulation.crossed(&constraints).iter().for_each(|part| {
-            let [a, b, c] = part.triangles[0];
-            let points = triangulation.points();
-            let on_one_side = |face: [usize; 3]| {
-                let sides = face.map(|node| {
-                    triangulation.orient_nodes(|slot| {
-                        let node = [a, b, c, node][slot];
-                        (node, &points[node])
+        triangulation
+            .crossed(triangulation.absent(&constraints))
+            .iter()
+            .for_each(|part| {
+                let [a, b, c] = part.triangles[0];
+                let points = triangulation.points();
+                let on_one_side = |face: [usize; 3]| {
+                    let sides = face.map(|node| {
+                        triangulation.orient_nodes(|slot| {
+                            let node = [a, b, c, node][slot];
+                            (node, &points[node])
+                        })
+                    });
+                    !(sides.contains(&Ordering::Less) && sides.contains(&Ordering::Greater))
+                };
+                let inner = part.elements.iter().find_map(|&element| {
+                    (0..4).find_map(|slot| {
+                        let neighbor = triangulation.neighbors(element)[slot];
+                        let face = FACES[slot].map(|other| triangulation.nodes(element)[other]);
+                        (part.elements.contains(&neighbor) && on_one_side(face)).then_some(face)
                     })
                 });
-                !(sides.contains(&Ordering::Less) && sides.contains(&Ordering::Greater))
-            };
-            let inner = part.elements.iter().find_map(|&element| {
-                (0..4).find_map(|slot| {
-                    let neighbor = triangulation.neighbors(element)[slot];
-                    let face = FACES[slot].map(|other| triangulation.nodes(element)[other]);
-                    (part.elements.contains(&neighbor) && on_one_side(face)).then_some(face)
-                })
+                if let Some(inner) = inner {
+                    let mut wall = FxHashSet::default();
+                    wall.insert(sorted(inner));
+                    let shells = triangulation.shells(part, &wall);
+                    check(&triangulation, part, &shells);
+                    let times: usize = shells
+                        .iter()
+                        .map(|shell| {
+                            shell
+                                .faces
+                                .iter()
+                                .filter(|&&face| sorted(face) == sorted(inner))
+                                .count()
+                        })
+                        .sum();
+                    assert_eq!(times, 2);
+                    walled += 1;
+                }
             });
-            if let Some(inner) = inner {
-                let mut wall = FxHashSet::default();
-                wall.insert(sorted(inner));
-                let shells = triangulation.shells(part, &wall);
-                check(&triangulation, part, &shells);
-                let times: usize = shells
-                    .iter()
-                    .map(|shell| {
-                        shell
-                            .faces
-                            .iter()
-                            .filter(|&&face| sorted(face) == sorted(inner))
-                            .count()
-                    })
-                    .sum();
-                assert_eq!(times, 2);
-                walled += 1;
-            }
-        });
     }
     assert!(walled > 0);
     Ok(())

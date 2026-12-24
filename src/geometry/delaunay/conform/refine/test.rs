@@ -151,7 +151,8 @@ fn tetrahedra_that_are_too_large_are_refined_and_the_walls_and_the_volume_stay()
             delaunay.points().len(),
             solid.mesh().coordinates().len()
                 + delaunay
-                    .splits_by_segment()
+                    .grouped_splits()
+                    .segments
                     .values()
                     .map(Vec::len)
                     .sum::<usize>()

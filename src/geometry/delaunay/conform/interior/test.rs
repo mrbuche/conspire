@@ -3,11 +3,14 @@ use super::super::{
         DelaunayError,
         carve::test::{boundary, volume},
     },
-    Boundary, Delaunay, Interior, InteriorReport, Sizing,
+    Boundary, ConformReport, Delaunay, Facets, Interior, InteriorReport, MeshRefinement, Sizing,
     test::{bent, schonhardt, slit, surface, tetrahedron, torus, turned},
 };
 use crate::{
-    geometry::mesh::{Improvement, Mesh, Watertight, test::sphere},
+    geometry::mesh::{
+        Improvement, Mesh, Watertight,
+        test::{cuboid, sphere, watertight},
+    },
     math::{CrossProduct, Tensor, assert::AssertionError},
     units::{Angle, Length},
 };
@@ -27,6 +30,20 @@ fn area<'a>(faces: impl IntoIterator<Item = &'a [usize; 3]>, mesh: &Mesh<3>) -> 
         .sum()
 }
 
+fn inside(
+    solid: &Watertight,
+    interior: Interior,
+) -> Result<(Mesh<3>, ConformReport, InteriorReport), DelaunayError> {
+    let refinement = MeshRefinement {
+        interior: Some(interior),
+        ..Default::default()
+    };
+    let (mesh, report, refined) =
+        Delaunay::refined_mesh(solid, Boundary::Exact, 10_000, refinement)?;
+    assert!(refined.facets.is_none());
+    Ok((mesh, report, refined.interior.unwrap_or_default()))
+}
+
 fn meshed(solid: &Watertight) -> Result<(), AssertionError> {
     meshed_with(solid, None).map(|_| ())
 }
@@ -36,7 +53,7 @@ fn meshed_with(
     interior: Option<Interior>,
 ) -> Result<(Mesh<3>, usize), AssertionError> {
     let (mesh, report, inside) = match interior {
-        Some(interior) => Delaunay::refined_mesh(solid, Boundary::Exact, 10_000, interior)?,
+        Some(interior) => inside(solid, interior)?,
         None => {
             let (mesh, report) = Delaunay::conforming_mesh(solid, Boundary::Exact, 10_000)?;
             (mesh, report, InteriorReport::default())
@@ -198,8 +215,7 @@ fn points_inside_a_surface_leave_its_triangles_and_volume_as_they_are() -> Resul
 fn no_points_asked_for_inside_gives_the_mesh_that_there_is_without() -> Result<(), AssertionError> {
     let solid = ball()?;
     let (plain, report) = Delaunay::conforming_mesh(&solid, Boundary::Exact, 10_000)?;
-    let (same, again, inside) =
-        Delaunay::refined_mesh(&solid, Boundary::Exact, 10_000, Interior::new().points(0))?;
+    let (same, again, inside) = inside(&solid, Interior::new().points(0))?;
     assert_eq!(inside.added, 0);
     assert!(inside.limited);
     assert_eq!(report, again);
@@ -216,7 +232,7 @@ fn no_points_asked_for_inside_gives_the_mesh_that_there_is_without() -> Result<(
 fn the_limits_and_the_size_are_what_is_asked() -> Result<(), AssertionError> {
     let solid = ball()?;
     let refine = |interior: Interior| -> Result<InteriorReport, AssertionError> {
-        Ok(Delaunay::refined_mesh(&solid, Boundary::Exact, 10_000, interior)?.2)
+        Ok(inside(&solid, interior)?.2)
     };
     let few = refine(Interior::new().points(25))?;
     assert!(few.added == 25 && few.limited && few.left > 0);
@@ -248,13 +264,10 @@ fn a_setting_that_is_not_positive_and_finite_is_refused() -> Result<(), Assertio
         Interior::new().size(Sizing::Uniform(Length::meters(0.0))),
         Interior::new().size(Sizing::Uniform(Length::meters(f64::NAN))),
     ] {
-        assert_eq!(
-            Delaunay::refined_mesh(&solid, Boundary::Exact, 10_000, interior).err(),
-            Some(DelaunayError::Invalid)
-        );
+        assert_eq!(inside(&solid, interior).err(), Some(DelaunayError::Invalid));
     }
     assert_eq!(
-        Delaunay::refined_mesh(&solid, Boundary::Features, 10_000, Interior::new()).err(),
+        Delaunay::refined_mesh(&solid, Boundary::Features, 10_000, Default::default()).err(),
         Some(DelaunayError::Unsupported)
     );
     Ok(())
@@ -264,8 +277,7 @@ fn a_setting_that_is_not_positive_and_finite_is_refused() -> Result<(), Assertio
 fn the_angles_of_what_is_filled_can_be_raised_without_moving_the_surface()
 -> Result<(), AssertionError> {
     let solid = ball()?;
-    let (mut mesh, _, _) =
-        Delaunay::refined_mesh(&solid, Boundary::Exact, 10_000, Interior::new())?;
+    let (mut mesh, _, _) = inside(&solid, Interior::new())?;
     let whole = volume(&mesh);
     let surface = boundary(&mesh);
     let report = mesh
@@ -276,4 +288,108 @@ fn the_angles_of_what_is_filled_can_be_raised_without_moving_the_surface()
     assert!((volume(&mesh) - whole).abs() < 1e-9 * whole);
     assert_eq!(boundary(&mesh), surface);
     Ok(())
+}
+
+fn slender(mesh: &Mesh<3>) -> usize {
+    let nodes = mesh.coordinates();
+    boundary(mesh)
+        .into_iter()
+        .filter(|&[a, b, c]| {
+            let [a, b, c] = [a, b, c].map(|node| &nodes[node]);
+            let lengths = [b - a, c - b, a - c].map(|edge| edge.norm().value());
+            let twice_area = (b - a).cross(&(c - a)).norm().value();
+            let radius = lengths.iter().product::<f64>() / (2.0 * twice_area);
+            radius > 1.5 * lengths.into_iter().fold(f64::INFINITY, f64::min)
+        })
+        .count()
+}
+
+#[test]
+fn facets_are_refined_where_asked_and_the_surface_keeps_its_shape() -> Result<(), AssertionError> {
+    let solid = watertight(cuboid([0.0; 3], [8.0, 1.0, 1.0]));
+    let (conforming, _) = Delaunay::conforming_mesh(&solid, Boundary::Exact, 10_000)?;
+    assert!(slender(&conforming) > 0);
+    for interior in [None, Some(Interior::new())] {
+        let refinement = MeshRefinement {
+            facets: Some(Facets::new()),
+            interior,
+        };
+        let (mesh, report, refined) =
+            Delaunay::refined_mesh(&solid, Boundary::Exact, 10_000, refinement)?;
+        let facets = refined.facets.ok_or("the facets were not reported")?;
+        assert_eq!((facets.sharp, facets.left, facets.limited), (0, 0, false));
+        assert_eq!(
+            mesh.coordinates().len(),
+            solid.mesh().coordinates().len()
+                + report.added
+                + facets.points
+                + facets.splits
+                + refined.interior.map_or(0, |interior| interior.added)
+        );
+        assert_eq!(slender(&mesh), 0);
+        let whole = solid.enclosed_volume().value();
+        assert!((volume(&mesh) - whole).abs() < 1e-9 * whole);
+    }
+    Ok(())
+}
+
+#[test]
+fn nothing_asked_for_gives_the_conforming_mesh() -> Result<(), AssertionError> {
+    let solid = bent();
+    let (conforming, _) = Delaunay::conforming_mesh(&solid, Boundary::Exact, 10_000)?;
+    let (mesh, _, refined) =
+        Delaunay::refined_mesh(&solid, Boundary::Exact, 10_000, Default::default())?;
+    assert_eq!(refined, Default::default());
+    assert_eq!(mesh.coordinates().len(), conforming.coordinates().len());
+    assert_eq!(boundary(&mesh), boundary(&conforming));
+    Ok(())
+}
+
+#[test]
+fn a_segment_that_refining_the_facets_leaves_encroached_is_named() -> Result<(), AssertionError> {
+    let points = [
+        [0.0, 0.0, 0.0],
+        [7.0, 0.0, 0.0],
+        [7.0, 3.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [7.0, 3.0, 1.0],
+    ]
+    .map(|point| point.map(|coordinate| coordinate + 1e14));
+    let solid = surface(
+        &points,
+        &[
+            [0, 2, 1],
+            [0, 3, 2],
+            [0, 1, 4],
+            [1, 2, 4],
+            [2, 3, 4],
+            [3, 0, 4],
+        ],
+    );
+    Delaunay::conforming_mesh(&solid, Boundary::Exact, 10_000)?;
+    let refinement = MeshRefinement {
+        facets: Some(Facets::new()),
+        ..Default::default()
+    };
+    assert_eq!(
+        Delaunay::refined_mesh(&solid, Boundary::Exact, 10_000, refinement).err(),
+        Some(DelaunayError::UnrecoveredSegment([3, 4]))
+    );
+    Ok(())
+}
+
+#[test]
+fn a_ratio_of_facets_below_the_square_root_of_two_is_refused() {
+    let solid = tetrahedron();
+    for ratio in [1.4, 0.0, -1.0, f64::NAN, f64::INFINITY] {
+        let refinement = MeshRefinement {
+            facets: Some(Facets::new().ratio(ratio)),
+            ..Default::default()
+        };
+        assert_eq!(
+            Delaunay::refined_mesh(&solid, Boundary::Exact, 10_000, refinement).err(),
+            Some(DelaunayError::Invalid),
+            "{ratio}"
+        );
+    }
 }

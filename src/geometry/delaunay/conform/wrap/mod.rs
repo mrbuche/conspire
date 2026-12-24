@@ -2,12 +2,12 @@
 mod test;
 
 use super::{
-    super::Predicates,
+    super::{Predicates, Split},
     Delaunay,
     shells::{FACES, Shell},
 };
 use crate::hash::FxHashSet;
-use core::cmp::Ordering;
+use core::{cmp::Ordering, iter::once};
 
 /// A triangle with the node that is smallest first, turned the same way.
 fn rotated([a, b, c]: [usize; 3]) -> [usize; 3] {
@@ -136,21 +136,11 @@ impl Delaunay<3> {
         let reach = |nodes: &[usize], axis: usize| {
             nodes
                 .iter()
-                .flat_map(|&node| {
-                    let ends = self
-                        .splits
-                        .get(node)
-                        .copied()
-                        .flatten()
-                        .map(|split| split.ends);
-                    [
-                        Some(node),
-                        ends.map(|ends| ends[0]),
-                        ends.map(|ends| ends[1]),
-                    ]
+                .flat_map(|node| {
+                    let among = self.splits.get(*node).and_then(Option::as_ref);
+                    once(node).chain(among.map_or(&[][..], Split::nodes))
                 })
-                .flatten()
-                .map(|node| self.points[node][axis].value().abs())
+                .map(|&node| self.points[node][axis].value().abs())
                 .fold(0.0, f64::max)
         };
         (0..3).any(|axis| {

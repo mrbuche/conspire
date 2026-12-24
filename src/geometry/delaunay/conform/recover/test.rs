@@ -44,7 +44,7 @@ fn recovered(solid: &Watertight) -> Result<bool, AssertionError> {
         .collect();
     assert!(used.iter().all(|&used| used));
     assert_eq!(protected.len(), delaunay.len());
-    let splits = delaunay.splits_by_segment();
+    let splits = delaunay.grouped_splits();
     let triangles: usize = constraints
         .facets
         .iter()
@@ -171,7 +171,7 @@ fn facets_with_parts_that_share_tetrahedra_or_that_have_no_edge_to_start_from_ar
         let mut seen = FxHashSet::default();
         overlapping += usize::from(
             delaunay
-                .crossed(&constraints)
+                .crossed(delaunay.absent(&constraints))
                 .iter()
                 .any(|part| part.elements.iter().any(|&element| !seen.insert(element))),
         );
