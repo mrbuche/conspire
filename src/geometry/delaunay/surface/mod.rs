@@ -9,7 +9,7 @@ pub(super) use refine::largest_first;
 
 use super::{Delaunay, found::Found, quality::circumcenter_of};
 use crate::{
-    geometry::{Coordinate, solid::SolidOracle},
+    geometry::{Coordinate, oracle::SolidOracle},
     math::{CrossProduct, Quantity, Tensor},
     units::{Length, ReciprocalLength},
 };

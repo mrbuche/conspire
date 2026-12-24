@@ -15,7 +15,7 @@ use crate::{
             test::{coordinates, slots},
             volume::test::{ball, criteria},
         },
-        solid::SolidOracle,
+        oracle::SolidOracle,
     },
     math::{Quantity, Tensor, TensorVec},
     units::Length,

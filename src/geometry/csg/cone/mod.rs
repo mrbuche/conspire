@@ -5,7 +5,7 @@ use super::axis::Axis;
 use crate::{
     geometry::{
         Coordinate, Direction,
-        solid::{Projection, SolidOracle},
+        oracle::{Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
     math::{Quantity, Tensor},
     units::Length,
@@ -113,6 +113,9 @@ impl SolidOracle for Cone {
             nearest
         }
     }
+}
+
+impl SurfaceOracle for Cone {
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         let zero = Quantity::default();
         let (across, distance) = self.axis.across(point);
@@ -139,5 +142,11 @@ impl SolidOracle for Cone {
             normal,
             exact: true,
         })
+    }
+}
+
+impl ToSurfaceOracle for Cone {
+    fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
+        self
     }
 }

@@ -4,7 +4,7 @@ mod test;
 use crate::{
     geometry::{
         Coordinate, Direction,
-        solid::{Projection, SolidOracle},
+        oracle::{Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
     math::{Quantity, Tensor},
     units::{Length, ReciprocalLength},
@@ -33,6 +33,9 @@ impl SolidOracle for Sphere {
     fn curvature(&self, _point: &Coordinate<3>) -> Option<Quantity<ReciprocalLength>> {
         Some(1.0 / self.radius)
     }
+}
+
+impl SurfaceOracle for Sphere {
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         let offset = point - &self.center;
         let normal = if offset.norm() > Quantity::default() {
@@ -45,5 +48,11 @@ impl SolidOracle for Sphere {
             normal,
             exact: true,
         })
+    }
+}
+
+impl ToSurfaceOracle for Sphere {
+    fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
+        self
     }
 }

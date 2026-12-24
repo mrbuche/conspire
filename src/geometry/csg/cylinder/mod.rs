@@ -5,7 +5,7 @@ use super::axis::Axis;
 use crate::{
     geometry::{
         Coordinate, Direction,
-        solid::{Projection, SolidOracle},
+        oracle::{Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
     math::{Quantity, Tensor},
     units::Length,
@@ -49,6 +49,9 @@ impl SolidOracle for Cylinder {
         let outside = Coordinate::<2>::from([radial.max(zero), axial.max(zero)]).norm();
         outside + radial.max(axial).min(zero)
     }
+}
+
+impl SurfaceOracle for Cylinder {
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         let zero = Quantity::default();
         let along = self.axis.along(point);
@@ -92,5 +95,11 @@ impl SolidOracle for Cylinder {
             normal,
             exact: true,
         })
+    }
+}
+
+impl ToSurfaceOracle for Cylinder {
+    fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
+        self
     }
 }

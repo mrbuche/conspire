@@ -4,7 +4,7 @@ mod test;
 use crate::{
     geometry::{
         Coordinate,
-        solid::{Projection, SolidOracle, nearest_surviving},
+        oracle::{Projection, SolidOracle, SurfaceOracle, nearest_surviving},
     },
     math::Quantity,
     units::{Length, ReciprocalLength},
@@ -42,6 +42,9 @@ impl<S: SolidOracle> SolidOracle for UnionAll<S> {
             )
             .and_then(|(_, solid)| solid.curvature(point))
     }
+}
+
+impl<S: SolidOracle> SurfaceOracle for UnionAll<S> {
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         let zero = Quantity::default();
         nearest_surviving(

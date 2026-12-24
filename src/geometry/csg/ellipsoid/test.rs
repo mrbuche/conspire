@@ -3,7 +3,7 @@ use crate::{
     geometry::{
         Coordinate, Direction,
         csg::contract::{assert_against_samples, assert_contract, assert_lipschitz, grid},
-        solid::SolidOracle,
+        oracle::{SolidOracle, SurfaceOracle},
     },
     math::{
         CrossProduct, Quantity, Tensor,

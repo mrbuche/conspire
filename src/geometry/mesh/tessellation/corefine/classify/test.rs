@@ -3,7 +3,7 @@ use crate::{
     geometry::{
         Coordinate,
         mesh::{Tessellation, Watertight, test::solid},
-        solid::SolidOracle,
+        oracle::SolidOracle,
     },
     math::{
         CrossProduct, Tensor,

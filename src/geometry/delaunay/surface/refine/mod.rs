@@ -6,7 +6,7 @@ use super::{
     SurfaceCriteria, SurfaceFacet, SurfaceReport,
 };
 use crate::{
-    geometry::solid::SolidOracle,
+    geometry::oracle::SolidOracle,
     math::{Tensor, TensorVec},
 };
 

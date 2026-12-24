@@ -4,7 +4,7 @@ use crate::{
             Tessellation,
             test::{cuboid, solid},
         },
-        solid::SolidOracle,
+        oracle::SolidOracle,
     },
     math::{
         Tensor,

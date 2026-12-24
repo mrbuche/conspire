@@ -21,8 +21,8 @@ pub mod ntree;
 /// Exact geometric predicates.
 pub mod predicates;
 
-/// Solids through booleans and signed distances.
-pub mod solid;
+/// What is asked of solids and surfaces.
+pub mod oracle;
 
 /// Regular grids of values.
 pub mod grid;

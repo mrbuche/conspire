@@ -11,8 +11,8 @@ use crate::{
             Connectivity, Mesh, Verdict,
             test::{sphere, watertight},
         },
+        oracle::{Projection, SolidOracle, SurfaceOracle},
         predicates::test::Lcg,
-        solid::{Projection, SolidOracle},
     },
     math::{Quantity, Tensor, TensorVec},
     units::Length,
@@ -126,6 +126,9 @@ impl SolidOracle for Slab {
     fn signed_distance(&self, point: &Coordinate<3>) -> Quantity<Length> {
         Length::meters((point[0].value() + point[1].value() + point[2].value() - 1.5) / 3f64.sqrt())
     }
+}
+
+impl SurfaceOracle for Slab {
     fn project(&self, _: &Coordinate<3>) -> Option<Projection> {
         None
     }
@@ -239,6 +242,9 @@ impl SolidOracle for Notched {
             box_distance([0.0, -0.5], [1.0, 0.5]).min(box_distance([-0.5, 0.0], [0.5, 1.0])),
         )
     }
+}
+
+impl SurfaceOracle for Notched {
     fn project(&self, _: &Coordinate<3>) -> Option<Projection> {
         None
     }

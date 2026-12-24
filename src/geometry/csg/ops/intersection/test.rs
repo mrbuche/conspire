@@ -5,7 +5,7 @@ use crate::{
     math::Quantity,
 };
 use crate::{
-    geometry::{csg::ops::test::check, mesh::test::solid, solid::SolidOracle},
+    geometry::{csg::ops::test::check, mesh::test::solid, oracle::SolidOracle},
     math::assert::AssertionError,
 };
 
