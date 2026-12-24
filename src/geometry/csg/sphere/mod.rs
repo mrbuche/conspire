@@ -4,7 +4,7 @@ mod test;
 use crate::{
     geometry::{
         Coordinate, Direction,
-        oracle::{Projection, SolidOracle, SurfaceOracle},
+        oracle::{Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
     math::{Quantity, Tensor},
     units::{Length, ReciprocalLength},
@@ -48,5 +48,11 @@ impl SurfaceOracle for Sphere {
             normal,
             exact: true,
         })
+    }
+}
+
+impl ToSurfaceOracle for Sphere {
+    fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
+        self
     }
 }

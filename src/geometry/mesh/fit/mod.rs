@@ -3,8 +3,6 @@ mod patch;
 mod sweep;
 mod target;
 
-pub use self::target::FitTarget;
-
 use self::oracle::TessellationOracle;
 use crate::{
     geometry::{

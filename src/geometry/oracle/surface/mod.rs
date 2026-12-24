@@ -30,3 +30,9 @@ impl<S: SurfaceOracle + ?Sized> SurfaceOracle for &S {
         (**self).project_tied(point, tolerance)
     }
 }
+
+/// What a [`SurfaceOracle`] can be made from, which is what a mesh can be fitted to.
+pub trait ToSurfaceOracle {
+    /// The oracle of the surface, ready for the many queries of a fit.
+    fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_;
+}

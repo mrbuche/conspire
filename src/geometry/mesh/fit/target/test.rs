@@ -1,9 +1,9 @@
 use crate::{
     geometry::{
         Coordinate, Direction,
-        csg::Sphere,
+        csg::{Ellipsoid, Sphere, Torus},
         mesh::{Connectivity, Fitting, Mesh},
-        oracle::{Partition, Projection, SurfaceOracle},
+        oracle::{Partition, Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
     math::{
         Quantity, Tensor,
@@ -100,4 +100,55 @@ fn tetrahedra_are_snapped_to_a_ball_without_triangles() -> Result<(), AssertionE
     )?
     .buffer_tets(&ball()?, Fitting::Snap)?;
     assert_on_the_ball(&mesh)
+}
+
+fn ellipsoid() -> Result<Ellipsoid, &'static str> {
+    Ellipsoid::new(
+        Coordinate::const_from([0.0; 3]),
+        [0.25, 0.18, 0.12].map(Quantity::new),
+    )
+}
+
+fn torus() -> Result<Torus, &'static str> {
+    Torus::new(
+        Coordinate::const_from([0.0; 3]),
+        Direction::const_from([0.0, 0.0, 1.0]),
+        Quantity::new(0.18),
+        Quantity::new(0.08),
+    )
+}
+
+fn snapped<S>(solid: impl Fn() -> Result<S, &'static str>) -> Result<Mesh<3>, &'static str>
+where
+    S: ToSurfaceOracle + SolidOracle,
+{
+    Mesh::from_partition(
+        &Partition::new(vec![solid()?]),
+        &Coordinate::from(MINIMUM),
+        &Coordinate::from(MAXIMUM),
+        [12; 3],
+    )?
+    .buffer_hexes(&solid()?, Fitting::Snap)
+}
+
+fn assert_on(mesh: &Mesh<3>, solid: &impl SolidOracle) -> Result<(), AssertionError> {
+    mesh.exterior_faces()
+        .into_iter()
+        .flatten()
+        .try_for_each(|node| {
+            Assert::default().eq_within_tols(
+                solid.signed_distance(&mesh.coordinates()[node]),
+                &Quantity::<Length>::default(),
+            )
+        })
+}
+
+#[test]
+fn hexahedra_are_snapped_to_an_ellipsoid_without_triangles() -> Result<(), AssertionError> {
+    assert_on(&snapped(ellipsoid)?, &ellipsoid()?)
+}
+
+#[test]
+fn hexahedra_are_snapped_to_a_torus_without_triangles() -> Result<(), AssertionError> {
+    assert_on(&snapped(torus)?, &torus()?)
 }

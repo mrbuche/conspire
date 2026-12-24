@@ -4,8 +4,11 @@ mod test;
 mod restrict;
 mod targeted;
 
-use super::{Connectivity, FitTarget, Fitting, Mesh};
-use crate::math::{FxHashMap, FxHashSet};
+use super::{Connectivity, Fitting, Mesh};
+use crate::{
+    geometry::oracle::ToSurfaceOracle,
+    math::{FxHashMap, FxHashSet},
+};
 use core::array::from_fn;
 
 const TET_FACES: [[usize; 3]; 4] = [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]];
@@ -113,7 +116,14 @@ impl Mesh<3> {
             .then_some(())
             .ok_or("buffer_hexes requires a single hexahedral block")
     }
-    pub fn buffer_hexes<T: FitTarget>(
+    /// Adds a buffer layer of hexahedra to a hexahedral mesh and fits it to
+    /// the target.
+    ///
+    /// The mesh must be a single hexahedral block. It is first
+    /// [restricted](Self::restrict), removing hexahedra until every boundary
+    /// node has a direction in which it can move outward, and then each
+    /// boundary quadrilateral raises one hexahedron.
+    pub fn buffer_hexes<T: ToSurfaceOracle>(
         mut self,
         target: &T,
         fitting: Fitting,
@@ -123,7 +133,7 @@ impl Mesh<3> {
         let count = self.number_of_nodes();
         let (mut mesh, nodes) = self.peel_boundary()?;
         let layer = &nodes[..mesh.number_of_nodes() - count];
-        mesh.fit_to_oracles(&nodes, layer, &target.oracle(), &[], fitting)?;
+        mesh.fit_to_oracles(&nodes, layer, &target.to_surface_oracle(), &[], fitting)?;
         Ok(mesh)
     }
     /// Adds a buffer layer of tetrahedra to a tetrahedral mesh and fits it to
@@ -137,7 +147,7 @@ impl Mesh<3> {
     /// defined on hexahedral boundary quadrilaterals and has no tetrahedral
     /// analogue yet, so a boundary leaving some node no feasible direction is
     /// fitted here rather than pruned first.
-    pub fn buffer_tets<T: FitTarget>(
+    pub fn buffer_tets<T: ToSurfaceOracle>(
         self,
         target: &T,
         fitting: Fitting,
@@ -150,7 +160,7 @@ impl Mesh<3> {
         let count = cleaned.number_of_nodes();
         let (mut mesh, nodes) = cleaned.peel_boundary()?;
         let layer = &nodes[..mesh.number_of_nodes() - count];
-        mesh.fit_to_oracles(&nodes, layer, &target.oracle(), &[], fitting)?;
+        mesh.fit_to_oracles(&nodes, layer, &target.to_surface_oracle(), &[], fitting)?;
         Ok(mesh)
     }
 }
