@@ -1,0 +1,89 @@
+#[cfg(test)]
+mod test;
+
+mod intersection;
+mod saddle;
+
+use self::saddle::Saddle;
+use crate::{
+    geometry::{Coordinate, Direction},
+    math::{CrossProduct, Quantity},
+    units::{Angle, Length},
+};
+
+/// A whole line.
+pub(super) struct Line {
+    /// A point of the line, from which lengths along it are measured.
+    point: Coordinate<3>,
+    /// The unit direction of the line.
+    direction: Direction<3>,
+}
+
+impl Line {
+    /// The point of the line at the length along it.
+    pub(super) fn point(&self, along: Quantity<Length>) -> Coordinate<3> {
+        &self.point + &self.direction * along
+    }
+}
+
+/// A closed curve, which is gone around once by a full turn of its parameter.
+pub(super) enum Loop {
+    /// An ellipse, circles among them, with its semi-axes.
+    Ellipse {
+        /// The center of the ellipse.
+        center: Coordinate<3>,
+        /// From the center to the end of the longer semi-axis.
+        major: Coordinate<3>,
+        /// From the center to the end of the shorter semi-axis.
+        minor: Coordinate<3>,
+    },
+    /// A curve of fourth degree on a cylinder, as its height along the axis at each angle about it.
+    Saddle(Saddle),
+}
+
+impl Loop {
+    /// The point of the curve at the parameter.
+    pub(super) fn point(&self, parameter: Quantity<Angle>) -> Coordinate<3> {
+        match self {
+            Self::Ellipse {
+                center,
+                major,
+                minor,
+            } => center + major * parameter.cos() + minor * parameter.sin(),
+            Self::Saddle(saddle) => saddle.point(parameter),
+        }
+    }
+}
+
+/// Where two surfaces cross, which for planes, spheres and cylinders has a formula.
+pub(super) enum Curve {
+    /// A whole line.
+    Line(Line),
+    /// A closed curve.
+    Loop(Loop),
+}
+
+/// Two unit directions that make a right-handed frame with a third.
+fn frame(normal: &Direction<3>) -> [Direction<3>; 2] {
+    let seed = if normal[0].abs() < 0.9 {
+        Direction::const_from([1.0, 0.0, 0.0])
+    } else {
+        Direction::const_from([0.0, 1.0, 0.0])
+    };
+    let first = (&seed - normal * (&seed * normal)).normalized();
+    let second = normal.cross(&first);
+    [first, second]
+}
+
+fn circle(center: Coordinate<3>, normal: &Direction<3>, radius: Quantity<Length>) -> Curve {
+    let [first, second] = frame(normal);
+    Curve::Loop(Loop::Ellipse {
+        center,
+        major: first * radius,
+        minor: second * radius,
+    })
+}
+
+fn line(point: Coordinate<3>, direction: Direction<3>) -> Curve {
+    Curve::Line(Line { point, direction })
+}

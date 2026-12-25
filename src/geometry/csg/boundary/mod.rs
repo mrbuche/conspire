@@ -1,6 +1,9 @@
 #[cfg(test)]
 mod test;
 
+// Only the tests use the curves until the boundary is cut along them.
+#[cfg(test)]
+mod curve;
 mod surface;
 
 pub use surface::Surface;
