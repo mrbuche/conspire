@@ -14,9 +14,9 @@ use crate::{
 /// A whole line.
 pub(super) struct Line {
     /// A point of the line, from which lengths along it are measured.
-    point: Coordinate<3>,
+    pub(super) point: Coordinate<3>,
     /// The unit direction of the line.
-    direction: Direction<3>,
+    pub(super) direction: Direction<3>,
 }
 
 impl Line {
@@ -64,7 +64,7 @@ pub(super) enum Curve {
 }
 
 /// Two unit directions that make a right-handed frame with a third.
-fn frame(normal: &Direction<3>) -> [Direction<3>; 2] {
+pub(super) fn frame(normal: &Direction<3>) -> [Direction<3>; 2] {
     let seed = if normal[0].abs() < 0.9 {
         Direction::const_from([1.0, 0.0, 0.0])
     } else {

@@ -1,7 +1,9 @@
 #[cfg(test)]
 mod test;
 
-// Only the tests use the curves until the boundary is cut along them.
+// Only the tests use the curves and arcs until points are projected onto them.
+#[cfg(test)]
+mod arc;
 #[cfg(test)]
 mod curve;
 mod surface;

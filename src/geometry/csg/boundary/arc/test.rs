@@ -1,0 +1,194 @@
+use super::{Arcs, Edge};
+use crate::{
+    geometry::{
+        Coordinate, Direction,
+        csg::{
+            Boundary, Cuboid, Cylinder, Sphere,
+            ops::{Difference, Intersection, Union, UnionAll},
+        },
+    },
+    math::{Quantity, Scalar, Tensor},
+};
+use core::f64::consts::PI;
+
+fn cuboid(low: [f64; 3], high: [f64; 3]) -> Result<Cuboid, &'static str> {
+    Cuboid::new(Coordinate::from(low), Coordinate::from(high))
+}
+
+fn cylinder(
+    base: [f64; 3],
+    axis: [f64; 3],
+    radius: f64,
+    height: f64,
+) -> Result<Cylinder, &'static str> {
+    Cylinder::new(
+        base.into(),
+        Direction::const_from(axis),
+        Quantity::new(radius),
+        Quantity::new(height),
+    )
+}
+
+fn sphere(center: [f64; 3], radius: f64) -> Result<Sphere, &'static str> {
+    Sphere::new(center.into(), Quantity::new(radius))
+}
+
+fn count(arcs: &Arcs) -> [usize; 3] {
+    [Edge::Sharp, Edge::Smooth, Edge::Cusp]
+        .map(|edge| arcs.arcs.iter().filter(|arc| arc.edge == edge).count())
+}
+
+fn length(arcs: &Arcs) -> Scalar {
+    arcs.arcs
+        .iter()
+        .map(|arc| {
+            (0..1000)
+                .map(|i| {
+                    (arcs.point(arc, (i + 1) as Scalar / 1000.0)
+                        - arcs.point(arc, i as Scalar / 1000.0))
+                    .norm()
+                    .value()
+                })
+                .sum::<Scalar>()
+        })
+        .sum()
+}
+
+fn arcs(boundary: &Boundary) -> Arcs {
+    let arcs = boundary.arcs();
+    arcs.arcs.iter().for_each(|arc| {
+        [0.1, 0.37, 0.5, 0.93].into_iter().for_each(|fraction| {
+            let point = arcs.point(arc, fraction);
+            assert!(
+                boundary.on_boundary(&point),
+                "off the boundary at {point:?}"
+            )
+        })
+    });
+    arcs
+}
+
+fn assert_closed(found: &Arcs) {
+    let ends = found
+        .arcs
+        .iter()
+        .flat_map(|arc| [found.point(arc, 0.0), found.point(arc, 1.0)])
+        .collect::<Vec<_>>();
+    ends.iter().for_each(|end| {
+        let meeting = ends
+            .iter()
+            .filter(|&other| (other - end).norm() < Quantity::new(1.0e-4))
+            .count();
+        assert!(meeting > 1, "an arc ends alone at {end:?}")
+    });
+}
+
+#[test]
+fn a_box_has_its_edges() -> Result<(), &'static str> {
+    let found = arcs(&Boundary::new(&cuboid([0.0; 3], [1.0, 2.0, 3.0])?)?);
+    assert_eq!(count(&found), [12, 0, 0]);
+    assert!((length(&found) - 24.0).abs() < 1.0e-9);
+    assert_closed(&found);
+    Ok(())
+}
+
+#[test]
+fn a_seam_between_flush_boxes_is_smooth() -> Result<(), &'static str> {
+    let found = arcs(&Boundary::new(&Union::new(
+        cuboid([0.0; 3], [1.0; 3])?,
+        cuboid([1.0, 0.0, 0.0], [2.0, 1.0, 1.0])?,
+    ))?);
+    assert_eq!(count(&found), [16, 4, 0]);
+    assert!((length(&found) - 20.0).abs() < 1.0e-9);
+    assert_closed(&found);
+    Ok(())
+}
+
+#[test]
+fn a_flush_bore_has_a_sharp_mouth_and_floor() -> Result<(), &'static str> {
+    let found = arcs(&Boundary::new(&Difference::new(
+        cuboid([0.0; 3], [1.0; 3])?,
+        cylinder([0.5, 0.5, 0.5], [0.0, 0.0, 1.0], 0.25, 0.5)?,
+    ))?);
+    assert_eq!(count(&found), [18, 5, 0]);
+    assert!((length(&found) - 16.0 - 1.5 * PI).abs() < 1.0e-4);
+    assert_closed(&found);
+    Ok(())
+}
+
+#[test]
+fn a_rounded_end_is_smooth() -> Result<(), &'static str> {
+    let found = arcs(&Boundary::new(&Union::new(
+        cylinder([0.0; 3], [0.0, 0.0, 1.0], 0.5, 1.0)?,
+        sphere([0.0, 0.0, 1.0], 0.5)?,
+    ))?);
+    assert_eq!(count(&found), [1, 1, 0]);
+    assert!((length(&found) - 2.0 * PI).abs() < 1.0e-4);
+    Ok(())
+}
+
+#[test]
+fn cylinders_that_touch_make_a_cusp() -> Result<(), &'static str> {
+    let found = arcs(&Boundary::new(&Union::new(
+        cylinder([0.0; 3], [0.0, 0.0, 1.0], 0.5, 1.0)?,
+        cylinder([1.0, 0.0, 0.0], [0.0, 0.0, 1.0], 0.5, 1.0)?,
+    ))?);
+    assert_eq!(count(&found), [4, 0, 1]);
+    assert!((length(&found) - 4.0 * PI - 1.0).abs() < 1.0e-4);
+    assert_closed(&found);
+    Ok(())
+}
+
+#[test]
+fn a_surface_that_barely_cuts_a_curve_is_not_missed() -> Result<(), &'static str> {
+    let found = arcs(&Boundary::new(&Intersection::new(
+        sphere([0.0; 3], 1.0)?,
+        cuboid([-2.0, -2.0, 0.0], [1.0 - 1.0e-6, 2.0, 2.0])?,
+    ))?);
+    assert_eq!(count(&found), [3, 0, 0]);
+    assert_closed(&found);
+    Ok(())
+}
+
+#[test]
+fn three_bores_have_closed_arcs() -> Result<(), &'static str> {
+    let bore = |axis: usize| {
+        let mut base = [0.0; 3];
+        let mut direction = [0.0; 3];
+        base[axis] = -0.3;
+        direction[axis] = 1.0;
+        cylinder(base, direction, 0.11, 0.6)
+    };
+    let found = arcs(&Boundary::new(&Difference::new(
+        Intersection::new(cuboid([-0.22; 3], [0.22; 3])?, sphere([0.0; 3], 0.29)?),
+        UnionAll::new(vec![bore(0)?, bore(1)?, bore(2)?]),
+    ))?);
+    assert_closed(&found);
+    let [sharp, smooth, cusp] = count(&found);
+    assert!(sharp > 0);
+    assert_eq!([smooth, cusp], [0, 0]);
+    Ok(())
+}
+
+#[test]
+fn a_bore_that_touches_from_within_is_cut_where_it_does() -> Result<(), &'static str> {
+    let found = arcs(&Boundary::new(&Difference::new(
+        cylinder([0.0, 0.0, -1.0], [0.0, 0.0, 1.0], 0.5, 2.0)?,
+        cylinder([-1.0, 0.2, 0.0], [1.0, 0.0, 0.0], 0.3, 2.0)?,
+    ))?);
+    assert_closed(&found);
+    Ok(())
+}
+
+#[test]
+fn a_surface_touching_at_an_end_of_an_arc_does_not_put_it_on_the_boundary()
+-> Result<(), &'static str> {
+    arcs(&Boundary::new(&Union::new(
+        Intersection::new(
+            cylinder([-0.25, -0.5, 0.25], [0.0, 1.0, 0.0], 0.25, 1.25)?,
+            cylinder([0.0, 0.0, -0.25], [0.0, 1.0, 0.0], 0.75, 0.75)?,
+        ),
+        cylinder([-0.5, 0.25, 0.5], [1.0, 0.0, 0.0], 0.5, 1.0)?,
+    ))?);
+    Ok(())
+}
