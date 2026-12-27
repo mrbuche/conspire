@@ -1,8 +1,11 @@
 use crate::{
     geometry::{
         Coordinate, Direction,
-        csg::{Cone, Cuboid, Cylinder, Ellipsoid, Sphere, Torus},
-        mesh::{Connectivity, Fitting, Mesh},
+        csg::{
+            Boundary, Cone, Cuboid, Cylinder, Ellipsoid, Sphere, Torus,
+            ops::{Difference, Intersection, Union, UnionAll},
+        },
+        mesh::{Connectivity, Fitting, Mesh, Verdict},
         oracle::{Partition, Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
     math::{
@@ -192,4 +195,99 @@ fn hexahedra_are_snapped_to_a_cylinder_without_triangles() -> Result<(), Asserti
 #[test]
 fn hexahedra_are_snapped_to_a_frustum_without_triangles() -> Result<(), AssertionError> {
     assert_on(&snapped(cone)?, &cone()?)
+}
+
+fn bores() -> Result<Boundary, &'static str> {
+    let center = [0.007, -0.004, 0.003];
+    let bore = |axis: usize| {
+        let mut base = center;
+        let mut direction = [0.0; 3];
+        base[axis] -= 0.3;
+        direction[axis] = 1.0;
+        Cylinder::new(
+            base.into(),
+            Direction::const_from(direction),
+            Quantity::new(0.11),
+            Quantity::new(0.6),
+        )
+    };
+    Boundary::new(&Difference::new(
+        Intersection::new(
+            Cuboid::new(
+                center.map(|x| x - 0.22).into(),
+                center.map(|x| x + 0.22).into(),
+            )?,
+            Sphere::new(center.into(), Quantity::new(0.29))?,
+        ),
+        UnionAll::new(vec![bore(0)?, bore(1)?, bore(2)?]),
+    ))
+}
+
+fn drilled_rod() -> Result<Boundary, &'static str> {
+    Boundary::new(&Difference::new(
+        Cylinder::new(
+            Coordinate::const_from([0.003, -0.004, -0.22]),
+            Direction::const_from([0.0, 0.0, 1.0]),
+            Quantity::new(0.2),
+            Quantity::new(0.44),
+        )?,
+        Cylinder::new(
+            Coordinate::const_from([-0.3, 0.05, 0.006]),
+            Direction::const_from([1.0, 0.0, 0.0]),
+            Quantity::new(0.11),
+            Quantity::new(0.6),
+        )?,
+    ))
+}
+
+fn boss() -> Result<Boundary, &'static str> {
+    Boundary::new(&Union::new(
+        Cuboid::new(
+            Coordinate::const_from([-0.2, -0.2, -0.21]),
+            Coordinate::const_from([0.2, 0.2, 0.013]),
+        )?,
+        Cylinder::new(
+            Coordinate::const_from([0.01, -0.006, 0.013]),
+            Direction::const_from([0.0, 0.0, 1.0]),
+            Quantity::new(0.12),
+            Quantity::new(0.2),
+        )?,
+    ))
+}
+
+fn assert_fitted(solid: fn() -> Result<Boundary, &'static str>) -> Result<(), AssertionError> {
+    let mesh = snapped(solid)?;
+    assert_on(&mesh, &solid()?)?;
+    mesh.minimum_scaled_jacobians()
+        .iter()
+        .flatten()
+        .for_each(|&quality| assert!(quality > 0.0, "scaled jacobian: {quality}"));
+    Ok(())
+}
+
+#[test]
+fn hexahedra_are_snapped_to_bores_that_cross() -> Result<(), AssertionError> {
+    assert_fitted(bores)
+}
+
+#[test]
+fn hexahedra_are_snapped_to_a_drilled_rod() -> Result<(), AssertionError> {
+    assert_fitted(drilled_rod)
+}
+
+#[test]
+fn hexahedra_are_snapped_to_a_boss_on_a_plate() -> Result<(), AssertionError> {
+    assert_fitted(boss)
+}
+
+#[test]
+fn tetrahedra_are_snapped_to_bores_that_cross() -> Result<(), AssertionError> {
+    let mesh = Mesh::from_partition_tets(
+        &Partition::new(vec![bores()?]),
+        &Coordinate::from(MINIMUM),
+        &Coordinate::from(MAXIMUM),
+        [12; 3],
+    )?
+    .buffer_tets(&bores()?, Fitting::Snap)?;
+    assert_on(&mesh, &bores()?)
 }

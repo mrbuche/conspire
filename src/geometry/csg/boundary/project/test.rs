@@ -5,11 +5,12 @@ use crate::{
             Boundary, Cuboid, Cylinder, HalfSpaces, Sphere, Surface, ToHalfSpaces,
             boundary::curve::frame,
             ops::{Difference, Intersection, UnionAll},
+            test::{assert_contract, assert_lipschitz},
         },
         oracle::SurfaceOracle,
         predicates::test::Lcg,
     },
-    math::{Quantity, Scalar, Tensor},
+    math::{Quantity, Scalar, Tensor, assert::AssertionError},
     units::Length,
 };
 use core::cell::RefCell;
@@ -308,4 +309,31 @@ fn a_solid_far_from_the_origin_has_the_same_boundary() -> Result<(), &'static st
         .zip(distances(1.0e4)?)
         .for_each(|(home, away)| assert!((home - away).abs() < 1.0e-7, "{home} or {away}"));
     Ok(())
+}
+
+#[test]
+fn a_boundary_is_a_solid() -> Result<(), AssertionError> {
+    let boundary = Boundary::new(&Difference::new(
+        cuboid([-0.5; 3], [0.5; 3])?,
+        cylinder([0.1, 0.0, -0.6], [0.0, 0.0, 1.0], 0.2, 1.2)?,
+    ))?;
+    let inside = |point: &Coordinate<3>| {
+        let [x, y, z] = [point[0].value(), point[1].value(), point[2].value()];
+        x.abs().max(y.abs()).max(z.abs()) < 0.5 && (x - 0.1).hypot(y) > 0.2
+    };
+    let points = points(&mut Lcg(17), 1000);
+    assert_contract(&boundary, &points, 1.0, inside)?;
+    assert_lipschitz(&boundary, &points, 1.0)
+}
+
+#[test]
+fn a_nearest_point_on_an_edge_is_found_closely() -> Result<(), AssertionError> {
+    let solid = cylinder([0.013, -0.007, -0.146], [0.0, 0.0, 1.0], 0.17, 0.3)?;
+    let boundary = Boundary::new(&solid)?;
+    points(&mut Lcg(3), 2000).iter().try_for_each(|point| {
+        let found = boundary.project(point).ok_or("no point")?.point;
+        let expected = solid.project(point).ok_or("no point")?.point;
+        assert!((&found - &expected).norm().value() < 1.0e-10);
+        Ok(())
+    })
 }

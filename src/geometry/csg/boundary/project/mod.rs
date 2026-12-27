@@ -5,9 +5,10 @@ use super::Boundary;
 use crate::{
     geometry::{
         Coordinate, Direction,
-        oracle::{Projection, SurfaceOracle, ToSurfaceOracle},
+        oracle::{Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
     math::{Quantity, Tensor},
+    units::Length,
 };
 
 impl Boundary {
@@ -57,6 +58,23 @@ impl SurfaceOracle for Boundary {
             normal,
             exact: true,
         })
+    }
+}
+
+impl SolidOracle for Boundary {
+    fn signed_distance(&self, point: &Coordinate<3>) -> Quantity<Length> {
+        let distance = self.project(point).map_or_else(
+            || Quantity::new(f64::INFINITY),
+            |projection| (projection.point - point).norm(),
+        );
+        if self.contains(point) {
+            distance * -1.0
+        } else {
+            distance
+        }
+    }
+    fn inside(&self, point: &Coordinate<3>) -> bool {
+        self.contains(point)
     }
 }
 

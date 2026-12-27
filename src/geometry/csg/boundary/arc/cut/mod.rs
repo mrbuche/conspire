@@ -137,11 +137,7 @@ fn zeros(function: impl Fn(Scalar) -> Scalar) -> Vec<Scalar> {
 }
 
 /// Where between two places a function that has one low point is least.
-pub(super) fn least(
-    function: impl Fn(Scalar) -> Scalar,
-    mut low: Scalar,
-    mut high: Scalar,
-) -> Scalar {
+fn least(function: impl Fn(Scalar) -> Scalar, mut low: Scalar, mut high: Scalar) -> Scalar {
     let ratio = 0.5 * (5.0_f64.sqrt() - 1.0);
     for _ in 0..STEPS {
         let [left, right] = [high - ratio * (high - low), low + ratio * (high - low)];

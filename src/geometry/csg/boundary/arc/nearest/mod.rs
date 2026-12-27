@@ -1,9 +1,12 @@
-use super::{Arc, Arcs, Curve, SAMPLES, at, cut::least};
+use super::{Arc, Arcs, Curve, SAMPLES, at, cut::change};
 use crate::{
     geometry::Coordinate,
     math::{Quantity, Scalar, Tensor},
     units::Length,
 };
+
+/// How far in the parameter of a loop to either side its direction is taken from.
+const NUDGE: Scalar = 1.0e-6;
 
 impl Arcs {
     /// The nearest point to the point of any arc, if one is nearer than the distance.
@@ -46,7 +49,11 @@ impl Arcs {
                     .map(|sample| (sample - point).norm())
                     .collect::<Vec<_>>();
                 let near = |index: usize| distances[index] - arc.spacing < distance;
-                let away = |parameter: Scalar| (at(curve, parameter) - point).norm().value();
+                let slope = |parameter: Scalar| {
+                    ((at(curve, parameter) - point)
+                        * (at(curve, parameter + NUDGE) - at(curve, parameter - NUDGE)))
+                    .value()
+                };
                 let step = (arc.to - arc.from) / SAMPLES as Scalar;
                 (0..=SAMPLES)
                     .filter(|&index| {
@@ -58,11 +65,11 @@ impl Arcs {
                         let parameter = arc.from + step * index as Scalar;
                         let low = (parameter - step).max(arc.from);
                         let high = (parameter + step).min(arc.to);
-                        [
-                            arc.samples[index].clone(),
-                            at(curve, least(away, low, high)),
-                        ]
+                        let between = (slope(low) < 0.0 && slope(high) > 0.0)
+                            .then(|| at(curve, change(slope, low, high)));
+                        [Some(arc.samples[index].clone()), between]
                     })
+                    .flatten()
                     .collect()
             }
         }
