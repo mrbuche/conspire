@@ -11,7 +11,7 @@ use super::{
     surface::{SurfaceCriteria, SurfaceFacet, largest_first},
 };
 use crate::{
-    geometry::{Coordinate, solid::SolidOracle},
+    geometry::{Coordinate, oracle::SolidOracle},
     math::{Quantity, Tensor, TensorVec},
     units::Length,
 };

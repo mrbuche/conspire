@@ -3,7 +3,7 @@ use crate::{
     geometry::{
         Coordinate,
         csg::{Cuboid, Sphere, ops::Union},
-        solid::{Partition, SolidOracle},
+        oracle::{Partition, SolidOracle},
     },
     math::Quantity,
     units::Length,

@@ -7,7 +7,7 @@ use crate::{
             Watertight,
             test::{solid, sphere},
         },
-        solid::{Partition, SolidOracle},
+        oracle::{Partition, SolidOracle},
     },
     math::{
         Quantity, Tensor,

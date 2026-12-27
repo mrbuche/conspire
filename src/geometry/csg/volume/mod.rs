@@ -1,5 +1,5 @@
 //! A solid that is an analytic primitive, a closed surface, or the union of solids that are, so
-//! that a single [`Partition`](crate::geometry::solid::Partition) can mix them without trait
+//! that a single [`Partition`](crate::geometry::oracle::Partition) can mix them without trait
 //! objects.
 
 #[cfg(test)]
@@ -10,7 +10,7 @@ use crate::{
     geometry::{
         Coordinate,
         mesh::Watertight,
-        solid::{Projection, SolidOracle},
+        oracle::{Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
     math::Quantity,
     units::{Length, ReciprocalLength},
@@ -79,11 +79,20 @@ impl SolidOracle for Volume {
             Self::Union(solid) => solid.curvature(point),
         }
     }
+}
+
+impl SurfaceOracle for Volume {
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         match self {
             Self::Primitive(solid) => solid.project(point),
             Self::Surface(solid) => solid.project(point),
             Self::Union(solid) => solid.project(point),
         }
+    }
+}
+
+impl ToSurfaceOracle for Volume {
+    fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
+        self
     }
 }

@@ -1,5 +1,5 @@
 //! A closed enum over the analytic primitives, so a single [`Union`](super::ops::Union) or
-//! [`Partition`](crate::geometry::solid::Partition) can mix shapes without trait objects.
+//! [`Partition`](crate::geometry::oracle::Partition) can mix shapes without trait objects.
 
 #[cfg(test)]
 mod test;
@@ -8,7 +8,7 @@ use super::{Cone, Cuboid, Cylinder, Ellipsoid, Sphere, Torus};
 use crate::{
     geometry::{
         Coordinate,
-        solid::{Projection, SolidOracle},
+        oracle::{Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
     math::Quantity,
     units::{Length, ReciprocalLength},
@@ -106,6 +106,9 @@ impl SolidOracle for Primitive {
             Self::Torus(primitive) => primitive.curvature(point),
         }
     }
+}
+
+impl SurfaceOracle for Primitive {
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         match self {
             Self::Cone(primitive) => primitive.project(point),
@@ -115,5 +118,11 @@ impl SolidOracle for Primitive {
             Self::Sphere(primitive) => primitive.project(point),
             Self::Torus(primitive) => primitive.project(point),
         }
+    }
+}
+
+impl ToSurfaceOracle for Primitive {
+    fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
+        self
     }
 }

@@ -3,7 +3,7 @@ mod test;
 
 use super::{Delaunay, DelaunayError, VolumeCriteria, VolumeReport};
 use crate::{
-    geometry::{Coordinate, Coordinates, mesh::Mesh, solid::SolidOracle},
+    geometry::{Coordinate, Coordinates, mesh::Mesh, oracle::SolidOracle},
     hash::FxHashMap,
     math::TensorVec,
 };

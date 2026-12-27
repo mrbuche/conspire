@@ -5,7 +5,7 @@ use super::axis::Axis;
 use crate::{
     geometry::{
         Coordinate, Direction,
-        solid::{Projection, SolidOracle},
+        oracle::{Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
     math::{Quantity, Tensor},
     units::{Length, ReciprocalLength},
@@ -65,6 +65,9 @@ impl SolidOracle for Torus {
         let around = ((radial - self.major_radius) / (radial * self.minor_radius)).abs();
         Some((1.0 / self.minor_radius).max(around))
     }
+}
+
+impl SurfaceOracle for Torus {
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         let (ring, outward, offset, length) = self.offset(point);
         let normal = if length > Quantity::default() {
@@ -77,5 +80,11 @@ impl SolidOracle for Torus {
             normal,
             exact: true,
         })
+    }
+}
+
+impl ToSurfaceOracle for Torus {
+    fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
+        self
     }
 }

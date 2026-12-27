@@ -6,7 +6,7 @@ use crate::{
             along_polyline, assert_against_samples, assert_contract, assert_lipschitz, grid, local,
             revolved,
         },
-        solid::SolidOracle,
+        oracle::{SolidOracle, SurfaceOracle},
     },
     math::{
         Quantity,

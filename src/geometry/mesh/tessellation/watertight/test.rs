@@ -6,8 +6,8 @@ use crate::{
             Tessellation,
             test::{CONNECTIVITY, COORDINATES, cuboid, mesh, sphere},
         },
+        oracle::{SolidOracle, SurfaceOracle, halved_crossing},
         predicates::test::Lcg,
-        solid::{SolidOracle, halved_crossing},
     },
     math::{
         Quantity, Tensor,

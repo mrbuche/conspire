@@ -12,7 +12,7 @@ use crate::{
             test::{check, coordinates},
         },
         mesh::differential::sizing::Tolerance,
-        solid::SolidOracle,
+        oracle::SolidOracle,
     },
     math::Tensor,
     units::{Angle, Length},

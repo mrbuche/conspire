@@ -18,7 +18,7 @@ pub struct SurfaceCriteria {
     /// The largest offset that a facet may have, which is how far the surface can be from it, as a
     /// length or as a fraction of the radius of curvature of the surface where its ball is.
     ///
-    /// A fraction is asked of a solid that [knows its curvature](crate::geometry::solid::SolidOracle::curvature), and a
+    /// A fraction is asked of a solid that [knows its curvature](crate::geometry::oracle::SolidOracle::curvature), and a
     /// facet where the solid does not is taken as flat there, which any offset meets. A tessellation
     /// knows it at its nodes, where a node of a crease takes that of the nodes beside it, so a
     /// surface of flat faces and creases only is flat everywhere to a fraction.

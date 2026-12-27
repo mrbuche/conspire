@@ -6,7 +6,7 @@ use crate::{
             Connectivity, Watertight,
             tessellation::{Tessellation, from::test::tessellation as fixture, write::Stl},
         },
-        solid::SolidOracle,
+        oracle::SolidOracle,
     },
     io::Write,
     math::{

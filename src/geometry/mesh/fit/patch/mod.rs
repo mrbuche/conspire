@@ -2,13 +2,17 @@
 mod test;
 
 use super::{
-    CornerTable, Oracle, STAGNATION, TOLERANCE, WINDOW,
+    CornerTable, STAGNATION, TOLERANCE, WINDOW,
     sweep::{Elements, Sweep, schedule, sizes},
+    target,
 };
 use crate::{
-    geometry::mesh::{
-        Connectivity, Mesh, Tessellation,
-        quality::metrics::{hexahedron, pyramid, tetrahedron, wedge},
+    geometry::{
+        mesh::{
+            Connectivity, Mesh,
+            quality::metrics::{hexahedron, pyramid, tetrahedron, wedge},
+        },
+        oracle::SurfaceOracle,
     },
     math::{Quantity, Scalar},
     units::Length,
@@ -20,12 +24,15 @@ use std::thread::available_parallelism;
 impl Mesh<3> {
     /// Fits the nodes to the targets, each face attracted only to the target
     /// of its own patch, so that it cannot snap to a neighbouring surface.
-    pub(crate) fn fit_patches(
+    pub(crate) fn fit_patches<S>(
         &mut self,
         nodes: &[usize],
-        patches: &[(&Tessellation, Vec<Vec<usize>>)],
+        patches: &[(&S, Vec<Vec<usize>>)],
         sweeps: usize,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), &'static str>
+    where
+        S: SurfaceOracle + Sync,
+    {
         let mut elements = Elements {
             corners: Vec::new(),
             nodes: Vec::new(),
@@ -45,10 +52,10 @@ impl Mesh<3> {
                 elements.offsets.push(elements.nodes.len())
             });
         }
-        let oracles: Vec<Oracle> = patches
+        let oracles = patches
             .iter()
-            .map(|&(target, _)| Oracle::new(target))
-            .collect();
+            .map(|&(target, _)| target)
+            .collect::<Vec<_>>();
         let number_of_nodes = self.number_of_nodes();
         let mut free = vec![false; number_of_nodes];
         nodes.iter().for_each(|&node| free[node] = true);
@@ -103,7 +110,7 @@ impl Mesh<3> {
                 nodes,
                 scales,
                 slot: &slot,
-                targets: Oracle::targets(&oracles, &owners, &faces, coordinates, face_chunk)?,
+                targets: target::targets(&oracles, &owners, &faces, coordinates, face_chunk)?,
                 tracked: &tracked,
                 unknowns,
             };

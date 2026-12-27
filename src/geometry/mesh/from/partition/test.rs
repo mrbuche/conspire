@@ -7,7 +7,7 @@ use crate::geometry::{
         test::{solid, sphere},
     },
     ntree::{Balancing, Pairing},
-    solid::Partition,
+    oracle::Partition,
 };
 use crate::math::Quantity;
 

@@ -5,7 +5,7 @@ use crate::{
         csg::contract::{
             assert_against_samples, assert_contract, assert_lipschitz, grid, local, revolved,
         },
-        solid::SolidOracle,
+        oracle::{SolidOracle, SurfaceOracle},
     },
     math::{
         Quantity, Tensor,

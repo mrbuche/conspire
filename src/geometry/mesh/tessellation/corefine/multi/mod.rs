@@ -19,8 +19,8 @@ use crate::{
     geometry::{
         Coordinate,
         mesh::{Constraint, Tessellation, Watertight},
+        oracle::SolidOracle,
         predicates::Cutter,
-        solid::SolidOracle,
     },
     math::{Quantity, Scalar, Tensor},
 };

@@ -5,8 +5,8 @@ use crate::geometry::{
         Smoothing, Weighting,
         test::{CONNECTIVITY, COORDINATES, sphere},
     },
+    oracle::SolidOracle,
     predicates::test::Lcg,
-    solid::SolidOracle,
 };
 use core::array::from_fn;
 

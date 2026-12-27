@@ -4,7 +4,7 @@ mod test;
 use crate::{
     geometry::{
         Coordinate, Direction,
-        solid::{Projection, SolidOracle},
+        oracle::{Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
     math::{Quantity, Tensor},
     units::Length,
@@ -38,6 +38,9 @@ impl SolidOracle for Cuboid {
             .fold(Quantity::new(f64::NEG_INFINITY), Quantity::max);
         outside.norm() + inside.min(zero)
     }
+}
+
+impl SurfaceOracle for Cuboid {
     fn project(&self, point: &Coordinate<3>) -> Option<Projection> {
         let zero = Quantity::default();
         let clamped: Coordinate<3> =
@@ -72,5 +75,11 @@ impl SolidOracle for Cuboid {
             normal: Direction::const_from(normal),
             exact: true,
         })
+    }
+}
+
+impl ToSurfaceOracle for Cuboid {
+    fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
+        self
     }
 }

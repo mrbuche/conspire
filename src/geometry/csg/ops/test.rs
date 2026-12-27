@@ -1,7 +1,7 @@
 use crate::{
     geometry::{
         Coordinate, Coordinates,
-        solid::{Projection, SolidOracle},
+        oracle::{Projection, SolidOracle, SurfaceOracle},
     },
     math::{
         Quantity, Tensor,
@@ -96,6 +96,9 @@ impl SolidOracle for Probe {
         self.sides.set(self.sides.get() + 1);
         (point - &self.center).norm() < self.radius
     }
+}
+
+impl SurfaceOracle for Probe {
     fn project(&self, _: &Coordinate<3>) -> Option<Projection> {
         None
     }

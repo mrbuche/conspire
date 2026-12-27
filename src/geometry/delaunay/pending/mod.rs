@@ -7,7 +7,7 @@ use super::{
     surface::{SurfaceCriteria, SurfaceFacet},
 };
 use crate::{
-    geometry::{Coordinate, delaunay::refine::key, solid::SolidOracle},
+    geometry::{Coordinate, delaunay::refine::key, oracle::SolidOracle},
     hash::FxHashMap,
     math::Quantity,
     units::Length,

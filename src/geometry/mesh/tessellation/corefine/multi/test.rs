@@ -6,7 +6,7 @@ use crate::{
             Interfaces, Tessellation, Watertight,
             test::{cuboid, solid, sphere, watertight},
         },
-        solid::SolidOracle,
+        oracle::SolidOracle,
     },
     math::{
         CrossProduct, Quantity, Tensor,
