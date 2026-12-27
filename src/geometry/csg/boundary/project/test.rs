@@ -1,0 +1,311 @@
+use crate::{
+    geometry::{
+        Coordinate, Direction,
+        csg::{
+            Boundary, Cuboid, Cylinder, HalfSpaces, Sphere, Surface, ToHalfSpaces,
+            boundary::curve::frame,
+            ops::{Difference, Intersection, UnionAll},
+        },
+        oracle::SurfaceOracle,
+        predicates::test::Lcg,
+    },
+    math::{Quantity, Scalar, Tensor},
+    units::Length,
+};
+use core::cell::RefCell;
+use core::{array::from_fn, f64::consts::TAU};
+
+const SPACING: Scalar = 0.03;
+
+struct Made(RefCell<Option<HalfSpaces>>);
+
+impl ToHalfSpaces for Made {
+    fn to_half_spaces(&self) -> Result<HalfSpaces, &'static str> {
+        self.0.borrow_mut().take().ok_or("already taken")
+    }
+}
+
+fn cuboid(low: [f64; 3], high: [f64; 3]) -> Result<Cuboid, &'static str> {
+    Cuboid::new(low.into(), high.into())
+}
+
+fn cylinder(
+    base: [f64; 3],
+    axis: [f64; 3],
+    radius: f64,
+    height: f64,
+) -> Result<Cylinder, &'static str> {
+    Cylinder::new(
+        base.into(),
+        Direction::const_from(axis),
+        Quantity::new(radius),
+        Quantity::new(height),
+    )
+}
+
+fn sphere(center: [f64; 3], radius: f64) -> Result<Sphere, &'static str> {
+    Sphere::new(center.into(), Quantity::new(radius))
+}
+
+fn samples(boundary: &Boundary) -> Vec<Coordinate<3>> {
+    let count = (4.0 / SPACING) as usize;
+    let place = |i: usize| -2.0 + SPACING * i as Scalar;
+    boundary
+        .surfaces
+        .iter()
+        .flat_map(|surface| {
+            (0..count).flat_map(move |i| {
+                (0..count).map(move |j| {
+                    let angle = TAU * i as Scalar / count as Scalar;
+                    let around = |first: &Direction<3>, second: &Direction<3>| {
+                        first * angle.cos() + second * angle.sin()
+                    };
+                    match surface {
+                        Surface::Plane { normal, .. } => {
+                            let most = (0..3)
+                                .max_by(|&a, &b| normal[a].abs().total_cmp(&normal[b].abs()))
+                                .unwrap_or(0);
+                            let mut on = Coordinate::default();
+                            on[(most + 1) % 3] = Quantity::new(place(i));
+                            on[(most + 2) % 3] = Quantity::new(place(j));
+                            let off = surface.distance(&on);
+                            on[most] -= off / normal[most];
+                            on
+                        }
+                        Surface::Sphere { center, radius } => {
+                            let height = -1.0 + 2.0 * j as Scalar / count as Scalar;
+                            let level = (1.0 - height * height).sqrt();
+                            let unit = Direction::const_from([
+                                level * angle.cos(),
+                                level * angle.sin(),
+                                height,
+                            ]);
+                            center + unit * radius
+                        }
+                        Surface::Cylinder {
+                            point,
+                            axis,
+                            radius,
+                        } => {
+                            let [first, second] = frame(axis);
+                            point
+                                + axis * Quantity::<Length>::new(place(j))
+                                + around(&first, &second) * radius
+                        }
+                    }
+                })
+            })
+        })
+        .filter(|point| {
+            boundary.through(point).first().is_some_and(|&index| {
+                boundary.through(point).len() == 1 && boundary.face(point, index).is_some()
+            })
+        })
+        .collect()
+}
+
+fn assert_nearest(boundary: &Boundary, points: &[Coordinate<3>]) {
+    let samples = samples(boundary);
+    points.iter().for_each(|point| {
+        let Some(projection) = boundary.project(point) else {
+            assert!(samples.is_empty(), "no projection of {point:?}");
+            return;
+        };
+        assert!(
+            boundary.on_boundary(&projection.point),
+            "{point:?} goes off the boundary to {:?}",
+            projection.point
+        );
+        let distance = (&projection.point - point).norm();
+        let nearest = samples
+            .iter()
+            .map(|sample| (sample - point).norm())
+            .fold(Quantity::new(f64::INFINITY), Quantity::min);
+        assert!(
+            distance.value() < nearest.value() + 1.0e-7,
+            "{point:?} is {distance:?} to {:?}, but {nearest:?} to a sample",
+            projection.point
+        );
+        assert!((projection.normal.norm().value() - 1.0).abs() < 1.0e-9);
+    });
+}
+
+fn points(random: &mut Lcg, count: usize) -> Vec<Coordinate<3>> {
+    (0..count)
+        .map(|_| from_fn(|_| 2.0 * random.unit() - 1.0).into())
+        .collect()
+}
+
+#[test]
+fn the_nearest_point_of_a_box_is_found() -> Result<(), &'static str> {
+    let boundary = Boundary::new(&cuboid([0.0; 3], [1.0; 3])?)?;
+    let check = |from: [f64; 3], to: [f64; 3], normal: [f64; 3]| {
+        let projection = boundary.project(&from.into()).expect("a projection");
+        assert!((projection.point - Coordinate::from(to)).norm().value() < 1.0e-9);
+        assert!((projection.normal - Direction::from(normal)).norm().value() < 1.0e-9);
+    };
+    check([0.5, 0.5, 0.9], [0.5, 0.5, 1.0], [0.0, 0.0, 1.0]);
+    check([0.5, 0.5, 1.5], [0.5, 0.5, 1.0], [0.0, 0.0, 1.0]);
+    check([0.5, 0.5, 1.0], [0.5, 0.5, 1.0], [0.0, 0.0, 1.0]);
+    let root = 0.5_f64.sqrt();
+    check([1.3, 0.5, 1.3], [1.0, 0.5, 1.0], [root, 0.0, root]);
+    check([1.0, 0.5, 1.0], [1.0, 0.5, 1.0], [root, 0.0, root]);
+    Ok(())
+}
+
+#[test]
+fn the_nearest_point_of_three_bores_is_found() -> Result<(), &'static str> {
+    let bore = |axis: usize| {
+        let mut base = [0.007, -0.004, 0.003];
+        let mut direction = [0.0; 3];
+        base[axis] -= 0.3;
+        direction[axis] = 1.0;
+        cylinder(base, direction, 0.11, 0.6)
+    };
+    let boundary = Boundary::new(&Difference::new(
+        Intersection::new(cuboid([-0.22; 3], [0.22; 3])?, sphere([0.0; 3], 0.29)?),
+        UnionAll::new(vec![bore(0)?, bore(1)?, bore(2)?]),
+    ))?;
+    let near = points(&mut Lcg(3), 400)
+        .into_iter()
+        .map(|point| point * 0.35)
+        .collect::<Vec<_>>();
+    assert_nearest(&boundary, &near);
+    Ok(())
+}
+
+#[test]
+fn the_nearest_point_of_random_solids_is_found() -> Result<(), &'static str> {
+    for (grid, seed) in [(true, 7), (false, 11)] {
+        let mut random = Lcg(seed);
+        for trial in 0..36 {
+            let mut pick = |low: f64, high: f64| {
+                let value = low + (high - low) * random.unit();
+                if grid {
+                    (value * 4.0).round() / 4.0
+                } else {
+                    value
+                }
+            };
+            let mut made = |kind: usize| -> Result<HalfSpaces, &'static str> {
+                let at = [pick(-0.6, 0.6), pick(-0.6, 0.6), pick(-0.6, 0.6)];
+                let size = pick(0.25, 0.8);
+                match kind % 3 {
+                    0 => cuboid(at, at.map(|x| x + size))?.to_half_spaces(),
+                    1 => sphere(at, size)?.to_half_spaces(),
+                    _ => {
+                        let mut axis = [0.0; 3];
+                        axis[pick(0.0, 2.0).round() as usize] = 1.0;
+                        cylinder(at, axis, size, pick(0.5, 1.5))?.to_half_spaces()
+                    }
+                }
+            };
+            let (a, b, c) = (made(trial)?, made(trial / 3)?, made(trial / 9)?);
+            let first = match trial % 4 {
+                0 | 1 => HalfSpaces::Union(vec![a, b]),
+                2 => HalfSpaces::Intersection(vec![a, b]),
+                _ => HalfSpaces::Intersection(vec![a, b.complement()]),
+            };
+            let all = if trial % 2 == 0 {
+                HalfSpaces::Union(vec![first, c])
+            } else {
+                HalfSpaces::Intersection(vec![first, c.complement()])
+            };
+            let boundary = Boundary::new(&Made(Some(all).into()))?;
+            assert_nearest(&boundary, &points(&mut random, 40));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_corner_of_narrow_faces_is_on_the_boundary() -> Result<(), &'static str> {
+    let corner = [0.12368309746014206, 0.12551403446225506, 0.5131401873070128];
+    let boundary = Boundary::new(&Intersection::new(
+        cuboid([corner[0], -1.0, corner[2]], [1.5; 3])?,
+        sphere(
+            [
+                -0.16961468245607997,
+                0.030689536841882137,
+                -0.13753843205846544,
+            ],
+            0.7199985685764283,
+        )?,
+    ))?;
+    let on_sphere = |y: f64| {
+        let [x, z] = [
+            corner[0] + 0.16961468245607997,
+            corner[2] + 0.13753843205846544,
+        ];
+        0.030689536841882137
+            + (0.7199985685764283_f64.powi(2) - x * x - z * z)
+                .sqrt()
+                .copysign(y)
+    };
+    let point = [corner[0], on_sphere(1.0), corner[2]];
+    assert!((point[1] - corner[1]).abs() < 1.0e-9);
+    assert!(boundary.on_boundary(&point.into()));
+    Ok(())
+}
+
+#[test]
+fn faces_at_a_slight_angle_are_not_merged() -> Result<(), &'static str> {
+    let angle: Scalar = 4.0e-5;
+    let below = |normal: [f64; 3]| {
+        HalfSpaces::Inside(Surface::Plane {
+            point: [0.0; 3].into(),
+            normal: Coordinate::from(normal).normalized(),
+        })
+    };
+    let boundary = Boundary::new(&Made(
+        Some(HalfSpaces::Intersection(vec![
+            cuboid([-1.0; 3], [1.0; 3])?.to_half_spaces()?,
+            HalfSpaces::Union(vec![
+                below([0.0, 0.0, 1.0]),
+                below([-angle.sin(), 0.0, angle.cos()]),
+            ]),
+        ]))
+        .into(),
+    ))?;
+    let top = boundary
+        .project(&[0.9, 0.0, 0.5].into())
+        .expect("a projection")
+        .point;
+    assert!((top[2].value() - top[0].value() * angle.tan()).abs() < 1.0e-9);
+    assert!(top[2].value() > 3.0e-5);
+    Ok(())
+}
+
+#[test]
+fn a_solid_far_from_the_origin_has_the_same_boundary() -> Result<(), &'static str> {
+    let distances = |shift: Scalar| -> Result<Vec<Scalar>, &'static str> {
+        let moved = |point: [f64; 3]| point.map(|x| x + shift);
+        let bore = |axis: usize| {
+            let mut base = [0.0; 3];
+            let mut direction = [0.0; 3];
+            base[axis] = -0.3;
+            direction[axis] = 1.0;
+            cylinder(moved(base), direction, 0.11, 0.6)
+        };
+        let boundary = Boundary::new(&Difference::new(
+            Intersection::new(
+                cuboid(moved([-0.22; 3]), moved([0.22; 3]))?,
+                sphere(moved([0.0; 3]), 0.29)?,
+            ),
+            UnionAll::new(vec![bore(0)?, bore(1)?, bore(2)?]),
+        ))?;
+        points(&mut Lcg(9), 100)
+            .into_iter()
+            .map(|point| {
+                let from = from_fn(|i| 0.3 * point[i].value() + shift).into();
+                let projection = boundary.project(&from).ok_or("no projection")?;
+                Ok((projection.point - from).norm().value())
+            })
+            .collect()
+    };
+    distances(0.0)?
+        .into_iter()
+        .zip(distances(1.0e4)?)
+        .for_each(|(home, away)| assert!((home - away).abs() < 1.0e-7, "{home} or {away}"));
+    Ok(())
+}

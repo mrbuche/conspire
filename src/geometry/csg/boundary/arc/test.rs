@@ -192,3 +192,14 @@ fn a_surface_touching_at_an_end_of_an_arc_does_not_put_it_on_the_boundary()
     ))?);
     Ok(())
 }
+
+#[test]
+fn corners_close_together_are_not_merged() -> Result<(), &'static str> {
+    let found = arcs(&Boundary::new(&Intersection::new(
+        sphere([0.0; 3], 1.0)?,
+        cuboid([-2.0, -2.0, 0.0], [0.6, 0.8 + 1.0e-6, 2.0])?,
+    ))?);
+    assert_eq!(count(&found), [6, 0, 0]);
+    assert_closed(&found);
+    Ok(())
+}

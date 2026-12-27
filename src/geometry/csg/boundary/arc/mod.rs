@@ -3,6 +3,7 @@ mod test;
 
 mod classify;
 mod cut;
+mod nearest;
 
 use super::{Boundary, TOLERANCE, curve::Curve, surface::Surface};
 use crate::{
@@ -13,6 +14,9 @@ use crate::{
 
 /// How many places along an arc are tried for where its two surfaces cross most.
 const TRIES: usize = 17;
+
+/// How many parts an arc is sampled in.
+const SAMPLES: usize = 64;
 
 /// What the solid does across an arc of its boundary.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -33,11 +37,42 @@ pub(super) struct Arc {
     from: Scalar,
     /// The parameter of the curve where it ends, more than where it starts.
     to: Scalar,
+    /// Points along it, evenly in its parameter, with both ends among them.
+    samples: Vec<Coordinate<3>>,
+    /// The most that two samples next to each other are apart.
+    spacing: Quantity<Length>,
     /// What the solid does across it.
+    #[cfg_attr(not(test), expect(dead_code))]
     pub(super) edge: Edge,
 }
 
+impl Arc {
+    fn new(curve: &Curve, index: usize, from: Scalar, to: Scalar, edge: Edge) -> Self {
+        let samples = (0..=SAMPLES)
+            .map(|sample| {
+                at(
+                    curve,
+                    from + (to - from) * sample as Scalar / SAMPLES as Scalar,
+                )
+            })
+            .collect::<Vec<_>>();
+        let spacing = samples
+            .windows(2)
+            .map(|pair| (&pair[1] - &pair[0]).norm())
+            .fold(Quantity::default(), Quantity::max);
+        Self {
+            curve: index,
+            from,
+            to,
+            samples,
+            spacing,
+            edge,
+        }
+    }
+}
+
 /// The arcs of a boundary, and the curves that they are parts of.
+#[derive(Default)]
 pub(super) struct Arcs {
     /// The curves that have arcs.
     curves: Vec<Curve>,
@@ -45,6 +80,7 @@ pub(super) struct Arcs {
     pub(super) arcs: Vec<Arc>,
 }
 
+#[cfg(test)]
 impl Arcs {
     /// The point of the arc at the fraction of the way along its parameter.
     pub(super) fn point(&self, arc: &Arc, fraction: Scalar) -> Coordinate<3> {
@@ -65,7 +101,7 @@ fn at(curve: &Curve, parameter: Scalar) -> Coordinate<3> {
 
 impl Surface {
     /// The unit normal of the surface through the point, out of its inside.
-    fn normal(&self, point: &Coordinate<3>) -> Direction<3> {
+    pub(super) fn normal(&self, point: &Coordinate<3>) -> Direction<3> {
         match self {
             Self::Plane { normal, .. } => normal.clone(),
             Self::Sphere { center, .. } => (point - center).normalized(),
@@ -108,12 +144,7 @@ impl Boundary {
                                     (on.first() == Some(&i) && on.get(1) == Some(&j))
                                         .then_some(())?;
                                     self.edge(&curve, &on, parameter, to - from)
-                                        .map(|edge| Arc {
-                                            curve: curves.len(),
-                                            from,
-                                            to,
-                                            edge,
-                                        })
+                                        .map(|edge| Arc::new(&curve, curves.len(), from, to, edge))
                                 })
                                 .collect::<Vec<_>>();
                             if !found.is_empty() {
@@ -124,15 +155,6 @@ impl Boundary {
                 })
         });
         Arcs { curves, arcs }
-    }
-    /// The surfaces that the point is on.
-    fn through(&self, point: &Coordinate<3>) -> Vec<usize> {
-        self.surfaces
-            .iter()
-            .enumerate()
-            .filter(|(_, surface)| surface.distance(point).abs() <= self.tolerance)
-            .map(|(index, _)| index)
-            .collect()
     }
     /// The point of a part of a curve where its two surfaces cross most, and its parameter, which
     /// is the nearest to the middle of those, as a surface that touches the curve at an end of the
@@ -160,9 +182,5 @@ impl Boundary {
             .find(|a| a.0 >= most * 0.99)
             .expect("one crosses most");
         (point, parameter)
-    }
-    /// The size of what the surfaces are measured with.
-    fn scale(&self) -> Quantity<Length> {
-        self.tolerance / TOLERANCE
     }
 }

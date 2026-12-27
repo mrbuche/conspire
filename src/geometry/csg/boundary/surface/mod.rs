@@ -1,7 +1,7 @@
-use super::TOLERANCE;
+use super::{TOLERANCE, curve::frame};
 use crate::{
     geometry::{Coordinate, Direction},
-    math::{Quantity, Tensor},
+    math::{CrossProduct, Quantity, Tensor},
     units::Length,
 };
 
@@ -38,19 +38,49 @@ impl Surface {
             } => across(to, point, axis) - *radius,
         }
     }
-    /// The size of what the surface is measured with, which its tolerance is a fraction of.
-    pub(super) fn size(&self) -> Quantity<Length> {
+    /// The nearest point of the whole surface, or one of them where there are many.
+    pub(super) fn foot(&self, point: &Coordinate<3>, tolerance: Quantity<Length>) -> Coordinate<3> {
         match self {
-            Self::Plane { point, .. } => point.norm(),
-            Self::Sphere { center, radius } => center.norm() + radius,
-            Self::Cylinder { point, radius, .. } => point.norm() + radius,
+            Self::Plane { normal, .. } => point - normal * self.distance(point),
+            Self::Sphere { center, radius } => {
+                let offset = point - center;
+                let toward = if offset.norm() > tolerance {
+                    offset.normalized()
+                } else {
+                    Direction::const_from([1.0, 0.0, 0.0])
+                };
+                center + toward * radius
+            }
+            Self::Cylinder {
+                point: base,
+                axis,
+                radius,
+            } => {
+                let offset = point - base;
+                let on_axis = base + axis * (offset * axis);
+                let across = point - &on_axis;
+                let toward = if across.norm() > tolerance {
+                    across.normalized()
+                } else {
+                    let [first, _] = frame(axis);
+                    first
+                };
+                on_axis + toward * radius
+            }
+        }
+    }
+    /// A point that places the surface, and how far about it the surface is measured with.
+    pub(super) fn anchor(&self) -> (&Coordinate<3>, Quantity<Length>) {
+        match self {
+            Self::Plane { point, .. } => (point, Quantity::default()),
+            Self::Sphere { center, radius } => (center, *radius),
+            Self::Cylinder { point, radius, .. } => (point, *radius),
         }
     }
     /// Whether another surface is this one, and if so whether its inside is the outside of this.
     pub(super) fn coincides(&self, other: &Self, tolerance: Quantity<Length>) -> Option<bool> {
         let parallel = |a: &Direction<3>, b: &Direction<3>| {
-            let cosine = (a * b).value();
-            (cosine.abs() > 1.0 - TOLERANCE).then_some(cosine < 0.0)
+            (a.cross(b).norm().value() <= TOLERANCE).then_some((a * b).value() < 0.0)
         };
         match (self, other) {
             (

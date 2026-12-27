@@ -12,6 +12,10 @@ const SAMPLES: usize = 720;
 /// How many times a bracket is narrowed.
 const STEPS: usize = 64;
 
+/// How close, as a fraction of the size of a solid, two cuts of a loop are one, which is coarser
+/// than the tolerance as a place where surfaces touch is not found so closely.
+const SAME: Scalar = 1.0e-7;
+
 impl Boundary {
     /// The parameters that bound each part of the curve between where other surfaces meet it, and
     /// where the two that it is of touch.
@@ -46,7 +50,7 @@ impl Boundary {
                     first.sine(second, &at(curve, parameter)).value() / TOLERANCE.sqrt()
                 }));
                 around(cuts, |a, b| {
-                    (at(curve, a) - at(curve, b)).norm() <= self.scale() * TOLERANCE.sqrt()
+                    (at(curve, a) - at(curve, b)).norm() <= self.scale() * SAME
                 })
             }
         }
@@ -133,7 +137,11 @@ fn zeros(function: impl Fn(Scalar) -> Scalar) -> Vec<Scalar> {
 }
 
 /// Where between two places a function that has one low point is least.
-fn least(function: impl Fn(Scalar) -> Scalar, mut low: Scalar, mut high: Scalar) -> Scalar {
+pub(super) fn least(
+    function: impl Fn(Scalar) -> Scalar,
+    mut low: Scalar,
+    mut high: Scalar,
+) -> Scalar {
     let ratio = 0.5 * (5.0_f64.sqrt() - 1.0);
     for _ in 0..STEPS {
         let [left, right] = [high - ratio * (high - low), low + ratio * (high - low)];
