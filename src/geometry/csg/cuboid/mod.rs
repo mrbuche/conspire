@@ -90,14 +90,16 @@ impl ToHalfSpaces for Cuboid {
         Ok(HalfSpaces::Intersection(
             (0..3)
                 .flat_map(|axis| {
-                    [(&self.low, -1.0), (&self.high, 1.0)].map(|(point, sign)| {
-                        let mut normal = Direction::zero();
-                        normal[axis] = sign.into();
-                        HalfSpaces::Inside(Surface::Plane {
-                            point: point.clone(),
-                            normal,
-                        })
-                    })
+                    [&self.low, &self.high].into_iter().zip([-1.0, 1.0]).map(
+                        move |(point, sign)| {
+                            let mut normal = Direction::zero();
+                            normal[axis] = sign.into();
+                            HalfSpaces::Inside(Surface::Plane {
+                                point: point.clone(),
+                                normal,
+                            })
+                        },
+                    )
                 })
                 .collect(),
         ))
