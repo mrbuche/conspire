@@ -1,4 +1,4 @@
-use super::{Boundary, HalfSpaces, Surface, ToHalfSpaces};
+use super::{Boundary, HalfSpaces, Surface};
 use crate::{
     geometry::{
         Coordinate, Direction,
@@ -85,14 +85,6 @@ fn the_crease_of_two_bores_is_on_the_boundary() -> Result<(), &'static str> {
     Ok(())
 }
 
-struct Made(fn() -> HalfSpaces);
-
-impl ToHalfSpaces for Made {
-    fn to_half_spaces(&self) -> Result<HalfSpaces, &'static str> {
-        Ok(self.0())
-    }
-}
-
 fn plane(point: [f64; 3], normal: [f64; 3]) -> HalfSpaces {
     HalfSpaces::Inside(Surface::Plane {
         point: point.into(),
@@ -110,13 +102,13 @@ fn ball(radius: f64) -> HalfSpaces {
 #[test]
 fn surfaces_that_are_not_ones_are_errors() {
     [
-        Made(|| plane([0.0; 3], [0.0; 3])),
-        Made(|| plane([f64::NAN, 0.0, 0.0], [0.0, 0.0, 1.0])),
-        Made(|| ball(-1.0)),
-        Made(|| ball(0.0)),
-        Made(|| ball(f64::INFINITY)),
-        Made(|| HalfSpaces::Union(Vec::new())),
-        Made(|| plane([0.0; 3], [0.0, 0.0, 1.0])),
+        plane([0.0; 3], [0.0; 3]),
+        plane([f64::NAN, 0.0, 0.0], [0.0, 0.0, 1.0]),
+        ball(-1.0),
+        ball(0.0),
+        ball(f64::INFINITY),
+        HalfSpaces::Union(Vec::new()),
+        plane([0.0; 3], [0.0, 0.0, 1.0]),
     ]
     .iter()
     .enumerate()
@@ -125,7 +117,7 @@ fn surfaces_that_are_not_ones_are_errors() {
 
 #[test]
 fn a_normal_need_not_be_of_unit_length() -> Result<(), AssertionError> {
-    let boundary = Boundary::new(&Made(|| {
+    let boundary = Boundary::new(&{
         HalfSpaces::Intersection(
             (0..3)
                 .flat_map(|axis| {
@@ -139,7 +131,7 @@ fn a_normal_need_not_be_of_unit_length() -> Result<(), AssertionError> {
                 })
                 .collect(),
         )
-    }))?;
+    })?;
     let found = boundary
         .project(&[3.0, 0.2, 0.1].into())
         .ok_or("no point")?;

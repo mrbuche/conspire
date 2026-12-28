@@ -63,15 +63,25 @@ impl SurfaceOracle for Boundary {
 
 impl SolidOracle for Boundary {
     fn signed_distance(&self, point: &Coordinate<3>) -> Quantity<Length> {
-        let distance = self.project(point).map_or_else(
-            || Quantity::new(f64::INFINITY),
-            |projection| (projection.point - point).norm(),
-        );
-        if self.contains(point) {
-            distance * -1.0
-        } else {
-            distance
-        }
+        self.project(point).map_or_else(
+            || {
+                let distance = Quantity::new(f64::INFINITY);
+                if self.contains(point) {
+                    distance * -1.0
+                } else {
+                    distance
+                }
+            },
+            |projection| {
+                let offset = point - &projection.point;
+                let distance = offset.norm();
+                if (&offset * &projection.normal) < Quantity::default() {
+                    distance * -1.0
+                } else {
+                    distance
+                }
+            },
+        )
     }
     fn inside(&self, point: &Coordinate<3>) -> bool {
         self.contains(point)

@@ -97,10 +97,12 @@ fn samples(boundary: &Boundary) -> Vec<Coordinate<3>> {
                 })
             })
         })
-        .filter(|point| {
-            boundary.through(point).first().is_some_and(|&index| {
-                boundary.through(point).len() == 1 && boundary.face(point, index).is_some()
-            })
+        .filter(|point| match *boundary.through(point) {
+            [index] => {
+                let off = boundary.surfaces[index].normal(point) * Quantity::<Length>::new(1.0e-6);
+                boundary.contains(&(point - &off)) != boundary.contains(&(point + off))
+            }
+            _ => false,
         })
         .collect()
 }

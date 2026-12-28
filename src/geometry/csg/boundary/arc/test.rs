@@ -164,9 +164,19 @@ fn three_bores_have_closed_arcs() -> Result<(), &'static str> {
         UnionAll::new(vec![bore(0)?, bore(1)?, bore(2)?]),
     ))?);
     assert_closed(&found);
-    let [sharp, smooth, cusp] = count(&found);
-    assert!(sharp > 0);
+    let [_, smooth, cusp] = count(&found);
     assert_eq!([smooth, cusp], [0, 0]);
+    let circles = 6.0 * 2.0 * PI * (0.11 + (0.29_f64.powi(2) - 0.22_f64.powi(2)).sqrt());
+    let steps = 1000;
+    let eighth = (0..steps)
+        .map(|i| {
+            let angle = 0.25 * PI * (i as Scalar + 0.5) / steps as Scalar;
+            (1.0 + angle.sin().powi(2)).sqrt() * 0.25 * PI / steps as Scalar
+        })
+        .sum::<Scalar>();
+    let creases = 6.0 * 4.0 * 0.11 * eighth;
+    let gap = length(&found) - circles - creases;
+    assert!(gap.abs() < 1.0e-4, "{gap}");
     Ok(())
 }
 
@@ -177,6 +187,12 @@ fn a_bore_that_touches_from_within_is_cut_where_it_does() -> Result<(), &'static
         cylinder([-1.0, 0.2, 0.0], [1.0, 0.0, 0.0], 0.3, 2.0)?,
     ))?);
     assert_closed(&found);
+    let touch = Coordinate::from([0.0, 0.5, 0.0]);
+    assert!(found.arcs.iter().any(|arc| {
+        [0.0, 1.0]
+            .into_iter()
+            .any(|end| (found.point(arc, end) - &touch).norm().value() < 1.0e-6)
+    }));
     Ok(())
 }
 

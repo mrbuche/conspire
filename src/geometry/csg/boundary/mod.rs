@@ -31,6 +31,7 @@ const STEP: Scalar = 3.0e-4;
 const DIRECTIONS: usize = 16;
 
 /// A solid as booleans of the insides of surfaces.
+#[derive(Clone)]
 pub enum HalfSpaces {
     /// The inside of a surface.
     Inside(Surface),
@@ -74,6 +75,12 @@ impl HalfSpaces {
 pub trait ToHalfSpaces {
     /// The solid as such, which fails for one with a part that is not.
     fn to_half_spaces(&self) -> Result<HalfSpaces, &'static str>;
+}
+
+impl ToHalfSpaces for HalfSpaces {
+    fn to_half_spaces(&self) -> Result<HalfSpaces, &'static str> {
+        Ok(self.clone())
+    }
 }
 
 /// The tree of a solid over its surfaces, each of which is named once.
@@ -188,7 +195,10 @@ impl Boundary {
     fn signs(&self, point: &Coordinate<3>, through: &[usize], index: usize) -> [Option<Scalar>; 2] {
         let mut inside = self.sides(point);
         let (mut within, mut without) = (false, false);
-        (0..1 << through.len()).for_each(|sides| {
+        let own = through.iter().position(|&surface| surface == index);
+        let others =
+            (0..1 << through.len()).filter(|sides| own.is_none_or(|bit| sides & (1 << bit) == 0));
+        others.for_each(|sides| {
             through
                 .iter()
                 .enumerate()

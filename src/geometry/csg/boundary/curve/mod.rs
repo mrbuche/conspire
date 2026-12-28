@@ -1,3 +1,4 @@
+use crate::geometry::csg::axis::perpendicular;
 #[cfg(test)]
 mod test;
 
@@ -65,12 +66,7 @@ pub(super) enum Curve {
 
 /// Two unit directions that make a right-handed frame with a third.
 pub(super) fn frame(normal: &Direction<3>) -> [Direction<3>; 2] {
-    let seed = if normal[0].abs() < 0.9 {
-        Direction::const_from([1.0, 0.0, 0.0])
-    } else {
-        Direction::const_from([0.0, 1.0, 0.0])
-    };
-    let first = (&seed - normal * (&seed * normal)).normalized();
+    let first = perpendicular(normal);
     let second = normal.cross(&first);
     [first, second]
 }

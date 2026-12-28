@@ -56,11 +56,7 @@ impl Boundary {
             })
             .collect::<Vec<_>>();
         crossings.sort_by(|a, b| a.angle.total_cmp(&b.angle));
-        let mut inside = self
-            .surfaces
-            .iter()
-            .map(|surface| surface.distance(&point) < Quantity::default())
-            .collect::<Vec<_>>();
+        let mut inside = self.sides(&point);
         let sectors = crossings
             .iter()
             .zip(crossings.iter().cycle().skip(1))

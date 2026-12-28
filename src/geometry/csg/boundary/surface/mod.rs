@@ -1,4 +1,5 @@
 use super::{TOLERANCE, curve::frame};
+use crate::geometry::csg::axis::across;
 use crate::{
     geometry::{Coordinate, Direction},
     math::{CrossProduct, Quantity, Tensor},
@@ -6,6 +7,7 @@ use crate::{
 };
 
 /// A surface without edges, which parts space into an inside and an outside.
+#[derive(Clone)]
 pub enum Surface {
     /// The plane through a point, inside which is against the normal.
     Plane {
@@ -82,7 +84,7 @@ impl Surface {
                 point,
                 axis,
                 radius,
-            } => across(to, point, axis) - *radius,
+            } => across(&(to - point), axis).norm() - *radius,
         }
     }
     /// The greatest curvature of the surface, which is the same everywhere on it.
@@ -166,16 +168,10 @@ impl Surface {
                     radius: other_radius,
                 },
             ) => (parallel(axis, other_axis).is_some()
-                && across(other_point, point, axis) <= tolerance
+                && across(&(other_point - point), axis).norm() <= tolerance
                 && (other_radius - radius).abs() <= tolerance)
                 .then_some(false),
             _ => None,
         }
     }
-}
-
-/// The distance of a point from the line through another along an axis.
-fn across(to: &Coordinate<3>, point: &Coordinate<3>, axis: &Direction<3>) -> Quantity<Length> {
-    let offset = to - point;
-    (&offset - &(axis * (&offset * axis))).norm()
 }
