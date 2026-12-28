@@ -4,10 +4,10 @@ use crate::{
         csg::{
             Boundary, Cuboid, Cylinder, HalfSpaces, Sphere, Surface, ToHalfSpaces,
             boundary::curve::frame,
-            ops::{Difference, Intersection, UnionAll},
+            ops::{Difference, Intersection, Union, UnionAll},
             test::{assert_contract, assert_lipschitz},
         },
-        oracle::SurfaceOracle,
+        oracle::{SolidOracle, SurfaceOracle},
         predicates::test::Lcg,
     },
     math::{Quantity, Scalar, Tensor, assert::AssertionError},
@@ -358,4 +358,34 @@ fn a_nearest_point_on_an_edge_is_found_closely() -> Result<(), AssertionError> {
         assert!((&found - &expected).norm().value() < 1.0e-10);
         Ok(())
     })
+}
+
+#[test]
+fn equal_cylinders_that_are_nearly_parallel_keep_their_crease() -> Result<(), &'static str> {
+    [3.0e-4, 5.0e-5, 1.0e-5, 1.0e-6, 1.0e-7]
+        .into_iter()
+        .try_for_each(|tilt| {
+            [1.0, -1.0].into_iter().try_for_each(|sense| {
+                let other = Coordinate::from([tilt, 0.0, 1.0]).normalized() * sense;
+                let boundary = Boundary::new(&Union::new(
+                    cylinder([0.0; 3], [0.0, 0.0, 1.0], 0.5, 1.0)?,
+                    Cylinder::new(
+                        [0.6, 0.0, if sense > 0.0 { 0.0 } else { 1.0 }].into(),
+                        other,
+                        Quantity::new(0.5),
+                        Quantity::new(1.0),
+                    )?,
+                ))?;
+                [([0.3, 0.3, 0.5], -0.1), ([0.3, 0.35, 0.5], -0.05)]
+                    .into_iter()
+                    .for_each(|(point, expected)| {
+                        let distance = boundary.signed_distance(&point.into()).value();
+                        assert!(
+                            (distance - expected).abs() < 1.0e-3,
+                            "{distance} at {tilt:e}, {sense}"
+                        );
+                    });
+                Ok(())
+            })
+        })
 }

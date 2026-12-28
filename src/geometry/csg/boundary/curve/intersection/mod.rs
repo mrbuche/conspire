@@ -267,11 +267,9 @@ fn cylinder_cylinder(
     if gap.abs() <= tolerance && (radius - other_radius).abs() <= tolerance {
         let along = -((&between - other_axis * (&between * other_axis)) * &lean) / (sine * sine);
         let meet = base + axis * along;
-        return [axis - other_axis, axis + other_axis]
+        return halving(axis, other_axis)
             .into_iter()
-            .flat_map(|halve| {
-                plane_cylinder(&meet, &halve.normalized(), base, axis, radius, tolerance)
-            })
+            .flat_map(|normal| plane_cylinder(&meet, &normal, base, axis, radius, tolerance))
             .collect();
     }
     saddles(
@@ -291,6 +289,19 @@ fn cylinder_cylinder(
         (-other_radius - gap) / radius,
         (other_radius - gap) / radius,
     )
+}
+
+/// The normals of the two planes that halve the angles between two axes that are not parallel.
+fn halving(axis: &Direction<3>, other_axis: &Direction<3>) -> [Direction<3>; 2] {
+    let (sum, difference) = (axis + other_axis, axis - other_axis);
+    let (long, short) = if (axis * other_axis).value() < 0.0 {
+        (difference, sum)
+    } else {
+        (sum, difference)
+    };
+    let long = long.normalized();
+    let short = (&short - &long * (&short * &long)).normalized();
+    [short, long]
 }
 
 fn parallel_cylinders(
