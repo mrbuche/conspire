@@ -304,11 +304,33 @@ fn a_solid_far_from_the_origin_has_the_same_boundary() -> Result<(), &'static st
             })
             .collect()
     };
-    distances(0.0)?
+    let home = distances(0.0)?;
+    [1.0e4, 1.0e7, 1.0e8].into_iter().try_for_each(|shift| {
+        home.iter().zip(distances(shift)?).for_each(|(home, away)| {
+            assert!(
+                (home - away).abs() < 1.0e-6,
+                "{home} or {away} at {shift:e}"
+            )
+        });
+        Ok(())
+    })
+}
+
+#[test]
+fn a_ball_far_from_the_origin_is_projected_onto() -> Result<(), &'static str> {
+    [5.0e6, 1.0e7, 2.0e7, 1.0e9]
         .into_iter()
-        .zip(distances(1.0e4)?)
-        .for_each(|(home, away)| assert!((home - away).abs() < 1.0e-7, "{home} or {away}"));
-    Ok(())
+        .try_for_each(|shift| {
+            let boundary = Boundary::new(&sphere([shift; 3], 0.5)?)?;
+            points(&mut Lcg(5), 1000).into_iter().try_for_each(|point| {
+                let from: Coordinate<3> = from_fn(|i| point[i].value() + shift).into();
+                let away = (&from - &Coordinate::from([shift; 3])).norm().value();
+                let found = boundary.project(&from).ok_or("no projection")?.point;
+                let gap = ((found - from).norm().value() - (away - 0.5).abs()).abs();
+                assert!(gap < 1.0e-5, "{gap:e} at {shift:e}");
+                Ok(())
+            })
+        })
 }
 
 #[test]

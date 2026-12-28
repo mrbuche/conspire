@@ -20,6 +20,9 @@ use curve::frame;
 /// How close, as a fraction of the size of a solid, what is taken as coincident is.
 const TOLERANCE: Scalar = 1.0e-9;
 
+/// The least tolerance, as a multiple of the spacing of the numbers where the solid is.
+const ROUNDING: Scalar = 16.0;
+
 /// How far, as a fraction of the size of a solid, from a point on several surfaces its faces are
 /// looked for, which is far enough for surfaces that touch there to have come apart.
 const STEP: Scalar = 3.0e-4;
@@ -84,6 +87,7 @@ pub struct Boundary {
     surfaces: Vec<Surface>,
     tree: Tree,
     tolerance: Quantity<Length>,
+    size: Quantity<Length>,
     arcs: Arcs,
 }
 
@@ -91,13 +95,15 @@ impl Boundary {
     /// The boundary of the solid, where surfaces that coincide are one.
     pub fn new(solid: &impl ToHalfSpaces) -> Result<Self, &'static str> {
         let half_spaces = solid.to_half_spaces()?;
-        let tolerance = size(&half_spaces) * TOLERANCE;
+        let (size, reach) = extent(&half_spaces);
+        let tolerance = (size * TOLERANCE).max(reach * (ROUNDING * Scalar::EPSILON));
         let mut surfaces = Vec::new();
         let tree = plant(half_spaces, &mut surfaces, tolerance);
         let mut boundary = Self {
             surfaces,
             tree,
             tolerance,
+            size,
             arcs: Arcs::default(),
         };
         boundary.arcs = boundary.arcs();
@@ -210,22 +216,28 @@ impl Boundary {
     }
     /// The size of what the surfaces are measured with.
     fn scale(&self) -> Quantity<Length> {
-        self.tolerance / TOLERANCE
+        self.size
     }
 }
 
-/// The size of the solid across the places of its surfaces, wherever it is.
-fn size(half_spaces: &HalfSpaces) -> Quantity<Length> {
+/// The size of the solid across the places of its surfaces, wherever it is, and how far from the
+/// origin its coordinates reach.
+fn extent(half_spaces: &HalfSpaces) -> (Quantity<Length>, Quantity<Length>) {
     let mut anchors = Vec::new();
     gather(half_spaces, &mut anchors);
     let middle = anchors
         .iter()
         .fold(Coordinate::default(), |sum, (place, _)| sum + *place)
         / anchors.len().max(1) as Scalar;
-    anchors
-        .into_iter()
-        .map(|(place, reach)| (place - &middle).norm() + reach)
-        .fold(Quantity::default(), Quantity::max)
+    anchors.into_iter().fold(
+        (Quantity::default(), Quantity::default()),
+        |(size, reach), (place, radius)| {
+            (
+                size.max((place - &middle).norm() + radius),
+                reach.max(place.norm() + radius),
+            )
+        },
+    )
 }
 
 /// Adds the place of each surface of the solid to the others.

@@ -50,7 +50,8 @@ impl Boundary {
                     first.sine(second, &at(curve, parameter)).value() / TOLERANCE.sqrt()
                 }));
                 around(cuts, |a, b| {
-                    (at(curve, a) - at(curve, b)).norm() <= self.scale() * SAME
+                    (at(curve, a) - at(curve, b)).norm()
+                        <= (self.scale() * SAME).max(self.tolerance)
                 })
             }
         }
