@@ -8,7 +8,7 @@ use crate::{
         oracle::{Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
     math::{Quantity, Tensor},
-    units::Length,
+    units::{Length, ReciprocalLength},
 };
 
 impl Boundary {
@@ -75,6 +75,15 @@ impl SolidOracle for Boundary {
     }
     fn inside(&self, point: &Coordinate<3>) -> bool {
         self.contains(point)
+    }
+    /// The greatest curvature of the surfaces that have a face at the point of the boundary
+    /// nearest to it.
+    fn curvature(&self, point: &Coordinate<3>) -> Option<Quantity<ReciprocalLength>> {
+        let nearest = self.project(point)?.point;
+        self.faces(&nearest)
+            .into_iter()
+            .map(|(index, _)| self.surfaces[index].curvature())
+            .reduce(Quantity::max)
     }
 }
 

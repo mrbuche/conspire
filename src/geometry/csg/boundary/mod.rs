@@ -43,6 +43,21 @@ pub enum HalfSpaces {
 }
 
 impl HalfSpaces {
+    /// The same booleans, of surfaces that are each checked to be one.
+    fn checked(self) -> Result<Self, &'static str> {
+        let each = |parts: Vec<Self>| {
+            parts
+                .into_iter()
+                .map(Self::checked)
+                .collect::<Result<Vec<_>, _>>()
+        };
+        Ok(match self {
+            Self::Inside(surface) => Self::Inside(surface.checked()?),
+            Self::Outside(surface) => Self::Outside(surface.checked()?),
+            Self::Union(parts) => Self::Union(each(parts)?),
+            Self::Intersection(parts) => Self::Intersection(each(parts)?),
+        })
+    }
     /// Everything that is not in this, by De Morgan's laws.
     pub fn complement(self) -> Self {
         let each = |parts: Vec<Self>| parts.into_iter().map(Self::complement).collect();
@@ -93,9 +108,14 @@ pub struct Boundary {
 
 impl Boundary {
     /// The boundary of the solid, where surfaces that coincide are one.
+    ///
+    /// The solid is to be bounded, as edges that run without end are left out.
     pub fn new(solid: &impl ToHalfSpaces) -> Result<Self, &'static str> {
-        let half_spaces = solid.to_half_spaces()?;
+        let half_spaces = solid.to_half_spaces()?.checked()?;
         let (size, reach) = extent(&half_spaces);
+        if size <= Quantity::default() {
+            return Err("a boundary needs surfaces that give it a size, as one plane does not");
+        }
         let tolerance = (size * TOLERANCE).max(reach * (ROUNDING * Scalar::EPSILON));
         let mut surfaces = Vec::new();
         let tree = plant(half_spaces, &mut surfaces, tolerance);

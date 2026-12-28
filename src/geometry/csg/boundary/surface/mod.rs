@@ -26,6 +26,53 @@ pub enum Surface {
 }
 
 impl Surface {
+    /// The surface with its direction of unit length, if it is one.
+    pub(super) fn checked(self) -> Result<Self, &'static str> {
+        let at = |point: &Coordinate<3>| {
+            point
+                .norm()
+                .value()
+                .is_finite()
+                .then_some(())
+                .ok_or("a surface must be at a finite place")
+        };
+        let along = |direction: Direction<3>| {
+            let length = direction.norm().value();
+            (length.is_finite() && length > TOLERANCE)
+                .then(|| direction.normalized())
+                .ok_or("a surface must have a direction")
+        };
+        let wide = |radius: Quantity<Length>| {
+            (radius.value().is_finite() && radius > Quantity::default())
+                .then_some(radius)
+                .ok_or("a surface must have a positive radius")
+        };
+        Ok(match self {
+            Self::Plane { point, normal } => {
+                at(&point)?;
+                let normal = along(normal)?;
+                Self::Plane { point, normal }
+            }
+            Self::Sphere { center, radius } => {
+                at(&center)?;
+                let radius = wide(radius)?;
+                Self::Sphere { center, radius }
+            }
+            Self::Cylinder {
+                point,
+                axis,
+                radius,
+            } => {
+                at(&point)?;
+                let (axis, radius) = (along(axis)?, wide(radius)?);
+                Self::Cylinder {
+                    point,
+                    axis,
+                    radius,
+                }
+            }
+        })
+    }
     /// The signed distance from the surface to the point, negative inside.
     pub(super) fn distance(&self, to: &Coordinate<3>) -> Quantity<Length> {
         match self {
