@@ -7,7 +7,7 @@ use crate::{
         Coordinate,
         csg::{
             Boundary,
-            ops::{Intersection, Union},
+            ops::{Difference, Intersection, Union},
         },
     },
     math::{Quantity, Tensor},
@@ -46,6 +46,29 @@ fn assert_joined(found: &Arcs) {
         });
 }
 
+fn assert_whole_edges(found: &Arcs) {
+    degrees(found)
+        .into_iter()
+        .enumerate()
+        .filter(|&(_, degree)| degree == 2)
+        .for_each(|(vertex, _)| {
+            let met = found
+                .arcs
+                .iter()
+                .filter(|arc| arc.ends.is_some_and(|ends| ends.contains(&vertex)))
+                .collect::<Vec<_>>();
+            assert!(
+                met.len() == 2 && (met[0].curve != met[1].curve || met[0].edge != met[1].edge),
+                "one edge is in two at {:?}",
+                found.vertices[vertex]
+            )
+        })
+}
+
+fn rings(found: &Arcs) -> usize {
+    found.arcs.iter().filter(|arc| arc.ends.is_none()).count()
+}
+
 #[test]
 fn a_box_has_its_corners() -> Result<(), &'static str> {
     let found = arcs(&Boundary::new(&cuboid([0.0; 3], [1.0, 2.0, 3.0])?)?);
@@ -81,6 +104,8 @@ fn three_bores_have_shared_vertices() -> Result<(), &'static str> {
     let boundary = three_bores()?;
     let found = arcs(&boundary);
     assert_joined(&found);
+    assert_whole_edges(&found);
+    assert_eq!(rings(&found), 12);
     assert!(degrees(&found).into_iter().all(|degree| degree > 1));
     found
         .vertices
@@ -112,11 +137,23 @@ fn a_step_has_its_corners() -> Result<(), &'static str> {
         cuboid([0.0; 3], [1.0, 1.0, 2.0])?,
     ))?);
     assert_joined(&found);
-    let mut degrees = degrees(&found);
-    degrees.sort();
-    assert_eq!(
-        degrees,
-        [[3; 10].as_slice(), [4; 4].as_slice(), [5; 2].as_slice()].concat()
-    );
+    assert_eq!(degrees(&found), [3; 12]);
+    Ok(())
+}
+
+#[test]
+fn edges_that_surfaces_pass_by_are_whole() -> Result<(), &'static str> {
+    let found = arcs(&Boundary::new(&Union::new(
+        Difference::new(
+            cuboid([-1.0; 3], [1.0; 3])?,
+            cylinder([0.0, 0.0, -2.0], [0.0, 0.0, 1.0], 0.5, 4.0)?,
+        ),
+        cuboid([0.2, 3.0, 3.0], [1.0, 4.0, 4.0])?,
+    ))?);
+    assert_joined(&found);
+    assert_whole_edges(&found);
+    assert_eq!(found.vertices.len(), 16);
+    assert_eq!(found.arcs.len(), 26);
+    assert_eq!(rings(&found), 2);
     Ok(())
 }

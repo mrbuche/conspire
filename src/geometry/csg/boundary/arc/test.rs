@@ -107,13 +107,13 @@ fn a_box_has_its_edges() -> Result<(), &'static str> {
 }
 
 #[test]
-fn a_seam_between_flush_boxes_is_smooth() -> Result<(), &'static str> {
+fn flush_boxes_have_the_edges_of_one() -> Result<(), &'static str> {
     let found = arcs(&Boundary::new(&Union::new(
         cuboid([0.0; 3], [1.0; 3])?,
         cuboid([1.0, 0.0, 0.0], [2.0, 1.0, 1.0])?,
     ))?);
-    assert_eq!(count(&found), [16, 4, 0]);
-    assert!((length(&found) - 20.0).abs() < 1.0e-9);
+    assert_eq!(count(&found), [12, 0, 0]);
+    assert!((length(&found) - 16.0).abs() < 1.0e-9);
     assert_closed(&found);
     Ok(())
 }
@@ -124,8 +124,8 @@ fn a_flush_bore_has_a_sharp_mouth_and_floor() -> Result<(), &'static str> {
         cuboid([0.0; 3], [1.0; 3])?,
         cylinder([0.5, 0.5, 0.5], [0.0, 0.0, 1.0], 0.25, 0.5)?,
     ))?);
-    assert_eq!(count(&found), [18, 5, 0]);
-    assert!((length(&found) - 16.0 - 1.5 * PI).abs() < 1.0e-4);
+    assert_eq!(count(&found), [14, 0, 0]);
+    assert!((length(&found) - 12.0 - PI).abs() < 1.0e-4);
     assert_closed(&found);
     Ok(())
 }

@@ -12,6 +12,7 @@ use crate::{
     math::{CrossProduct, Quantity, Scalar, Tensor},
     units::{Angle, Length},
 };
+use vertex::merge;
 
 /// How many places along an arc are tried for where its two surfaces cross most.
 const TRIES: usize = 17;
@@ -45,7 +46,6 @@ pub(super) struct Arc {
     /// The indices of the vertices at its start and end, or none if it is all of a loop.
     pub(super) ends: Option<[usize; 2]>,
     /// What the solid does across it.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub(super) edge: Edge,
 }
 
@@ -150,9 +150,13 @@ impl Boundary {
                                     let on = self.through(&point);
                                     (on.first() == Some(&i) && on.get(1) == Some(&j))
                                         .then_some(())?;
-                                    self.edge(&curve, &on, parameter, to - from).map(|edge| {
-                                        Arc::new(&curve, curves.len(), [from, to], whole, edge)
-                                    })
+                                    self.edge(&curve, &on, parameter, to - from)
+                                        .filter(|&edge| {
+                                            edge != Edge::Smooth || self.touching(&on, &point)
+                                        })
+                                        .map(|edge| {
+                                            Arc::new(&curve, curves.len(), [from, to], whole, edge)
+                                        })
                                 })
                                 .collect::<Vec<_>>();
                             if !found.is_empty() {
@@ -162,12 +166,25 @@ impl Boundary {
                         })
                 })
         });
-        let vertices = self.join(&mut arcs);
+        let mut vertices = self.join(&mut arcs);
+        merge(&curves, &mut arcs, &mut vertices);
         Arcs {
             curves,
             arcs,
             vertices,
         }
+    }
+    /// Whether any two of the surfaces touch at the point rather than cross. Where the boundary
+    /// goes straight on and they all cross, one of them only passes by, and there is no edge.
+    fn touching(&self, on: &[usize], point: &Coordinate<3>) -> bool {
+        on.iter().enumerate().any(|(index, &first)| {
+            on[index + 1..].iter().any(|&second| {
+                self.surfaces[first]
+                    .sine(&self.surfaces[second], point)
+                    .value()
+                    <= TOLERANCE.sqrt()
+            })
+        })
     }
     /// The point of a part of a curve where its two surfaces cross most, and its parameter, which
     /// is the nearest to the middle of those, as a surface that touches the curve at an end of the

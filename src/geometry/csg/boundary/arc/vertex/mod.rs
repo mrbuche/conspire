@@ -1,12 +1,13 @@
 #[cfg(test)]
 mod test;
 
-use super::{Arc, Boundary, TOLERANCE, cut::SAME};
+use super::{super::curve::Curve, Arc, Boundary, TOLERANCE, cut::SAME};
 use crate::{
     geometry::Coordinate,
     math::{CrossProduct, Quantity, Scalar, Tensor},
     units::Length,
 };
+use core::f64::consts::TAU;
 
 /// How many times a vertex is moved toward where its surfaces cross.
 const STEPS: usize = 4;
@@ -71,4 +72,62 @@ impl Boundary {
         }
         point
     }
+}
+
+/// Makes one of the two arcs that meet where nothing else does, if they are of one curve and do
+/// the same across it, and drops the vertices that are then within an edge. A loop left with only
+/// such a vertex is a whole one, with none.
+pub(super) fn merge(curves: &[Curve], arcs: &mut Vec<Arc>, vertices: &mut Vec<Coordinate<3>>) {
+    let mut degrees = vec![0; vertices.len()];
+    arcs.iter()
+        .filter_map(|arc| arc.ends)
+        .flatten()
+        .for_each(|vertex| degrees[vertex] += 1);
+    let at = |arcs: &[Arc], end: usize, vertex| {
+        arcs.iter()
+            .position(|arc| arc.ends.is_some_and(|ends| ends[end] == vertex))
+    };
+    degrees
+        .into_iter()
+        .enumerate()
+        .filter(|&(_, degree)| degree == 2)
+        .for_each(|(vertex, _)| {
+            let (Some(before), Some(after)) = (at(arcs, 1, vertex), at(arcs, 0, vertex)) else {
+                return;
+            };
+            let (first, second) = (&arcs[before], &arcs[after]);
+            if before == after {
+                arcs[before].ends = None;
+            } else if first.curve == second.curve && first.edge == second.edge {
+                let curve = &curves[first.curve];
+                let turns = match curve {
+                    Curve::Line(_) => 0.0,
+                    Curve::Loop(_) => TAU * ((first.to - second.from) / TAU).round(),
+                };
+                let [start, _] = first.ends.expect("an arc that ends at a vertex");
+                let [_, end] = second.ends.expect("an arc that starts at a vertex");
+                let mut whole = Arc::new(
+                    curve,
+                    first.curve,
+                    [first.from, second.to + turns],
+                    false,
+                    first.edge,
+                );
+                whole.ends = (start != vertex || end != vertex).then_some([start, end]);
+                arcs[before] = whole;
+                arcs.remove(after);
+            }
+        });
+    let mut kept = vec![None; vertices.len()];
+    let mut found = Vec::new();
+    arcs.iter_mut()
+        .filter_map(|arc| arc.ends.as_mut())
+        .flatten()
+        .for_each(|vertex| {
+            *vertex = *kept[*vertex].get_or_insert_with(|| {
+                found.push(vertices[*vertex].clone());
+                found.len() - 1
+            })
+        });
+    *vertices = found;
 }
