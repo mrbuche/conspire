@@ -11,11 +11,11 @@ use crate::{
 };
 use core::f64::consts::PI;
 
-fn cuboid(low: [f64; 3], high: [f64; 3]) -> Result<Cuboid, &'static str> {
-    Cuboid::new(Coordinate::from(low), Coordinate::from(high))
+pub(super) fn cuboid(low: [f64; 3], high: [f64; 3]) -> Result<Cuboid, &'static str> {
+    Cuboid::new(low.into(), high.into())
 }
 
-fn cylinder(
+pub(super) fn cylinder(
     base: [f64; 3],
     axis: [f64; 3],
     radius: f64,
@@ -29,8 +29,22 @@ fn cylinder(
     )
 }
 
-fn sphere(center: [f64; 3], radius: f64) -> Result<Sphere, &'static str> {
+pub(super) fn sphere(center: [f64; 3], radius: f64) -> Result<Sphere, &'static str> {
     Sphere::new(center.into(), Quantity::new(radius))
+}
+
+pub(super) fn three_bores() -> Result<Boundary, &'static str> {
+    let bore = |axis: usize| {
+        let mut base = [0.0; 3];
+        let mut direction = [0.0; 3];
+        base[axis] = -0.3;
+        direction[axis] = 1.0;
+        cylinder(base, direction, 0.11, 0.6)
+    };
+    Boundary::new(&Difference::new(
+        Intersection::new(cuboid([-0.22; 3], [0.22; 3])?, sphere([0.0; 3], 0.29)?),
+        UnionAll::new(vec![bore(0)?, bore(1)?, bore(2)?]),
+    ))
 }
 
 fn count(arcs: &Arcs) -> [usize; 3] {
@@ -54,7 +68,7 @@ fn length(arcs: &Arcs) -> Scalar {
         .sum()
 }
 
-fn arcs(boundary: &Boundary) -> Arcs {
+pub(super) fn arcs(boundary: &Boundary) -> Arcs {
     let arcs = boundary.arcs();
     arcs.arcs.iter().for_each(|arc| {
         [0.1, 0.37, 0.5, 0.93].into_iter().for_each(|fraction| {
@@ -152,17 +166,7 @@ fn a_surface_that_barely_cuts_a_curve_is_not_missed() -> Result<(), &'static str
 
 #[test]
 fn three_bores_have_closed_arcs() -> Result<(), &'static str> {
-    let bore = |axis: usize| {
-        let mut base = [0.0; 3];
-        let mut direction = [0.0; 3];
-        base[axis] = -0.3;
-        direction[axis] = 1.0;
-        cylinder(base, direction, 0.11, 0.6)
-    };
-    let found = arcs(&Boundary::new(&Difference::new(
-        Intersection::new(cuboid([-0.22; 3], [0.22; 3])?, sphere([0.0; 3], 0.29)?),
-        UnionAll::new(vec![bore(0)?, bore(1)?, bore(2)?]),
-    ))?);
+    let found = arcs(&three_bores()?);
     assert_closed(&found);
     let [_, smooth, cusp] = count(&found);
     assert_eq!([smooth, cusp], [0, 0]);

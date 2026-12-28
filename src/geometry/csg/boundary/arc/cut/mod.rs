@@ -14,12 +14,12 @@ const STEPS: usize = 64;
 
 /// How close, as a fraction of the size of a solid, two cuts of a loop are one, which is coarser
 /// than the tolerance as a place where surfaces touch is not found so closely.
-const SAME: Scalar = 1.0e-7;
+pub(super) const SAME: Scalar = 1.0e-7;
 
 impl Boundary {
     /// The parameters that bound each part of the curve between where other surfaces meet it, and
-    /// where the two that it is of touch.
-    pub(super) fn parts(&self, curve: &Curve, [i, j]: [usize; 2]) -> Vec<(Scalar, Scalar)> {
+    /// where the two that it is of touch, and whether the one part is all of a loop.
+    pub(super) fn parts(&self, curve: &Curve, [i, j]: [usize; 2]) -> (Vec<(Scalar, Scalar)>, bool) {
         let others = self
             .surfaces
             .iter()
@@ -33,9 +33,11 @@ impl Boundary {
                     .collect::<Vec<_>>();
                 cuts.sort_by(Quantity::total_cmp);
                 cuts.dedup_by(|a, b| (*a - *b).abs() <= self.tolerance);
-                cuts.windows(2)
+                let parts = cuts
+                    .windows(2)
                     .map(|pair| (pair[0].value(), pair[1].value()))
-                    .collect()
+                    .collect();
+                (parts, false)
             }
             Curve::Loop(_) => {
                 let mut cuts = others
@@ -59,7 +61,10 @@ impl Boundary {
 }
 
 /// The parts of a loop between the cuts, of which those that are the same are one.
-fn around(mut cuts: Vec<Scalar>, same: impl Fn(Scalar, Scalar) -> bool) -> Vec<(Scalar, Scalar)> {
+fn around(
+    mut cuts: Vec<Scalar>,
+    same: impl Fn(Scalar, Scalar) -> bool,
+) -> (Vec<(Scalar, Scalar)>, bool) {
     cuts.iter_mut().for_each(|cut| *cut = cut.rem_euclid(TAU));
     cuts.sort_by(Scalar::total_cmp);
     cuts.dedup_by(|a, b| same(*a, *b));
@@ -67,12 +72,15 @@ fn around(mut cuts: Vec<Scalar>, same: impl Fn(Scalar, Scalar) -> bool) -> Vec<(
         cuts.pop();
     }
     match cuts.first() {
-        None => vec![(0.0, TAU)],
-        Some(&first) => cuts
-            .iter()
-            .copied()
-            .zip(cuts.iter().copied().skip(1).chain([first + TAU]))
-            .collect(),
+        None => (vec![(0.0, TAU)], true),
+        Some(&first) => {
+            let parts = cuts
+                .iter()
+                .copied()
+                .zip(cuts.iter().copied().skip(1).chain([first + TAU]))
+                .collect();
+            (parts, false)
+        }
     }
 }
 

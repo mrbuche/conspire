@@ -4,6 +4,7 @@ mod test;
 mod classify;
 mod cut;
 mod nearest;
+mod vertex;
 
 use super::{Boundary, TOLERANCE, curve::Curve, surface::Surface};
 use crate::{
@@ -41,13 +42,15 @@ pub(super) struct Arc {
     samples: Vec<Coordinate<3>>,
     /// The most that two samples next to each other are apart.
     spacing: Quantity<Length>,
+    /// The indices of the vertices at its start and end, or none if it is all of a loop.
+    pub(super) ends: Option<[usize; 2]>,
     /// What the solid does across it.
     #[cfg_attr(not(test), expect(dead_code))]
     pub(super) edge: Edge,
 }
 
 impl Arc {
-    fn new(curve: &Curve, index: usize, from: Scalar, to: Scalar, edge: Edge) -> Self {
+    fn new(curve: &Curve, index: usize, [from, to]: [Scalar; 2], whole: bool, edge: Edge) -> Self {
         let samples = (0..=SAMPLES)
             .map(|sample| {
                 at(
@@ -66,6 +69,7 @@ impl Arc {
             to,
             samples,
             spacing,
+            ends: (!whole).then_some([0; 2]),
             edge,
         }
     }
@@ -78,6 +82,9 @@ pub(super) struct Arcs {
     curves: Vec<Curve>,
     /// The arcs.
     pub(super) arcs: Vec<Arc>,
+    /// The points where arcs end, each shared by all the arcs that end there.
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(super) vertices: Vec<Coordinate<3>>,
 }
 
 #[cfg(test)]
@@ -134,8 +141,8 @@ impl Boundary {
                         .intersection(second, self.tolerance)
                         .into_iter()
                         .for_each(|curve| {
-                            let found = self
-                                .parts(&curve, [i, j])
+                            let (parts, whole) = self.parts(&curve, [i, j]);
+                            let found = parts
                                 .into_iter()
                                 .filter_map(|(from, to)| {
                                     let (point, parameter) =
@@ -143,8 +150,9 @@ impl Boundary {
                                     let on = self.through(&point);
                                     (on.first() == Some(&i) && on.get(1) == Some(&j))
                                         .then_some(())?;
-                                    self.edge(&curve, &on, parameter, to - from)
-                                        .map(|edge| Arc::new(&curve, curves.len(), from, to, edge))
+                                    self.edge(&curve, &on, parameter, to - from).map(|edge| {
+                                        Arc::new(&curve, curves.len(), [from, to], whole, edge)
+                                    })
                                 })
                                 .collect::<Vec<_>>();
                             if !found.is_empty() {
@@ -154,7 +162,12 @@ impl Boundary {
                         })
                 })
         });
-        Arcs { curves, arcs }
+        let vertices = self.join(&mut arcs);
+        Arcs {
+            curves,
+            arcs,
+            vertices,
+        }
     }
     /// The point of a part of a curve where its two surfaces cross most, and its parameter, which
     /// is the nearest to the middle of those, as a surface that touches the curve at an end of the
