@@ -2,7 +2,7 @@ use super::Sphere;
 use crate::{
     geometry::{
         Coordinate, Direction,
-        csg::contract::{assert_against_samples, assert_contract, assert_lipschitz, grid},
+        csg::test::{assert_against_samples, assert_contract, assert_lipschitz, grid},
         oracle::{SolidOracle, SurfaceOracle},
     },
     math::{

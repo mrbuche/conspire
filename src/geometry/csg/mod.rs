@@ -1,16 +1,20 @@
-mod axis;
-mod cone;
 #[cfg(test)]
-mod contract;
+mod test;
+
+mod axis;
+mod boundary;
+mod cone;
 mod cuboid;
 mod cylinder;
 mod ellipsoid;
-pub mod ops;
 mod primitive;
 mod sphere;
 mod torus;
 mod volume;
 
+pub mod ops;
+
+pub use boundary::{Boundary, HalfSpaces, Surface, ToHalfSpaces};
 pub use cone::Cone;
 pub use cuboid::Cuboid;
 pub use cylinder::Cylinder;

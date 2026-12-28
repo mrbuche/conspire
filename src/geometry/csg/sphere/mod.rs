@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod test;
 
+use crate::geometry::csg::{HalfSpaces, Surface, ToHalfSpaces};
 use crate::{
     geometry::{
         Coordinate, Direction,
@@ -54,5 +55,14 @@ impl SurfaceOracle for Sphere {
 impl ToSurfaceOracle for Sphere {
     fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
         self
+    }
+}
+
+impl ToHalfSpaces for Sphere {
+    fn to_half_spaces(&self) -> Result<HalfSpaces, &'static str> {
+        Ok(HalfSpaces::Inside(Surface::Sphere {
+            center: self.center.clone(),
+            radius: self.radius,
+        }))
     }
 }

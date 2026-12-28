@@ -2,6 +2,7 @@
 mod test;
 
 use super::axis::Axis;
+use crate::geometry::csg::{HalfSpaces, Surface, ToHalfSpaces};
 use crate::{
     geometry::{
         Coordinate, Direction,
@@ -101,5 +102,21 @@ impl SurfaceOracle for Cylinder {
 impl ToSurfaceOracle for Cylinder {
     fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
         self
+    }
+}
+
+impl ToHalfSpaces for Cylinder {
+    fn to_half_spaces(&self) -> Result<HalfSpaces, &'static str> {
+        let (base, direction) = (self.axis.origin(), self.axis.direction());
+        let cap = |point, normal| HalfSpaces::Inside(Surface::Plane { point, normal });
+        Ok(HalfSpaces::Intersection(vec![
+            HalfSpaces::Inside(Surface::Cylinder {
+                point: base.clone(),
+                axis: direction.clone(),
+                radius: self.radius,
+            }),
+            cap(base.clone(), direction * -1.0),
+            cap(base + direction * self.height, direction.clone()),
+        ]))
     }
 }

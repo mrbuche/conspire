@@ -1,10 +1,8 @@
-//! A closed enum over the analytic primitives, so a single [`Union`](super::ops::Union) or
-//! [`Partition`](crate::geometry::oracle::Partition) can mix shapes without trait objects.
-
 #[cfg(test)]
 mod test;
 
 use super::{Cone, Cuboid, Cylinder, Ellipsoid, Sphere, Torus};
+use crate::geometry::csg::{HalfSpaces, ToHalfSpaces};
 use crate::{
     geometry::{
         Coordinate,
@@ -14,7 +12,8 @@ use crate::{
     units::{Length, ReciprocalLength},
 };
 
-/// Any one analytic primitive.
+/// Any one analytic primitive, so a single [`Union`](crate::geometry::csg::ops::Union) or
+/// [`Partition`](crate::geometry::oracle::Partition) can mix shapes.
 pub enum Primitive {
     Cone(Cone),
     Cuboid(Cuboid),
@@ -124,5 +123,18 @@ impl SurfaceOracle for Primitive {
 impl ToSurfaceOracle for Primitive {
     fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
         self
+    }
+}
+
+impl ToHalfSpaces for Primitive {
+    fn to_half_spaces(&self) -> Result<HalfSpaces, &'static str> {
+        match self {
+            Self::Cuboid(primitive) => primitive.to_half_spaces(),
+            Self::Cylinder(primitive) => primitive.to_half_spaces(),
+            Self::Sphere(primitive) => primitive.to_half_spaces(),
+            Self::Cone(_) | Self::Ellipsoid(_) | Self::Torus(_) => Err(
+                "a cone, ellipsoid or torus is not yet booleans of planes, spheres and cylinders",
+            ),
+        }
     }
 }

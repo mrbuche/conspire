@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod test;
 
+use crate::geometry::csg::{HalfSpaces, ToHalfSpaces};
 use crate::{
     geometry::{
         Coordinate,
@@ -58,5 +59,15 @@ impl<S: SolidOracle> SurfaceOracle for UnionAll<S> {
                 })
             }),
         )
+    }
+}
+
+impl<S: ToHalfSpaces> ToHalfSpaces for UnionAll<S> {
+    fn to_half_spaces(&self) -> Result<HalfSpaces, &'static str> {
+        self.0
+            .iter()
+            .map(S::to_half_spaces)
+            .collect::<Result<_, _>>()
+            .map(HalfSpaces::Union)
     }
 }

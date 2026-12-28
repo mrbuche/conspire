@@ -1,11 +1,8 @@
-//! A solid that is an analytic primitive, a closed surface, or the union of solids that are, so
-//! that a single [`Partition`](crate::geometry::oracle::Partition) can mix them without trait
-//! objects.
-
 #[cfg(test)]
 mod test;
 
 use super::{Primitive, ops::UnionAll};
+use crate::geometry::csg::{HalfSpaces, ToHalfSpaces};
 use crate::{
     geometry::{
         Coordinate,
@@ -16,7 +13,8 @@ use crate::{
     units::{Length, ReciprocalLength},
 };
 
-/// A solid known through its signed distance.
+/// A solid that is an analytic primitive, a closed surface, or the union of solids that are, so
+/// that a single [`Partition`](crate::geometry::oracle::Partition) can mix them.
 pub enum Volume {
     /// An analytic primitive.
     Primitive(Primitive),
@@ -94,5 +92,15 @@ impl SurfaceOracle for Volume {
 impl ToSurfaceOracle for Volume {
     fn to_surface_oracle(&self) -> impl SurfaceOracle + Sync + '_ {
         self
+    }
+}
+
+impl ToHalfSpaces for Volume {
+    fn to_half_spaces(&self) -> Result<HalfSpaces, &'static str> {
+        match self {
+            Self::Primitive(solid) => solid.to_half_spaces(),
+            Self::Surface(_) => Err("a triangulated surface is not booleans of exact surfaces"),
+            Self::Union(solid) => solid.to_half_spaces(),
+        }
     }
 }

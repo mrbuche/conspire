@@ -25,6 +25,9 @@ impl Axis {
             direction: direction.normalized(),
         })
     }
+    pub fn origin(&self) -> &Coordinate<3> {
+        &self.origin
+    }
     pub fn direction(&self) -> &Direction<3> {
         &self.direction
     }

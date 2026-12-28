@@ -6,7 +6,7 @@ use crate::{
         Coordinate, Direction,
         oracle::{Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
-    math::{Quantity, Tensor},
+    math::{Quantity, Tensor, TensorArray},
     units::Length,
 };
 use core::array::from_fn;
@@ -89,7 +89,7 @@ impl Ellipsoid {
         let on_surface = (0..3).fold(self.center.clone(), |sum, i| {
             &sum + &(&self.axes[i] * (scale * (sign(i) * closest[i])))
         });
-        let gradient = (0..3).fold(Direction::default(), |sum, i| {
+        let gradient = (0..3).fold(Direction::zero(), |sum, i| {
             &sum + &(&self.axes[i] * (sign(i) * closest[i] / semi[i].powi(2)))
         });
         (on_surface, gradient.normalized(), inside)
