@@ -2,7 +2,7 @@ use super::{TOLERANCE, curve::frame};
 use crate::{
     geometry::{Coordinate, Direction},
     math::{CrossProduct, Quantity, Tensor},
-    units::Length,
+    units::{Length, ReciprocalLength},
 };
 
 /// A surface without edges, which parts space into an inside and an outside.
@@ -36,6 +36,13 @@ impl Surface {
                 axis,
                 radius,
             } => across(to, point, axis) - *radius,
+        }
+    }
+    /// The greatest curvature of the surface, which is the same everywhere on it.
+    pub(super) fn curvature(&self) -> Quantity<ReciprocalLength> {
+        match self {
+            Self::Plane { .. } => Quantity::default(),
+            Self::Sphere { radius, .. } | Self::Cylinder { radius, .. } => 1.0 / *radius,
         }
     }
     /// The nearest point of the whole surface, or one of them where there are many.

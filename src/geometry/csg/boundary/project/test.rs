@@ -389,3 +389,51 @@ fn equal_cylinders_that_are_nearly_parallel_keep_their_crease() -> Result<(), &'
             })
         })
 }
+
+#[test]
+fn surfaces_that_all_but_coincide_leave_no_holes() -> Result<(), &'static str> {
+    let rounded = [0.6_f32 as f64, 0.8_f32 as f64, 0.0];
+    let rods = |other: [f64; 3]| {
+        Boundary::new(&Union::new(
+            cylinder([0.0; 3], [0.6, 0.8, 0.0], 0.5, 1.0)?,
+            cylinder([0.3, 0.4, 0.0], other, 0.5, 1.0)?,
+        ))
+    };
+    let balls = |shift: Scalar| {
+        Boundary::new(&Union::new(
+            sphere([0.0; 3], 0.5)?,
+            sphere([shift, 0.0, 0.0], 0.5)?,
+        ))
+    };
+    [
+        (rods([0.6, 0.8, 0.0])?, rods(rounded)?),
+        (balls(0.0)?, balls(2.0e-9)?),
+    ]
+    .into_iter()
+    .try_for_each(|(exact, near)| {
+        points(&mut Lcg(11), 400).into_iter().try_for_each(|point| {
+            let gap = (exact.signed_distance(&point) - near.signed_distance(&point)).abs();
+            assert!(gap.value() < 1.0e-6, "{gap:?} at {point:?}");
+            Ok(())
+        })
+    })
+}
+
+#[test]
+fn surfaces_that_only_touch_make_no_boundary_beside_where_they_do() -> Result<(), &'static str> {
+    let boundary = Boundary::new(&Union::new(
+        Difference::new(cuboid([-1.0; 3], [1.0; 3])?, sphere([0.0; 3], 0.1)?),
+        sphere([0.2, 0.0, 0.0], 0.3)?,
+    ))?;
+    [0.0, 1.0e-4, 1.5e-4, 2.0e-4]
+        .into_iter()
+        .for_each(|angle: Scalar| {
+            let at = |radius: Scalar| -> Coordinate<3> {
+                [-radius * angle.cos(), radius * angle.sin(), 0.0].into()
+            };
+            assert!(!boundary.on_boundary(&at(0.1)), "at {angle:e}");
+            let distance = boundary.signed_distance(&at(0.05)).value();
+            assert!((distance + 0.95).abs() < 1.0e-3, "{distance} at {angle:e}");
+        });
+    Ok(())
+}

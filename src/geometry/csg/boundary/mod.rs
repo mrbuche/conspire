@@ -138,14 +138,24 @@ impl Boundary {
         } else {
             through
                 .iter()
-                .filter_map(|&index| self.nearby(point, index).map(|sign| (index, sign)))
+                .filter_map(|&index| {
+                    self.nearby(point, index)
+                        .or_else(|| self.sheet(point, index))
+                        .map(|sign| (index, sign))
+                })
                 .collect()
         }
     }
     /// Whether the normals at the point of the surfaces through it are linearly independent.
     fn independent(&self, point: &Coordinate<3>, through: &[usize]) -> bool {
         let normal = |index: usize| self.surfaces[index].normal(point);
-        let least = TOLERANCE.sqrt();
+        let bending = through
+            .iter()
+            .map(|&index| self.surfaces[index].curvature())
+            .sum::<Quantity<_>>();
+        let least = TOLERANCE
+            .max((self.tolerance * bending * 8.0).value())
+            .sqrt();
         match *through {
             [] | [_] => true,
             [a, b] => normal(a).cross(&normal(b)).norm().value() > least,
@@ -184,6 +194,19 @@ impl Boundary {
                 .then(|| self.face(&near, index))
                 .flatten()
         })
+    }
+    /// The sign of a face where the surface and others are within the tolerance of each other for
+    /// too far to step clear of them, so that together they are one sheet, told from either side.
+    fn sheet(&self, point: &Coordinate<3>, index: usize) -> Option<Scalar> {
+        let off = self.surfaces[index].normal(point) * (self.tolerance * 4.0);
+        match (
+            self.contains(&(point - &off)),
+            self.contains(&(point + off)),
+        ) {
+            (true, false) => Some(1.0),
+            (false, true) => Some(-1.0),
+            _ => None,
+        }
     }
     /// The sign that turns the normal of the only surface through the point out of the solid, or
     /// nothing if the solid is the same on both of its sides.
