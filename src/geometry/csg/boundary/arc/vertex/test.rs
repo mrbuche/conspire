@@ -225,3 +225,26 @@ fn ends_that_are_all_but_level_cross_where_their_rims_do() -> Result<(), &'stati
     assert_loops(&found);
     Ok(())
 }
+
+#[test]
+fn a_vertex_is_on_its_surfaces_more_closely_than_the_ends_of_edges_are_found()
+-> Result<(), &'static str> {
+    let boundary = Boundary::new(&Union::new(
+        Difference::new(
+            cylinder([0.0, -0.5, -0.25], [0.0, 0.0, 1.0], 0.75, 1.0)?,
+            cylinder([-0.25, 0.5, -0.25], [1.0, 0.0, 0.0], 0.5, 1.5)?,
+        ),
+        cuboid([-0.25, 0.25, -0.5], [0.0, 0.5, -0.25])?,
+    ))?;
+    let found = arcs(&boundary);
+    found.arcs.iter().for_each(|arc| {
+        arc.ends.into_iter().flatten().for_each(|vertex| {
+            let point = &found.vertices[vertex];
+            arc.fins.iter().for_each(|fin| {
+                let away = boundary.surfaces[fin.surface].distance(point).value();
+                assert!(away.abs() < 1.0e-12, "{away} off at {point:?}")
+            })
+        })
+    });
+    Ok(())
+}

@@ -61,11 +61,6 @@ pub fn length_scale(label: &str) -> Option<Scale<Length>> {
     })
 }
 
-//
-// A reader is named alongside the constructor it undoes rather than derived
-// from it, since deriving one identifier from another is what a dependency
-// would be for and this crate has none.
-//
 macro_rules! scales {
     ($($unit:ident { $($name:ident / $reader:ident = $factor:expr, $doc:expr),+ $(,)? })+) => {
         $(

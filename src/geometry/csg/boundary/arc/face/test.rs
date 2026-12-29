@@ -7,7 +7,7 @@ use crate::{
         Coordinate, Direction,
         csg::{
             Boundary,
-            boundary::{HalfSpaces, Surface, curve::frame},
+            boundary::{HalfSpaces, Surface, ToHalfSpaces, curve::frame},
             ops::{Difference, Intersection, Union},
         },
     },
@@ -202,4 +202,48 @@ fn a_line_of_contact_is_a_slit_in_a_face_and_bounds_none() -> Result<(), &'stati
         assert_eq!(loops(&found), [1, 1, 1, 1, 1, 1, 1, 1, 2], "at {turn}");
         Ok(())
     })
+}
+
+#[test]
+fn an_edge_may_pass_anywhere_on_a_ball() -> Result<(), &'static str> {
+    let cut = |across: f64, normal: [f64; 3]| {
+        HalfSpaces::Inside(Surface::Plane {
+            point: [0.0, 0.0, across].into(),
+            normal: normal.into(),
+        })
+    };
+    let found = arcs(&Boundary::new(&HalfSpaces::Intersection(vec![
+        sphere([0.0; 3], 1.0)?.to_half_spaces()?,
+        cut(1.0, [1.0, 0.0, 1.0]),
+        cut(-0.5, [-1.0, 0.0, -1.0]),
+    ]))?);
+    assert_eq!(loops(&found), [1, 1, 2]);
+    Ok(())
+}
+
+#[test]
+fn faces_that_touch_at_a_corner_are_walked_apart_whichever_way_they_face()
+-> Result<(), &'static str> {
+    let found = arcs(&Boundary::new(&Difference::new(
+        cuboid([-2.0, -2.0, -1.0], [2.0, 2.0, 1.0])?,
+        Union::new(
+            cuboid([-1.0, -1.0, 0.0], [0.0, 0.0, 2.0])?,
+            cuboid([0.0, 0.0, 0.0], [1.0, 1.0, 2.0])?,
+        ),
+    ))?);
+    let floors = found
+        .faces
+        .iter()
+        .filter(|face| {
+            face.loops.iter().flatten().all(|&(index, _)| {
+                let arc = &found.arcs[index];
+                [0.0, 1.0]
+                    .iter()
+                    .all(|&end| found.point(arc, end)[2].value().abs() < 1.0e-6)
+            })
+        })
+        .map(|face| face.loops.iter().map(Vec::len).collect::<Vec<_>>())
+        .collect::<Vec<_>>();
+    assert_eq!(floors, [vec![4], vec![4]]);
+    Ok(())
 }
