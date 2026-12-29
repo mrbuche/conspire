@@ -227,7 +227,13 @@ fn sphere_cylinder(
     }
     let first = across.normalized();
     let second = axis.cross(&first);
-    let squared = radius * radius - cylinder_radius * cylinder_radius - distance * distance;
+    let mut squared = radius * radius - cylinder_radius * cylinder_radius - distance * distance;
+    let across_both = cylinder_radius * distance * 2.0;
+    if (radius - (cylinder_radius + distance)).abs() <= tolerance {
+        squared = across_both;
+    } else if (radius - (cylinder_radius - distance).abs()).abs() <= tolerance {
+        squared = across_both * -1.0;
+    }
     let edge = squared / (cylinder_radius * distance * -2.0);
     saddles(
         Cylindrical {
@@ -263,7 +269,7 @@ fn cylinder_cylinder(
     let first = normal.normalized();
     let second = axis.cross(&first);
     let between = base - other_base;
-    let gap = &between * &first;
+    let mut gap = &between * &first;
     let cosine = axis * other_axis;
     let lean = axis - other_axis * cosine;
     let sine = lean.norm();
@@ -274,6 +280,10 @@ fn cylinder_cylinder(
             .into_iter()
             .flat_map(|normal| plane_cylinder(&meet, &normal, base, axis, radius, tolerance))
             .collect();
+    }
+    let within = (radius - other_radius).abs();
+    if (gap.abs() - within).abs() <= tolerance {
+        gap = within * gap.value().signum();
     }
     saddles(
         Cylindrical {

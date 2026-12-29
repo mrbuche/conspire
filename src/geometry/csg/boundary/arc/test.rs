@@ -341,3 +341,23 @@ fn corners_close_together_are_not_merged() -> Result<(), &'static str> {
     assert_closed(&found);
     Ok(())
 }
+
+#[test]
+fn a_touch_far_from_the_origin_is_found_as_closely_as_one_near_it() -> Result<(), &'static str> {
+    [1.0, 30.0, 300.0, 1000.0, 3000.0]
+        .into_iter()
+        .try_for_each(|far| {
+            let at = |[x, y, z]: [f64; 3]| [x + far, y + 0.7 * far, z - 0.4 * far];
+            let rod = arcs(&Boundary::new(&Difference::new(
+                cylinder(at([0.0, 0.0, -1.0]), [0.0, 0.0, 1.0], 0.5, 2.0)?,
+                cylinder(at([-1.0, 0.2, 0.0]), [1.0, 0.0, 0.0], 0.3, 2.0)?,
+            ))?);
+            assert_eq!((rod.arcs.len(), rod.vertices.len()), (4, 1), "at {far}");
+            let ball = arcs(&Boundary::new(&Difference::new(
+                sphere(at([0.0; 3]), 0.5)?,
+                cylinder(at([0.2, 0.0, -1.0]), [0.0, 0.0, 1.0], 0.3, 2.0)?,
+            ))?);
+            assert_eq!(ball.vertices.len(), 1, "at {far}");
+            Ok(())
+        })
+}
