@@ -63,6 +63,17 @@ pub(super) enum Curve {
     Loop(Loop),
 }
 
+impl Curve {
+    /// Moves the curve by the offset, leaving its parameters as they are.
+    pub(super) fn shift(&mut self, offset: &Coordinate<3>) {
+        match self {
+            Self::Line(line) => line.point += offset,
+            Self::Loop(Loop::Ellipse { center, .. }) => *center += offset,
+            Self::Loop(Loop::Saddle(saddle)) => saddle.shift(offset),
+        }
+    }
+}
+
 /// Two unit directions that make a right-handed frame with a third.
 pub(super) fn frame(normal: &Direction<3>) -> [Direction<3>; 2] {
     let first = perpendicular(normal);

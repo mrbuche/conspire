@@ -72,6 +72,9 @@ pub(in crate::geometry::csg::boundary) struct Saddle {
 }
 
 impl Saddle {
+    pub(super) fn shift(&mut self, offset: &Coordinate<3>) {
+        self.on.base += offset;
+    }
     pub(super) fn point(&self, parameter: Quantity<Angle>) -> Coordinate<3> {
         let (angle, side) = match self.turn {
             Turn::Around { side } => (parameter, side),

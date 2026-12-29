@@ -84,6 +84,7 @@ impl ToHalfSpaces for HalfSpaces {
 }
 
 /// The tree of a solid over its surfaces, each of which is named once.
+#[derive(Clone)]
 enum Tree {
     /// The inside of a surface, or its outside if flipped.
     Side(usize, bool),
@@ -114,6 +115,8 @@ pub struct Boundary {
     tolerance: Quantity<Length>,
     /// The size of what the surfaces are measured with.
     size: Quantity<Length>,
+    /// The middle of the places of the surfaces.
+    middle: Coordinate<3>,
     /// The edges and faces of the boundary.
     arcs: Arcs,
 }
@@ -124,7 +127,7 @@ impl Boundary {
     /// The solid is to be bounded, as edges that run without end are left out.
     pub fn new(solid: &impl ToHalfSpaces) -> Result<Self, &'static str> {
         let half_spaces = solid.to_half_spaces()?.checked()?;
-        let (size, reach) = extent(&half_spaces);
+        let (middle, size, reach) = extent(&half_spaces);
         if size <= Quantity::default() {
             return Err("a boundary needs surfaces that give it a size, as one plane does not");
         }
@@ -136,6 +139,7 @@ impl Boundary {
             tree,
             tolerance,
             size,
+            middle,
             arcs: Arcs::default(),
         };
         boundary.arcs = boundary.arcs();
@@ -277,16 +281,16 @@ impl Boundary {
     }
 }
 
-/// The size of the solid across the places of its surfaces, wherever it is, and how far from the
-/// origin its coordinates reach.
-fn extent(half_spaces: &HalfSpaces) -> (Quantity<Length>, Quantity<Length>) {
+/// The middle of the places of the surfaces of the solid, its size across them, wherever it is,
+/// and how far from the origin its coordinates reach.
+fn extent(half_spaces: &HalfSpaces) -> (Coordinate<3>, Quantity<Length>, Quantity<Length>) {
     let mut anchors = Vec::new();
     gather(half_spaces, &mut anchors);
     let middle = anchors
         .iter()
         .fold(Coordinate::default(), |sum, (place, _)| sum + *place)
         / anchors.len().max(1) as Scalar;
-    anchors.into_iter().fold(
+    let (size, reach) = anchors.into_iter().fold(
         (Quantity::default(), Quantity::default()),
         |(size, reach), (place, radius)| {
             (
@@ -294,7 +298,8 @@ fn extent(half_spaces: &HalfSpaces) -> (Quantity<Length>, Quantity<Length>) {
                 reach.max(place.norm() + radius),
             )
         },
-    )
+    );
+    (middle, size, reach)
 }
 
 /// Adds the place of each surface of the solid to the others.

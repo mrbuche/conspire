@@ -27,6 +27,15 @@ pub enum Surface {
 }
 
 impl Surface {
+    /// The surface moved by the offset.
+    pub(super) fn moved(&self, offset: &Coordinate<3>) -> Self {
+        let mut moved = self.clone();
+        match &mut moved {
+            Self::Plane { point, .. } | Self::Cylinder { point, .. } => *point += offset,
+            Self::Sphere { center, .. } => *center += offset,
+        }
+        moved
+    }
     /// The surface with its direction of unit length, if it is one.
     pub(super) fn checked(self) -> Result<Self, &'static str> {
         let at = |point: &Coordinate<3>| {

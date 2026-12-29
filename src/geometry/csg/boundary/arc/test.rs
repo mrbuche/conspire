@@ -4,6 +4,7 @@ use crate::{
         Coordinate, Direction,
         csg::{
             Boundary, Cuboid, Cylinder, Sphere,
+            boundary::{HalfSpaces, Surface, curve::frame},
             ops::{Difference, Intersection, Union, UnionAll},
         },
     },
@@ -360,4 +361,65 @@ fn a_touch_far_from_the_origin_is_found_as_closely_as_one_near_it() -> Result<()
             assert_eq!(ball.vertices.len(), 1, "at {far}");
             Ok(())
         })
+}
+
+#[test]
+fn a_solid_far_from_the_origin_has_the_edges_it_has_near_it() -> Result<(), &'static str> {
+    (0..8).try_for_each(|turn| {
+        let (lean, around) = (0.7 * turn as f64, 2.4 * turn as f64);
+        let up = Direction::const_from([
+            lean.sin() * around.cos(),
+            lean.sin() * around.sin(),
+            lean.cos(),
+        ]);
+        let [along, across] = frame(&up);
+        let found = |far: f64| -> Result<_, &'static str> {
+            let out = |direction: &Direction<3>, away| {
+                let origin = [far, 0.7 * far, -0.4 * far];
+
+                [0, 1, 2]
+                    .map(|axis| origin[axis] + direction[axis].value() * away)
+                    .into()
+            };
+            let slab = |normal, low, high| {
+                [
+                    HalfSpaces::Inside(Surface::Plane {
+                        point: out(normal, high),
+                        normal: normal.clone(),
+                    }),
+                    HalfSpaces::Inside(Surface::Plane {
+                        point: out(normal, low),
+                        normal: normal * -1.0,
+                    }),
+                ]
+            };
+            let block = HalfSpaces::Intersection(
+                [
+                    slab(&along, -0.5, 0.5),
+                    slab(&across, -0.5, 0.5),
+                    slab(&up, 0.0, 1.0),
+                ]
+                .into_iter()
+                .flatten()
+                .collect(),
+            );
+            let rod = HalfSpaces::Intersection(
+                slab(&up, 0.5, 1.5)
+                    .into_iter()
+                    .chain([HalfSpaces::Inside(Surface::Cylinder {
+                        point: out(&up, 0.5),
+                        axis: up.clone(),
+                        radius: Quantity::new(0.5),
+                    })])
+                    .collect(),
+            );
+            let found = arcs(&Boundary::new(&HalfSpaces::Union(vec![block, rod]))?);
+            Ok((found.arcs.len(), found.vertices.len(), found.faces.len()))
+        };
+        let near = found(0.0)?;
+        [1.0e3, 1.0e4].into_iter().try_for_each(|far| {
+            assert_eq!(found(far)?, near, "turn {turn} at {far}");
+            Ok(())
+        })
+    })
 }

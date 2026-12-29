@@ -117,6 +117,15 @@ impl Arcs {
             arc.from + (arc.to - arc.from) * fraction,
         )
     }
+    /// Moves everything by the offset, leaving the parameters along the curves as they are.
+    fn shift(&mut self, offset: &Coordinate<3>) {
+        self.curves.iter_mut().for_each(|curve| curve.shift(offset));
+        self.arcs
+            .iter_mut()
+            .flat_map(|arc| arc.samples.iter_mut())
+            .chain(self.vertices.iter_mut())
+            .for_each(|point| *point += offset);
+    }
 }
 
 /// The point of a curve at the parameter, which is a length along a line or an angle about a loop.
@@ -129,7 +138,29 @@ fn at(curve: &Curve, parameter: Scalar) -> Coordinate<3> {
 
 impl Boundary {
     /// The arcs where the surfaces cross that are on the boundary.
+    ///
+    /// They are found with the solid about the origin, so that they are found as closely wherever
+    /// it is, and are then moved to where it is.
     pub(super) fn arcs(&self) -> Arcs {
+        let back = &self.middle * -1.0;
+        let mut found = Self {
+            surfaces: self
+                .surfaces
+                .iter()
+                .map(|surface| surface.moved(&back))
+                .collect(),
+            tree: self.tree.clone(),
+            tolerance: self.tolerance,
+            size: self.size,
+            middle: Coordinate::default(),
+            arcs: Arcs::default(),
+        }
+        .arcs_here();
+        found.shift(&self.middle);
+        found
+    }
+    /// The arcs of the solid where it is.
+    fn arcs_here(&self) -> Arcs {
         let mut curves = Vec::new();
         let mut arcs = Vec::new();
         self.surfaces.iter().enumerate().for_each(|(i, first)| {
