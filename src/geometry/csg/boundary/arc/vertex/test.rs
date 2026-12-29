@@ -1,6 +1,6 @@
 use super::super::{
     Arcs,
-    test::{arcs, cuboid, cylinder, sphere, three_bores},
+    test::{arcs, assert_loops, cuboid, cylinder, sphere, three_bores},
 };
 use crate::{
     geometry::{
@@ -184,5 +184,44 @@ fn a_vertex_is_not_moved_to_where_a_surface_without_an_edge_there_crosses()
     shallow
         .into_iter()
         .for_each(|x| assert!(x.abs() < 1.0e-9 || (x - 8.0e-4).abs() < 1.0e-9, "{x}"));
+    Ok(())
+}
+
+#[test]
+fn surfaces_that_cross_at_a_shallow_angle_meet_at_the_same_vertices() -> Result<(), &'static str> {
+    [1.0e-6, 1.0e-5, 3.0e-5].into_iter().try_for_each(|shift| {
+        let found = Boundary::new(&Union::new(
+            cylinder([0.0; 3], [0.0, 0.0, 1.0], 0.5, 1.0)?,
+            cylinder([shift, 0.0, 0.3], [0.0, 0.0, 1.0], 0.5, 1.0)?,
+        ))?
+        .arcs();
+        assert_loops(&found);
+        assert_eq!(found.vertices.len(), 4, "at {shift}");
+        let across = (0.25 - 0.25 * shift * shift).sqrt();
+        found.vertices.iter().for_each(|vertex| {
+            let [x, y, z] = [0, 1, 2].map(|axis| vertex[axis].value());
+            assert!((x - 0.5 * shift).abs() < 1.0e-8, "{x} at {shift}");
+            assert!((y.abs() - across).abs() < 1.0e-8, "{y} at {shift}");
+            assert!((z - 0.3).abs() < 1.0e-8 || (z - 1.0).abs() < 1.0e-8);
+        });
+        Ok(())
+    })
+}
+
+#[test]
+fn ends_that_are_all_but_level_cross_where_their_rims_do() -> Result<(), &'static str> {
+    let angle = 408.0_f64;
+    let lean = [(1.7 * angle).cos() * 3.0e-5, (1.7 * angle).sin() * 3.0e-5];
+    let found = Boundary::new(&Union::new(
+        cylinder([0.0; 3], [0.0, 0.0, 1.0], 0.5, 1.0)?,
+        cylinder(
+            [0.39 * angle.cos(), 0.39 * angle.sin(), 0.0],
+            [lean[0], lean[1], 1.0],
+            0.5,
+            1.0,
+        )?,
+    ))?
+    .arcs();
+    assert_loops(&found);
     Ok(())
 }

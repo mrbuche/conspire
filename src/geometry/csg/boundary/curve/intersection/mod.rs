@@ -105,11 +105,11 @@ fn plane_plane(
     if along.norm().value() <= TOLERANCE {
         return Vec::new();
     }
-    let cosine = normal * other_normal;
-    let toward = other_normal - normal * cosine;
+    let toward = along.cross(normal);
     let distance = (other_point - point) * other_normal;
+    let sine_squared = &along * &along;
     vec![line(
-        point + toward * (distance / (1.0 - cosine * cosine)),
+        point + toward * (distance / sine_squared),
         along.normalized(),
     )]
 }

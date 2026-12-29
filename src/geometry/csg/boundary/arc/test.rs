@@ -157,7 +157,7 @@ fn assert_fins(boundary: &Boundary, found: &Arcs) {
     })
 }
 
-fn assert_loops(found: &Arcs) {
+pub(super) fn assert_loops(found: &Arcs) {
     let mut fins = found
         .arcs
         .iter()

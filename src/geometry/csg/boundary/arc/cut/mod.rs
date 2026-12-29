@@ -78,6 +78,7 @@ fn around(mut cuts: Vec<Scalar>, same: impl Fn(Scalar, Scalar) -> bool) -> Vec<(
 
 /// Where around a loop a function, in units of what is taken as zero, is zero.
 ///
+/// Where it changes sign, the change is found, however long it is taken as zero about it.
 /// The extremes of the function are found first, so that two zeros close together, or one where it
 /// only touches, are between places that are looked at.
 fn zeros(function: impl Fn(Scalar) -> Scalar) -> Vec<Scalar> {
@@ -121,15 +122,16 @@ fn zeros(function: impl Fn(Scalar) -> Scalar) -> Vec<Scalar> {
                     run = Some((parameter, value.abs()));
                 }
             } else {
-                if let Some((zero, _)) = run.take() {
-                    zeros.push(zero);
-                } else if (value < 0.0) != (last.1 < 0.0) {
+                let touched = run.take();
+                if (value < 0.0) != (last.1 < 0.0) {
                     let to = if parameter < last.0 {
                         parameter + TAU
                     } else {
                         parameter
                     };
                     zeros.push(change(&function, last.0, to));
+                } else if let Some((zero, _)) = touched {
+                    zeros.push(zero);
                 }
                 last = (parameter, value);
             }
