@@ -5,7 +5,10 @@ use super::{
 use crate::{
     geometry::{
         Coordinate, Direction,
-        csg::boundary::{Surface, TOLERANCE},
+        csg::{
+            axis::across,
+            boundary::{Surface, TOLERANCE},
+        },
     },
     math::{CrossProduct, Quantity, Scalar, Tensor},
     units::{Dimensionless, Length},
@@ -102,11 +105,11 @@ fn plane_plane(
     if along.norm().value() <= TOLERANCE {
         return Vec::new();
     }
-    let cosine = normal * other_normal;
-    let toward = other_normal - normal * cosine;
+    let toward = along.cross(normal);
     let distance = (other_point - point) * other_normal;
+    let sine_squared = &along * &along;
     vec![line(
-        point + toward * (distance / (1.0 - cosine * cosine)),
+        point + toward * (distance / sine_squared),
         along.normalized(),
     )]
 }
@@ -224,7 +227,13 @@ fn sphere_cylinder(
     }
     let first = across.normalized();
     let second = axis.cross(&first);
-    let squared = radius * radius - cylinder_radius * cylinder_radius - distance * distance;
+    let mut squared = radius * radius - cylinder_radius * cylinder_radius - distance * distance;
+    let across_both = cylinder_radius * distance * 2.0;
+    if (radius - (cylinder_radius + distance)).abs() <= tolerance {
+        squared = across_both;
+    } else if (radius - (cylinder_radius - distance).abs()).abs() <= tolerance {
+        squared = across_both * -1.0;
+    }
     let edge = squared / (cylinder_radius * distance * -2.0);
     saddles(
         Cylindrical {
@@ -260,19 +269,21 @@ fn cylinder_cylinder(
     let first = normal.normalized();
     let second = axis.cross(&first);
     let between = base - other_base;
-    let gap = &between * &first;
+    let mut gap = &between * &first;
     let cosine = axis * other_axis;
     let lean = axis - other_axis * cosine;
     let sine = lean.norm();
     if gap.abs() <= tolerance && (radius - other_radius).abs() <= tolerance {
         let along = -((&between - other_axis * (&between * other_axis)) * &lean) / (sine * sine);
         let meet = base + axis * along;
-        return [axis - other_axis, axis + other_axis]
+        return halving(axis, other_axis)
             .into_iter()
-            .flat_map(|halve| {
-                plane_cylinder(&meet, &halve.normalized(), base, axis, radius, tolerance)
-            })
+            .flat_map(|normal| plane_cylinder(&meet, &normal, base, axis, radius, tolerance))
             .collect();
+    }
+    let within = (radius - other_radius).abs();
+    if (gap.abs() - within).abs() <= tolerance {
+        gap = within * gap.value().signum();
     }
     saddles(
         Cylindrical {
@@ -293,21 +304,33 @@ fn cylinder_cylinder(
     )
 }
 
+/// The normals of the two planes that halve the angles between two axes that are not parallel.
+fn halving(axis: &Direction<3>, other_axis: &Direction<3>) -> [Direction<3>; 2] {
+    let (sum, difference) = (axis + other_axis, axis - other_axis);
+    let (long, short) = if (axis * other_axis).value() < 0.0 {
+        (difference, sum)
+    } else {
+        (sum, difference)
+    };
+    let long = long.normalized();
+    let short = (&short - &long * (&short * &long)).normalized();
+    [short, long]
+}
+
 fn parallel_cylinders(
     (base, axis, radius): Cylinder,
     (other_base, _, other_radius): Cylinder,
     tolerance: Quantity<Length>,
 ) -> Vec<Curve> {
-    let offset = other_base - base;
-    let across = &offset - axis * (&offset * axis);
-    let distance = across.norm();
+    let apart = across(&(other_base - base), axis);
+    let distance = apart.norm();
     if distance <= tolerance
         || distance > radius + other_radius + tolerance
         || distance < (radius - other_radius).abs() - tolerance
     {
         return Vec::new();
     }
-    let toward = across.normalized();
+    let toward = apart.normalized();
     let side = axis.cross(&toward);
     let along =
         (distance * distance + radius * radius - other_radius * other_radius) / (distance * 2.0);

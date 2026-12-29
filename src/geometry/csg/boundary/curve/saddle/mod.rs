@@ -72,6 +72,9 @@ pub(in crate::geometry::csg::boundary) struct Saddle {
 }
 
 impl Saddle {
+    pub(super) fn shift(&mut self, offset: &Coordinate<3>) {
+        self.on.base += offset;
+    }
     pub(super) fn point(&self, parameter: Quantity<Angle>) -> Coordinate<3> {
         let (angle, side) = match self.turn {
             Turn::Around { side } => (parameter, side),
@@ -127,6 +130,13 @@ pub(super) fn saddles(
     if least.value() >= 1.0 - TOLERANCE || most.value() <= -1.0 + TOLERANCE {
         return Vec::new();
     }
+    let [least, most] = [least, most].map(|cosine| {
+        if (cosine.value().abs() - 1.0).abs() <= TOLERANCE {
+            Dimensionless::of(cosine.value().signum())
+        } else {
+            cosine
+        }
+    });
     let turns = match (least.value() > -1.0, most.value() < 1.0) {
         (false, false) => vec![Turn::Around { side: -1.0 }, Turn::Around { side: 1.0 }],
         (false, true) => {

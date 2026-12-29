@@ -6,7 +6,7 @@ mod saddle;
 
 use self::saddle::Saddle;
 use crate::{
-    geometry::{Coordinate, Direction},
+    geometry::{Coordinate, Direction, csg::axis::perpendicular},
     math::{CrossProduct, Quantity},
     units::{Angle, Length},
 };
@@ -63,14 +63,20 @@ pub(super) enum Curve {
     Loop(Loop),
 }
 
+impl Curve {
+    /// Moves the curve by the offset, leaving its parameters as they are.
+    pub(super) fn shift(&mut self, offset: &Coordinate<3>) {
+        match self {
+            Self::Line(line) => line.point += offset,
+            Self::Loop(Loop::Ellipse { center, .. }) => *center += offset,
+            Self::Loop(Loop::Saddle(saddle)) => saddle.shift(offset),
+        }
+    }
+}
+
 /// Two unit directions that make a right-handed frame with a third.
 pub(super) fn frame(normal: &Direction<3>) -> [Direction<3>; 2] {
-    let seed = if normal[0].abs() < 0.9 {
-        Direction::const_from([1.0, 0.0, 0.0])
-    } else {
-        Direction::const_from([0.0, 1.0, 0.0])
-    };
-    let first = (&seed - normal * (&seed * normal)).normalized();
+    let first = perpendicular(normal);
     let second = normal.cross(&first);
     [first, second]
 }

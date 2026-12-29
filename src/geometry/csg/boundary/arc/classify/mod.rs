@@ -1,4 +1,4 @@
-use super::{Boundary, Curve, Edge, at, cut::change};
+use super::{Boundary, Curve, Edge, Fin, at, cut::change};
 use crate::{
     geometry::{Coordinate, csg::boundary::curve::frame},
     math::{CrossProduct, Quantity, Scalar},
@@ -8,11 +8,16 @@ use core::f64::consts::{PI, TAU};
 /// How far from an arc the solid is looked at, as a fraction of its size.
 const NEAR: Scalar = 1.0e-4;
 
+/// How far from an arc it is looked at, as a fraction of the least radius of a surface there.
+const WITHIN: Scalar = 0.1;
+
 /// The angle that is taken as none.
 const FLAT: Scalar = 1.0e-6;
 
 /// Where a surface through an arc crosses a small circle about it.
 struct Crossing {
+    /// The surface that crosses it, by its index among the surfaces.
+    surface: usize,
     /// The angle about the arc where it crosses the circle.
     angle: Scalar,
     /// The angle that becomes for a circle of no size, that of the tangent to the surface.
@@ -20,20 +25,24 @@ struct Crossing {
 }
 
 impl Boundary {
-    /// What the solid does across a curve at the parameter, where it is on the surfaces, or
-    /// nothing if the curve is not on the boundary there.
+    /// What the solid does across a curve at the parameter, where it is on the surfaces, and the
+    /// fins of the faces that leave it there, or nothing if the curve is not on the boundary.
     pub(super) fn edge(
         &self,
         curve: &Curve,
         on: &[usize],
         parameter: Scalar,
         length: Scalar,
-    ) -> Option<Edge> {
+    ) -> Option<(Edge, Vec<Fin>)> {
         let point = at(curve, parameter);
         let step = length * 1.0e-6;
         let tangent = (at(curve, parameter + step) - at(curve, parameter - step)).normalized();
         let [first, second] = frame(&tangent);
-        let radius = self.scale() * NEAR;
+        let bending = on
+            .iter()
+            .map(|&index| self.surfaces[index].curvature())
+            .fold(Quantity::default(), Quantity::max);
+        let radius = (self.size * NEAR).min(WITHIN / bending);
         let around = |angle: Scalar| -> Coordinate<3> {
             &point + (&first * angle.cos() + &second * angle.sin()) * radius
         };
@@ -44,23 +53,22 @@ impl Boundary {
                 let along = tangent.cross(&surface.normal(&point));
                 let toward = (&along * &second).atan2(&along * &first).value();
                 let around = &around;
-                [toward, toward + PI].map(move |limit| Crossing {
-                    angle: change(
-                        |angle| (surface.distance(&around(angle)) / radius).value(),
-                        limit - 0.5,
-                        limit + 0.5,
-                    )
-                    .rem_euclid(TAU),
-                    limit,
-                })
+                [toward, toward + PI]
+                    .into_iter()
+                    .map(move |limit| Crossing {
+                        surface: index,
+                        angle: change(
+                            |angle| (surface.distance(&around(angle)) / radius).value(),
+                            limit - 0.5,
+                            limit + 0.5,
+                        )
+                        .rem_euclid(TAU),
+                        limit,
+                    })
             })
             .collect::<Vec<_>>();
         crossings.sort_by(|a, b| a.angle.total_cmp(&b.angle));
-        let mut inside = self
-            .surfaces
-            .iter()
-            .map(|surface| surface.distance(&point) < Quantity::default())
-            .collect::<Vec<_>>();
+        let mut inside = self.sides(&point);
         let sectors = crossings
             .iter()
             .zip(crossings.iter().cycle().skip(1))
@@ -75,7 +83,24 @@ impl Boundary {
                 (self.tree.contains(&inside), width)
             })
             .collect::<Vec<_>>();
-        label(sectors)
+        let fins = crossings
+            .iter()
+            .enumerate()
+            .filter_map(|(index, crossing)| {
+                let before = sectors[(index + sectors.len() - 1) % sectors.len()].0;
+                (before != sectors[index].0).then(|| {
+                    let into = &first * crossing.limit.cos() + &second * crossing.limit.sin();
+                    let out = tangent.cross(&into) * if before { 1.0 } else { -1.0 };
+                    let normal = self.surfaces[crossing.surface].normal(&point);
+                    Fin {
+                        surface: crossing.surface,
+                        flipped: (out * normal).value() < 0.0,
+                        forward: before,
+                    }
+                })
+            })
+            .collect();
+        label(sectors).map(|edge| (edge, fins))
     }
 }
 

@@ -8,13 +8,13 @@ use crate::{
         oracle::{Projection, SolidOracle, SurfaceOracle, ToSurfaceOracle},
     },
     math::{Quantity, Tensor},
-    units::Length,
+    units::{Length, ReciprocalLength},
 };
 
 impl Boundary {
     /// The unit normal out of the solid at a point of the boundary, from the faces at it.
     fn outward(&self, point: &Coordinate<3>) -> Direction<3> {
-        let faces = self.faces(point);
+        let faces = self.faces_at(point);
         let mut sum = Direction::default();
         faces
             .iter()
@@ -63,18 +63,37 @@ impl SurfaceOracle for Boundary {
 
 impl SolidOracle for Boundary {
     fn signed_distance(&self, point: &Coordinate<3>) -> Quantity<Length> {
-        let distance = self.project(point).map_or_else(
-            || Quantity::new(f64::INFINITY),
-            |projection| (projection.point - point).norm(),
-        );
-        if self.contains(point) {
-            distance * -1.0
-        } else {
-            distance
-        }
+        self.project(point).map_or_else(
+            || {
+                let distance = Quantity::new(f64::INFINITY);
+                if self.contains(point) {
+                    distance * -1.0
+                } else {
+                    distance
+                }
+            },
+            |projection| {
+                let offset = point - &projection.point;
+                let distance = offset.norm();
+                if (&offset * &projection.normal) < Quantity::default() {
+                    distance * -1.0
+                } else {
+                    distance
+                }
+            },
+        )
     }
     fn inside(&self, point: &Coordinate<3>) -> bool {
         self.contains(point)
+    }
+    /// The greatest curvature of the surfaces that have a face at the point of the boundary
+    /// nearest to it.
+    fn curvature(&self, point: &Coordinate<3>) -> Option<Quantity<ReciprocalLength>> {
+        let nearest = self.project(point)?.point;
+        self.faces_at(&nearest)
+            .into_iter()
+            .map(|(index, _)| self.surfaces[index].curvature())
+            .reduce(Quantity::max)
     }
 }
 

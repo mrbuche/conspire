@@ -84,12 +84,14 @@ impl Tessellation {
     /// The volume enclosed by the faces, positive when they are oriented outward.
     pub fn enclosed_volume(&self) -> Quantity<Volume> {
         let coordinates = self.mesh().coordinates();
-        self.mesh()
-            .connectivities()
-            .iter()
-            .flatten()
+        let mut faces = self.mesh().connectivities().iter().flatten().peekable();
+        let Some(origin) = faces.peek().map(|face| &coordinates[face[0]]) else {
+            return Quantity::default();
+        };
+        faces
             .map(|face| {
-                coordinates[face[1]].cross(&coordinates[face[2]]) * &coordinates[face[0]] / 6.0
+                let [a, b, c] = [0, 1, 2].map(|node| &coordinates[face[node]] - origin);
+                b.cross(c) * a / 6.0
             })
             .sum()
     }

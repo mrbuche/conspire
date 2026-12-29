@@ -7,6 +7,21 @@ use crate::{
 };
 use core::cmp::Ordering::Greater;
 
+/// The part of an offset that is across a unit direction.
+pub(super) fn across(offset: &Coordinate<3>, direction: &Direction<3>) -> Coordinate<3> {
+    offset - direction * (offset * direction)
+}
+
+/// A unit direction across a unit direction.
+pub(super) fn perpendicular(direction: &Direction<3>) -> Direction<3> {
+    let seed = if direction[0].abs() < 0.9 {
+        Direction::const_from([1.0, 0.0, 0.0])
+    } else {
+        Direction::const_from([0.0, 1.0, 0.0])
+    };
+    (&seed - direction * (&seed * direction)).normalized()
+}
+
 /// A line through `origin` along a unit `direction`.
 pub(super) struct Axis {
     origin: Coordinate<3>,
@@ -37,8 +52,7 @@ impl Axis {
     }
     /// The offset of a point from the axis, which is across it, and the length of that offset.
     pub fn across(&self, point: &Coordinate<3>) -> (Coordinate<3>, Quantity<Length>) {
-        let offset = point - &self.origin;
-        let across = &offset - &(&self.direction * (&offset * &self.direction));
+        let across = across(&(point - &self.origin), &self.direction);
         let distance = across.norm();
         (across, distance)
     }
@@ -48,7 +62,7 @@ impl Axis {
         if distance > Quantity::default() {
             across.normalized()
         } else {
-            self.perpendicular()
+            perpendicular(&self.direction)
         }
     }
     /// The point `along` the axis and `distance` from it in the unit direction `outward`.
@@ -59,14 +73,5 @@ impl Axis {
         distance: Quantity<Length>,
     ) -> Coordinate<3> {
         &(&self.origin + &(&self.direction * along)) + &(outward * distance)
-    }
-    fn perpendicular(&self) -> Direction<3> {
-        let axis = &self.direction;
-        let seed = if axis[0].abs() < 0.9 {
-            Direction::const_from([1.0, 0.0, 0.0])
-        } else {
-            Direction::const_from([0.0, 1.0, 0.0])
-        };
-        (&seed - &(axis * (&seed * axis))).normalized()
     }
 }

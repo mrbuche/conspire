@@ -3,14 +3,18 @@ mod test;
 
 mod classify;
 mod cut;
+mod face;
 mod nearest;
+mod vertex;
 
 use super::{Boundary, TOLERANCE, curve::Curve, surface::Surface};
 use crate::{
-    geometry::{Coordinate, Direction},
-    math::{CrossProduct, Quantity, Scalar, Tensor},
+    geometry::Coordinate,
+    math::{Quantity, Scalar, Tensor},
     units::{Angle, Length},
 };
+use face::Face;
+use vertex::merge;
 
 /// How many places along an arc are tried for where its two surfaces cross most.
 const TRIES: usize = 17;
@@ -29,6 +33,17 @@ pub(super) enum Edge {
     Cusp,
 }
 
+/// The use of an edge by one of the faces that meet at it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct Fin {
+    /// The surface that the face is on, by its index among the surfaces.
+    pub(super) surface: usize,
+    /// Whether the normal of the face out of the solid is against that of the surface.
+    pub(super) flipped: bool,
+    /// Whether the face is on the left of the arc, seen from outside, going from its start.
+    pub(super) forward: bool,
+}
+
 /// A part of a curve that is on the boundary, with no corner within it.
 pub(super) struct Arc {
     /// The curve it is a part of, by its index among the curves.
@@ -41,13 +56,21 @@ pub(super) struct Arc {
     samples: Vec<Coordinate<3>>,
     /// The most that two samples next to each other are apart.
     spacing: Quantity<Length>,
+    /// The indices of the vertices at its start and end, or none if it is all of a loop.
+    pub(super) ends: Option<[usize; 2]>,
     /// What the solid does across it.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub(super) edge: Edge,
+    /// The faces that leave it, in order about it.
+    pub(super) fins: Vec<Fin>,
 }
 
 impl Arc {
-    fn new(curve: &Curve, index: usize, from: Scalar, to: Scalar, edge: Edge) -> Self {
+    fn new(
+        curve: &Curve,
+        index: usize,
+        [from, to]: [Scalar; 2],
+        (edge, fins): (Edge, Vec<Fin>),
+    ) -> Self {
         let samples = (0..=SAMPLES)
             .map(|sample| {
                 at(
@@ -66,7 +89,9 @@ impl Arc {
             to,
             samples,
             spacing,
+            ends: Some([0; 2]),
             edge,
+            fins,
         }
     }
 }
@@ -78,9 +103,12 @@ pub(super) struct Arcs {
     curves: Vec<Curve>,
     /// The arcs.
     pub(super) arcs: Vec<Arc>,
+    /// The points where arcs end, each shared by all the arcs that end there.
+    pub(super) vertices: Vec<Coordinate<3>>,
+    /// The faces that the arcs bound.
+    pub(super) faces: Vec<Face>,
 }
 
-#[cfg(test)]
 impl Arcs {
     /// The point of the arc at the fraction of the way along its parameter.
     pub(super) fn point(&self, arc: &Arc, fraction: Scalar) -> Coordinate<3> {
@@ -88,6 +116,15 @@ impl Arcs {
             &self.curves[arc.curve],
             arc.from + (arc.to - arc.from) * fraction,
         )
+    }
+    /// Moves everything by the offset, leaving the parameters along the curves as they are.
+    fn shift(&mut self, offset: &Coordinate<3>) {
+        self.curves.iter_mut().for_each(|curve| curve.shift(offset));
+        self.arcs
+            .iter_mut()
+            .flat_map(|arc| arc.samples.iter_mut())
+            .chain(self.vertices.iter_mut())
+            .for_each(|point| *point += offset);
     }
 }
 
@@ -99,29 +136,31 @@ fn at(curve: &Curve, parameter: Scalar) -> Coordinate<3> {
     }
 }
 
-impl Surface {
-    /// The unit normal of the surface through the point, out of its inside.
-    pub(super) fn normal(&self, point: &Coordinate<3>) -> Direction<3> {
-        match self {
-            Self::Plane { normal, .. } => normal.clone(),
-            Self::Sphere { center, .. } => (point - center).normalized(),
-            Self::Cylinder {
-                point: base, axis, ..
-            } => {
-                let offset = point - base;
-                (&offset - axis * (&offset * axis)).normalized()
-            }
-        }
-    }
-    /// The sine of the angle at which this surface and another cross at the point.
-    fn sine(&self, other: &Self, point: &Coordinate<3>) -> Quantity {
-        self.normal(point).cross(&other.normal(point)).norm()
-    }
-}
-
 impl Boundary {
     /// The arcs where the surfaces cross that are on the boundary.
+    ///
+    /// They are found with the solid about the origin, so that they are found as closely wherever
+    /// it is, and are then moved to where it is.
     pub(super) fn arcs(&self) -> Arcs {
+        let back = &self.middle * -1.0;
+        let mut found = Self {
+            surfaces: self
+                .surfaces
+                .iter()
+                .map(|surface| surface.moved(&back))
+                .collect(),
+            tree: self.tree.clone(),
+            tolerance: self.tolerance,
+            size: self.size,
+            middle: Coordinate::default(),
+            arcs: Arcs::default(),
+        }
+        .arcs_here();
+        found.shift(&self.middle);
+        found
+    }
+    /// The arcs of the solid where it is.
+    fn arcs_here(&self) -> Arcs {
         let mut curves = Vec::new();
         let mut arcs = Vec::new();
         self.surfaces.iter().enumerate().for_each(|(i, first)| {
@@ -144,7 +183,16 @@ impl Boundary {
                                     (on.first() == Some(&i) && on.get(1) == Some(&j))
                                         .then_some(())?;
                                     self.edge(&curve, &on, parameter, to - from)
-                                        .map(|edge| Arc::new(&curve, curves.len(), from, to, edge))
+                                        .filter(|(edge, fins)| {
+                                            *edge != Edge::Smooth
+                                                || fins.iter().any(|fin| {
+                                                    (fin.surface, fin.flipped)
+                                                        != (fins[0].surface, fins[0].flipped)
+                                                })
+                                        })
+                                        .map(|sides| {
+                                            Arc::new(&curve, curves.len(), [from, to], sides)
+                                        })
                                 })
                                 .collect::<Vec<_>>();
                             if !found.is_empty() {
@@ -154,7 +202,16 @@ impl Boundary {
                         })
                 })
         });
-        Arcs { curves, arcs }
+        let mut vertices = self.join(&mut arcs);
+        merge(&curves, &mut arcs, &mut vertices);
+        let mut found = Arcs {
+            curves,
+            arcs,
+            vertices,
+            faces: Vec::new(),
+        };
+        found.faces = self.bounded(&found);
+        found
     }
     /// The point of a part of a curve where its two surfaces cross most, and its parameter, which
     /// is the nearest to the middle of those, as a surface that touches the curve at an end of the

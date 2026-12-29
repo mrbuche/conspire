@@ -1,6 +1,6 @@
 use super::{Boundary, Curve, Surface, TOLERANCE, at};
 use crate::{
-    geometry::{Coordinate, Direction},
+    geometry::{Coordinate, Direction, csg::axis::across},
     math::{Quantity, Scalar, Tensor},
     units::Length,
 };
@@ -14,7 +14,7 @@ const STEPS: usize = 64;
 
 /// How close, as a fraction of the size of a solid, two cuts of a loop are one, which is coarser
 /// than the tolerance as a place where surfaces touch is not found so closely.
-const SAME: Scalar = 1.0e-7;
+pub(super) const SAME: Scalar = 1.0e-7;
 
 impl Boundary {
     /// The parameters that bound each part of the curve between where other surfaces meet it, and
@@ -49,8 +49,12 @@ impl Boundary {
                 cuts.extend(zeros(|parameter| {
                     first.sine(second, &at(curve, parameter)).value() / TOLERANCE.sqrt()
                 }));
+                let near = (self.size * SAME).max(self.tolerance);
                 around(cuts, |a, b| {
-                    (at(curve, a) - at(curve, b)).norm() <= self.scale() * SAME
+                    let start = at(curve, a);
+                    [0.5 * (a + b), b]
+                        .into_iter()
+                        .all(|parameter| (at(curve, parameter) - &start).norm() <= near)
                 })
             }
         }
@@ -61,22 +65,20 @@ impl Boundary {
 fn around(mut cuts: Vec<Scalar>, same: impl Fn(Scalar, Scalar) -> bool) -> Vec<(Scalar, Scalar)> {
     cuts.iter_mut().for_each(|cut| *cut = cut.rem_euclid(TAU));
     cuts.sort_by(Scalar::total_cmp);
-    cuts.dedup_by(|a, b| same(*a, *b));
-    if cuts.len() > 1 && same(cuts[0], cuts[cuts.len() - 1]) {
+    cuts.dedup_by(|next, last| same(*last, *next));
+    if cuts.len() > 1 && same(cuts[cuts.len() - 1], cuts[0] + TAU) {
         cuts.pop();
     }
-    match cuts.first() {
-        None => vec![(0.0, TAU)],
-        Some(&first) => cuts
-            .iter()
-            .copied()
-            .zip(cuts.iter().copied().skip(1).chain([first + TAU]))
-            .collect(),
+    if cuts.is_empty() {
+        cuts.push(0.0);
     }
+    let ends = cuts.iter().copied().skip(1).chain([cuts[0] + TAU]);
+    cuts.iter().copied().zip(ends).collect()
 }
 
 /// Where around a loop a function, in units of what is taken as zero, is zero.
 ///
+/// Where it changes sign, the change is found, however long it is taken as zero about it.
 /// The extremes of the function are found first, so that two zeros close together, or one where it
 /// only touches, are between places that are looked at.
 fn zeros(function: impl Fn(Scalar) -> Scalar) -> Vec<Scalar> {
@@ -120,15 +122,16 @@ fn zeros(function: impl Fn(Scalar) -> Scalar) -> Vec<Scalar> {
                     run = Some((parameter, value.abs()));
                 }
             } else {
-                if let Some((zero, _)) = run.take() {
-                    zeros.push(zero);
-                } else if (value < 0.0) != (last.1 < 0.0) {
+                let touched = run.take();
+                if (value < 0.0) != (last.1 < 0.0) {
                     let to = if parameter < last.0 {
                         parameter + TAU
                     } else {
                         parameter
                     };
                     zeros.push(change(&function, last.0, to));
+                } else if let Some((zero, _)) = touched {
+                    zeros.push(zero);
                 }
                 last = (parameter, value);
             }
@@ -176,7 +179,7 @@ impl Surface {
         direction: &Direction<3>,
         tolerance: Quantity<Length>,
     ) -> Vec<Quantity<Length>> {
-        let (offset, across, radius) = match self {
+        let (offset, sideways, radius) = match self {
             Self::Plane {
                 point: base,
                 normal,
@@ -196,17 +199,17 @@ impl Surface {
             } => {
                 let offset = point - base;
                 (
-                    &offset - axis * (&offset * axis),
+                    across(&offset, axis),
                     direction - axis * (direction * axis),
                     *radius,
                 )
             }
         };
-        let sine = across.norm();
+        let sine = sideways.norm();
         if sine.value() <= TOLERANCE {
             return Vec::new();
         }
-        let unit = across.normalized();
+        let unit = sideways.normalized();
         let middle = -(&offset * &unit);
         let nearest = (offset + unit * middle).norm();
         if nearest > radius + tolerance {

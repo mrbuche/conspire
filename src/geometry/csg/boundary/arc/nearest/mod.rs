@@ -6,7 +6,7 @@ use crate::{
 };
 
 /// How far in the parameter of a loop to either side its direction is taken from.
-const NUDGE: Scalar = 1.0e-6;
+const NUDGE: Scalar = 1.0e-4;
 
 impl Arcs {
     /// The nearest point to the point of any arc, if one is nearer than the distance.

@@ -5,7 +5,6 @@ use crate::units::{
 trait Same<T> {}
 impl<T> Same<T> for T {}
 
-/// Compiles only when the two types are the same.
 fn same<A: Same<B>, B>() {}
 
 type Product<A, B> = <A as UnitMul<B>>::Output;
@@ -206,7 +205,6 @@ mod synonyms {
     impl<T> Same<T> for T {}
     fn same<A: Same<B>, B>() {}
 
-    /// A dimensional system cannot tell these apart, and should not try.
     #[test]
     fn a_synonym_denotes_the_same_unit() {
         same::<Pressure, Stress>();

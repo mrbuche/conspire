@@ -4,10 +4,10 @@ use crate::{
         csg::{
             Boundary, Cuboid, Cylinder, HalfSpaces, Sphere, Surface, ToHalfSpaces,
             boundary::curve::frame,
-            ops::{Difference, Intersection, UnionAll},
+            ops::{Difference, Intersection, Union, UnionAll},
             test::{assert_contract, assert_lipschitz},
         },
-        oracle::SurfaceOracle,
+        oracle::{SolidOracle, SurfaceOracle},
         predicates::test::Lcg,
     },
     math::{Quantity, Scalar, Tensor, assert::AssertionError},
@@ -97,10 +97,12 @@ fn samples(boundary: &Boundary) -> Vec<Coordinate<3>> {
                 })
             })
         })
-        .filter(|point| {
-            boundary.through(point).first().is_some_and(|&index| {
-                boundary.through(point).len() == 1 && boundary.face(point, index).is_some()
-            })
+        .filter(|point| match *boundary.through(point) {
+            [index] => {
+                let off = boundary.surfaces[index].normal(point) * Quantity::<Length>::new(1.0e-6);
+                boundary.contains(&(point - &off)) != boundary.contains(&(point + off))
+            }
+            _ => false,
         })
         .collect()
 }
@@ -304,11 +306,33 @@ fn a_solid_far_from_the_origin_has_the_same_boundary() -> Result<(), &'static st
             })
             .collect()
     };
-    distances(0.0)?
+    let home = distances(0.0)?;
+    [1.0e4, 1.0e7, 1.0e8].into_iter().try_for_each(|shift| {
+        home.iter().zip(distances(shift)?).for_each(|(home, away)| {
+            assert!(
+                (home - away).abs() < 1.0e-6,
+                "{home} or {away} at {shift:e}"
+            )
+        });
+        Ok(())
+    })
+}
+
+#[test]
+fn a_ball_far_from_the_origin_is_projected_onto() -> Result<(), &'static str> {
+    [5.0e6, 1.0e7, 2.0e7, 1.0e9]
         .into_iter()
-        .zip(distances(1.0e4)?)
-        .for_each(|(home, away)| assert!((home - away).abs() < 1.0e-7, "{home} or {away}"));
-    Ok(())
+        .try_for_each(|shift| {
+            let boundary = Boundary::new(&sphere([shift; 3], 0.5)?)?;
+            points(&mut Lcg(5), 1000).into_iter().try_for_each(|point| {
+                let from: Coordinate<3> = from_fn(|i| point[i].value() + shift).into();
+                let away = (&from - &Coordinate::from([shift; 3])).norm().value();
+                let found = boundary.project(&from).ok_or("no projection")?.point;
+                let gap = ((found - from).norm().value() - (away - 0.5).abs()).abs();
+                assert!(gap < 1.0e-5, "{gap:e} at {shift:e}");
+                Ok(())
+            })
+        })
 }
 
 #[test]
@@ -336,4 +360,96 @@ fn a_nearest_point_on_an_edge_is_found_closely() -> Result<(), AssertionError> {
         assert!((&found - &expected).norm().value() < 1.0e-10);
         Ok(())
     })
+}
+
+#[test]
+fn equal_cylinders_that_are_nearly_parallel_keep_their_crease() -> Result<(), &'static str> {
+    [3.0e-4, 5.0e-5, 1.0e-5, 1.0e-6, 1.0e-7]
+        .into_iter()
+        .try_for_each(|tilt| {
+            [1.0, -1.0].into_iter().try_for_each(|sense| {
+                let other = Coordinate::from([tilt, 0.0, 1.0]).normalized() * sense;
+                let boundary = Boundary::new(&Union::new(
+                    cylinder([0.0; 3], [0.0, 0.0, 1.0], 0.5, 1.0)?,
+                    Cylinder::new(
+                        [0.6, 0.0, if sense > 0.0 { 0.0 } else { 1.0 }].into(),
+                        other,
+                        Quantity::new(0.5),
+                        Quantity::new(1.0),
+                    )?,
+                ))?;
+                [([0.3, 0.3, 0.5], -0.1), ([0.3, 0.35, 0.5], -0.05)]
+                    .into_iter()
+                    .for_each(|(point, expected)| {
+                        let distance = boundary.signed_distance(&point.into()).value();
+                        assert!(
+                            (distance - expected).abs() < 1.0e-3,
+                            "{distance} at {tilt:e}, {sense}"
+                        );
+                    });
+                Ok(())
+            })
+        })
+}
+
+#[test]
+fn surfaces_that_all_but_coincide_leave_no_holes() -> Result<(), &'static str> {
+    let rounded = [0.6_f32 as f64, 0.8_f32 as f64, 0.0];
+    let rods = |other: [f64; 3]| {
+        Boundary::new(&Union::new(
+            cylinder([0.0; 3], [0.6, 0.8, 0.0], 0.5, 1.0)?,
+            cylinder([0.3, 0.4, 0.0], other, 0.5, 1.0)?,
+        ))
+    };
+    let balls = |shift: Scalar| {
+        Boundary::new(&Union::new(
+            sphere([0.0; 3], 0.5)?,
+            sphere([shift, 0.0, 0.0], 0.5)?,
+        ))
+    };
+    [
+        (rods([0.6, 0.8, 0.0])?, rods(rounded)?),
+        (balls(0.0)?, balls(2.0e-9)?),
+    ]
+    .into_iter()
+    .try_for_each(|(exact, near)| {
+        points(&mut Lcg(11), 400).into_iter().try_for_each(|point| {
+            let gap = (exact.signed_distance(&point) - near.signed_distance(&point)).abs();
+            assert!(gap.value() < 1.0e-6, "{gap:?} at {point:?}");
+            Ok(())
+        })
+    })
+}
+
+#[test]
+fn surfaces_that_only_touch_make_no_boundary_beside_where_they_do() -> Result<(), &'static str> {
+    let boundary = Boundary::new(&Union::new(
+        Difference::new(cuboid([-1.0; 3], [1.0; 3])?, sphere([0.0; 3], 0.1)?),
+        sphere([0.2, 0.0, 0.0], 0.3)?,
+    ))?;
+    [0.0, 1.0e-4, 1.5e-4, 2.0e-4]
+        .into_iter()
+        .for_each(|angle: Scalar| {
+            let at = |radius: Scalar| -> Coordinate<3> {
+                [-radius * angle.cos(), radius * angle.sin(), 0.0].into()
+            };
+            assert!(!boundary.on_boundary(&at(0.1)), "at {angle:e}");
+            let distance = boundary.signed_distance(&at(0.05)).value();
+            assert!((distance + 0.95).abs() < 1.0e-3, "{distance} at {angle:e}");
+        });
+    Ok(())
+}
+
+#[test]
+fn the_rim_of_a_hole_far_smaller_than_the_solid_is_found() -> Result<(), &'static str> {
+    let radius = 7.0e-5;
+    let boundary = Boundary::new(&Difference::new(
+        cuboid([-1.0; 3], [1.0; 3])?,
+        cylinder([0.1, 0.2, -2.0], [0.0, 0.0, 1.0], radius, 4.0)?,
+    ))?;
+    let query = [0.1 + 0.5 * radius, 0.2, 1.0 + 0.2 * radius].into();
+    let distance = boundary.signed_distance(&query).value();
+    let expected = (0.5 * radius).hypot(0.2 * radius);
+    assert!((distance - expected).abs() < 1.0e-9, "{distance}");
+    Ok(())
 }
