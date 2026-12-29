@@ -1,6 +1,6 @@
 use super::{Boundary, Curve, Surface, TOLERANCE, at};
 use crate::{
-    geometry::{Coordinate, Direction},
+    geometry::{Coordinate, Direction, csg::axis::across},
     math::{Quantity, Scalar, Tensor},
     units::Length,
 };
@@ -18,8 +18,8 @@ pub(super) const SAME: Scalar = 1.0e-7;
 
 impl Boundary {
     /// The parameters that bound each part of the curve between where other surfaces meet it, and
-    /// where the two that it is of touch, and whether the one part is all of a loop.
-    pub(super) fn parts(&self, curve: &Curve, [i, j]: [usize; 2]) -> (Vec<(Scalar, Scalar)>, bool) {
+    /// where the two that it is of touch.
+    pub(super) fn parts(&self, curve: &Curve, [i, j]: [usize; 2]) -> Vec<(Scalar, Scalar)> {
         let others = self
             .surfaces
             .iter()
@@ -33,11 +33,9 @@ impl Boundary {
                     .collect::<Vec<_>>();
                 cuts.sort_by(Quantity::total_cmp);
                 cuts.dedup_by(|a, b| (*a - *b).abs() <= self.tolerance);
-                let parts = cuts
-                    .windows(2)
+                cuts.windows(2)
                     .map(|pair| (pair[0].value(), pair[1].value()))
-                    .collect();
-                (parts, false)
+                    .collect()
             }
             Curve::Loop(_) => {
                 let mut cuts = others
@@ -51,7 +49,7 @@ impl Boundary {
                 cuts.extend(zeros(|parameter| {
                     first.sine(second, &at(curve, parameter)).value() / TOLERANCE.sqrt()
                 }));
-                let near = (self.scale() * SAME).max(self.tolerance);
+                let near = (self.size * SAME).max(self.tolerance);
                 around(cuts, |a, b| {
                     let start = at(curve, a);
                     [0.5 * (a + b), b]
@@ -64,27 +62,18 @@ impl Boundary {
 }
 
 /// The parts of a loop between the cuts, of which those that are the same are one.
-fn around(
-    mut cuts: Vec<Scalar>,
-    same: impl Fn(Scalar, Scalar) -> bool,
-) -> (Vec<(Scalar, Scalar)>, bool) {
+fn around(mut cuts: Vec<Scalar>, same: impl Fn(Scalar, Scalar) -> bool) -> Vec<(Scalar, Scalar)> {
     cuts.iter_mut().for_each(|cut| *cut = cut.rem_euclid(TAU));
     cuts.sort_by(Scalar::total_cmp);
     cuts.dedup_by(|next, last| same(*last, *next));
     if cuts.len() > 1 && same(cuts[cuts.len() - 1], cuts[0] + TAU) {
         cuts.pop();
     }
-    match cuts.first() {
-        None => (vec![(0.0, TAU)], true),
-        Some(&first) => {
-            let parts = cuts
-                .iter()
-                .copied()
-                .zip(cuts.iter().copied().skip(1).chain([first + TAU]))
-                .collect();
-            (parts, false)
-        }
+    if cuts.is_empty() {
+        cuts.push(0.0);
     }
+    let ends = cuts.iter().copied().skip(1).chain([cuts[0] + TAU]);
+    cuts.iter().copied().zip(ends).collect()
 }
 
 /// Where around a loop a function, in units of what is taken as zero, is zero.
@@ -188,7 +177,7 @@ impl Surface {
         direction: &Direction<3>,
         tolerance: Quantity<Length>,
     ) -> Vec<Quantity<Length>> {
-        let (offset, across, radius) = match self {
+        let (offset, sideways, radius) = match self {
             Self::Plane {
                 point: base,
                 normal,
@@ -208,17 +197,17 @@ impl Surface {
             } => {
                 let offset = point - base;
                 (
-                    &offset - axis * (&offset * axis),
+                    across(&offset, axis),
                     direction - axis * (direction * axis),
                     *radius,
                 )
             }
         };
-        let sine = across.norm();
+        let sine = sideways.norm();
         if sine.value() <= TOLERANCE {
             return Vec::new();
         }
-        let unit = across.normalized();
+        let unit = sideways.normalized();
         let middle = -(&offset * &unit);
         let nearest = (offset + unit * middle).norm();
         if nearest > radius + tolerance {

@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod test;
 
-use super::{super::curve::frame, Arc, Arcs, Boundary, Surface, at};
+use super::{super::curve::frame, Arcs, Boundary, Surface};
 use crate::{
     geometry::{Coordinate, Direction},
     math::{Scalar, Tensor},
@@ -146,12 +146,8 @@ impl Boundary {
             .windows(2)
             .map(|pair| (&pair[1] - &pair[0]).norm().value())
             .sum::<Scalar>();
-        let along = (self.scale().value() * NEAR / length).min(0.25);
-        let fraction = if start { along } else { 1.0 - along };
-        at(
-            &arcs.curves[arc.curve],
-            arc.from + (arc.to - arc.from) * fraction,
-        )
+        let along = (self.size.value() * NEAR / length).min(0.25);
+        arcs.point(arc, if start { along } else { 1.0 - along })
     }
     /// The loops of each face, an outer one first where the face has one once flattened.
     fn group(
@@ -167,13 +163,10 @@ impl Boundary {
                 steps
                     .iter()
                     .flat_map(|&(index, forward)| {
-                        let Arc {
-                            curve, from, to, ..
-                        } = arcs.arcs[index];
                         (0..PARTS).map(move |part| {
                             let fraction = part as Scalar / PARTS as Scalar;
                             let fraction = if forward { fraction } else { 1.0 - fraction };
-                            at(&arcs.curves[curve], from + (to - from) * fraction)
+                            arcs.point(&arcs.arcs[index], fraction)
                         })
                     })
                     .collect::<Vec<_>>()

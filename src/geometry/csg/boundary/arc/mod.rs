@@ -9,8 +9,8 @@ mod vertex;
 
 use super::{Boundary, TOLERANCE, curve::Curve, surface::Surface};
 use crate::{
-    geometry::{Coordinate, Direction},
-    math::{CrossProduct, Quantity, Scalar, Tensor},
+    geometry::Coordinate,
+    math::{Quantity, Scalar, Tensor},
     units::{Angle, Length},
 };
 use face::Face;
@@ -69,7 +69,6 @@ impl Arc {
         curve: &Curve,
         index: usize,
         [from, to]: [Scalar; 2],
-        whole: bool,
         (edge, fins): (Edge, Vec<Fin>),
     ) -> Self {
         let samples = (0..=SAMPLES)
@@ -90,7 +89,7 @@ impl Arc {
             to,
             samples,
             spacing,
-            ends: (!whole).then_some([0; 2]),
+            ends: Some([0; 2]),
             edge,
             fins,
         }
@@ -110,7 +109,6 @@ pub(super) struct Arcs {
     pub(super) faces: Vec<Face>,
 }
 
-#[cfg(test)]
 impl Arcs {
     /// The point of the arc at the fraction of the way along its parameter.
     pub(super) fn point(&self, arc: &Arc, fraction: Scalar) -> Coordinate<3> {
@@ -129,26 +127,6 @@ fn at(curve: &Curve, parameter: Scalar) -> Coordinate<3> {
     }
 }
 
-impl Surface {
-    /// The unit normal of the surface through the point, out of its inside.
-    pub(super) fn normal(&self, point: &Coordinate<3>) -> Direction<3> {
-        match self {
-            Self::Plane { normal, .. } => normal.clone(),
-            Self::Sphere { center, .. } => (point - center).normalized(),
-            Self::Cylinder {
-                point: base, axis, ..
-            } => {
-                let offset = point - base;
-                (&offset - axis * (&offset * axis)).normalized()
-            }
-        }
-    }
-    /// The sine of the angle at which this surface and another cross at the point.
-    fn sine(&self, other: &Self, point: &Coordinate<3>) -> Quantity {
-        self.normal(point).cross(&other.normal(point)).norm()
-    }
-}
-
 impl Boundary {
     /// The arcs where the surfaces cross that are on the boundary.
     pub(super) fn arcs(&self) -> Arcs {
@@ -164,8 +142,8 @@ impl Boundary {
                         .intersection(second, self.tolerance)
                         .into_iter()
                         .for_each(|curve| {
-                            let (parts, whole) = self.parts(&curve, [i, j]);
-                            let found = parts
+                            let found = self
+                                .parts(&curve, [i, j])
                                 .into_iter()
                                 .filter_map(|(from, to)| {
                                     let (point, parameter) =
@@ -182,7 +160,7 @@ impl Boundary {
                                                 })
                                         })
                                         .map(|sides| {
-                                            Arc::new(&curve, curves.len(), [from, to], whole, sides)
+                                            Arc::new(&curve, curves.len(), [from, to], sides)
                                         })
                                 })
                                 .collect::<Vec<_>>();

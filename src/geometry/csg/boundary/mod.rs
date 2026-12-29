@@ -106,10 +106,15 @@ impl Tree {
 /// The boundary of a solid made of primitives, from the surfaces they are made of and which side
 /// of each is in the solid.
 pub struct Boundary {
+    /// The surfaces of the solid, with those that coincide as one.
     surfaces: Vec<Surface>,
+    /// The booleans of the solid, over the sides of the surfaces.
     tree: Tree,
+    /// The distance within which a point is on a surface.
     tolerance: Quantity<Length>,
+    /// The size of what the surfaces are measured with.
     size: Quantity<Length>,
+    /// The edges and faces of the boundary.
     arcs: Arcs,
 }
 
@@ -142,7 +147,7 @@ impl Boundary {
     /// This is not where the signed distance of a boolean is zero, which is also so on a wall
     /// between two parts of a solid.
     pub fn on_boundary(&self, point: &Coordinate<3>) -> bool {
-        !self.faces(point).is_empty()
+        !self.faces_at(point).is_empty()
     }
     /// The surfaces through the point that have a face of the solid at it, and for each the sign
     /// that turns its normal out of the solid.
@@ -150,7 +155,7 @@ impl Boundary {
     /// Where the surfaces through the point cross cleanly, every choice of their sides is somewhere
     /// near, and the choices tell. Where they do not, they may touch without crossing, and it is
     /// told from points a short way off along each of them.
-    fn faces(&self, point: &Coordinate<3>) -> Vec<(usize, Scalar)> {
+    fn faces_at(&self, point: &Coordinate<3>) -> Vec<(usize, Scalar)> {
         let through = self.through(point);
         if self.independent(point, &through) {
             through
@@ -219,7 +224,7 @@ impl Boundary {
         (0..DIRECTIONS).find_map(|turn| {
             let angle = Angle::radians(TAU * turn as Scalar / DIRECTIONS as Scalar);
             let toward = &first * angle.cos() + &second * angle.sin();
-            let near = surface.foot(&(point + toward * (self.scale() * STEP)), self.tolerance);
+            let near = surface.foot(&(point + toward * (self.size * STEP)), self.tolerance);
             (self.through(&near) == [index])
                 .then(|| self.face(&near, index))
                 .flatten()
@@ -266,10 +271,6 @@ impl Boundary {
             .filter(|(_, surface)| surface.distance(point).abs() <= self.tolerance)
             .map(|(index, _)| index)
             .collect()
-    }
-    /// The size of what the surfaces are measured with.
-    fn scale(&self) -> Quantity<Length> {
-        self.size
     }
 }
 

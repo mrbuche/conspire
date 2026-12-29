@@ -1,7 +1,6 @@
 use super::{TOLERANCE, curve::frame};
-use crate::geometry::csg::axis::across;
 use crate::{
-    geometry::{Coordinate, Direction},
+    geometry::{Coordinate, Direction, csg::axis::across},
     math::{CrossProduct, Quantity, Tensor},
     units::{Length, ReciprocalLength},
 };
@@ -86,6 +85,20 @@ impl Surface {
                 radius,
             } => across(&(to - point), axis).norm() - *radius,
         }
+    }
+    /// The unit normal of the surface through the point, out of its inside.
+    pub(super) fn normal(&self, point: &Coordinate<3>) -> Direction<3> {
+        match self {
+            Self::Plane { normal, .. } => normal.clone(),
+            Self::Sphere { center, .. } => (point - center).normalized(),
+            Self::Cylinder {
+                point: base, axis, ..
+            } => across(&(point - base), axis).normalized(),
+        }
+    }
+    /// The sine of the angle at which this surface and another cross at the point.
+    pub(super) fn sine(&self, other: &Self, point: &Coordinate<3>) -> Quantity {
+        self.normal(point).cross(&other.normal(point)).norm()
     }
     /// The greatest curvature of the surface, which is the same everywhere on it.
     pub(super) fn curvature(&self) -> Quantity<ReciprocalLength> {

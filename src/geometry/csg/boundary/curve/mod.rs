@@ -1,4 +1,3 @@
-use crate::geometry::csg::axis::perpendicular;
 #[cfg(test)]
 mod test;
 
@@ -7,7 +6,7 @@ mod saddle;
 
 use self::saddle::Saddle;
 use crate::{
-    geometry::{Coordinate, Direction},
+    geometry::{Coordinate, Direction, csg::axis::perpendicular},
     math::{CrossProduct, Quantity},
     units::{Angle, Length},
 };

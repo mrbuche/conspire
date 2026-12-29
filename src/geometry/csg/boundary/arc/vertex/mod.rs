@@ -16,7 +16,7 @@ impl Boundary {
     /// Gives each arc with ends the vertices at them, and returns the vertices, where ends that are
     /// at one place are one vertex.
     pub(super) fn join(&self, arcs: &mut [Arc]) -> Vec<Coordinate<3>> {
-        let near = self.scale() * SAME;
+        let near = self.size * SAME;
         let mut found = Vec::<Vec<_>>::new();
         arcs.iter_mut().for_each(|Arc { ends, samples, .. }| {
             let Some(ends) = ends else { return };
@@ -114,7 +114,6 @@ pub(super) fn merge(curves: &[Curve], arcs: &mut Vec<Arc>, vertices: &mut Vec<Co
                     curve,
                     first.curve,
                     [first.from, second.to + turns],
-                    false,
                     (first.edge, first.fins.clone()),
                 );
                 whole.ends = (start != vertex || end != vertex).then_some([start, end]);

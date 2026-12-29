@@ -91,7 +91,7 @@ fn assert_fins(boundary: &Boundary, found: &Arcs) {
         let point = found.point(arc, 0.377);
         let tangent = (found.point(arc, 0.377001) - found.point(arc, 0.376999)).normalized();
         let length = (&point - found.point(arc, 0.0)).norm().value();
-        let step = (boundary.scale().value() * 1.0e-4).min(length * 0.1);
+        let step = (boundary.size.value() * 1.0e-4).min(length * 0.1);
         let forward = arc.fins.iter().filter(|fin| fin.forward).count();
         let face = |fin: &Fin| (fin.surface, fin.flipped);
         assert!(

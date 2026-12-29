@@ -35,7 +35,7 @@ impl Boundary {
         let step = length * 1.0e-6;
         let tangent = (at(curve, parameter + step) - at(curve, parameter - step)).normalized();
         let [first, second] = frame(&tangent);
-        let radius = self.scale() * NEAR;
+        let radius = self.size * NEAR;
         let around = |angle: Scalar| -> Coordinate<3> {
             &point + (&first * angle.cos() + &second * angle.sin()) * radius
         };

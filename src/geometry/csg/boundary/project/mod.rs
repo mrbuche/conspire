@@ -14,7 +14,7 @@ use crate::{
 impl Boundary {
     /// The unit normal out of the solid at a point of the boundary, from the faces at it.
     fn outward(&self, point: &Coordinate<3>) -> Direction<3> {
-        let faces = self.faces(point);
+        let faces = self.faces_at(point);
         let mut sum = Direction::default();
         faces
             .iter()
@@ -90,7 +90,7 @@ impl SolidOracle for Boundary {
     /// nearest to it.
     fn curvature(&self, point: &Coordinate<3>) -> Option<Quantity<ReciprocalLength>> {
         let nearest = self.project(point)?.point;
-        self.faces(&nearest)
+        self.faces_at(&nearest)
             .into_iter()
             .map(|(index, _)| self.surfaces[index].curvature())
             .reduce(Quantity::max)

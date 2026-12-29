@@ -5,7 +5,10 @@ use super::{
 use crate::{
     geometry::{
         Coordinate, Direction,
-        csg::boundary::{Surface, TOLERANCE},
+        csg::{
+            axis::across,
+            boundary::{Surface, TOLERANCE},
+        },
     },
     math::{CrossProduct, Quantity, Scalar, Tensor},
     units::{Dimensionless, Length},
@@ -309,16 +312,15 @@ fn parallel_cylinders(
     (other_base, _, other_radius): Cylinder,
     tolerance: Quantity<Length>,
 ) -> Vec<Curve> {
-    let offset = other_base - base;
-    let across = &offset - axis * (&offset * axis);
-    let distance = across.norm();
+    let apart = across(&(other_base - base), axis);
+    let distance = apart.norm();
     if distance <= tolerance
         || distance > radius + other_radius + tolerance
         || distance < (radius - other_radius).abs() - tolerance
     {
         return Vec::new();
     }
-    let toward = across.normalized();
+    let toward = apart.normalized();
     let side = axis.cross(&toward);
     let along =
         (distance * distance + radius * radius - other_radius * other_radius) / (distance * 2.0);
