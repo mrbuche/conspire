@@ -51,9 +51,12 @@ impl Boundary {
                 cuts.extend(zeros(|parameter| {
                     first.sine(second, &at(curve, parameter)).value() / TOLERANCE.sqrt()
                 }));
+                let near = (self.scale() * SAME).max(self.tolerance);
                 around(cuts, |a, b| {
-                    (at(curve, a) - at(curve, b)).norm()
-                        <= (self.scale() * SAME).max(self.tolerance)
+                    let start = at(curve, a);
+                    [0.5 * (a + b), b]
+                        .into_iter()
+                        .all(|parameter| (at(curve, parameter) - &start).norm() <= near)
                 })
             }
         }
@@ -67,8 +70,8 @@ fn around(
 ) -> (Vec<(Scalar, Scalar)>, bool) {
     cuts.iter_mut().for_each(|cut| *cut = cut.rem_euclid(TAU));
     cuts.sort_by(Scalar::total_cmp);
-    cuts.dedup_by(|a, b| same(*a, *b));
-    if cuts.len() > 1 && same(cuts[0], cuts[cuts.len() - 1]) {
+    cuts.dedup_by(|next, last| same(*last, *next));
+    if cuts.len() > 1 && same(cuts[cuts.len() - 1], cuts[0] + TAU) {
         cuts.pop();
     }
     match cuts.first() {

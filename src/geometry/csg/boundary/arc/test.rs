@@ -191,6 +191,10 @@ fn a_bore_that_touches_from_within_is_cut_where_it_does() -> Result<(), &'static
         cylinder([-1.0, 0.2, 0.0], [1.0, 0.0, 0.0], 0.3, 2.0)?,
     ))?);
     assert_closed(&found);
+    assert_eq!(
+        found.arcs.iter().filter(|arc| arc.ends.is_some()).count(),
+        2
+    );
     let touch = Coordinate::from([0.0, 0.5, 0.0]);
     assert!(found.arcs.iter().any(|arc| {
         [0.0, 1.0]
