@@ -81,6 +81,7 @@ pub(super) fn arcs(boundary: &Boundary) -> Arcs {
         })
     });
     assert_fins(boundary, &arcs);
+    assert_loops(&arcs);
     arcs
 }
 
@@ -154,6 +155,39 @@ fn assert_fins(boundary: &Boundary, found: &Arcs) {
             found.vertices[vertex]
         )
     })
+}
+
+fn assert_loops(found: &Arcs) {
+    let mut fins = found
+        .arcs
+        .iter()
+        .enumerate()
+        .flat_map(|(index, arc)| {
+            arc.fins
+                .iter()
+                .map(move |fin| (index, fin.surface, fin.flipped, fin.forward))
+        })
+        .collect::<Vec<_>>();
+    found.faces.iter().for_each(|face| {
+        face.loops.iter().for_each(|steps| {
+            steps
+                .iter()
+                .enumerate()
+                .for_each(|(at, &(index, forward))| {
+                    let fin = (index, face.surface, face.flipped, forward);
+                    let position = fins.iter().position(|&other| other == fin);
+                    fins.swap_remove(position.expect("a fin that is walked once"));
+                    let (next, onward) = steps[(at + 1) % steps.len()];
+                    match (found.arcs[index].ends, found.arcs[next].ends) {
+                        (Some(ends), Some(others)) => {
+                            assert_eq!(ends[forward as usize], others[!onward as usize])
+                        }
+                        _ => assert_eq!(steps.len(), 1),
+                    }
+                })
+        })
+    });
+    assert!(fins.is_empty(), "fins that no loop walks: {fins:?}")
 }
 
 fn assert_closed(found: &Arcs) {

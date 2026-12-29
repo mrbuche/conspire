@@ -3,6 +3,7 @@ mod test;
 
 mod classify;
 mod cut;
+mod face;
 mod nearest;
 mod vertex;
 
@@ -12,6 +13,7 @@ use crate::{
     math::{CrossProduct, Quantity, Scalar, Tensor},
     units::{Angle, Length},
 };
+use face::Face;
 use vertex::merge;
 
 /// How many places along an arc are tried for where its two surfaces cross most.
@@ -103,8 +105,9 @@ pub(super) struct Arcs {
     /// The arcs.
     pub(super) arcs: Vec<Arc>,
     /// The points where arcs end, each shared by all the arcs that end there.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub(super) vertices: Vec<Coordinate<3>>,
+    /// The faces that the arcs bound.
+    pub(super) faces: Vec<Face>,
 }
 
 #[cfg(test)]
@@ -192,11 +195,14 @@ impl Boundary {
         });
         let mut vertices = self.join(&mut arcs);
         merge(&curves, &mut arcs, &mut vertices);
-        Arcs {
+        let mut found = Arcs {
             curves,
             arcs,
             vertices,
-        }
+            faces: Vec::new(),
+        };
+        found.faces = self.bounded(&found);
+        found
     }
     /// The point of a part of a curve where its two surfaces cross most, and its parameter, which
     /// is the nearest to the middle of those, as a surface that touches the curve at an end of the
