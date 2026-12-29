@@ -7,6 +7,7 @@ use crate::{
         Coordinate,
         csg::{
             Boundary,
+            boundary::{HalfSpaces, Surface, ToHalfSpaces},
             ops::{Difference, Intersection, Union},
         },
     },
@@ -155,5 +156,33 @@ fn edges_that_surfaces_pass_by_are_whole() -> Result<(), &'static str> {
     assert_eq!(found.vertices.len(), 16);
     assert_eq!(found.arcs.len(), 26);
     assert_eq!(rings(&found), 2);
+    Ok(())
+}
+
+#[test]
+fn a_vertex_is_not_moved_to_where_a_surface_without_an_edge_there_crosses()
+-> Result<(), &'static str> {
+    let plane = |across, slope| {
+        HalfSpaces::Inside(Surface::Plane {
+            point: [across, 0.0, 0.0].into(),
+            normal: [slope, 0.0, 1.0].into(),
+        })
+    };
+    let block = cuboid([-1.0; 3], [1.0, 0.0, 0.0])?.to_half_spaces()?;
+    let found = arcs(&Boundary::new(&HalfSpaces::Intersection(vec![
+        block,
+        plane(0.0, 1.0e-4),
+        plane(4.0e-4, 2.0e-4),
+    ]))?);
+    let shallow = found
+        .vertices
+        .iter()
+        .map(|vertex| vertex[0].value())
+        .filter(|x| x.abs() < 0.01)
+        .collect::<Vec<_>>();
+    assert_eq!(shallow.len(), 4);
+    shallow
+        .into_iter()
+        .for_each(|x| assert!(x.abs() < 1.0e-9 || (x - 8.0e-4).abs() < 1.0e-9, "{x}"));
     Ok(())
 }

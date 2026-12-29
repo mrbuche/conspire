@@ -4,8 +4,7 @@ mod test;
 use super::{super::curve::Curve, Arc, Boundary, TOLERANCE, cut::SAME};
 use crate::{
     geometry::Coordinate,
-    math::{CrossProduct, Quantity, Scalar, Tensor},
-    units::Length,
+    math::{CrossProduct, Scalar, Tensor},
 };
 use core::f64::consts::TAU;
 
@@ -17,38 +16,49 @@ impl Boundary {
     /// at one place are one vertex.
     pub(super) fn join(&self, arcs: &mut [Arc]) -> Vec<Coordinate<3>> {
         let near = self.size * SAME;
-        let mut found = Vec::<Vec<_>>::new();
-        arcs.iter_mut().for_each(|Arc { ends, samples, .. }| {
-            let Some(ends) = ends else { return };
-            *ends = [0, samples.len() - 1].map(|sample| {
-                let end = &samples[sample];
-                if let Some(index) = found
-                    .iter()
-                    .position(|ends| (&ends[0] - end).norm() <= near)
-                {
-                    found[index].push(end.clone());
+        let mut found = Vec::<(Vec<_>, Vec<_>)>::new();
+        arcs.iter_mut().for_each(
+            |Arc {
+                 ends,
+                 fins,
+                 samples,
+                 ..
+             }| {
+                let Some(ends) = ends else { return };
+                *ends = [0, samples.len() - 1].map(|sample| {
+                    let end = &samples[sample];
+                    let index = found
+                        .iter()
+                        .position(|(ends, _)| (&ends[0] - end).norm() <= near)
+                        .unwrap_or_else(|| {
+                            found.push((Vec::new(), Vec::new()));
+                            found.len() - 1
+                        });
+                    let (ends, surfaces) = &mut found[index];
+                    ends.push(end.clone());
+                    fins.iter().for_each(|fin| {
+                        if !surfaces.contains(&fin.surface) {
+                            surfaces.push(fin.surface)
+                        }
+                    });
                     index
-                } else {
-                    found.push(vec![end.clone()]);
-                    found.len() - 1
-                }
-            })
-        });
+                })
+            },
+        );
         found
             .into_iter()
-            .map(|ends| {
+            .map(|(ends, surfaces)| {
                 let middle = ends.iter().sum::<Coordinate<_>>() / ends.len() as Scalar;
-                self.corner(middle, near)
+                self.corner(middle, &surfaces)
             })
             .collect()
     }
-    /// Where the three surfaces within the distance of the point that cross most cleanly do so, or
-    /// the point if no three of them cross.
-    fn corner(&self, mut point: Coordinate<3>, near: Quantity<Length>) -> Coordinate<3> {
-        let through = self
-            .surfaces
+    /// Where the three of the surfaces that cross most cleanly do so, or the point if no three of
+    /// them cross.
+    fn corner(&self, mut point: Coordinate<3>, surfaces: &[usize]) -> Coordinate<3> {
+        let through = surfaces
             .iter()
-            .filter(|surface| surface.distance(&point).abs() <= near)
+            .map(|&surface| &self.surfaces[surface])
             .collect::<Vec<_>>();
         let normals = through
             .iter()
