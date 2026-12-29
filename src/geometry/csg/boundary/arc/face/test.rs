@@ -126,3 +126,29 @@ fn features_far_smaller_than_the_solid_keep_their_edges() -> Result<(), &'static
     assert_eq!(loops(&bump), [1, 1, 1, 1, 1, 1, 2]);
     Ok(())
 }
+
+#[test]
+fn a_whole_ball_is_a_face_wherever_other_surfaces_cross_it() -> Result<(), &'static str> {
+    let found = arcs(&Boundary::new(&Union::new(
+        sphere([0.0; 3], 0.5)?,
+        cuboid([1.0, 0.0, 0.0], [2.0, 1.0, 0.32])?,
+    ))?);
+    assert_eq!(loops(&found), [0, 1, 1, 1, 1, 1, 1]);
+    Ok(())
+}
+
+#[test]
+fn a_hollow_in_a_box_is_a_face_turned_inward() -> Result<(), &'static str> {
+    let found = arcs(&Boundary::new(&Difference::new(
+        cuboid([-1.0; 3], [1.0; 3])?,
+        sphere([0.0; 3], 0.5)?,
+    ))?);
+    assert_eq!(loops(&found), [0, 1, 1, 1, 1, 1, 1]);
+    assert!(
+        found
+            .faces
+            .iter()
+            .any(|face| face.loops.is_empty() && face.flipped)
+    );
+    Ok(())
+}

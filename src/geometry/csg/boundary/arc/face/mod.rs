@@ -5,6 +5,7 @@ use super::{super::curve::frame, Arcs, Boundary, Surface};
 use crate::{
     geometry::{Coordinate, Direction},
     math::{Scalar, Tensor},
+    units::Angle,
 };
 use core::f64::consts::TAU;
 
@@ -69,10 +70,11 @@ impl Boundary {
                 let Surface::Sphere { center, radius } = surface else {
                     return None;
                 };
-                let point = center + Direction::const_from([0.48, 0.6, 0.64]) * *radius;
-                let sign = (self.through(&point) == [index])
-                    .then(|| self.face(&point, index))
-                    .flatten()?;
+                let count = 2 * self.surfaces.len() + 1;
+                let point = (0..count)
+                    .map(|step| center + spread(step, count) * *radius)
+                    .find(|point| self.through(point) == [index])?;
+                let sign = self.face(&point, index)?;
                 Some(Face {
                     surface: index,
                     flipped: sign < 0.0,
@@ -204,6 +206,18 @@ impl Boundary {
             .map(|face| face.into_iter().map(|index| loops[index].clone()).collect())
             .collect()
     }
+}
+
+/// The direction at a step of a spiral that spreads a count of them over all directions.
+fn spread(step: usize, count: usize) -> Direction<3> {
+    let height = 1.0 - (2 * step + 1) as Scalar / count as Scalar;
+    let level = (1.0 - height * height).sqrt();
+    let angle = Angle::radians(TAU * 0.618_033_988_749_895 * step as Scalar);
+    Direction::const_from([
+        level * angle.cos().value(),
+        level * angle.sin().value(),
+        height,
+    ])
 }
 
 /// The loops of a surface in a plane, without tearing it and keeping which way is around.
