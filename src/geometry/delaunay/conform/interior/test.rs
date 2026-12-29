@@ -11,7 +11,10 @@ use crate::{
         Improvement, Mesh, Watertight,
         test::{cuboid, sphere, watertight},
     },
-    math::{CrossProduct, Tensor, assert::AssertionError},
+    math::{
+        CrossProduct, Quantity, Tensor,
+        assert::{Assert, AssertionError},
+    },
     units::{Angle, Length},
 };
 use alloc::collections::BTreeMap;
@@ -156,7 +159,7 @@ fn a_surface_is_filled_with_tetrahedra_that_have_its_triangles() -> Result<(), A
 #[test]
 fn the_hollow_within_a_shell_is_left_out() -> Result<(), AssertionError> {
     let hollow = cubes(&[([0.0; 3], 2.0, false), ([0.3, 0.1, -0.2], 0.5, true)]);
-    assert_eq!(hollow.enclosed_volume().value(), 63.0);
+    Assert::default().eq_within_tols(hollow.enclosed_volume(), &Quantity::new(63.0))?;
     meshed(&hollow)?;
     meshed(&cubes(&[
         ([0.0; 3], 3.0, false),

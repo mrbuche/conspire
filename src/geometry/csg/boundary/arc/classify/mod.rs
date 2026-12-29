@@ -53,16 +53,18 @@ impl Boundary {
                 let along = tangent.cross(&surface.normal(&point));
                 let toward = (&along * &second).atan2(&along * &first).value();
                 let around = &around;
-                [toward, toward + PI].map(move |limit| Crossing {
-                    surface: index,
-                    angle: change(
-                        |angle| (surface.distance(&around(angle)) / radius).value(),
-                        limit - 0.5,
-                        limit + 0.5,
-                    )
-                    .rem_euclid(TAU),
-                    limit,
-                })
+                [toward, toward + PI]
+                    .into_iter()
+                    .map(move |limit| Crossing {
+                        surface: index,
+                        angle: change(
+                            |angle| (surface.distance(&around(angle)) / radius).value(),
+                            limit - 0.5,
+                            limit + 0.5,
+                        )
+                        .rem_euclid(TAU),
+                        limit,
+                    })
             })
             .collect::<Vec<_>>();
         crossings.sort_by(|a, b| a.angle.total_cmp(&b.angle));
