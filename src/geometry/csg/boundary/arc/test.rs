@@ -7,7 +7,8 @@ use crate::{
             ops::{Difference, Intersection, Union, UnionAll},
         },
     },
-    math::{Quantity, Scalar, Tensor},
+    math::{CrossProduct, Quantity, Scalar, Tensor},
+    units::Length,
 };
 use core::f64::consts::PI;
 
@@ -79,7 +80,76 @@ pub(super) fn arcs(boundary: &Boundary) -> Arcs {
             )
         })
     });
+    assert_fins(boundary, &arcs);
     arcs
+}
+
+fn assert_fins(boundary: &Boundary, found: &Arcs) {
+    let mut balance = vec![];
+    found.arcs.iter().for_each(|arc| {
+        let point = found.point(arc, 0.5);
+        let tangent = (found.point(arc, 0.500001) - found.point(arc, 0.499999)).normalized();
+        let length = (&point - found.point(arc, 0.0)).norm().value();
+        let step = (boundary.scale().value() * 1.0e-4).min(length * 0.1);
+        let forward = arc.fins.iter().filter(|fin| fin.forward).count();
+        assert!(
+            forward > 0 && 2 * forward == arc.fins.len(),
+            "{:?}",
+            arc.fins
+        );
+        let into = arc
+            .fins
+            .iter()
+            .map(|fin| {
+                let surface = &boundary.surfaces[fin.surface];
+                let sign = if fin.flipped { -1.0 } else { 1.0 };
+                let along = &tangent * if fin.forward { 1.0 } else { -1.0 };
+                let into = (surface.normal(&point) * sign).cross(&along);
+                let place = surface.foot(
+                    &(&point + &into * Quantity::<Length>::new(step)),
+                    boundary.tolerance,
+                );
+                assert_eq!(
+                    boundary.face(&place, fin.surface),
+                    Some(sign),
+                    "no face by {point:?} for {fin:?}"
+                );
+                if let Some([start, end]) = arc.ends {
+                    let [from, to] = if fin.forward {
+                        [start, end]
+                    } else {
+                        [end, start]
+                    };
+                    balance.push((from, fin.surface, fin.flipped, -1));
+                    balance.push((to, fin.surface, fin.flipped, 1));
+                }
+                into
+            })
+            .collect::<Vec<_>>();
+        let [first, second] = [into[0].clone(), tangent.cross(&into[0])];
+        let angles = into
+            .iter()
+            .map(|next| (next * &second).atan2(next * &first).value())
+            .collect::<Vec<_>>();
+        let around = angles
+            .iter()
+            .zip(angles.iter().cycle().skip(1))
+            .map(|(from, to)| (to - from + 1.0e-2).rem_euclid(2.0 * PI) - 1.0e-2)
+            .sum::<Scalar>();
+        assert!(around < 2.0 * PI + 0.5, "out of order at {point:?}")
+    });
+    balance.iter().for_each(|&(vertex, surface, flipped, _)| {
+        let sum = balance
+            .iter()
+            .filter(|&&(v, s, f, _)| (v, s, f) == (vertex, surface, flipped))
+            .map(|&(.., change)| change)
+            .sum::<i32>();
+        assert_eq!(
+            sum, 0,
+            "face {surface} is open at {:?}",
+            found.vertices[vertex]
+        )
+    })
 }
 
 fn assert_closed(found: &Arcs) {
@@ -148,6 +218,12 @@ fn cylinders_that_touch_make_a_cusp() -> Result<(), &'static str> {
         cylinder([1.0, 0.0, 0.0], [0.0, 0.0, 1.0], 0.5, 1.0)?,
     ))?);
     assert_eq!(count(&found), [4, 0, 1]);
+    assert!(
+        found
+            .arcs
+            .iter()
+            .all(|arc| arc.fins.len() == if arc.edge == Edge::Cusp { 4 } else { 2 })
+    );
     assert!((length(&found) - 4.0 * PI - 1.0).abs() < 1.0e-4);
     assert_closed(&found);
     Ok(())

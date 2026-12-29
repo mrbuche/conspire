@@ -31,6 +31,17 @@ pub(super) enum Edge {
     Cusp,
 }
 
+/// The use of an edge by one of the faces that meet at it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct Fin {
+    /// The surface that the face is on, by its index among the surfaces.
+    pub(super) surface: usize,
+    /// Whether the normal of the face out of the solid is against that of the surface.
+    pub(super) flipped: bool,
+    /// Whether the face is on the left of the arc, seen from outside, going from its start.
+    pub(super) forward: bool,
+}
+
 /// A part of a curve that is on the boundary, with no corner within it.
 pub(super) struct Arc {
     /// The curve it is a part of, by its index among the curves.
@@ -47,10 +58,18 @@ pub(super) struct Arc {
     pub(super) ends: Option<[usize; 2]>,
     /// What the solid does across it.
     pub(super) edge: Edge,
+    /// The faces that leave it, in order about it.
+    pub(super) fins: Vec<Fin>,
 }
 
 impl Arc {
-    fn new(curve: &Curve, index: usize, [from, to]: [Scalar; 2], whole: bool, edge: Edge) -> Self {
+    fn new(
+        curve: &Curve,
+        index: usize,
+        [from, to]: [Scalar; 2],
+        whole: bool,
+        (edge, fins): (Edge, Vec<Fin>),
+    ) -> Self {
         let samples = (0..=SAMPLES)
             .map(|sample| {
                 at(
@@ -71,6 +90,7 @@ impl Arc {
             spacing,
             ends: (!whole).then_some([0; 2]),
             edge,
+            fins,
         }
     }
 }
@@ -151,11 +171,11 @@ impl Boundary {
                                     (on.first() == Some(&i) && on.get(1) == Some(&j))
                                         .then_some(())?;
                                     self.edge(&curve, &on, parameter, to - from)
-                                        .filter(|&edge| {
+                                        .filter(|&(edge, _)| {
                                             edge != Edge::Smooth || self.touching(&on, &point)
                                         })
-                                        .map(|edge| {
-                                            Arc::new(&curve, curves.len(), [from, to], whole, edge)
+                                        .map(|sides| {
+                                            Arc::new(&curve, curves.len(), [from, to], whole, sides)
                                         })
                                 })
                                 .collect::<Vec<_>>();

@@ -98,7 +98,11 @@ pub(super) fn merge(curves: &[Curve], arcs: &mut Vec<Arc>, vertices: &mut Vec<Co
             let (first, second) = (&arcs[before], &arcs[after]);
             if before == after {
                 arcs[before].ends = None;
-            } else if first.curve == second.curve && first.edge == second.edge {
+            } else if first.curve == second.curve
+                && first.edge == second.edge
+                && first.fins.len() == second.fins.len()
+                && first.fins.iter().all(|fin| second.fins.contains(fin))
+            {
                 let curve = &curves[first.curve];
                 let turns = match curve {
                     Curve::Line(_) => 0.0,
@@ -111,7 +115,7 @@ pub(super) fn merge(curves: &[Curve], arcs: &mut Vec<Arc>, vertices: &mut Vec<Co
                     first.curve,
                     [first.from, second.to + turns],
                     false,
-                    first.edge,
+                    (first.edge, first.fins.clone()),
                 );
                 whole.ends = (start != vertex || end != vertex).then_some([start, end]);
                 arcs[before] = whole;
