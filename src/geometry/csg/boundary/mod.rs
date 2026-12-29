@@ -168,13 +168,16 @@ impl Boundary {
                 })
                 .collect()
         } else {
+            let found = through
+                .iter()
+                .filter_map(|&index| self.nearby(point, index).map(|sign| (index, sign)))
+                .collect::<Vec<_>>();
+            if !found.is_empty() {
+                return found;
+            }
             through
                 .iter()
-                .filter_map(|&index| {
-                    self.nearby(point, index)
-                        .or_else(|| self.sheet(point, index))
-                        .map(|sign| (index, sign))
-                })
+                .filter_map(|&index| self.sheet(point, index).map(|sign| (index, sign)))
                 .collect()
         }
     }
@@ -231,7 +234,7 @@ impl Boundary {
         })
     }
     /// The sign of a face where the surface and others are within the tolerance of each other for
-    /// too far to step clear of them, so that together they are one sheet, told from either side.
+    /// too far to step clear of any of them, so that they are one sheet, told from either side.
     fn sheet(&self, point: &Coordinate<3>, index: usize) -> Option<Scalar> {
         let off = self.surfaces[index].normal(point) * (self.tolerance * 4.0);
         match (

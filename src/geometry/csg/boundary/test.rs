@@ -157,3 +157,23 @@ fn a_boundary_curves_as_the_surface_at_the_point_does() -> Result<(), &'static s
         Ok(())
     })
 }
+
+#[test]
+fn a_surface_that_touches_a_face_from_within_does_not_curve_it() -> Result<(), &'static str> {
+    let block = || Cuboid::new([-1.0; 3].into(), [1.0; 3].into());
+    let ball = Boundary::new(&Union::new(
+        block()?,
+        Sphere::new([0.0, 0.0, 0.75].into(), Quantity::new(0.25))?,
+    ))?;
+    let rod = Boundary::new(&Union::new(
+        block()?,
+        cylinder([-0.5, 0.0, 0.75], [1.0, 0.0, 0.0], 0.25, 1.0)?,
+    ))?;
+    [ball, rod].iter().try_for_each(|boundary| {
+        let found = boundary
+            .curvature(&[0.0, 0.0, 1.0].into())
+            .ok_or("no curvature")?;
+        assert_eq!(found.value(), 0.0);
+        Ok(())
+    })
+}
