@@ -33,10 +33,11 @@ impl Tessellation {
         let mut lowest = vec![usize::MAX; number];
         let mut members = vec![Vec::new(); number];
         for (f, face) in faces.iter().enumerate() {
-            let [a, b, c] = face.map(|node| &coordinates[node]);
-            volumes[shells[f]] += b.cross(c) * a / 6.0;
             lowest[shells[f]] = lowest[shells[f]].min(f);
             members[shells[f]].push(f);
+            let origin = &coordinates[faces[lowest[shells[f]]][0]];
+            let [a, b, c] = face.map(|node| &coordinates[node] - origin);
+            volumes[shells[f]] += b.cross(c) * a / 6.0;
         }
         let mut inward: Vec<usize> = (0..number)
             .filter(|&shell| {
@@ -91,7 +92,7 @@ fn find(parent: &mut [usize], i: usize) -> usize {
 
 fn face_point(face: [usize; 3], coordinates: &Coordinates<D>) -> Coordinate<D> {
     let [a, b, c] = face.map(|node| &coordinates[node]);
-    (&(a + b) + c) / 3.0
+    (a + b + c) / 3.0
 }
 
 /// The winding number of the given faces around a point, 0 outside and ±1 inside a closed shell.

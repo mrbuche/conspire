@@ -83,3 +83,25 @@ fn an_island_in_a_cavity_is_outward_again() {
     assert!(island(false).is_empty());
     assert_eq!(island(true), vec![24]);
 }
+
+#[test]
+fn a_small_shell_far_from_the_origin_is_told_apart_from_a_reversed_one() {
+    [1.0e3, 1.0e4, 1.0e5, 1.0e6].into_iter().for_each(|far| {
+        let minimum = [far, 0.7 * far, -0.4 * far];
+        let maximum = minimum.map(|x| x + 0.01);
+        [false, true].into_iter().for_each(|reversed| {
+            let tessellation = cubes(&[(minimum, maximum, reversed)]);
+            let sign = if reversed { -1.0 } else { 1.0 };
+            let volume = tessellation.enclosed_volume().value();
+            assert!(
+                (volume * sign * 1.0e6 - 1.0).abs() < 1.0e-6,
+                "{volume} at {far}"
+            );
+            assert_eq!(
+                !tessellation.inward_shells().is_empty(),
+                reversed,
+                "at {far}"
+            );
+        })
+    })
+}
