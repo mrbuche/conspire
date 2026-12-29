@@ -2,9 +2,16 @@ use super::super::{
     Arcs,
     test::{arcs, cuboid, cylinder, sphere, three_bores},
 };
-use crate::geometry::csg::{
-    Boundary,
-    ops::{Difference, Intersection, Union},
+use crate::{
+    geometry::{
+        Coordinate, Direction,
+        csg::{
+            Boundary,
+            boundary::{HalfSpaces, Surface, curve::frame},
+            ops::{Difference, Intersection, Union},
+        },
+    },
+    math::Quantity,
 };
 
 fn loops(found: &Arcs) -> Vec<usize> {
@@ -151,4 +158,48 @@ fn a_hollow_in_a_box_is_a_face_turned_inward() -> Result<(), &'static str> {
             .any(|face| face.loops.is_empty() && face.flipped)
     );
     Ok(())
+}
+
+#[test]
+fn a_line_of_contact_is_a_slit_in_a_face_and_bounds_none() -> Result<(), &'static str> {
+    (0..48).try_for_each(|turn| {
+        let (lean, around) = (0.7 * turn as f64, 2.4 * turn as f64);
+        let up = Direction::const_from([
+            lean.sin() * around.cos(),
+            lean.sin() * around.sin(),
+            lean.cos(),
+        ]);
+        let [along, across] = frame(&up);
+        let out = |direction: &Direction<3>, away: f64| {
+            Coordinate::from([0, 1, 2].map(|axis| direction[axis].value() * away))
+        };
+        let plane = |normal: Direction<3>, away: f64| {
+            HalfSpaces::Inside(Surface::Plane {
+                point: out(&normal, away),
+                normal,
+            })
+        };
+        let slab = |normal: &Direction<3>, half: f64| {
+            [plane(normal.clone(), half), plane(normal * -1.0, half)]
+        };
+        let block = HalfSpaces::Intersection(
+            [&along, &across, &up]
+                .into_iter()
+                .flat_map(|normal| slab(normal, 1.0))
+                .collect(),
+        );
+        let rod = HalfSpaces::Intersection(
+            slab(&along, 0.5)
+                .into_iter()
+                .chain([HalfSpaces::Inside(Surface::Cylinder {
+                    point: out(&up, 1.25),
+                    axis: along.clone(),
+                    radius: Quantity::new(0.25),
+                })])
+                .collect(),
+        );
+        let found = arcs(&Boundary::new(&HalfSpaces::Union(vec![block, rod]))?);
+        assert_eq!(loops(&found), [1, 1, 1, 1, 1, 1, 1, 1, 2], "at {turn}");
+        Ok(())
+    })
 }

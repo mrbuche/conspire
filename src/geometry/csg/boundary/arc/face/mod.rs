@@ -178,7 +178,13 @@ impl Boundary {
         let sign = if flipped { -1.0 } else { 1.0 };
         let areas = flat
             .iter()
-            .map(|polygon| sign * area(polygon))
+            .zip(&loops)
+            .map(|(polygon, steps)| {
+                let slit = steps
+                    .iter()
+                    .all(|&(index, forward)| steps.contains(&(index, !forward)));
+                if slit { 0.0 } else { sign * area(polygon) }
+            })
             .collect::<Vec<_>>();
         let mut faces = (0..loops.len())
             .filter(|&outer| areas[outer] > 0.0)
