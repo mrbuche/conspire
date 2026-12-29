@@ -171,8 +171,12 @@ impl Boundary {
                                     (on.first() == Some(&i) && on.get(1) == Some(&j))
                                         .then_some(())?;
                                     self.edge(&curve, &on, parameter, to - from)
-                                        .filter(|&(edge, _)| {
-                                            edge != Edge::Smooth || self.touching(&on, &point)
+                                        .filter(|(edge, fins)| {
+                                            *edge != Edge::Smooth
+                                                || fins.iter().any(|fin| {
+                                                    (fin.surface, fin.flipped)
+                                                        != (fins[0].surface, fins[0].flipped)
+                                                })
                                         })
                                         .map(|sides| {
                                             Arc::new(&curve, curves.len(), [from, to], whole, sides)
@@ -193,18 +197,6 @@ impl Boundary {
             arcs,
             vertices,
         }
-    }
-    /// Whether any two of the surfaces touch at the point rather than cross. Where the boundary
-    /// goes straight on and they all cross, one of them only passes by, and there is no edge.
-    fn touching(&self, on: &[usize], point: &Coordinate<3>) -> bool {
-        on.iter().enumerate().any(|(index, &first)| {
-            on[index + 1..].iter().any(|&second| {
-                self.surfaces[first]
-                    .sine(&self.surfaces[second], point)
-                    .value()
-                    <= TOLERANCE.sqrt()
-            })
-        })
     }
     /// The point of a part of a curve where its two surfaces cross most, and its parameter, which
     /// is the nearest to the middle of those, as a surface that touches the curve at an end of the

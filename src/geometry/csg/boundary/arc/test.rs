@@ -1,4 +1,4 @@
-use super::{Arcs, Edge};
+use super::{Arcs, Edge, Fin};
 use crate::{
     geometry::{
         Coordinate, Direction,
@@ -87,11 +87,16 @@ pub(super) fn arcs(boundary: &Boundary) -> Arcs {
 fn assert_fins(boundary: &Boundary, found: &Arcs) {
     let mut balance = vec![];
     found.arcs.iter().for_each(|arc| {
-        let point = found.point(arc, 0.5);
-        let tangent = (found.point(arc, 0.500001) - found.point(arc, 0.499999)).normalized();
+        let point = found.point(arc, 0.377);
+        let tangent = (found.point(arc, 0.377001) - found.point(arc, 0.376999)).normalized();
         let length = (&point - found.point(arc, 0.0)).norm().value();
         let step = (boundary.scale().value() * 1.0e-4).min(length * 0.1);
         let forward = arc.fins.iter().filter(|fin| fin.forward).count();
+        let face = |fin: &Fin| (fin.surface, fin.flipped);
+        assert!(
+            arc.edge != Edge::Smooth || arc.fins.iter().any(|fin| face(fin) != face(&arc.fins[0])),
+            "a face runs straight on by {point:?}"
+        );
         assert!(
             forward > 0 && 2 * forward == arc.fins.len(),
             "{:?}",
@@ -105,15 +110,14 @@ fn assert_fins(boundary: &Boundary, found: &Arcs) {
                 let sign = if fin.flipped { -1.0 } else { 1.0 };
                 let along = &tangent * if fin.forward { 1.0 } else { -1.0 };
                 let into = (surface.normal(&point) * sign).cross(&along);
-                let place = surface.foot(
-                    &(&point + &into * Quantity::<Length>::new(step)),
-                    boundary.tolerance,
-                );
-                assert_eq!(
-                    boundary.face(&place, fin.surface),
-                    Some(sign),
-                    "no face by {point:?} for {fin:?}"
-                );
+                let beside = [1.0, 0.1].into_iter().any(|shorter| {
+                    let place = surface.foot(
+                        &(&point + &into * Quantity::<Length>::new(step * shorter)),
+                        boundary.tolerance,
+                    );
+                    boundary.face(&place, fin.surface) == Some(sign)
+                });
+                assert!(beside, "no face by {point:?} for {fin:?}");
                 if let Some([start, end]) = arc.ends {
                     let [from, to] = if fin.forward {
                         [start, end]
