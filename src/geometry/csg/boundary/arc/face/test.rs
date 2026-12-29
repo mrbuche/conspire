@@ -105,3 +105,24 @@ fn a_cube_with_rounded_corners_has_one_face_of_each_corner() -> Result<(), &'sta
     assert_eq!(euler(&found), 2);
     Ok(())
 }
+
+#[test]
+fn features_far_smaller_than_the_solid_keep_their_edges() -> Result<(), &'static str> {
+    let block = || cuboid([-1.0; 3], [1.0; 3]);
+    let bore = arcs(&Boundary::new(&Difference::new(
+        block()?,
+        cylinder([0.1, 0.2, -2.0], [0.0, 0.0, 1.0], 7.0e-5, 4.0)?,
+    ))?);
+    assert_eq!(loops(&bore), [1, 1, 1, 1, 2, 2, 2]);
+    let pin = arcs(&Boundary::new(&Union::new(
+        block()?,
+        cylinder([0.1, 0.2, 0.0], [0.0, 0.0, 1.0], 5.0e-5, 2.0)?,
+    ))?);
+    assert_eq!(loops(&pin), [1, 1, 1, 1, 1, 1, 2, 2]);
+    let bump = arcs(&Boundary::new(&Union::new(
+        block()?,
+        sphere([0.1, 0.2, 1.0], 7.0e-5)?,
+    ))?);
+    assert_eq!(loops(&bump), [1, 1, 1, 1, 1, 1, 2]);
+    Ok(())
+}

@@ -8,6 +8,9 @@ use core::f64::consts::{PI, TAU};
 /// How far from an arc the solid is looked at, as a fraction of its size.
 const NEAR: Scalar = 1.0e-4;
 
+/// How far from an arc it is looked at, as a fraction of the least radius of a surface there.
+const WITHIN: Scalar = 0.1;
+
 /// The angle that is taken as none.
 const FLAT: Scalar = 1.0e-6;
 
@@ -35,7 +38,11 @@ impl Boundary {
         let step = length * 1.0e-6;
         let tangent = (at(curve, parameter + step) - at(curve, parameter - step)).normalized();
         let [first, second] = frame(&tangent);
-        let radius = self.size * NEAR;
+        let bending = on
+            .iter()
+            .map(|&index| self.surfaces[index].curvature())
+            .fold(Quantity::default(), Quantity::max);
+        let radius = (self.size * NEAR).min(WITHIN / bending);
         let around = |angle: Scalar| -> Coordinate<3> {
             &point + (&first * angle.cos() + &second * angle.sin()) * radius
         };

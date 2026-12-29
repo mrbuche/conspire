@@ -439,3 +439,17 @@ fn surfaces_that_only_touch_make_no_boundary_beside_where_they_do() -> Result<()
         });
     Ok(())
 }
+
+#[test]
+fn the_rim_of_a_hole_far_smaller_than_the_solid_is_found() -> Result<(), &'static str> {
+    let radius = 7.0e-5;
+    let boundary = Boundary::new(&Difference::new(
+        cuboid([-1.0; 3], [1.0; 3])?,
+        cylinder([0.1, 0.2, -2.0], [0.0, 0.0, 1.0], radius, 4.0)?,
+    ))?;
+    let query = [0.1 + 0.5 * radius, 0.2, 1.0 + 0.2 * radius].into();
+    let distance = boundary.signed_distance(&query).value();
+    let expected = (0.5 * radius).hypot(0.2 * radius);
+    assert!((distance - expected).abs() < 1.0e-9, "{distance}");
+    Ok(())
+}
