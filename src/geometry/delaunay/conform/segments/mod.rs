@@ -9,7 +9,10 @@ pub(super) use self::splitter::Splitter;
 use self::crowding::Crowding;
 use super::{Boundary, Constraints, Delaunay};
 use crate::{
-    geometry::{delaunay::DelaunayError, mesh::Watertight},
+    geometry::{
+        delaunay::DelaunayError,
+        mesh::{RepairReport, Watertight},
+    },
     math::{Quantity, Tensor},
     units::Length,
 };
@@ -20,17 +23,23 @@ use core::mem::take;
 /// as at a right angle, is not moved inside by rounding.
 pub(super) const INSIDE: f64 = 1e-12;
 
-/// What [`Delaunay::conform`] did.
+/// What [`Delaunay::conform`] did, which [`Delaunay::conforming_mesh`] and
+/// [`Delaunay::refined_mesh`] also report.
+///
+/// A segment is made up once it is a chain of edges of tetrahedra whose diametral spheres have no
+/// point inside them. None is left unrecovered unless the limit on points was reached or no point
+/// could be added. There is a repair only where a mesh was made and had inverted or flat
+/// tetrahedra.
 #[derive(Debug, PartialEq)]
 pub struct ConformReport {
     /// The number of points added.
     pub added: usize,
-    /// The segments of the surface that are not made up of edges of tetrahedra whose diametral
-    /// spheres have no point inside them, by their nodes in increasing order, which there are
-    /// none of unless the limit on points was reached or no point could be added.
+    /// The segments of the surface that are not made up, by their nodes in increasing order.
     pub unrecovered: Vec<[usize; 2]>,
     /// The length of the shortest part that any segment was left in.
     pub shortest: Quantity<Length>,
+    /// What was done to the inverted and flat tetrahedra of the mesh.
+    pub repair: Option<RepairReport>,
 }
 
 /// A part of a segment.
@@ -110,6 +119,7 @@ impl Delaunay<3> {
             added,
             unrecovered,
             shortest,
+            repair: None,
         })
     }
     /// Splits the pieces that are encroached, in rounds, returning the number of points added.

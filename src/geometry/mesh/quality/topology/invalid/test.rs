@@ -84,3 +84,28 @@ fn inverted_ones_are_not_counted_where_they_cannot_be_told() -> Result<(), MeshE
     assert_eq!(report.invalid_before.flat, 1);
     Ok(())
 }
+
+#[test]
+fn a_mesh_is_repaired_only_where_it_has_inverted_or_flat_tetrahedra() -> Result<(), MeshError> {
+    assert_eq!(quad(0.1, nodes()).repair_tetrahedra(true)?, None);
+    for height in [0.0, -0.1] {
+        let mut mesh = quad(height, nodes());
+        let found = mesh.invalid_tetrahedra()?.len();
+        let report = mesh.repair_tetrahedra(false)?.unwrap();
+        assert_eq!(report.found.flat + report.found.inverted.unwrap(), found);
+        assert_eq!(report.left, NONE);
+        assert!(report.flips > 0 && report.inserted == 0);
+        assert!(mesh.invalid_tetrahedra()?.is_empty());
+    }
+    Ok(())
+}
+
+#[test]
+fn a_repair_that_cannot_be_made_is_reported() -> Result<(), MeshError> {
+    let mut mesh = quad(0.0, nodes());
+    mesh.set_side_sets(SideSets::from(vec![SideSet::new(vec![(4, 0)])]));
+    let report = mesh.repair_tetrahedra(true)?.unwrap();
+    assert_eq!(report.left, ONE_FLAT);
+    assert_eq!((report.flips, report.inserted), (0, 0));
+    Ok(())
+}

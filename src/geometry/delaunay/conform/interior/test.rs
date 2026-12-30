@@ -66,7 +66,15 @@ fn meshed_with(
     let nodes = solid.mesh().coordinates();
     assert_eq!(
         mesh.coordinates().len(),
-        nodes.len() + report.added + inside.added
+        nodes.len()
+            + report.added
+            + inside.added
+            + report.repair.map_or(0, |repair| repair.inserted)
+    );
+    assert!(
+        mesh.invalid_tetrahedra().unwrap().is_empty(),
+        "{:?}",
+        report.repair
     );
     for (node, point) in nodes.iter().zip(mesh.coordinates()) {
         assert!((node - point).norm().value() == 0.0);

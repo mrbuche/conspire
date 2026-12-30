@@ -215,6 +215,7 @@ fn a_surface_that_conforms_is_left_as_it_is() -> Result<(), AssertionError> {
     assert_eq!(
         delaunay.conform(&solid, Boundary::Exact, 1000)?,
         ConformReport {
+            repair: None,
             added: 0,
             unrecovered: vec![],
             shortest: Length::meters(1.0)

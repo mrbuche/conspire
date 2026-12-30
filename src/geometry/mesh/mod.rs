@@ -40,7 +40,7 @@ pub use self::{
         metrics::Verdict,
         topology::{
             FlipReport, Improvement, ImprovementReport, InsertionReport, InvalidTetrahedra,
-            SliverReport,
+            RepairReport, SliverReport,
         },
     },
     read::Input,

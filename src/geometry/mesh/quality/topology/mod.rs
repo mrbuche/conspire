@@ -15,7 +15,7 @@ mod sliver;
 pub use flip::FlipReport;
 pub use improvement::{Improvement, ImprovementReport};
 pub use insertion::InsertionReport;
-pub use invalid::InvalidTetrahedra;
+pub use invalid::{InvalidTetrahedra, RepairReport};
 pub use sliver::SliverReport;
 
 use crate::{
