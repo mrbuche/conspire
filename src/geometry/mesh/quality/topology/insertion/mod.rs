@@ -3,6 +3,7 @@ mod test;
 
 mod cavity;
 
+use super::invalid::InvalidTetrahedra;
 use super::{adjacency::Tetrahedra, change::set, size::Bounds};
 use crate::{
     geometry::{
@@ -23,6 +24,10 @@ pub struct InsertionReport {
     pub before: Quantity<Angle>,
     /// The smallest dihedral angle of the mesh after.
     pub after: Quantity<Angle>,
+    /// The inverted and flat tetrahedra there were before.
+    pub invalid_before: InvalidTetrahedra,
+    /// Those that could not be taken out.
+    pub invalid_after: InvalidTetrahedra,
 }
 
 /// What the tetrahedra around a node that is put in may not be: with an edge shorter than the
@@ -101,6 +106,7 @@ impl Tetrahedra {
         bounds: Bounds,
     ) -> InsertionReport {
         let before = self.smallest(angles);
+        let invalid_before = self.invalid(points);
         let limits = Limits {
             shortest: self.shortest_edge(points, self.slots()),
             bounds,
@@ -133,6 +139,8 @@ impl Tetrahedra {
             inserted,
             before,
             after: self.smallest(angles),
+            invalid_before,
+            invalid_after: self.invalid(points),
         }
     }
     /// The square of the length of the shortest edge of some tetrahedra.

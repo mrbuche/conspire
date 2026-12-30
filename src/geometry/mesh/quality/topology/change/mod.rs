@@ -29,14 +29,6 @@ pub(super) struct Change {
 }
 
 impl Tetrahedra {
-    /// Whether a tetrahedron is inverted or flat, where that can be told.
-    pub(super) fn is_invalid(&self, points: &Coordinates<3>, slot: usize) -> bool {
-        self.is_repairable() && orientation(points, self.nodes(slot)) != POSITIVE
-    }
-    /// Whether any of some tetrahedra is inverted or flat, where that can be told.
-    pub(super) fn any_invalid(&self, points: &Coordinates<3>, slots: &[usize]) -> bool {
-        slots.iter().any(|&slot| self.is_invalid(points, slot))
-    }
     /// The smallest dihedral angle of a tetrahedron, which an inverted or flat one is ranked
     /// below all others by.
     pub(super) fn angle(&self, points: &Coordinates<3>, slot: usize) -> Quantity<Angle> {

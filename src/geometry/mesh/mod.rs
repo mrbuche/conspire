@@ -38,7 +38,10 @@ pub use self::{
     patch::Patch,
     quality::{
         metrics::Verdict,
-        topology::{FlipReport, Improvement, ImprovementReport, InsertionReport, SliverReport},
+        topology::{
+            FlipReport, Improvement, ImprovementReport, InsertionReport, InvalidTetrahedra,
+            SliverReport,
+        },
     },
     read::Input,
     remesh::{AnisotropicSizing, IsotropicSizing, Remeshing, RemeshingMetric},

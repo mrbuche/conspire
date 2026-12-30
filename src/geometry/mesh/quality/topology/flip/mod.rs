@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod test;
 
+use super::invalid::InvalidTetrahedra;
 use super::{
     adjacency::Tetrahedra,
     change::{Change, MARGIN, is_worst, orientation, set},
@@ -37,6 +38,10 @@ pub struct FlipReport {
     pub before: Quantity<Angle>,
     /// The smallest dihedral angle of the mesh after.
     pub after: Quantity<Angle>,
+    /// The inverted and flat tetrahedra there were before.
+    pub invalid_before: InvalidTetrahedra,
+    /// Those that could not be taken out.
+    pub invalid_after: InvalidTetrahedra,
     /// Whether it stopped at the limit on the number of flips, with flips left to make.
     pub limited: bool,
 }
@@ -105,6 +110,7 @@ impl Tetrahedra {
         bounds: Bounds,
     ) -> FlipReport {
         let before = self.smallest(angles);
+        let invalid_before = self.invalid(points);
         let limit = per_tetrahedron * self.len();
         let (mut two_to_three, mut three_to_two, mut edge_removals) = (0, 0, 0);
         let mut limited = false;
@@ -164,6 +170,8 @@ impl Tetrahedra {
             edge_removals,
             before,
             after: self.smallest(angles),
+            invalid_before,
+            invalid_after: self.invalid(points),
             limited,
         }
     }

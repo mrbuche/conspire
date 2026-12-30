@@ -7,6 +7,7 @@ mod dihedral;
 mod flip;
 mod improvement;
 mod insertion;
+mod invalid;
 mod removal;
 mod size;
 mod sliver;
@@ -14,6 +15,7 @@ mod sliver;
 pub use flip::FlipReport;
 pub use improvement::{Improvement, ImprovementReport};
 pub use insertion::InsertionReport;
+pub use invalid::InvalidTetrahedra;
 pub use sliver::SliverReport;
 
 use crate::{
