@@ -6,9 +6,12 @@ use super::super::{
 };
 use super::{Interior, InteriorReport, Sizing};
 use crate::{
-    geometry::mesh::{
-        Watertight,
-        test::{solid, sphere},
+    geometry::{
+        Coordinate,
+        mesh::{
+            Watertight,
+            test::{solid, sphere},
+        },
     },
     hash::FxHashSet,
     math::{CrossProduct, Quantity, Tensor, assert::AssertionError},
@@ -201,6 +204,22 @@ fn a_run_that_the_refusals_stop_is_not_said_to_be_limited() -> Result<(), Assert
     );
     assert!(refined.added == 0 && refined.too_near > 0 && refined.left > 0);
     assert!(!refined.limited);
+    Ok(())
+}
+
+#[test]
+fn the_size_at_a_point_added_is_interpolated_where_it_is() -> Result<(), AssertionError> {
+    let graded = |point: &Coordinate<3>| {
+        Length::meters(0.2 + 0.1 * point[0].value() + 0.05 * point[1].value())
+    };
+    let (mut delaunay, walls, _) = prepared(&ball()?)?;
+    let before = delaunay.points().len();
+    let mut sizes: Vec<_> = delaunay.points().iter().map(graded).collect();
+    let refined = delaunay.refine_inside(&walls, &mut sizes, SETTINGS);
+    assert!(refined.added > 100, "{refined:?}");
+    for (point, size) in delaunay.points().iter().zip(&sizes).skip(before) {
+        assert!((size.value() - graded(point).value()).abs() < 1e-9);
+    }
     Ok(())
 }
 

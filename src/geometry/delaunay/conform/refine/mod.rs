@@ -1,10 +1,11 @@
 #[cfg(test)]
 mod test;
 
-use super::super::{Delaunay, quality::circumcenter_of};
+use super::super::{Delaunay, insert::Cavity, quality::circumcenter_of};
 use crate::{
+    geometry::Coordinate,
     hash::FxHashSet,
-    math::{Quantity, Tensor, TensorVec},
+    math::{CrossProduct, Quantity, Tensor, TensorVec},
     units::Length,
 };
 use core::array::from_fn;
@@ -14,8 +15,7 @@ use core::array::from_fn;
 #[non_exhaustive]
 pub enum Sizing {
     /// The size at a node is the mean length of the edges of the surface that meet there, and
-    /// the size of a point added is the mean of those at the nodes of the tetrahedron it is
-    /// added to.
+    /// the size of a point added is interpolated in the tetrahedron that it is in.
     Surface,
     /// The same size everywhere, which is not limited by the size of the surface: a size below
     /// the lengths of its edges gives many points inside, though many tetrahedra can still be
@@ -177,6 +177,47 @@ impl Delaunay<3> {
             .collect::<Vec<_>>();
         known.iter().sum::<Quantity<_>>() / known.len().max(1) as f64
     }
+    /// The size at a point, interpolated between the nodes that have one of the tetrahedron that
+    /// holds it, which is among those that adding it as the node `node` replaces.
+    fn size_at(
+        &self,
+        cavity: &Cavity,
+        node: usize,
+        point: &Coordinate<3>,
+        sizes: &[Quantity<Length>],
+    ) -> Quantity<Length> {
+        let holder = cavity
+            .simplices
+            .iter()
+            .copied()
+            .find(|&simplex| {
+                let nodes = self.nodes(simplex);
+                let turn = self.orientation(simplex, 0, nodes[0], &self.points[nodes[0]]);
+                (0..4).all(|slot| self.orientation(simplex, slot, node, point) != turn.reverse())
+            })
+            .expect("the point is not in what it replaces");
+        let nodes = self.nodes(holder);
+        let volumes: [_; 4] = from_fn(|slot| {
+            if sizes[nodes[slot]] > Quantity::default() {
+                let mut corners = from_fn(|other| &self.points[nodes[other]]);
+                corners[slot] = point;
+                let [a, b, c, d] = corners;
+                ((b - a).cross(c - a) * (d - a)).abs()
+            } else {
+                Quantity::default()
+            }
+        });
+        let total = volumes.iter().sum();
+        if total > Quantity::default() {
+            nodes
+                .iter()
+                .zip(volumes)
+                .map(|(&node, volume)| sizes[node] * volume.ratio(total).value())
+                .sum()
+        } else {
+            self.size_of(holder, sizes)
+        }
+    }
     /// The tetrahedra inside, with the ratio of the radius of the sphere through their nodes to
     /// the size there, that is above a limit.
     fn too_large(
@@ -245,7 +286,6 @@ impl Delaunay<3> {
                 if !self.alive(element) || self.generation[element] != generation {
                     continue;
                 }
-                let size = self.size_of(element, sizes);
                 let center = {
                     let corners = self.vertices(element);
                     match circumcenter_of(&corners) {
@@ -260,6 +300,7 @@ impl Delaunay<3> {
                         refined.outside += 1;
                     }
                     Some(cavity) => {
+                        let size = self.size_at(&cavity, node, &center, sizes);
                         let nearest = cavity
                             .simplices
                             .iter()
