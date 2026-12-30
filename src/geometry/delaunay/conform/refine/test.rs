@@ -14,7 +14,7 @@ use crate::{
 use core::cmp::Ordering;
 
 pub(super) const SETTINGS: Interior = Interior {
-    ratio: 1.4,
+    ratio: 1.2,
     spacing: 0.7,
     points: 100_000,
     rounds: 40,

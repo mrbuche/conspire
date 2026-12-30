@@ -33,8 +33,8 @@ pub enum Sizing {
 /// it replaces is nearer than the [spacing](Interior::spacing) allows. The surface is never
 /// changed.
 ///
-/// The defaults, a ratio of 1.4 and a spacing of 0.7, are not those of the papers, which bound
-/// the ratio of the radius to the shortest edge of every tetrahedron, but are what left no
+/// The defaults, a ratio of 1.2 and a spacing of 0.7, are not those of the papers, which bound
+/// the ratio of the radius to the shortest edge of every tetrahedron, but are what left almost no
 /// tetrahedron too large inside smooth surfaces in tests, with few refusals.
 ///
 /// [^1]: J. R. Ruppert, [J. Algorithms **18**, 548 (1995)](https://doi.org/10.1006/jagm.1995.1021).
@@ -51,7 +51,7 @@ pub struct Interior {
 impl Default for Interior {
     fn default() -> Self {
         Self {
-            ratio: 1.4,
+            ratio: 1.2,
             spacing: 0.7,
             points: 1_000_000,
             rounds: 40,
@@ -61,7 +61,7 @@ impl Default for Interior {
 }
 
 impl Interior {
-    /// The default settings: a ratio of 1.4, a spacing of 0.7, at most one million points in 40
+    /// The default settings: a ratio of 1.2, a spacing of 0.7, at most one million points in 40
     /// rounds, and the size of the surface.
     pub fn new() -> Self {
         Self::default()
