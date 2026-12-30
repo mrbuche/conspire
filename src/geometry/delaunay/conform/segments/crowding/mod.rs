@@ -107,6 +107,12 @@ impl Crowding {
         self.edges.push(0);
         self.crowded.push(0);
     }
+    /// The pieces that are not edges, in increasing order.
+    pub(super) fn missing(&self) -> Vec<usize> {
+        (0..self.edges.len())
+            .filter(|&index| self.edges[index] == 0)
+            .collect()
+    }
     /// Where the piece with two nodes as its ends is.
     pub(super) fn piece(&self, ends: [usize; 2]) -> Option<usize> {
         self.index.get(&sorted(ends)).copied()

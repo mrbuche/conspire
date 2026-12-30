@@ -78,6 +78,10 @@ impl Splitter {
     pub(in super::super) fn bad(&self) -> Vec<usize> {
         self.crowding.bad()
     }
+    /// The pieces that are not edges, in increasing order.
+    pub(in super::super) fn missing(&self) -> Vec<usize> {
+        self.crowding.missing()
+    }
     /// Where the piece with two nodes as its ends is.
     pub(in super::super) fn piece(&self, ends: [usize; 2]) -> Option<usize> {
         self.crowding.piece(ends)

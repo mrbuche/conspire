@@ -32,7 +32,8 @@ const SHELL: f64 = 1e-6;
 /// A point is added at the center of the circle of a triangle of a facet if the radius of the
 /// circle is over a [ratio](Facets::ratio) of the shortest edge of the triangle, as is done in
 /// Delaunay refinement, or, where that is inside the diametral sphere of a piece of a segment of
-/// the facet, one that splits the piece.[^1] A triangle whose shortest edge is across a corner
+/// the facet, one that splits the piece.[^1] Where the center is outside the facet and in no such
+/// sphere, the piece between the triangle and the center is split instead. A triangle whose shortest edge is across a corner
 /// where segments meet at a sharp angle, with its ends at one distance from the corner, is left,
 /// since splitting it only brings like ones nearer the corner without end.[^2]
 ///
@@ -66,8 +67,8 @@ impl Facets {
         self.ratio = ratio;
         self
     }
-    /// The most points to add, both inside facets and on segments, though segments that are left
-    /// encroached are split beyond it.
+    /// The most points to add, both inside facets and on segments, though pieces of segments that
+    /// are no longer edges are split beyond it.
     pub fn points(mut self, points: usize) -> Self {
         self.points = points;
         self
@@ -100,7 +101,7 @@ struct Refiner<'a> {
     constraints: &'a Constraints,
     /// The triangles of each facet as they are now.
     meshes: Vec<FacetMesh>,
-    /// The pieces of the segments, which are split as they are encroached.
+    /// The pieces of the segments, which are split as refinement needs.
     segments: Splitter,
     /// The facets that each segment bounds.
     bounding: FxHashMap<[usize; 2], Vec<usize>>,
@@ -114,7 +115,7 @@ struct Refiner<'a> {
 
 impl Delaunay<3> {
     /// Refines the facets as [`Facets`] describes, after the segments are conformed. A segment
-    /// with a piece that is encroached and cannot be split is an error.
+    /// with a piece that is not an edge and cannot be split is an error.
     pub(in super::super) fn refine_facets(
         &mut self,
         constraints: &Constraints,
@@ -143,7 +144,7 @@ impl Delaunay<3> {
             .partition::<Vec<_>, _>(|&(.., triangle)| refiner.across(self, triangle));
         (refiner.report.sharp, refiner.report.left) = (sharp.len(), left.len());
         refiner.report.limited = refiner.budget == 0 && !left.is_empty();
-        if let Some(&index) = refiner.segments.bad().first() {
+        if let Some(&index) = refiner.segments.missing().first() {
             return Err(DelaunayError::UnrecoveredSegment(
                 refiner.segments.pieces[index].segment,
             ));
@@ -267,14 +268,12 @@ impl<'a> Refiner<'a> {
             })
             .min_by_key(|&edge| mesh.place(edge));
         if let Some(edge) = encroached {
-            let index = self
-                .segments
-                .piece(edge)
-                .expect("an edge of the outline of a facet is a piece of a segment");
-            return self.split(delaunay, index);
+            return self.split_edge(delaunay, edge);
         }
         let Some((corners, weights)) = self.locate(delaunay, facet, &center) else {
-            return false;
+            return self.meshes[facet]
+                .blocking(delaunay, triangle, &center)
+                .is_some_and(|edge| self.split_edge(delaunay, edge));
         };
         let split = Split::Facet { corners, weights };
         let Some((node, made)) = self.segments.insert(delaunay, split) else {
@@ -316,6 +315,15 @@ impl<'a> Refiner<'a> {
             })
             .map(|(_, corners, weights)| (corners, weights))
     }
+    /// Splits the piece of a segment that is an edge of the outline of a facet, returning whether
+    /// it was.
+    fn split_edge(&mut self, delaunay: &mut Delaunay<3>, edge: [usize; 2]) -> bool {
+        let index = self
+            .segments
+            .piece(edge)
+            .expect("an edge of the outline of a facet is a piece of a segment");
+        self.split(delaunay, index)
+    }
     /// Splits a piece of a segment and the facets that it bounds, returning whether it was.
     fn split(&mut self, delaunay: &mut Delaunay<3>, index: usize) -> bool {
         let Piece { ends, segment } = self.segments.pieces[index];
@@ -329,11 +337,11 @@ impl<'a> Refiner<'a> {
         self.budget = self.budget.saturating_sub(1);
         true
     }
-    /// Splits the pieces that are encroached until none is, or none can be.
+    /// Splits the pieces that are not edges until all are, or none can be split.
     fn settle(&mut self, delaunay: &mut Delaunay<3>) {
         loop {
             let mut progressed = false;
-            for index in self.segments.bad() {
+            for index in self.segments.missing() {
                 progressed |= self.split(delaunay, index);
             }
             if !progressed {
