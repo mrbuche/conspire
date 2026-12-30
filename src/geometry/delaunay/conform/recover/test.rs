@@ -1,15 +1,11 @@
 use super::super::{
     super::{DelaunayError, INFINITE, Predicates, test::check},
     Boundary, Constraints, Delaunay,
-    test::{bent, delaunay, schonhardt, slit, surface, tetrahedron, torus, turned},
+    test::{bent, delaunay, schonhardt, slit, stacked, surface, tetrahedron, torus, turned},
 };
 use crate::hash::FxHashSet;
 use crate::{
-    geometry::{
-        Coordinates,
-        mesh::{Tessellation, Watertight, test::sphere},
-        predicates::test::Lcg,
-    },
+    geometry::mesh::Watertight,
     math::{CrossProduct, Tensor, assert::AssertionError},
     units::Angle,
 };
@@ -91,6 +87,8 @@ fn the_facets_of_a_surface_are_recovered() -> Result<(), AssertionError> {
         slit(),
         turned(&slit(), Angle::radians(0.37)),
         turned(&bent(), Angle::radians(0.37)),
+        stacked(0)?,
+        stacked(1)?,
     ] {
         missing += usize::from(recovered(&solid)?);
     }
@@ -113,57 +111,11 @@ fn a_facet_with_a_point_in_it_that_is_not_of_the_surface_is_not_recovered()
     Ok(())
 }
 
-type Body = (Vec<[f64; 3]>, Vec<[usize; 3]>);
-
-fn flattened(
-    random: &mut Lcg,
-    [stacks, slices]: [usize; 2],
-    [flat, lift, wobble, tilt]: [f64; 4],
-) -> Result<Body, AssertionError> {
-    let sphere = Watertight::try_from(sphere(stacks, slices, 1.0))?;
-    let (sine, cosine) = tilt.sin_cos();
-    let mut jitter = || wobble * (random.unit() - 0.5);
-    let points = sphere
-        .mesh()
-        .coordinates()
-        .iter()
-        .map(|point| {
-            let [x, y, z] = [
-                3.0 * point[0].value(),
-                3.0 * point[1].value(),
-                flat * point[2].value(),
-            ];
-            [
-                x + jitter(),
-                cosine * y - sine * z + jitter(),
-                sine * y + cosine * z + lift + jitter(),
-            ]
-        })
-        .collect();
-    Ok((points, sphere.faces().to_vec()))
-}
-
-fn stacked(seed: u64) -> Result<Watertight, AssertionError> {
-    let mut random = Lcg(seed);
-    let size = [[3, 5], [4, 6], [3, 8], [5, 7]][seed as usize % 4];
-    let flat = [0.1, 0.3, 0.6][(seed as usize / 4) % 3];
-    let gap = [0.1, 0.4, 1.0][(seed as usize / 12) % 3];
-    let wobble = [0.0, 0.05, 0.3][(seed as usize / 36) % 3];
-    let tilt = 0.03 * ((seed / 108) % 4) as f64;
-    let (mut points, mut faces) = flattened(&mut random, size, [flat, 0.0, wobble, 0.0])?;
-    let (above, other) = flattened(&mut random, size, [flat, 2.0 * flat + gap, wobble, tilt])?;
-    let base = points.len();
-    points.extend(above);
-    faces.extend(other.iter().map(|face| face.map(|node| node + base)));
-    let coordinates: Coordinates<3> = points.iter().map(|&point| point.into()).collect();
-    Ok(Tessellation::from((faces, coordinates)).try_into()?)
-}
-
 #[test]
 fn facets_with_parts_that_share_tetrahedra_or_that_have_no_edge_to_start_from_are_recovered()
 -> Result<(), AssertionError> {
     let mut overlapping = 0;
-    for seed in [255, 469, 36, 144, 579, 292] {
+    for seed in [255, 469, 36, 144, 579, 292, 37, 39, 372] {
         let solid = stacked(seed)?;
         let mut delaunay = delaunay(&solid)?;
         delaunay.conform(&solid, Boundary::Exact, 20_000)?;
