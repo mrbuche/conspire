@@ -2,25 +2,18 @@ use super::super::super::quality::circumcenter_of;
 use super::super::{
     super::{Delaunay, face, test::check},
     Boundary, Constraints,
-    test::{bent, delaunay, schonhardt, slit, torus, unused_nodes},
+    test::{delaunay, torus, unused_nodes},
 };
 use super::{Interior, InteriorReport, Sizing};
 use crate::{
-    geometry::{
-        Coordinate,
-        mesh::{
-            Watertight,
-            test::{solid, sphere},
-        },
-    },
+    geometry::mesh::{Watertight, test::sphere},
     hash::FxHashSet,
     math::{CrossProduct, Quantity, Tensor, assert::AssertionError},
     units::Length,
 };
-use alloc::collections::BTreeSet;
 use core::cmp::Ordering;
 
-const SETTINGS: Interior = Interior {
+pub(super) const SETTINGS: Interior = Interior {
     ratio: 1.4,
     spacing: 0.7,
     points: 100_000,
@@ -28,9 +21,9 @@ const SETTINGS: Interior = Interior {
     size: Sizing::Surface,
 };
 
-type Prepared = (Delaunay<3>, FxHashSet<[usize; 3]>, Vec<Quantity<Length>>);
+pub(super) type Prepared = (Delaunay<3>, FxHashSet<[usize; 3]>, Vec<Quantity<Length>>);
 
-fn prepared(solid: &Watertight) -> Result<Prepared, AssertionError> {
+pub(super) fn prepared(solid: &Watertight) -> Result<Prepared, AssertionError> {
     let mut delaunay = delaunay(solid)?;
     delaunay.conform(solid, Boundary::Exact, 20_000)?;
     let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
@@ -40,30 +33,16 @@ fn prepared(solid: &Watertight) -> Result<Prepared, AssertionError> {
     Ok((delaunay, walls, sizes))
 }
 
-fn ball() -> Result<Watertight, AssertionError> {
+pub(super) fn ball() -> Result<Watertight, AssertionError> {
     Ok(sphere(10, 20, 1.0).try_into()?)
 }
 
-fn rough() -> Result<Watertight, AssertionError> {
+pub(super) fn rough() -> Result<Watertight, AssertionError> {
     Ok(sphere(5, 10, 1.0).try_into()?)
 }
 
 fn refinable() -> Result<Vec<Watertight>, AssertionError> {
     Ok(vec![ball()?, rough()?, torus(16, 8), torus(24, 6)])
-}
-
-fn solids() -> Result<Vec<Watertight>, AssertionError> {
-    Ok(vec![
-        ball()?,
-        rough()?,
-        torus(16, 8),
-        torus(24, 6),
-        schonhardt(),
-        bent(),
-        torus(7, 4),
-        slit(),
-        solid([0.0; 3], [1.0, 2.0, 3.0]),
-    ])
 }
 
 fn inside_volume(delaunay: &Delaunay<3>, walls: &FxHashSet<[usize; 3]>) -> (f64, bool) {
@@ -85,33 +64,6 @@ fn inside_volume(delaunay: &Delaunay<3>, walls: &FxHashSet<[usize; 3]>) -> (f64,
         total,
         turns[0] != Ordering::Equal && turns.iter().all(|&turn| turn == turns[0]),
     )
-}
-
-#[test]
-fn the_size_at_a_node_is_the_mean_length_of_the_edges_of_walls_that_meet_there()
--> Result<(), AssertionError> {
-    for solid in solids()? {
-        let (delaunay, walls, sizes) = prepared(&solid)?;
-        assert_eq!(sizes.len(), delaunay.points().len());
-        let edges: BTreeSet<[usize; 2]> = walls
-            .iter()
-            .flat_map(|&[a, b, c]| [[a, b], [b, c], [a, c]])
-            .collect();
-        for (node, size) in sizes.iter().enumerate() {
-            let lengths: Vec<f64> = edges
-                .iter()
-                .filter(|edge| edge.contains(&node))
-                .map(|&[a, b]| {
-                    (&delaunay.points()[a] - &delaunay.points()[b])
-                        .norm()
-                        .value()
-                })
-                .collect();
-            let mean = lengths.iter().sum::<f64>() / lengths.len().max(1) as f64;
-            assert!((size.value() - mean).abs() < 1e-12 * (1.0 + mean));
-        }
-    }
-    Ok(())
 }
 
 fn kept(
@@ -204,22 +156,6 @@ fn a_run_that_the_refusals_stop_is_not_said_to_be_limited() -> Result<(), Assert
     );
     assert!(refined.added == 0 && refined.too_near > 0 && refined.left > 0);
     assert!(!refined.limited);
-    Ok(())
-}
-
-#[test]
-fn the_size_at_a_point_added_is_interpolated_where_it_is() -> Result<(), AssertionError> {
-    let graded = |point: &Coordinate<3>| {
-        Length::meters(0.2 + 0.1 * point[0].value() + 0.05 * point[1].value())
-    };
-    let (mut delaunay, walls, _) = prepared(&ball()?)?;
-    let before = delaunay.points().len();
-    let mut sizes: Vec<_> = delaunay.points().iter().map(graded).collect();
-    let refined = delaunay.refine_inside(&walls, &mut sizes, SETTINGS);
-    assert!(refined.added > 100, "{refined:?}");
-    for (point, size) in delaunay.points().iter().zip(&sizes).skip(before) {
-        assert!((size.value() - graded(point).value()).abs() < 1e-9);
-    }
     Ok(())
 }
 
