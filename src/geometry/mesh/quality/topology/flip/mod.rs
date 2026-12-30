@@ -123,14 +123,14 @@ impl Tetrahedra {
                     limited = true;
                     break 'passes;
                 }
+                let Ok(made) = self.replace(&flip.old, &flip.new) else {
+                    continue;
+                };
                 match flip.old.len() {
                     2 => two_to_three += 1,
                     3 => three_to_two += 1,
                     _ => edge_removals += 1,
                 }
-                let made = self
-                    .replace(&flip.old, &flip.new)
-                    .expect("the faces of a flip are those that it takes out");
                 for &slot in &made {
                     set(angles, slot, self.angle(points, slot));
                     next.push(slot);

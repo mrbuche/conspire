@@ -310,3 +310,13 @@ fn a_tetrahedron_taken_out_leaves_the_faces_that_it_shared_on_the_boundary() {
     assert_eq!(tetrahedra.len(), 1);
     assert_eq!(made.len(), 1);
 }
+
+#[test]
+fn a_face_that_is_elsewhere_cannot_be_put_in() {
+    let mut tetrahedra = Tetrahedra::new(vec![[0, 1, 2, 3], [0, 2, 1, 4], [0, 3, 4, 5]]).unwrap();
+    let before = tetrahedra.to_nodes();
+    let three = [[0, 1, 3, 4], [1, 2, 3, 4], [2, 0, 3, 4]];
+    assert!(tetrahedra.replace(&[0, 1], &three).is_err());
+    assert_eq!(tetrahedra.to_nodes(), before);
+    assert!(is_consistent(&tetrahedra));
+}

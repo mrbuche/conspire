@@ -5,7 +5,7 @@ mod rebuild;
 
 use crate::{
     geometry::mesh::{Connectivity, Mesh, MeshError},
-    hash::FxHashMap,
+    hash::{FxHashMap, FxHashSet},
 };
 use std::collections::hash_map::Entry;
 
@@ -27,6 +27,8 @@ pub(super) struct Tetrahedra {
     nodes: Vec<[usize; 4]>,
     /// The slot across the face opposite each node of each slot, if there is one.
     neighbors: Vec<[usize; 4]>,
+    /// The faces that there are, so that none is put in twice.
+    faces: FxHashSet<[usize; 3]>,
     /// The slots that are empty, to be used again.
     free: Vec<usize>,
     /// The block of each slot.
@@ -96,6 +98,7 @@ impl Tetrahedra {
             }
         }
         Ok(Self {
+            faces: open.into_keys().collect(),
             blocks: vec![0; nodes.len()],
             labels: vec![0; nodes.len()],
             labeled: vec![false],
@@ -187,6 +190,9 @@ impl Tetrahedra {
     /// Takes out a tetrahedron, leaving the faces that it shared on the boundary.
     pub(super) fn remove(&mut self, slot: usize) {
         for opposite in 0..4 {
+            if self.neighbor(slot, opposite).is_none() {
+                self.faces.remove(&face(&self.nodes[slot], opposite));
+            }
             if let Some(across) = self.neighbor(slot, opposite) {
                 self.neighbors[across]
                     .iter_mut()
@@ -202,7 +208,9 @@ impl Tetrahedra {
     /// place, and returns the slots of those put in.
     ///
     /// The faces of `new` that are not shared by two of them must be the faces of `old` that are
-    /// not shared by two of them, no more and no fewer. Where they are not, nothing is changed.
+    /// not shared by two of them, no more and no fewer, and those that are shared must not be
+    /// faces of a tetrahedron that stays, which can be so only where the mesh is tangled. Where
+    /// either is not so, nothing is changed.
     pub(super) fn replace(
         &mut self,
         old: &[usize],
@@ -211,7 +219,8 @@ impl Tetrahedra {
         if old.is_empty() {
             return Err(MeshError::Nonconforming);
         }
-        let mut outer = FxHashMap::<[usize; 3], usize>::default();
+        let mut outer = FxHashMap::default();
+        let mut taken = FxHashSet::default();
         for &slot in old {
             if slot >= self.nodes.len() || !self.is_alive(slot) {
                 return Err(MeshError::Nonconforming);
@@ -220,10 +229,12 @@ impl Tetrahedra {
                 let across = self.neighbors[slot][opposite];
                 if across == NONE || !old.contains(&across) {
                     outer.insert(face(&self.nodes[slot], opposite), across);
+                } else {
+                    taken.insert(face(&self.nodes[slot], opposite));
                 }
             }
         }
-        let mut inner = FxHashMap::<[usize; 3], Vec<(usize, usize)>>::default();
+        let mut inner = FxHashMap::<_, Vec<_>>::default();
         for (index, corners) in new.iter().enumerate() {
             for opposite in 0..4 {
                 inner
@@ -236,13 +247,19 @@ impl Tetrahedra {
         for (key, sides) in &inner {
             let is_outer = outer.contains_key(key);
             used += usize::from(is_outer);
-            if sides.len() != if is_outer { 1 } else { 2 } {
+            if sides.len() != if is_outer { 1 } else { 2 }
+                || (!is_outer && self.faces.contains(key) && !taken.contains(key))
+            {
                 return Err(MeshError::Nonconforming);
             }
         }
         if used != outer.len() {
             return Err(MeshError::Nonconforming);
         }
+        taken.iter().for_each(|key| {
+            self.faces.remove(key);
+        });
+        self.faces.extend(inner.keys());
         let block = self.blocks[old[0]];
         let reused: Vec<usize> = old.iter().map(|&slot| self.labels[slot]).collect();
         for &slot in old {

@@ -574,3 +574,26 @@ fn a_side_set_that_names_an_element_that_the_mesh_does_not_have_is_left_as_it_is
     let sides = mesh.side_sets().iter().next().unwrap().sides().to_vec();
     assert_eq!(sides, vec![(7, 0)]);
 }
+
+#[test]
+fn a_tangled_mesh_is_not_given_a_face_that_it_has_already() {
+    let mut random = Lcg(1);
+    for _ in 0..100 {
+        let mut points: Vec<[_; 3]> = (0..8)
+            .map(|corner| from_fn(|axis| (corner >> axis & 1).into()))
+            .collect();
+        points.extend((0..30).map(|_| from_fn(|_| 0.1 + 0.8 * random.unit())));
+        let delaunay = Delaunay::try_from(Coordinates::from(points.clone())).unwrap();
+        let nodes = (0..delaunay.number_of_elements())
+            .map(|element| from_fn(|slot| delaunay.element(element)[slot]))
+            .collect();
+        points.iter_mut().skip(8).take(4).for_each(|point| {
+            point.iter_mut().for_each(|x| {
+                *x = (*x + 0.4 * (random.unit() - 0.5)).clamp(0.02, 0.98);
+            })
+        });
+        let mut mesh = mesh_of(nodes, points);
+        mesh.flip_tetrahedra().unwrap();
+        assert!(Tetrahedra::from_mesh(&mesh).is_ok());
+    }
+}
