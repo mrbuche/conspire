@@ -62,6 +62,13 @@ impl Mesh<3> {
     /// No tetrahedron is made with a circumradius larger than the largest that the mesh has, unless
     /// those that it takes the place of have a larger one.
     ///
+    /// Where every two tetrahedra that share a face number their nodes so that it is turned
+    /// opposite ways from them, and the volume of them all in that numbering is positive, one
+    /// that is not positive is inverted or flat. It is taken out before any other, by a change
+    /// whose tetrahedra are all positive, which may be larger than those below, and it counts as
+    /// having an angle of zero. In any other mesh a change does not take in a tetrahedron that
+    /// is flat or turned the other way from those with it. Not every one can be taken out.
+    ///
     /// The mesh must consist of tetrahedra that meet face to face.
     ///
     /// [^1]: B. Joe, [SIAM J. Sci. Comput. **16**, 1292 (1995)](https://doi.org/10.1137/0916075).
@@ -219,7 +226,7 @@ impl Tetrahedra {
             .nodes(across)
             .into_iter()
             .find(|node| !face.contains(node))?;
-        if !crosses(points, [a, b, c], apex, other) {
+        if !self.any_invalid(points, &[slot, across]) && !crosses(points, [a, b, c], apex, other) {
             return None;
         }
         self.flip_of(
@@ -251,6 +258,9 @@ impl Tetrahedra {
                 found if found != way => corners.swap(0, 1),
                 _ => {}
             }
+        }
+        if self.any_invalid(points, &old) && !self.fits(&old, &new) {
+            return None;
         }
         let before = old
             .iter()

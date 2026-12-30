@@ -3,7 +3,7 @@ mod test;
 
 use super::{
     adjacency::Tetrahedra,
-    change::{Change, MARGIN, is_worst, orientation},
+    change::{Change, MARGIN, POSITIVE, is_worst, orientation},
     dihedral::smallest,
     size::{Bounds, Caps},
 };
@@ -37,11 +37,22 @@ impl Tetrahedra {
         let way = self.way(points, &ring)?;
         let nodes = self.ring_nodes(&ring, edge)?;
         let count = nodes.len();
-        let turn = orientation(points, [edge[0], edge[1], nodes[0], nodes[1]]);
-        if (1..count).any(|index| {
-            let next = nodes[(index + 1) % count];
-            orientation(points, [edge[0], edge[1], nodes[index], next]) != turn
-        }) {
+        let invalid = self.any_invalid(points, &ring);
+        let turn = if invalid {
+            if is_even(self.nodes(ring[0]), [edge[0], edge[1], nodes[0], nodes[1]]) {
+                POSITIVE
+            } else {
+                POSITIVE.reverse()
+            }
+        } else {
+            orientation(points, [edge[0], edge[1], nodes[0], nodes[1]])
+        };
+        if !invalid
+            && (1..count).any(|index| {
+                let next = nodes[(index + 1) % count];
+                orientation(points, [edge[0], edge[1], nodes[index], next]) != turn
+            })
+        {
             return None;
         }
         let before = ring
@@ -94,12 +105,29 @@ impl Tetrahedra {
                 pending.push((middle, last));
             }
         }
+        if invalid && !self.fits(&ring, &new) {
+            return None;
+        }
         Some(Change {
             old: ring,
             new,
             gain: after - before,
         })
     }
+}
+
+/// Whether an even number of swaps takes the nodes of a tetrahedron to another order of them.
+fn is_even(nodes: [usize; 4], mut order: [usize; 4]) -> bool {
+    let mut even = true;
+    for (slot, node) in nodes.into_iter().enumerate() {
+        if let Some(found) = (slot..4).find(|&found| order[found] == node)
+            && found != slot
+        {
+            order.swap(slot, found);
+            even = !even;
+        }
+    }
+    even
 }
 
 /// The smaller of the smallest dihedral angles of the two tetrahedra on a triangle of nodes

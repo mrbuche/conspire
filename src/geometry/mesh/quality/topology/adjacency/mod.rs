@@ -4,9 +4,15 @@ mod test;
 mod rebuild;
 
 use crate::{
-    geometry::mesh::{Connectivity, Mesh, MeshError},
+    geometry::{
+        Coordinates,
+        mesh::{Connectivity, Mesh, MeshError},
+    },
     hash::{FxHashMap, FxHashSet},
+    math::{CrossProduct, Quantity},
+    units::Volume,
 };
+use core::array::from_fn;
 use std::collections::hash_map::Entry;
 
 /// What a face has on its other side when it is on the boundary.
@@ -27,6 +33,8 @@ pub(super) struct Tetrahedra {
     nodes: Vec<[usize; 4]>,
     /// The slot across the face opposite each node of each slot, if there is one.
     neighbors: Vec<[usize; 4]>,
+    /// Whether tetrahedra that are inverted or flat can be told apart, and so taken out.
+    repairable: bool,
     /// The faces that there are, so that none is put in twice.
     faces: FxHashSet<[usize; 3]>,
     /// The slots that are empty, to be used again.
@@ -68,6 +76,7 @@ impl Tetrahedra {
         tetrahedra.blocks = blocks;
         tetrahedra.labels = labels;
         tetrahedra.labeled = labeled;
+        tetrahedra.repairable = tetrahedra.can_repair(mesh.coordinates());
         for set in mesh.side_sets() {
             for &(element, _) in set.sides() {
                 if let Some(frozen) = tetrahedra.frozen.get_mut(element) {
@@ -99,6 +108,7 @@ impl Tetrahedra {
         }
         Ok(Self {
             faces: open.into_keys().collect(),
+            repairable: false,
             blocks: vec![0; nodes.len()],
             labels: vec![0; nodes.len()],
             labeled: vec![false],
@@ -107,6 +117,59 @@ impl Tetrahedra {
             nodes,
             neighbors,
             free: Vec::new(),
+        })
+    }
+    /// Whether every two tetrahedra that share a face number their nodes so that it is turned
+    /// opposite ways from them, and the volume of them all, in that numbering, is positive.
+    ///
+    /// Then a tetrahedron that is not positive is inverted or flat, and not numbered the other way.
+    fn can_repair(&self, points: &Coordinates<3>) -> bool {
+        let mut volume = Quantity::<Volume>::default();
+        let agreed = self.slots().all(|slot| {
+            let [a, b, c, d] = self.nodes[slot].map(|node| &points[node]);
+            volume += (b - a).cross(c - a) * (d - a);
+            (0..4).all(|opposite| {
+                self.neighbor(slot, opposite).is_none_or(|across| {
+                    let key = face(&self.nodes[slot], opposite);
+                    (0..4)
+                        .find(|&back| face(&self.nodes[across], back) == key)
+                        .is_some_and(|back| {
+                            turned(&self.nodes[slot], opposite) != turned(&self.nodes[across], back)
+                        })
+                })
+            })
+        });
+        agreed && volume > Quantity::default()
+    }
+    /// Whether tetrahedra that are inverted or flat can be taken out.
+    pub(super) fn is_repairable(&self) -> bool {
+        self.repairable
+    }
+    /// Whether `new` can be put in place of `old` with every face numbered as it must be: the
+    /// faces around them turned as they were, and those between two of `new` opposite ways.
+    pub(super) fn fits(&self, old: &[usize], new: &[[usize; 4]]) -> bool {
+        let mut around = FxHashMap::default();
+        for &slot in old {
+            for opposite in 0..4 {
+                if self
+                    .neighbor(slot, opposite)
+                    .is_none_or(|across| !old.contains(&across))
+                {
+                    let nodes = &self.nodes[slot];
+                    around.insert(face(nodes, opposite), turned(nodes, opposite));
+                }
+            }
+        }
+        let mut within = FxHashMap::default();
+        new.iter().all(|nodes| {
+            (0..4).all(|opposite| {
+                let key = face(nodes, opposite);
+                let way = turned(nodes, opposite);
+                match around.get(&key) {
+                    Some(&before) => way == before,
+                    None => within.insert(key, way).is_none_or(|other| way != other),
+                }
+            })
         })
     }
     /// The number of tetrahedra.
@@ -319,6 +382,14 @@ impl Tetrahedra {
         }
         Ok(slots)
     }
+}
+
+/// Which way round the face opposite a node is turned as seen from the tetrahedron, which is
+/// found from the order of its nodes and not from where they are.
+fn turned(nodes: &[usize; 4], opposite: usize) -> bool {
+    let [a, b, c] = from_fn(|slot| nodes[slot + usize::from(slot >= opposite)]);
+    let swaps = usize::from(a > b) + usize::from(a > c) + usize::from(b > c);
+    !(swaps + opposite).is_multiple_of(2)
 }
 
 /// The three nodes of the face opposite a node, in increasing order.

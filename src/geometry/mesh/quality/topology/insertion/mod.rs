@@ -66,6 +66,10 @@ impl Mesh<3> {
     /// No tetrahedron is made with a circumradius larger than the largest that the mesh has, unless
     /// those that it takes the place of have a larger one.
     ///
+    /// An inverted or flat tetrahedron is gone through too, and taken out, as
+    /// [`flip_tetrahedra`](Mesh::flip_tetrahedra) says, whatever `below` is.
+    /// What replaces it may be of any size, though its edges are limited as for any other.
+    ///
     /// The mesh must consist of tetrahedra that meet face to face.
     ///
     /// [^1]: A. Bowyer, [Comput. J. **24**, 162 (1981)](https://doi.org/10.1093/comjnl/24.2.162).
