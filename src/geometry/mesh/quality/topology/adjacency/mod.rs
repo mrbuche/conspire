@@ -2,17 +2,13 @@
 mod test;
 
 mod rebuild;
+mod replace;
+mod winding;
 
 use crate::{
-    geometry::{
-        Coordinates,
-        mesh::{Connectivity, Mesh, MeshError},
-    },
+    geometry::mesh::{Connectivity, Mesh, MeshError},
     hash::{FxHashMap, FxHashSet},
-    math::{CrossProduct, Quantity},
-    units::Volume,
 };
-use core::array::from_fn;
 use std::collections::hash_map::Entry;
 
 /// What a face has on its other side when it is on the boundary.
@@ -119,59 +115,6 @@ impl Tetrahedra {
             free: Vec::new(),
         })
     }
-    /// Whether every two tetrahedra that share a face number their nodes so that it is turned
-    /// opposite ways from them, and the volume of them all, in that numbering, is positive.
-    ///
-    /// Then a tetrahedron that is not positive is inverted or flat, and not numbered the other way.
-    fn can_repair(&self, points: &Coordinates<3>) -> bool {
-        let mut volume = Quantity::<Volume>::default();
-        let agreed = self.slots().all(|slot| {
-            let [a, b, c, d] = self.nodes[slot].map(|node| &points[node]);
-            volume += (b - a).cross(c - a) * (d - a);
-            (0..4).all(|opposite| {
-                self.neighbor(slot, opposite).is_none_or(|across| {
-                    let key = face(&self.nodes[slot], opposite);
-                    (0..4)
-                        .find(|&back| face(&self.nodes[across], back) == key)
-                        .is_some_and(|back| {
-                            turned(&self.nodes[slot], opposite) != turned(&self.nodes[across], back)
-                        })
-                })
-            })
-        });
-        agreed && volume > Quantity::default()
-    }
-    /// Whether tetrahedra that are inverted or flat can be taken out.
-    pub(super) fn is_repairable(&self) -> bool {
-        self.repairable
-    }
-    /// Whether `new` can be put in place of `old` with every face numbered as it must be: the
-    /// faces around them turned as they were, and those between two of `new` opposite ways.
-    pub(super) fn fits(&self, old: &[usize], new: &[[usize; 4]]) -> bool {
-        let mut around = FxHashMap::default();
-        for &slot in old {
-            for opposite in 0..4 {
-                if self
-                    .neighbor(slot, opposite)
-                    .is_none_or(|across| !old.contains(&across))
-                {
-                    let nodes = &self.nodes[slot];
-                    around.insert(face(nodes, opposite), turned(nodes, opposite));
-                }
-            }
-        }
-        let mut within = FxHashMap::default();
-        new.iter().all(|nodes| {
-            (0..4).all(|opposite| {
-                let key = face(nodes, opposite);
-                let way = turned(nodes, opposite);
-                match around.get(&key) {
-                    Some(&before) => way == before,
-                    None => within.insert(key, way).is_none_or(|other| way != other),
-                }
-            })
-        })
-    }
     /// The number of tetrahedra.
     pub(super) fn len(&self) -> usize {
         self.nodes.len() - self.free.len()
@@ -267,129 +210,6 @@ impl Tetrahedra {
         self.neighbors[slot] = [NONE; 4];
         self.free.push(slot);
     }
-    /// Takes out the tetrahedra in `old`, which must be connected, and puts in `new` in their
-    /// place, and returns the slots of those put in.
-    ///
-    /// The faces of `new` that are not shared by two of them must be the faces of `old` that are
-    /// not shared by two of them, no more and no fewer, and those that are shared must not be
-    /// faces of a tetrahedron that stays, which can be so only where the mesh is tangled. Where
-    /// either is not so, nothing is changed.
-    pub(super) fn replace(
-        &mut self,
-        old: &[usize],
-        new: &[[usize; 4]],
-    ) -> Result<Vec<usize>, MeshError> {
-        if old.is_empty() {
-            return Err(MeshError::Nonconforming);
-        }
-        let mut outer = FxHashMap::default();
-        let mut taken = FxHashSet::default();
-        for &slot in old {
-            if slot >= self.nodes.len() || !self.is_alive(slot) {
-                return Err(MeshError::Nonconforming);
-            }
-            for opposite in 0..4 {
-                let across = self.neighbors[slot][opposite];
-                if across == NONE || !old.contains(&across) {
-                    outer.insert(face(&self.nodes[slot], opposite), across);
-                } else {
-                    taken.insert(face(&self.nodes[slot], opposite));
-                }
-            }
-        }
-        let mut inner = FxHashMap::<_, Vec<_>>::default();
-        for (index, corners) in new.iter().enumerate() {
-            for opposite in 0..4 {
-                inner
-                    .entry(face(corners, opposite))
-                    .or_default()
-                    .push((index, opposite));
-            }
-        }
-        let mut used = 0;
-        for (key, sides) in &inner {
-            let is_outer = outer.contains_key(key);
-            used += usize::from(is_outer);
-            if sides.len() != if is_outer { 1 } else { 2 }
-                || (!is_outer && self.faces.contains(key) && !taken.contains(key))
-            {
-                return Err(MeshError::Nonconforming);
-            }
-        }
-        if used != outer.len() {
-            return Err(MeshError::Nonconforming);
-        }
-        taken.iter().for_each(|key| {
-            self.faces.remove(key);
-        });
-        self.faces.extend(inner.keys());
-        let block = self.blocks[old[0]];
-        let reused: Vec<usize> = old.iter().map(|&slot| self.labels[slot]).collect();
-        for &slot in old {
-            self.nodes[slot] = [DEAD; 4];
-            self.neighbors[slot] = [NONE; 4];
-            self.free.push(slot);
-        }
-        let slots: Vec<usize> = new
-            .iter()
-            .enumerate()
-            .map(|(index, &corners)| {
-                let label = match reused.get(index) {
-                    Some(&label) => label,
-                    None if self.labeled[block] => {
-                        self.next_label += 1;
-                        self.next_label - 1
-                    }
-                    None => 0,
-                };
-                match self.free.pop() {
-                    Some(slot) => {
-                        self.nodes[slot] = corners;
-                        self.blocks[slot] = block;
-                        self.labels[slot] = label;
-                        self.frozen[slot] = false;
-                        slot
-                    }
-                    None => {
-                        self.nodes.push(corners);
-                        self.neighbors.push([NONE; 4]);
-                        self.blocks.push(block);
-                        self.labels.push(label);
-                        self.frozen.push(false);
-                        self.nodes.len() - 1
-                    }
-                }
-            })
-            .collect();
-        for (key, sides) in &inner {
-            let first = sides[0];
-            match outer.get(key) {
-                Some(&across) => {
-                    self.neighbors[slots[first.0]][first.1] = across;
-                    if across != NONE {
-                        let back = (0..4)
-                            .find(|&opposite| face(&self.nodes[across], opposite) == *key)
-                            .expect("a neighbor shares the face it is the neighbor across");
-                        self.neighbors[across][back] = slots[first.0];
-                    }
-                }
-                None => {
-                    let second = sides[1];
-                    self.neighbors[slots[first.0]][first.1] = slots[second.0];
-                    self.neighbors[slots[second.0]][second.1] = slots[first.0];
-                }
-            }
-        }
-        Ok(slots)
-    }
-}
-
-/// Which way round the face opposite a node is turned as seen from the tetrahedron, which is
-/// found from the order of its nodes and not from where they are.
-fn turned(nodes: &[usize; 4], opposite: usize) -> bool {
-    let [a, b, c] = from_fn(|slot| nodes[slot + usize::from(slot >= opposite)]);
-    let swaps = usize::from(a > b) + usize::from(a > c) + usize::from(b > c);
-    !(swaps + opposite).is_multiple_of(2)
 }
 
 /// The three nodes of the face opposite a node, in increasing order.

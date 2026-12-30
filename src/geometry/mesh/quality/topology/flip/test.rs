@@ -678,16 +678,6 @@ fn inverted_and_flat_tetrahedra_are_flipped_out() {
 }
 
 #[test]
-fn a_mesh_that_is_numbered_both_ways_has_nothing_taken_to_be_inverted() {
-    let mut nodes = tetrahedra(&quad(0.1));
-    nodes[0].swap(0, 1);
-    let mesh = mesh_of(nodes, points(&quad(0.1)));
-    let tetrahedra = Tetrahedra::from_mesh(&mesh).unwrap();
-    assert!(!tetrahedra.is_repairable());
-    assert!(Tetrahedra::from_mesh(&quad(-0.1)).unwrap().is_repairable());
-}
-
-#[test]
 fn a_flat_tetrahedron_that_a_side_set_names_is_left() {
     let mut mesh = quad(0.0);
     mesh.set_side_sets(SideSets::from(vec![SideSet::new(vec![(4, 0)])]));
