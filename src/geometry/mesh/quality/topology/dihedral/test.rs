@@ -1,4 +1,4 @@
-use super::dihedral_angles;
+use super::{dihedral_angles, largest, smallest};
 use crate::{
     geometry::{Coordinate, predicates::test::Lcg},
     math::assert::{Assert, AssertionError},
@@ -55,19 +55,14 @@ fn the_order_of_the_nodes_and_the_side_they_wind_do_not_matter() -> Result<(), A
 }
 
 #[test]
-fn four_nodes_on_a_plane_have_angles_of_nothing_and_a_half_turn() {
+fn four_nodes_on_a_plane_have_no_angles() {
     let angles = angles_of([
         [0.0, 0.0, 0.0],
         [1.0, 0.0, 0.0],
         [0.0, 1.0, 0.0],
         [1.0, 1.0, 0.0],
-    ])
-    .unwrap();
-    assert!(
-        angles
-            .iter()
-            .all(|&angle| angle < 1e-6 || angle > 180.0 - 1e-6)
-    );
+    ]);
+    assert!(angles.is_none());
 }
 
 #[test]
@@ -164,4 +159,22 @@ fn a_tetrahedron_with_a_volume_too_small_to_find_has_angles_that_are_not_good() 
     .unwrap();
     assert!(angles.iter().cloned().fold(f64::INFINITY, f64::min) < 1.0);
     assert!(angles.iter().cloned().fold(0.0, f64::max) > 179.0);
+}
+
+#[test]
+fn a_flat_tetrahedron_has_a_smallest_angle_of_zero_in_every_order_of_its_nodes() {
+    let rectangle = [
+        [32.46992111206055, 3.037839889526367, 113.59285736083984],
+        [32.46992111206055, 1.767840027809143, 113.59285736083984],
+        [34.48109817504883, 1.767840027809143, 113.91426086425781],
+        [34.48109817504883, 3.037839889526367, 113.91426086425781],
+    ];
+    for order in 0..256 {
+        let order = [0, 1, 2, 3].map(|slot| order >> (2 * slot) & 3);
+        if (0..4).all(|node| order.contains(&node)) {
+            let points = order.map(|node| Coordinate::<3>::from(rectangle[node]));
+            assert_eq!(smallest(points.each_ref()).in_degrees(), 0.0, "{order:?}");
+            assert_eq!(largest(points.each_ref()).in_degrees(), 180.0, "{order:?}");
+        }
+    }
 }
