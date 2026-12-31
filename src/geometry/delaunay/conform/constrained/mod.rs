@@ -32,10 +32,10 @@ impl Delaunay<3> {
         if self.infinite(seed).is_some() || !self.conflicts(seed, node, point) {
             return None;
         }
-        let mut inside = FxHashSet::<usize>::default();
+        let mut inside = FxHashSet::default();
         inside.insert(seed);
         let mut waiting = vec![seed];
-        let mut apart = FxHashSet::<usize>::default();
+        let mut apart = FxHashSet::default();
         while let Some(simplex) = waiting.pop() {
             for slot in 0..4 {
                 let neighbor = self.neighbors(simplex)[slot];
@@ -54,31 +54,43 @@ impl Delaunay<3> {
                 }
             }
         }
-        loop {
-            let mut taken = Vec::new();
-            for &simplex in &inside {
-                let nodes = self.nodes(simplex);
-                let turn = self.orientation(simplex, 0, nodes[0], &self.points[nodes[0]]);
-                for slot in 0..4 {
-                    if inside.contains(&self.neighbors(simplex)[slot]) {
-                        if wall(simplex, slot) {
-                            return None;
-                        }
-                    } else if self.orientation(simplex, slot, node, point) != turn {
-                        taken.push(simplex);
-                        break;
+        let unseen = |simplex, slot| {
+            let nodes = self.nodes(simplex);
+            let turn = self.orientation(simplex, 0, nodes[0], &self.points[nodes[0]]);
+            self.orientation(simplex, slot, node, point) != turn
+        };
+        let mut taken = Vec::new();
+        for &simplex in &inside {
+            for slot in 0..4 {
+                if inside.contains(&self.neighbors(simplex)[slot]) {
+                    if wall(simplex, slot) {
+                        return None;
+                    }
+                } else if unseen(simplex, slot) {
+                    taken.push(simplex);
+                    break;
+                }
+            }
+        }
+        while let Some(simplex) = taken.pop() {
+            if !inside.remove(&simplex) {
+                continue;
+            }
+            if simplex == seed {
+                return None;
+            }
+            for &neighbor in self.neighbors(simplex) {
+                if inside.contains(&neighbor) {
+                    let back = self
+                        .neighbors(neighbor)
+                        .iter()
+                        .position(|&other| other == simplex)
+                        .expect("the neighbor does not point back");
+                    if unseen(neighbor, back) {
+                        taken.push(neighbor);
                     }
                 }
             }
-            if taken.is_empty() {
-                break;
-            }
-            if taken.contains(&seed) {
-                return None;
-            }
-            taken.iter().for_each(|simplex| {
-                inside.remove(simplex);
-            });
         }
         let mut simplices: Vec<usize> = inside.iter().copied().collect();
         simplices.sort_unstable();

@@ -161,3 +161,32 @@ fn a_point_beyond_a_wall_is_not_added() -> Result<(), AssertionError> {
     assert!(tried > 4);
     Ok(())
 }
+
+#[test]
+fn a_point_is_not_added_where_a_wall_would_be_inside_what_it_replaces() -> Result<(), AssertionError>
+{
+    let mut got_around = 0;
+    for solid in solids() {
+        let (delaunay, _) = prepared(&solid)?;
+        let node = delaunay.points().len();
+        for element in 0..delaunay.elements {
+            let point = within(&delaunay, element, None);
+            let Some(open) = delaunay.cavity_within(element, node, &point, &FxHashSet::default())
+            else {
+                continue;
+            };
+            for (slot, other) in delaunay.neighbors(element).iter().enumerate() {
+                if !open.simplices.contains(other) {
+                    continue;
+                }
+                let walls = FxHashSet::from_iter([face(delaunay.nodes(element), slot)]);
+                match delaunay.cavity_within(element, node, &point, &walls) {
+                    Some(cavity) => assert!(!cavity.simplices.contains(other)),
+                    None => got_around += 1,
+                }
+            }
+        }
+    }
+    assert!(got_around > 0);
+    Ok(())
+}
