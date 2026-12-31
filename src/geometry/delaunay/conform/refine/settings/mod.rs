@@ -34,8 +34,9 @@ pub enum Sizing {
 /// changed.
 ///
 /// The defaults, a ratio of 1.2 and a spacing of 0.7, are not those of the papers, which bound
-/// the ratio of the radius to the shortest edge of every tetrahedron, but are what left almost no
-/// tetrahedron too large inside smooth surfaces in tests, with few refusals.
+/// the ratio of the radius to the shortest edge of every tetrahedron, but are values that did well
+/// in tests. Inside smooth surfaces they left under one tetrahedron in fifty too large, and often
+/// none, each because its center is outside the surface.
 ///
 /// [^1]: J. R. Ruppert, [J. Algorithms **18**, 548 (1995)](https://doi.org/10.1006/jagm.1995.1021).
 /// [^2]: J. R. Shewchuk, [Proc. 14th Ann. Symp. Comput. Geom., 86 (1998)](https://doi.org/10.1145/276884.276894).
