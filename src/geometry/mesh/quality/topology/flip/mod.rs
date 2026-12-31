@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod test;
 
+use super::invalid::InvalidTetrahedra;
 use super::{
     adjacency::Tetrahedra,
     change::{Change, MARGIN, is_worst, orientation, set},
@@ -37,6 +38,10 @@ pub struct FlipReport {
     pub before: Quantity<Angle>,
     /// The smallest dihedral angle of the mesh after.
     pub after: Quantity<Angle>,
+    /// The inverted and flat tetrahedra there were before.
+    pub invalid_before: InvalidTetrahedra,
+    /// Those that could not be taken out.
+    pub invalid_after: InvalidTetrahedra,
     /// Whether it stopped at the limit on the number of flips, with flips left to make.
     pub limited: bool,
 }
@@ -61,6 +66,13 @@ impl Mesh<3> {
     ///
     /// No tetrahedron is made with a circumradius larger than the largest that the mesh has, unless
     /// those that it takes the place of have a larger one.
+    ///
+    /// Where every two tetrahedra that share a face number their nodes so that it is turned
+    /// opposite ways from them, and the volume of them all in that numbering is positive, one
+    /// that is not positive is inverted or flat. It is taken out before any other, by a change
+    /// whose tetrahedra are all positive, which may be larger than those below, and it counts as
+    /// having an angle of zero. In any other mesh a change does not take in a tetrahedron that
+    /// is flat or turned the other way from those with it. Not every one can be taken out.
     ///
     /// The mesh must consist of tetrahedra that meet face to face.
     ///
@@ -98,6 +110,7 @@ impl Tetrahedra {
         bounds: Bounds,
     ) -> FlipReport {
         let before = self.smallest(angles);
+        let invalid_before = self.invalid(points);
         let limit = per_tetrahedron * self.len();
         let (mut two_to_three, mut three_to_two, mut edge_removals) = (0, 0, 0);
         let mut limited = false;
@@ -105,6 +118,7 @@ impl Tetrahedra {
             .slots()
             .filter(|&slot| angles[slot] < seeds_below)
             .collect();
+        let mut edges = Vec::new();
         'passes: while !queue.is_empty() {
             let mut keyed: Vec<(f64, usize)> = queue
                 .iter()
@@ -123,14 +137,14 @@ impl Tetrahedra {
                     limited = true;
                     break 'passes;
                 }
+                let Ok(made) = self.replace(&flip.old, &flip.new) else {
+                    continue;
+                };
                 match flip.old.len() {
                     2 => two_to_three += 1,
                     3 => three_to_two += 1,
                     _ => edge_removals += 1,
                 }
-                let made = self
-                    .replace(&flip.old, &flip.new)
-                    .expect("the faces of a flip are those that it takes out");
                 for &slot in &made {
                     set(angles, slot, self.angle(points, slot));
                     next.push(slot);
@@ -138,10 +152,16 @@ impl Tetrahedra {
                     let corners = self.nodes(slot);
                     for first in 0..4 {
                         for second in first + 1..4 {
-                            let edge = [corners[first], corners[second]];
-                            next.extend(self.ring(slot, edge, MAX_RING).into_iter().flatten());
+                            let mut edge = [corners[first], corners[second]];
+                            edge.sort_unstable();
+                            edges.push((edge, slot));
                         }
                     }
+                }
+                edges.sort_unstable();
+                edges.dedup_by_key(|&mut (edge, _)| edge);
+                for (edge, slot) in edges.drain(..) {
+                    next.extend(self.ring(slot, edge, MAX_RING).into_iter().flatten());
                 }
             }
             next.sort_unstable();
@@ -157,6 +177,8 @@ impl Tetrahedra {
             edge_removals,
             before,
             after: self.smallest(angles),
+            invalid_before,
+            invalid_after: self.invalid(points),
             limited,
         }
     }
@@ -219,7 +241,7 @@ impl Tetrahedra {
             .nodes(across)
             .into_iter()
             .find(|node| !face.contains(node))?;
-        if !crosses(points, [a, b, c], apex, other) {
+        if !self.any_invalid(points, &[slot, across]) && !crosses(points, [a, b, c], apex, other) {
             return None;
         }
         self.flip_of(
@@ -251,6 +273,9 @@ impl Tetrahedra {
                 found if found != way => corners.swap(0, 1),
                 _ => {}
             }
+        }
+        if self.any_invalid(points, &old) && !self.fits(&old, &new) {
+            return None;
         }
         let before = old
             .iter()

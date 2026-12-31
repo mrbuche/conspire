@@ -66,6 +66,12 @@ impl Tetrahedra {
     }
     /// What a change that takes out the tetrahedra in `old` may make of those that it puts in.
     pub(super) fn caps(&self, points: &Coordinates<3>, old: &[usize], bounds: Bounds) -> Caps {
+        if self.any_invalid(points, old) {
+            return Caps {
+                size: Length::meters(f64::INFINITY),
+                ratio: None,
+            };
+        }
         Caps {
             size: Quantity::max(bounds.size, self.largest_of(points, old.iter().copied())),
             ratio: bounds.ratio.map(|limit| {

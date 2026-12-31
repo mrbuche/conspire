@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod test;
 
+use super::invalid::InvalidTetrahedra;
 use super::{
     adjacency::Tetrahedra,
     flip::{FLIPS_PER_TETRAHEDRON, FlipReport, SEEDS_BELOW},
@@ -123,6 +124,10 @@ pub struct ImprovementReport {
     pub before: Quantity<Angle>,
     /// The smallest dihedral angle of the mesh after.
     pub after: Quantity<Angle>,
+    /// The inverted and flat tetrahedra there were before.
+    pub invalid_before: InvalidTetrahedra,
+    /// Those that could not be taken out.
+    pub invalid_after: InvalidTetrahedra,
     /// Whether flips stopped at their limit, with flips left to make.
     pub limited: bool,
 }
@@ -176,6 +181,7 @@ impl Mesh<3> {
         let mut points = self.coordinates().clone();
         let mut angles = tetrahedra.angles(&points);
         let before = tetrahedra.smallest(&angles);
+        let invalid = tetrahedra.invalid(&points);
         let mut report = ImprovementReport {
             rounds: 0,
             two_to_three: 0,
@@ -186,6 +192,8 @@ impl Mesh<3> {
             inserted: 0,
             before,
             after: before,
+            invalid_before: invalid,
+            invalid_after: invalid,
             limited: false,
         };
         let bounds = Bounds {
@@ -231,6 +239,7 @@ impl Mesh<3> {
             }
         }
         report.after = tetrahedra.smallest(&angles);
+        report.invalid_after = tetrahedra.invalid(&points);
         if report.two_to_three
             + report.three_to_two
             + report.edge_removals

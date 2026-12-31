@@ -3,7 +3,7 @@ use super::{
         super::{Delaunay, Predicates},
         Boundary, Constraints,
         crossed::Crossed,
-        test::{delaunay, schonhardt, surface, tetrahedron, torus},
+        test::{delaunay, schonhardt, stacked, surface, tetrahedron, torus},
     },
     FACES, Shell,
 };
@@ -149,7 +149,7 @@ fn the_shells_on_the_two_sides_of_a_blocked_face_are_closed_and_fill_what_is_tak
 #[test]
 fn the_shells_of_surfaces_whose_segments_are_split_are_closed() -> Result<(), AssertionError> {
     let mut found = 0;
-    for solid in [schonhardt(), torus(7, 4)] {
+    for solid in [schonhardt(), torus(7, 4), stacked(0)?, stacked(1)?] {
         let mut triangulation = delaunay(&solid)?;
         triangulation.conform(&solid, Boundary::Exact, 10_000)?;
         found += parts(&triangulation, &solid);

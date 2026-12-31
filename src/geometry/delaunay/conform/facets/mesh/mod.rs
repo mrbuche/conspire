@@ -2,7 +2,11 @@ use super::{
     super::{super::Predicates, Delaunay, Facet},
     Splits,
 };
-use crate::{hash::FxHashMap, math::Tensor};
+use crate::{
+    geometry::Coordinate,
+    hash::FxHashMap,
+    math::{CrossProduct, Tensor},
+};
 use core::{cmp::Ordering, iter::once};
 
 /// The directed edges of a triangle.
@@ -162,6 +166,33 @@ impl FacetMesh {
     /// The edges of the triangles that have no triangle across them, in no order.
     pub(super) fn outline(&self) -> impl Iterator<Item = [usize; 2]> {
         self.outline.iter().copied()
+    }
+    /// The edge of the outline that is between a triangle and a point of the plane of the facet,
+    /// found by going from the triangle towards the point, or none if the facet holds the point.
+    pub(super) fn blocking(
+        &self,
+        delaunay: &Delaunay<3>,
+        triangle: [usize; 3],
+        point: &Coordinate<3>,
+    ) -> Option<[usize; 2]> {
+        let points = delaunay.points();
+        let mut index = self.index(triangle)?;
+        for _ in 0..self.triangles.nodes.len() {
+            let [u, v] = sides(self.triangles.nodes[index])
+                .into_iter()
+                .find(|&[u, v]| {
+                    let apex = self.triangles.apex(index, [u, v]);
+                    let edge = &points[v] - &points[u];
+                    let inward = edge.cross(&points[apex] - &points[u]);
+                    let toward = edge.cross(point - &points[u]);
+                    (inward * toward).value() < 0.0
+                })?;
+            let Some(&next) = self.triangles.owners.get(&[v, u]) else {
+                return Some([u, v]);
+            };
+            index = next
+        }
+        None
     }
     /// Where a directed edge of a triangle is among those of all of them.
     pub(super) fn place(&self, edge: [usize; 2]) -> (usize, usize) {

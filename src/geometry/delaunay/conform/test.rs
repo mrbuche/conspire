@@ -4,10 +4,10 @@ use crate::{
     geometry::{
         Coordinates,
         mesh::{
-            Watertight,
+            Tessellation, Watertight,
             test::{cuboid, sphere, watertight},
         },
-        predicates::orient3d,
+        predicates::{orient3d, test::Lcg},
     },
     math::{CrossProduct, Quantity, Reference, Tensor, TensorRank2},
     units::Angle,
@@ -464,4 +464,50 @@ pub(super) fn unused_nodes(delaunay: &Delaunay<3>) -> usize {
         .flat_map(|element| delaunay.nodes(element).to_vec())
         .collect();
     delaunay.points().len() - used.len()
+}
+
+type Body = (Vec<[f64; 3]>, Vec<[usize; 3]>);
+
+fn flattened(
+    random: &mut Lcg,
+    [stacks, slices]: [usize; 2],
+    [flat, lift, wobble, tilt]: [f64; 4],
+) -> Result<Body, AssertionError> {
+    let sphere = Watertight::try_from(sphere(stacks, slices, 1.0))?;
+    let (sine, cosine) = tilt.sin_cos();
+    let mut jitter = || wobble * (random.unit() - 0.5);
+    let points = sphere
+        .mesh()
+        .coordinates()
+        .iter()
+        .map(|point| {
+            let [x, y, z] = [
+                3.0 * point[0].value(),
+                3.0 * point[1].value(),
+                flat * point[2].value(),
+            ];
+            [
+                x + jitter(),
+                cosine * y - sine * z + jitter(),
+                sine * y + cosine * z + lift + jitter(),
+            ]
+        })
+        .collect();
+    Ok((points, sphere.faces().to_vec()))
+}
+
+pub(super) fn stacked(seed: u64) -> Result<Watertight, AssertionError> {
+    let mut random = Lcg(seed);
+    let size = [[3, 5], [4, 6], [3, 8], [5, 7]][seed as usize % 4];
+    let flat = [0.1, 0.3, 0.6][(seed as usize / 4) % 3];
+    let gap = [0.1, 0.4, 1.0][(seed as usize / 12) % 3];
+    let wobble = [0.0, 0.05, 0.3][(seed as usize / 36) % 3];
+    let tilt = 0.03 * ((seed / 108) % 4) as f64;
+    let (mut points, mut faces) = flattened(&mut random, size, [flat, 0.0, wobble, 0.0])?;
+    let (above, other) = flattened(&mut random, size, [flat, 2.0 * flat + gap, wobble, tilt])?;
+    let base = points.len();
+    points.extend(above);
+    faces.extend(other.iter().map(|face| face.map(|node| node + base)));
+    let coordinates: Coordinates<3> = points.iter().map(|&point| point.into()).collect();
+    Ok(Tessellation::from((faces, coordinates)).try_into()?)
 }

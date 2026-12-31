@@ -39,14 +39,15 @@ impl Delaunay<3> {
     /// regular. The report is that of the splitting.
     ///
     /// The points added on a segment are exactly on it in every decision, but their coordinates are
-    /// rounded, so a very flat tetrahedron can have a volume computed in floating point that is not
-    /// positive.
+    /// rounded, which can leave a very flat tetrahedron inverted or flat where its nodes now are.
+    /// Those are taken out by flips, as [`flip_tetrahedra`](Mesh::flip_tetrahedra) does it, and
+    /// the [report](ConformReport::repair) says if there were any and whether any are left.
     ///
     /// The errors are [`Unsupported`](DelaunayError::Unsupported) for [`Boundary::Features`],
     /// [`Duplicate`](DelaunayError::Duplicate) or [`Flat`](DelaunayError::Flat) for nodes that
     /// cannot be triangulated, and [`Unrecovered`](DelaunayError::Unrecovered) for a triangle that
     /// could not be made a face. A segment that the points allowed were not enough to make up of
-    /// edges with no point in their diametral spheres is
+    /// edges is
     /// [`UnrecoveredSegment`](DelaunayError::UnrecoveredSegment), even
     /// where its facets might have been recovered.
     ///
@@ -57,7 +58,7 @@ impl Delaunay<3> {
         boundary: Boundary,
         points: usize,
     ) -> Result<(Mesh<3>, ConformReport), DelaunayError> {
-        Self::filled(surface, boundary, points, MeshRefinement::default())
+        Self::filled(surface, boundary, points, MeshRefinement::default(), false)
             .map(|(mesh, report, _)| (mesh, report))
     }
     /// A mesh of the tetrahedra that fill a surface, as [`conforming_mesh`](Self::conforming_mesh)
@@ -78,12 +79,17 @@ impl Delaunay<3> {
     /// much smaller than the surface's can leave thousands. Refining the facets leaves thin
     /// triangles only where the surface has sharp corners, or where it is limited.
     ///
+    /// Tetrahedra that rounding leaves inverted or flat are taken out as
+    /// [`conforming_mesh`](Self::conforming_mesh) takes them out, but points can be added for
+    /// those that flips do not reach, which are after all others. The
+    /// [report](ConformReport::repair) says if there were any and whether any are left.
+    ///
     /// Tetrahedra can still be flat, with dihedral angles near zero, whatever is asked. Raising
     /// them is what [`improve_tetrahedra`](Mesh::improve_tetrahedra) does, which leaves the surface
     /// as it is unless it is told otherwise, and is left to be called on the mesh that is returned.
     ///
     /// The errors are those of [`conforming_mesh`](Self::conforming_mesh), where refining the
-    /// facets can also leave a segment encroached that cannot be split, and
+    /// facets can also leave a part of a segment that is not an edge and cannot be split, and
     /// [`Invalid`](DelaunayError::Invalid) for a ratio of the facets below the square root of two,
     /// or for a ratio, a spacing or a uniform size of the interior that is not positive and finite.
     pub fn refined_mesh(
@@ -92,13 +98,14 @@ impl Delaunay<3> {
         points: usize,
         refinement: MeshRefinement,
     ) -> Result<(Mesh<3>, ConformReport, MeshRefinementReport), DelaunayError> {
-        Self::filled(surface, boundary, points, refinement)
+        Self::filled(surface, boundary, points, refinement, true)
     }
     fn filled(
         surface: &Watertight,
         boundary: Boundary,
         points: usize,
         MeshRefinement { facets, interior }: MeshRefinement,
+        insert: bool,
     ) -> Result<(Mesh<3>, ConformReport, MeshRefinementReport), DelaunayError> {
         if facets.is_some_and(|facets| !facets.is_valid())
             || interior.is_some_and(|interior| !interior.is_valid())
@@ -107,7 +114,7 @@ impl Delaunay<3> {
         }
         let nodes = surface.mesh().coordinates();
         let mut delaunay = Self::try_from(nodes.clone())?;
-        let report = delaunay.conform(surface, boundary, points)?;
+        let mut report = delaunay.conform(surface, boundary, points)?;
         let constraints = Constraints::of(surface.faces(), nodes);
         if let Some(&segment) = report.unrecovered.first() {
             return Err(DelaunayError::UnrecoveredSegment(segment));
@@ -126,11 +133,11 @@ impl Delaunay<3> {
             }
             None => (None, delaunay.enclosed(&protected)),
         };
-        Ok((
-            delaunay.keep(|_, element| inside[element]),
-            report,
-            MeshRefinementReport { facets, interior },
-        ))
+        let mut mesh = delaunay.keep(|_, element| inside[element]);
+        report.repair = mesh
+            .repair_tetrahedra(insert)
+            .expect("the mesh is not of tetrahedra that meet face to face");
+        Ok((mesh, report, MeshRefinementReport { facets, interior }))
     }
     /// Whether each tetrahedron is reached from outside the convex hull by crossing protected
     /// faces an odd number of times.

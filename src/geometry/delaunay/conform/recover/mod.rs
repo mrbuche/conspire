@@ -15,8 +15,7 @@ impl Delaunay<3> {
     /// face, returning for each slot of each tetrahedron whether the face opposite it is one of
     /// those triangles.
     ///
-    /// The segments have to be made up of edges with no point inside their diametral spheres, as
-    /// [`conform`](Self::conform) leaves them. Each round takes the crossed parts whose tetrahedra
+    /// The segments have to be made up of edges, as [`conform`](Self::conform) leaves them. Each round takes the crossed parts whose tetrahedra
     /// no other of the round has, and fills what each leaves on either side, so that faces already
     /// recovered stay. An error names a triangle that could not be made a face, and leaves a
     /// triangulation that fills the same space, though it may not be Delaunay.

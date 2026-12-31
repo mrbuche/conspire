@@ -1,8 +1,8 @@
 use super::{
     super::super::{
-        super::{Delaunay, Split},
+        super::{Delaunay, DelaunayError, Predicates, Split},
         Boundary, Constraints,
-        test::{delaunay, surface, tetrahedron, turned},
+        test::{blunt, delaunay, surface, tetrahedron, turned},
     },
     FacetReport, Facets, Refiner,
 };
@@ -47,7 +47,7 @@ fn refined(
     let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
     let report = delaunay.refine_facets(&constraints, Facets::new().points(points))?;
     let refiner = Refiner::new(&delaunay, &constraints, Facets::new().points(0));
-    assert!(refiner.segments.bad().is_empty());
+    assert!(refiner.segments.missing().is_empty());
     assert_eq!(refiner.over(&delaunay).len(), report.sharp + report.left);
     let protected = delaunay.recover(&constraints)?;
     let inside = delaunay.enclosed(&protected);
@@ -119,8 +119,8 @@ fn a_triangle_whose_corners_round_onto_a_line_is_counted() -> Result<(), Asserti
     let points = [
         [0.0, 0.0, 0.0],
         [13.0, 0.0, 0.0],
-        [13.0, 5.0, 0.0],
-        [0.0, 1.0, 0.0],
+        [13.0, 1.0, 0.0],
+        [0.0, 5.0, 0.0],
         [1.0, 0.0, 1.0],
     ]
     .map(|point| point.map(|coordinate| coordinate + 1e14));
@@ -202,6 +202,7 @@ fn refinement_ends_at_sharp_corners_and_leaves_the_triangles_across_them()
         turned(&wedge(1.0), turn),
         spike(10.0),
         turned(&spike(3.0), turn),
+        blunt(),
     ] {
         let (_, report) = refined(&solid, 10_000)?;
         assert!(report.sharp > 0, "{report:?}");
@@ -307,5 +308,49 @@ fn a_triangle_is_across_a_corner_that_is_sharp_where_its_ends_are_at_one_distanc
             );
         }
     }
+    Ok(())
+}
+
+#[test]
+fn a_center_outside_its_facet_splits_the_segment_between() -> Result<(), AssertionError> {
+    let solid = blunt();
+    let mut delaunay = delaunay(&solid)?;
+    let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
+    let mut refiner = Refiner::new(&delaunay, &constraints, Facets::new());
+    let facet = constraints
+        .facets
+        .iter()
+        .position(|facet| facet.triangles[0].iter().all(|&node| node < 3))
+        .ok_or("no facet of the first three nodes")?;
+    let triangle = refiner.meshes[facet].triangles()[0];
+    let (center, _) = Delaunay::face_sphere(triangle.map(|node| &delaunay.points()[node]));
+    assert!(refiner.locate(&delaunay, facet, &center).is_none());
+    let edge = refiner.meshes[facet]
+        .blocking(&delaunay, triangle, &center)
+        .ok_or("nothing is between")?;
+    assert_eq!([edge[0].min(edge[1]), edge[0].max(edge[1])], [0, 1]);
+    assert!(
+        refiner.meshes[facet]
+            .blocking(&delaunay, triangle, &[5.0, 0.5, 0.0].into())
+            .is_none()
+    );
+    let nodes = delaunay.points().len();
+    assert!(refiner.refine(&mut delaunay, facet, triangle));
+    assert_eq!((refiner.report.splits, refiner.report.points), (1, 0));
+    assert_eq!(delaunay.points().len(), nodes + 1);
+    assert_eq!(delaunay.points()[nodes][1].value(), 0.0);
+    Ok(())
+}
+
+#[test]
+fn a_segment_that_is_not_an_edge_and_cannot_be_split_is_named() -> Result<(), AssertionError> {
+    let solid = tetrahedron();
+    let mut delaunay = delaunay(&solid)?;
+    delaunay.insert([0.5, 0.0, 0.0].into())?;
+    let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
+    assert_eq!(
+        delaunay.refine_facets(&constraints, Facets::new()),
+        Err(DelaunayError::UnrecoveredSegment([0, 1]))
+    );
     Ok(())
 }

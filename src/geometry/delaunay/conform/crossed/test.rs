@@ -2,7 +2,7 @@ use super::{
     super::{
         super::{Delaunay, Predicates},
         Boundary, Constraints,
-        test::{delaunay, schonhardt, surface, tetrahedron, torus},
+        test::{delaunay, schonhardt, stacked, surface, tetrahedron, torus},
     },
     Crossed,
 };
@@ -134,7 +134,7 @@ fn points_by_the_faces_of_a_box_have_tetrahedra_that_pass_through_them()
 fn surfaces_whose_segments_are_split_have_what_passes_through_their_facets()
 -> Result<(), AssertionError> {
     let mut found = 0;
-    for solid in [schonhardt(), torus(7, 4)] {
+    for solid in [schonhardt(), torus(7, 4), stacked(0)?, stacked(1)?] {
         let mut delaunay = delaunay(&solid)?;
         delaunay.conform(&solid, Boundary::Exact, 10_000)?;
         found += check(&delaunay, &solid).len();

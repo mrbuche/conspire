@@ -12,6 +12,12 @@ use core::cmp::Ordering;
 /// How much better the smallest dihedral angle must get for a change, so that changes do not cycle.
 pub(super) const MARGIN: Quantity<Angle> = Angle::degrees(0.01);
 
+/// The way that [`orientation`] finds a tetrahedron with a positive volume to be turned.
+pub(super) const POSITIVE: Ordering = Ordering::Less;
+
+/// The angle that an inverted or flat tetrahedron is ranked by, which is below that of any other.
+const INVALID: Quantity<Angle> = Angle::radians(-1.0);
+
 /// A change of tetrahedra into others, and how much better the worst of them is.
 pub(super) struct Change {
     /// The tetrahedra that are taken out.
@@ -23,8 +29,12 @@ pub(super) struct Change {
 }
 
 impl Tetrahedra {
-    /// The smallest dihedral angle of a tetrahedron.
+    /// The smallest dihedral angle of a tetrahedron, which an inverted or flat one is ranked
+    /// below all others by.
     pub(super) fn angle(&self, points: &Coordinates<3>, slot: usize) -> Quantity<Angle> {
+        if self.is_invalid(points, slot) {
+            return INVALID;
+        }
         smallest(self.nodes(slot).map(|node| &points[node]))
     }
     /// The smallest dihedral angle of each tetrahedron, in the places of their slots.
@@ -41,9 +51,11 @@ impl Tetrahedra {
         self.slots()
             .map(|slot| angles[slot])
             .fold(Angle::radians(f64::INFINITY), Quantity::min)
+            .max(Angle::radians(0.0))
     }
-    /// The way that the tetrahedra are turned, if they are all one way, with volume, and none is
-    /// frozen, and they are all in one block.
+    /// The way that the tetrahedra that take the place of these are to be turned, if none is
+    /// frozen, and they are all in one block, and, unless it is
+    /// [known](Tetrahedra::is_repairable), if they are all one way, with volume.
     pub(super) fn way(&self, points: &Coordinates<3>, old: &[usize]) -> Option<Ordering> {
         let block = self.block(old[0]);
         if old
@@ -51,6 +63,9 @@ impl Tetrahedra {
             .any(|&slot| self.is_frozen(slot) || self.block(slot) != block)
         {
             return None;
+        }
+        if self.is_repairable() {
+            return Some(POSITIVE);
         }
         let way = orientation(points, self.nodes(old[0]));
         (way != Ordering::Equal

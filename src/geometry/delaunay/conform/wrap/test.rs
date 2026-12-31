@@ -3,7 +3,7 @@ use super::{
         super::{Delaunay, Predicates},
         Boundary, Constraints,
         shells::{FACES, Shell},
-        test::{bent, delaunay, schonhardt, slit, surface, torus, turned},
+        test::{bent, delaunay, schonhardt, slit, stacked, surface, torus, turned},
     },
     rotated,
 };
@@ -265,7 +265,7 @@ fn the_shells_of_a_face_blocked_in_many_places_are_filled() -> Result<(), Assert
 #[test]
 fn the_shells_of_surfaces_whose_segments_are_split_are_filled() -> Result<(), AssertionError> {
     let mut shells = 0;
-    for solid in [schonhardt(), torus(7, 4)] {
+    for solid in [schonhardt(), torus(7, 4), stacked(0)?, stacked(1)?] {
         let mut triangulation = delaunay(&solid)?;
         triangulation.conform(&solid, Boundary::Exact, 10_000)?;
         shells += filled(&triangulation, &solid)?;
@@ -301,6 +301,8 @@ fn a_surface_whose_segments_are_split_is_filled_from_its_triangles() -> Result<(
         torus(7, 4),
         slit(),
         turned(&bent(), Angle::radians(0.37)),
+        stacked(0)?,
+        stacked(1)?,
     ] {
         missing += usize::from(filled_whole(&solid)?);
     }

@@ -26,10 +26,13 @@ type Direction = TensorRank1<3, Reference, Dimensionless>;
 
 /// The dihedral angles of a tetrahedron at its edges, in the order of [`EDGES`].
 ///
-/// None if a face of it has no area. One with volume zero but no such face, four nodes on a plane,
-/// has angles of zero and a half turn.
+/// None if it is flat, which is found exactly, or if a face of it has no area that can be found.
+/// There is no way to tell which side of a face of a flat one is out.
 pub(super) fn dihedral_angles(points: [&Coordinate<3>; 4]) -> Option<[Quantity<Angle>; 6]> {
     let way = orient3d(points[0], points[1], points[2], points[3]);
+    if way == Ordering::Equal {
+        return None;
+    }
     let [first, second, third, fourth] = [0, 1, 2, 3].map(|node| outward(points, node, way));
     let normals = [first?, second?, third?, fourth?];
     Some(EDGES.map(|(_, [first, second])| {
@@ -38,7 +41,7 @@ pub(super) fn dihedral_angles(points: [&Coordinate<3>; 4]) -> Option<[Quantity<A
     }))
 }
 
-/// The smallest dihedral angle of a tetrahedron, which is zero where a face of it has no area.
+/// The smallest dihedral angle of a tetrahedron, which is zero where it is flat.
 pub(super) fn smallest(points: [&Coordinate<3>; 4]) -> Quantity<Angle> {
     dihedral_angles(points).map_or(Angle::radians(0.0), |angles| {
         angles
@@ -47,7 +50,7 @@ pub(super) fn smallest(points: [&Coordinate<3>; 4]) -> Quantity<Angle> {
     })
 }
 
-/// The largest dihedral angle of a tetrahedron, which is a half turn where a face of it has no area.
+/// The largest dihedral angle of a tetrahedron, which is a half turn where it is flat.
 pub(super) fn largest(points: [&Coordinate<3>; 4]) -> Quantity<Angle> {
     dihedral_angles(points).map_or(Angle::radians(PI), |angles| {
         angles
@@ -58,9 +61,9 @@ pub(super) fn largest(points: [&Coordinate<3>; 4]) -> Quantity<Angle> {
 
 /// The direction of the face opposite a node, away from the node, if the face has an area.
 ///
-/// Which way it points is found from the way that the nodes are turned, which is exact, and not
-/// from where the node is, which for a tetrahedron that is almost flat is a matter of rounding.
-/// For one that is flat, there is no way, and it is the latter.
+/// Which way it points is found from the way that the nodes are turned, which is exact and not
+/// equal, and not from where the node is, which for a tetrahedron that is almost flat is a matter
+/// of rounding.
 fn outward(points: [&Coordinate<3>; 4], node: usize, way: Ordering) -> Option<Direction> {
     let [a, b, c] = OPPOSITE[node].map(|other| points[other]);
     let normal = (b - a).cross(&(c - a));
@@ -69,17 +72,9 @@ fn outward(points: [&Coordinate<3>; 4], node: usize, way: Ordering) -> Option<Di
         return None;
     }
     let normal = normal.normalized();
-    Some(match way {
-        Ordering::Less if node.is_multiple_of(2) => normal,
-        Ordering::Greater if !node.is_multiple_of(2) => normal,
-        Ordering::Less | Ordering::Greater => -normal,
-        Ordering::Equal => {
-            let toward = (a - points[node]).normalized();
-            if normal.full_contraction(&toward) < 0.0 {
-                -normal
-            } else {
-                normal
-            }
-        }
+    Some(if (way == Ordering::Less) == node.is_multiple_of(2) {
+        normal
+    } else {
+        -normal
     })
 }

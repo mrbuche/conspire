@@ -283,3 +283,35 @@ fn nodes_are_put_in_without_making_a_tetrahedron_larger_than_the_largest_the_mes
     );
     assert!(tetrahedra.largest_circumradius(&points).value() > 1.05 * before);
 }
+
+#[test]
+fn a_sliver_against_a_gently_curved_surface_is_taken_out_by_a_node_in_from_it() {
+    let coordinates: Coordinates<3> = [
+        [0.0, -1.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [-1.0, 0.0, -0.02],
+        [1.0, 0.0, -0.02],
+        [0.0, 0.0, -3.0],
+        [20.0, 0.0, 0.0],
+        [30.0, 0.0, 0.0],
+        [25.0, 8.0, 0.0],
+        [25.0, 3.0, 8.0],
+    ]
+    .iter()
+    .map(|&point| point.into())
+    .collect();
+    let mut mesh = Mesh::from((
+        vec![Connectivity::Tetrahedral(
+            vec![[0, 1, 3, 2], [0, 2, 3, 4], [1, 3, 2, 4], [5, 6, 7, 8]].into(),
+        )],
+        coordinates,
+    ));
+    let before = surface(&mesh);
+    assert_eq!(under(&mesh, 5.0), 1);
+    let report = mesh.insert_vertices(degrees(10.0)).unwrap();
+    assert_eq!(report.inserted, 1);
+    assert!(report.after > degrees(10.0), "{:?}", report.after);
+    assert_eq!(surface(&mesh), before);
+    let added = &mesh.coordinates()[9];
+    assert!(added[2].value() < -0.5, "{added:?}");
+}

@@ -3,16 +3,24 @@ mod test;
 
 mod cavity;
 
-use super::{adjacency::Tetrahedra, change::set, size::Bounds};
+use super::invalid::InvalidTetrahedra;
+use super::{
+    adjacency::{Tetrahedra, face},
+    change::set,
+    size::Bounds,
+};
 use crate::{
     geometry::{
         Coordinate, Coordinates,
         mesh::{Mesh, MeshError},
     },
-    math::{Quantity, Tensor, TensorVec},
-    units::Angle,
+    math::{CrossProduct, Quantity, Tensor, TensorVec},
+    units::{Angle, Length},
 };
 use core::iter::once;
+
+/// How far in from a surface face that a node is tried, as parts of the longest edge of the face.
+const INWARD: [f64; 3] = [0.15, 0.3, 0.6];
 
 /// What [`Mesh::insert_vertices`] did.
 #[derive(Debug, PartialEq)]
@@ -23,6 +31,10 @@ pub struct InsertionReport {
     pub before: Quantity<Angle>,
     /// The smallest dihedral angle of the mesh after.
     pub after: Quantity<Angle>,
+    /// The inverted and flat tetrahedra there were before.
+    pub invalid_before: InvalidTetrahedra,
+    /// Those that could not be taken out.
+    pub invalid_after: InvalidTetrahedra,
 }
 
 /// What the tetrahedra around a node that is put in may not be: with an edge shorter than the
@@ -53,7 +65,9 @@ impl Mesh<3> {
     ///
     /// The tetrahedra with a smallest dihedral angle under `below` are gone through once, so no
     /// more nodes are put in than there are of them. For each, points at its middle
-    /// and at the middles of its edges are tried. The tetrahedra around a point are grown into a
+    /// and at the middles of its edges are tried, and, where it has faces on the boundary, points
+    /// in from them, since one that lies against a gently curved surface is as flat at its middle
+    /// as at its edges. The tetrahedra around a point are grown into a
     /// cavity, and the cavity is filled by the tetrahedra that join its faces to the point, if
     /// the worst of those is better than the worst of those taken out. This is how a point is put
     /// into a Delaunay triangulation,[^1]<sup>,</sup>[^2] except that the cavity is grown by the tetrahedra
@@ -65,6 +79,10 @@ impl Mesh<3> {
     ///
     /// No tetrahedron is made with a circumradius larger than the largest that the mesh has, unless
     /// those that it takes the place of have a larger one.
+    ///
+    /// An inverted or flat tetrahedron is gone through too, and taken out, as
+    /// [`flip_tetrahedra`](Mesh::flip_tetrahedra) says, whatever `below` is.
+    /// What replaces it may be of any size, though its edges are limited as for any other.
     ///
     /// The mesh must consist of tetrahedra that meet face to face.
     ///
@@ -97,6 +115,7 @@ impl Tetrahedra {
         bounds: Bounds,
     ) -> InsertionReport {
         let before = self.smallest(angles);
+        let invalid_before = self.invalid(points);
         let limits = Limits {
             shortest: self.shortest_edge(points, self.slots()),
             bounds,
@@ -129,6 +148,8 @@ impl Tetrahedra {
             inserted,
             before,
             after: self.smallest(angles),
+            invalid_before,
+            invalid_after: self.invalid(points),
         }
     }
     /// The square of the length of the shortest edge of some tetrahedra.
@@ -155,9 +176,38 @@ impl Tetrahedra {
         let corners = self.nodes(slot).map(|node| &points[node]);
         let middle = (corners[0] + corners[1] + corners[2] + corners[3]) * 0.25;
         let edges = (0..4).flat_map(|first| (first + 1..4).map(move |second| (first, second)));
+        let inward = self.inward(points, slot, &middle);
         once(middle)
             .chain(edges.map(|(first, second)| (corners[first] + corners[second]) * 0.5))
+            .chain(inward)
             .filter_map(|point| self.grow(points, angles, slot, point, way, limits))
             .reduce(|best, next| if next.gain > best.gain { next } else { best })
+    }
+    /// The points in from each face of a tetrahedron that is on the boundary, at distances from
+    /// its middle along the normal of the face.
+    fn inward(
+        &self,
+        points: &Coordinates<3>,
+        slot: usize,
+        middle: &Coordinate<3>,
+    ) -> Vec<Coordinate<3>> {
+        let nodes = self.nodes(slot);
+        (0..4)
+            .filter(|&opposite| self.neighbor(slot, opposite).is_none())
+            .flat_map(|opposite| {
+                let [a, b, c] = face(&nodes, opposite).map(|node| &points[node]);
+                let normal = (b - a).cross(c - a).normalized();
+                let longest = [b - a, c - b, a - c]
+                    .iter()
+                    .map(|edge| edge.norm())
+                    .fold(Quantity::<Length>::default(), Quantity::max);
+                let into = if &normal * (&points[nodes[opposite]] - a) < Quantity::default() {
+                    -longest
+                } else {
+                    longest
+                };
+                INWARD.map(|part| middle + &normal * (into * part))
+            })
+            .collect()
     }
 }

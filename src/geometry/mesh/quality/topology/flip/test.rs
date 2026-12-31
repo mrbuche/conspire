@@ -4,17 +4,17 @@ use super::super::{
 };
 use crate::geometry::delaunay::shortest_edge;
 use crate::geometry::{
-    Coordinates,
+    Coordinate, Coordinates,
     delaunay::Delaunay,
-    mesh::{Connectivity, Mesh, SideSet, SideSets},
-    predicates::test::Lcg,
+    mesh::{Connectivity, Improvement, Mesh, SideSet, SideSets},
+    predicates::{orient3d, test::Lcg},
 };
 use crate::{
-    math::{Quantity, Tensor},
+    math::{CrossProduct, Quantity, Tensor},
     units::{Angle, Length},
 };
 use alloc::collections::BTreeMap;
-use core::array::from_fn;
+use core::{array::from_fn, cmp::Ordering};
 
 const APEXES: [usize; 2] = [3, 4];
 
@@ -573,4 +573,114 @@ fn a_side_set_that_names_an_element_that_the_mesh_does_not_have_is_left_as_it_is
     assert_eq!(mesh.flip_below(everywhere()).unwrap().two_to_three, 1);
     let sides = mesh.side_sets().iter().next().unwrap().sides().to_vec();
     assert_eq!(sides, vec![(7, 0)]);
+}
+
+#[test]
+fn a_tangled_mesh_stays_conforming_and_has_fewer_inverted_tetrahedra() {
+    let mut random = Lcg(1);
+    let (mut before, mut after) = (0, 0);
+    for _ in 0..100 {
+        let mut points: Vec<[_; 3]> = (0..8)
+            .map(|corner| from_fn(|axis| (corner >> axis & 1).into()))
+            .collect();
+        points.extend((0..30).map(|_| from_fn(|_| 0.1 + 0.8 * random.unit())));
+        let delaunay = Delaunay::try_from(Coordinates::from(points.clone())).unwrap();
+        let nodes = (0..delaunay.number_of_elements())
+            .map(|element| from_fn(|slot| delaunay.element(element)[slot]))
+            .collect();
+        points.iter_mut().skip(8).take(4).for_each(|point| {
+            point.iter_mut().for_each(|x| {
+                *x = (*x + 0.4 * (random.unit() - 0.5)).clamp(0.02, 0.98);
+            })
+        });
+        let mut mesh = mesh_of(nodes, points);
+        let (invalid, volume, _) = state(&mesh);
+        mesh.improve_tetrahedra(Improvement::default().rounds(3))
+            .unwrap();
+        assert!(Tetrahedra::from_mesh(&mesh).is_ok());
+        let (left, sum, size) = state(&mesh);
+        assert!(left <= invalid);
+        assert!((sum - volume).abs() < 1e-9);
+        assert!(left > 0 || (size - volume).abs() < 1e-9);
+        before += invalid;
+        after += left;
+    }
+    assert!(2 * after < before, "{after} {before}");
+}
+
+fn state(mesh: &Mesh<3>) -> (usize, f64, f64) {
+    let points = points(mesh);
+    tetrahedra(mesh)
+        .iter()
+        .fold((0, 0.0, 0.0), |(invalid, sum, size), nodes| {
+            let [a, b, c, d] = nodes.map(|node| Coordinate::<3>::from(points[node]));
+            let volume = (((&b - &a).cross(&(&c - &a))) * (&d - &a)).value() / 6.0;
+            let wrong = orient3d(&a, &b, &c, &d) != Ordering::Less;
+            (
+                invalid + usize::from(wrong),
+                sum + volume,
+                size + volume.abs(),
+            )
+        })
+}
+
+fn quad(height: f64) -> Mesh<3> {
+    mesh_of(
+        vec![
+            [0, 1, 2, 4],
+            [0, 2, 3, 4],
+            [1, 0, 3, 5],
+            [2, 1, 3, 5],
+            [0, 1, 3, 2],
+        ],
+        vec![
+            [-1.0, -1.0, height],
+            [1.0, -1.0, -height],
+            [1.0, 1.0, height],
+            [-1.0, 1.0, -height],
+            [0.0, 0.0, 1.0],
+            [0.0, 0.0, -1.0],
+        ],
+    )
+}
+
+fn cap(depth: f64) -> Mesh<3> {
+    mesh_of(
+        vec![
+            [0, 1, 2, 4],
+            [0, 2, 1, 3],
+            [1, 0, 3, 5],
+            [2, 1, 3, 5],
+            [0, 2, 3, 5],
+        ],
+        vec![
+            [1.0, 0.0, 0.0],
+            [-0.5, 0.9, 0.0],
+            [-0.5, -0.9, 0.0],
+            [0.0, 0.0, -depth],
+            [0.0, 0.0, 1.0],
+            [0.0, 0.0, -1.0],
+        ],
+    )
+}
+
+#[test]
+fn inverted_and_flat_tetrahedra_are_flipped_out() {
+    for mesh in [quad(0.0), quad(-0.1), cap(0.0), cap(-0.1)] {
+        let (invalid, volume, _) = state(&mesh);
+        assert!(invalid > 0);
+        let mut flipped = mesh;
+        flipped.flip_tetrahedra().unwrap();
+        let (left, sum, size) = state(&flipped);
+        assert_eq!(left, 0);
+        assert!((sum - volume).abs() < 1e-12 && (size - volume).abs() < 1e-12);
+    }
+}
+
+#[test]
+fn a_flat_tetrahedron_that_a_side_set_names_is_left() {
+    let mut mesh = quad(0.0);
+    mesh.set_side_sets(SideSets::from(vec![SideSet::new(vec![(4, 0)])]));
+    mesh.flip_tetrahedra().unwrap();
+    assert_eq!(state(&mesh).0, 1);
 }

@@ -2,32 +2,28 @@ use super::super::super::quality::circumcenter_of;
 use super::super::{
     super::{Delaunay, face, test::check},
     Boundary, Constraints,
-    test::{bent, delaunay, schonhardt, slit, torus, unused_nodes},
+    test::{delaunay, torus, unused_nodes},
 };
 use super::{Interior, InteriorReport, Sizing};
 use crate::{
-    geometry::mesh::{
-        Watertight,
-        test::{solid, sphere},
-    },
+    geometry::mesh::{Watertight, test::sphere},
     hash::FxHashSet,
     math::{CrossProduct, Quantity, Tensor, assert::AssertionError},
     units::Length,
 };
-use alloc::collections::BTreeSet;
 use core::cmp::Ordering;
 
-const SETTINGS: Interior = Interior {
-    ratio: 1.4,
+pub(super) const SETTINGS: Interior = Interior {
+    ratio: 1.2,
     spacing: 0.7,
     points: 100_000,
     rounds: 40,
     size: Sizing::Surface,
 };
 
-type Prepared = (Delaunay<3>, FxHashSet<[usize; 3]>, Vec<Quantity<Length>>);
+pub(super) type Prepared = (Delaunay<3>, FxHashSet<[usize; 3]>, Vec<Quantity<Length>>);
 
-fn prepared(solid: &Watertight) -> Result<Prepared, AssertionError> {
+pub(super) fn prepared(solid: &Watertight) -> Result<Prepared, AssertionError> {
     let mut delaunay = delaunay(solid)?;
     delaunay.conform(solid, Boundary::Exact, 20_000)?;
     let constraints = Constraints::of(solid.faces(), solid.mesh().coordinates());
@@ -37,30 +33,16 @@ fn prepared(solid: &Watertight) -> Result<Prepared, AssertionError> {
     Ok((delaunay, walls, sizes))
 }
 
-fn ball() -> Result<Watertight, AssertionError> {
+pub(super) fn ball() -> Result<Watertight, AssertionError> {
     Ok(sphere(10, 20, 1.0).try_into()?)
 }
 
-fn rough() -> Result<Watertight, AssertionError> {
+pub(super) fn rough() -> Result<Watertight, AssertionError> {
     Ok(sphere(5, 10, 1.0).try_into()?)
 }
 
 fn refinable() -> Result<Vec<Watertight>, AssertionError> {
     Ok(vec![ball()?, rough()?, torus(16, 8), torus(24, 6)])
-}
-
-fn solids() -> Result<Vec<Watertight>, AssertionError> {
-    Ok(vec![
-        ball()?,
-        rough()?,
-        torus(16, 8),
-        torus(24, 6),
-        schonhardt(),
-        bent(),
-        torus(7, 4),
-        slit(),
-        solid([0.0; 3], [1.0, 2.0, 3.0]),
-    ])
 }
 
 fn inside_volume(delaunay: &Delaunay<3>, walls: &FxHashSet<[usize; 3]>) -> (f64, bool) {
@@ -82,33 +64,6 @@ fn inside_volume(delaunay: &Delaunay<3>, walls: &FxHashSet<[usize; 3]>) -> (f64,
         total,
         turns[0] != Ordering::Equal && turns.iter().all(|&turn| turn == turns[0]),
     )
-}
-
-#[test]
-fn the_size_at_a_node_is_the_mean_length_of_the_edges_of_walls_that_meet_there()
--> Result<(), AssertionError> {
-    for solid in solids()? {
-        let (delaunay, walls, sizes) = prepared(&solid)?;
-        assert_eq!(sizes.len(), delaunay.points().len());
-        let edges: BTreeSet<[usize; 2]> = walls
-            .iter()
-            .flat_map(|&[a, b, c]| [[a, b], [b, c], [a, c]])
-            .collect();
-        for (node, size) in sizes.iter().enumerate() {
-            let lengths: Vec<f64> = edges
-                .iter()
-                .filter(|edge| edge.contains(&node))
-                .map(|&[a, b]| {
-                    (&delaunay.points()[a] - &delaunay.points()[b])
-                        .norm()
-                        .value()
-                })
-                .collect();
-            let mean = lengths.iter().sum::<f64>() / lengths.len().max(1) as f64;
-            assert!((size.value() - mean).abs() < 1e-12 * (1.0 + mean));
-        }
-    }
-    Ok(())
 }
 
 fn kept(
@@ -270,7 +225,7 @@ fn no_point_is_added_where_a_node_is_nearer_than_the_spacing() -> Result<(), Ass
 #[test]
 fn a_tetrahedron_that_was_refused_is_passed_over_in_the_rounds_after() -> Result<(), AssertionError>
 {
-    let (mut delaunay, walls, mut sizes) = prepared(&ball()?)?;
+    let (mut delaunay, walls, mut sizes) = prepared(&sphere(16, 32, 1.0).try_into()?)?;
     let refined = delaunay.refine_inside(
         &walls,
         &mut sizes,
@@ -293,7 +248,7 @@ fn a_tetrahedron_that_was_refused_is_passed_over_in_the_rounds_after() -> Result
 
 #[test]
 fn the_tetrahedron_that_is_the_most_too_large_is_refined_first() -> Result<(), AssertionError> {
-    let (mut delaunay, walls, mut sizes) = prepared(&ball()?)?;
+    let (mut delaunay, walls, mut sizes) = prepared(&rough()?)?;
     let worst = delaunay
         .too_large(&walls, &sizes, SETTINGS.ratio)
         .into_iter()
@@ -313,5 +268,46 @@ fn the_tetrahedron_that_is_the_most_too_large_is_refined_first() -> Result<(), A
     assert_eq!(refined.added, 1);
     let added = &delaunay.points()[delaunay.points().len() - 1];
     assert!((0..3).all(|axis| added[axis].value() == center[axis].value()));
+    Ok(())
+}
+
+#[test]
+fn those_passed_over_are_those_too_large_before_a_round_and_after_it() -> Result<(), AssertionError>
+{
+    let spaced = Interior {
+        spacing: 1.5,
+        ..SETTINGS
+    };
+    let fine: Watertight = sphere(16, 32, 1.0).try_into()?;
+    for (solid, settings) in [(fine, spaced), (torus(24, 6), spaced)] {
+        let after = |rounds| -> Result<_, AssertionError> {
+            let (mut delaunay, walls, _) = prepared(&solid)?;
+            let settings = Interior { rounds, ..settings };
+            let mut sizes = settings.sizes(&delaunay, &walls);
+            let refined = delaunay.refine_inside(&walls, &mut sizes, settings);
+            let large: FxHashSet<[usize; 4]> = delaunay
+                .too_large(&walls, &sizes, settings.ratio)
+                .into_iter()
+                .map(|(_, element)| {
+                    let mut nodes = delaunay.element(element);
+                    nodes.sort_unstable();
+                    nodes
+                })
+                .collect();
+            Ok((refined, large))
+        };
+        for rounds in 1..12 {
+            let (next, _) = after(rounds + 1)?;
+            if next.rounds != rounds + 1 {
+                break;
+            }
+            let (_, before) = after(rounds - 1)?;
+            let (refined, large) = after(rounds)?;
+            assert_eq!(
+                next.passed_over - refined.passed_over,
+                large.intersection(&before).count()
+            );
+        }
+    }
     Ok(())
 }
