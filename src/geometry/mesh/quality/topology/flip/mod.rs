@@ -118,6 +118,7 @@ impl Tetrahedra {
             .slots()
             .filter(|&slot| angles[slot] < seeds_below)
             .collect();
+        let mut edges = Vec::new();
         'passes: while !queue.is_empty() {
             let mut keyed: Vec<(f64, usize)> = queue
                 .iter()
@@ -151,10 +152,16 @@ impl Tetrahedra {
                     let corners = self.nodes(slot);
                     for first in 0..4 {
                         for second in first + 1..4 {
-                            let edge = [corners[first], corners[second]];
-                            next.extend(self.ring(slot, edge, MAX_RING).into_iter().flatten());
+                            let mut edge = [corners[first], corners[second]];
+                            edge.sort_unstable();
+                            edges.push((edge, slot));
                         }
                     }
+                }
+                edges.sort_unstable();
+                edges.dedup_by_key(|&mut (edge, _)| edge);
+                for (edge, slot) in edges.drain(..) {
+                    next.extend(self.ring(slot, edge, MAX_RING).into_iter().flatten());
                 }
             }
             next.sort_unstable();
