@@ -91,6 +91,17 @@ impl Delaunay<3> {
                     }
                 };
                 let node = self.points.len();
+                let radius = (&center - self.vertices(element)[0]).norm();
+                if self
+                    .holder(element, node, &center, walls)
+                    .is_some_and(|holder| {
+                        radius < self.size_in(holder, &center, sizes) * settings.spacing
+                    })
+                {
+                    refused.insert(key(self, element));
+                    refined.too_near += 1;
+                    continue;
+                }
                 match self.cavity_within(element, node, &center, walls) {
                     None => {
                         refused.insert(key(self, element));
