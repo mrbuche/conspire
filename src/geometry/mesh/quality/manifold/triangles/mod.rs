@@ -46,6 +46,7 @@ impl Mesh<D> {
         for (i, face) in faces.iter().enumerate() {
             for j in bvh.overlapping(&boxes[i]) {
                 if j > i
+                    && boxes[i].overlaps(&boxes[j])
                     && !flat[i]
                     && !flat[j]
                     && meet_beyond_shared_nodes(*face, faces[j], |node| &coordinates[node])
