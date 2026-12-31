@@ -313,3 +313,13 @@ fn a_filling_is_taken_only_if_it_uses_each_face_around_the_space_once_and_on_its
     assert!((volume(&delaunay) - volume_before).abs() < 1e-12 * volume_before);
     Ok(())
 }
+
+#[test]
+fn surfaces_whose_facets_are_crowded_are_recovered() -> Result<(), AssertionError> {
+    let mut missing = 0;
+    for seed in 0..40 {
+        missing += usize::from(recovered(&stacked(seed)?)?);
+    }
+    assert!(missing > 20, "{missing}");
+    Ok(())
+}

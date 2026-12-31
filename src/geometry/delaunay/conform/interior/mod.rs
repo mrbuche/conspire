@@ -47,7 +47,7 @@ impl Delaunay<3> {
     /// [`Duplicate`](DelaunayError::Duplicate) or [`Flat`](DelaunayError::Flat) for nodes that
     /// cannot be triangulated, and [`Unrecovered`](DelaunayError::Unrecovered) for a triangle that
     /// could not be made a face. A segment that the points allowed were not enough to make up of
-    /// edges with no point in their diametral spheres is
+    /// edges is
     /// [`UnrecoveredSegment`](DelaunayError::UnrecoveredSegment), even
     /// where its facets might have been recovered.
     ///
@@ -89,7 +89,7 @@ impl Delaunay<3> {
     /// as it is unless it is told otherwise, and is left to be called on the mesh that is returned.
     ///
     /// The errors are those of [`conforming_mesh`](Self::conforming_mesh), where refining the
-    /// facets can also leave a segment encroached that cannot be split, and
+    /// facets can also leave a part of a segment that is not an edge and cannot be split, and
     /// [`Invalid`](DelaunayError::Invalid) for a ratio of the facets below the square root of two,
     /// or for a ratio, a spacing or a uniform size of the interior that is not positive and finite.
     pub fn refined_mesh(

@@ -5,7 +5,7 @@ use super::{
     super::{
         super::{DelaunayError, Predicates, Split, quality::shortest_edge},
         Constraints,
-        segments::{INSIDE, Piece, Splitter},
+        segments::{Piece, Splitter},
     },
     Delaunay, FacetMesh,
 };
@@ -22,6 +22,11 @@ const NEAR: f64 = 1e-9;
 /// The cosine of the angle between two segments above which their corner is sharp enough that the
 /// triangles across it are left, that of 60 degrees.
 const ACUTE: f64 = 0.5;
+
+/// How far inside the diametral sphere of a piece a center has to be to split it, as the square of
+/// the distance from the sphere against the square of the length, so that a center on the sphere,
+/// as at a right angle, is not moved inside by rounding.
+const INSIDE: f64 = 1e-12;
 
 /// How far, as a fraction, the distances of two points from a corner can differ and be the same.
 const SHELL: f64 = 1e-6;

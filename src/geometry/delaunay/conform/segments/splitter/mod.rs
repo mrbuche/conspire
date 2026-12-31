@@ -1,7 +1,7 @@
 use super::{
     super::{super::Split, Delaunay},
     Piece,
-    crowding::Crowding,
+    edges::Edges,
 };
 use crate::{
     geometry::{Coordinate, Coordinates},
@@ -52,14 +52,14 @@ pub(super) fn on_shell(corner: &Coordinate<3>, other: &Coordinate<3>) -> f64 {
     (length / 1.5).log2().floor().exp2() / length
 }
 
-/// The pieces of segments, split one at a time, with count kept of which are encroached.
+/// The pieces of segments, split one at a time, with count kept of which are edges.
 pub(in super::super) struct Splitter {
     /// The parts that the segments are in now, each an edge to be made.
     pub(in super::super) pieces: Vec<Piece>,
     /// The nodes where two of the segments meet at less than a right angle.
     sharp: FxHashSet<usize>,
-    /// Which pieces are encroached, or are not edges.
-    crowding: Crowding,
+    /// Which pieces are edges.
+    edges: Edges,
     /// A tetrahedron near the last point added.
     hint: usize,
 }
@@ -69,22 +69,18 @@ impl Splitter {
     pub(in super::super) fn new(delaunay: &Delaunay<3>, pieces: Vec<Piece>) -> Self {
         Self {
             sharp: sharp_corners(&pieces, &delaunay.points),
-            crowding: Crowding::new(delaunay, &pieces),
+            edges: Edges::new(delaunay, &pieces),
             pieces,
             hint: 0,
         }
     }
-    /// The pieces that are not edges, or that have a node inside their diametral spheres.
-    pub(in super::super) fn bad(&self) -> Vec<usize> {
-        self.crowding.bad()
-    }
     /// The pieces that are not edges, in increasing order.
     pub(in super::super) fn missing(&self) -> Vec<usize> {
-        self.crowding.missing()
+        self.edges.missing()
     }
     /// Where the piece with two nodes as its ends is.
     pub(in super::super) fn piece(&self, ends: [usize; 2]) -> Option<usize> {
-        self.crowding.piece(ends)
+        self.edges.piece(ends)
     }
     /// Splits a piece, returning the node added, or none if it is too short or a node is there.
     pub(in super::super) fn split(
@@ -116,7 +112,7 @@ impl Splitter {
             ends: [b, node],
             segment,
         });
-        self.crowding.split(index, [a, b], node);
+        self.edges.split(index, [a, b], node);
         self.count(delaunay, made);
         Some(node)
     }
@@ -127,14 +123,14 @@ impl Splitter {
         split: Split,
     ) -> Option<(usize, usize)> {
         let (node, cavity) = delaunay.place(split, self.hint).ok()?;
-        self.crowding.leave(delaunay, &cavity.simplices);
+        self.edges.leave(delaunay, &cavity.simplices);
         let made = delaunay.created.len();
         self.hint = delaunay.fill(cavity);
         Some((node, made))
     }
     /// Counts in the tetrahedra made by the last insertion.
     pub(in super::super) fn count(&mut self, delaunay: &mut Delaunay<3>, made: usize) {
-        self.crowding.enter(delaunay, &delaunay.created[made..]);
+        self.edges.enter(delaunay, &delaunay.created[made..]);
         delaunay.created.truncate(made)
     }
 }

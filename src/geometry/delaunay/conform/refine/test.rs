@@ -225,7 +225,7 @@ fn no_point_is_added_where_a_node_is_nearer_than_the_spacing() -> Result<(), Ass
 #[test]
 fn a_tetrahedron_that_was_refused_is_passed_over_in_the_rounds_after() -> Result<(), AssertionError>
 {
-    let (mut delaunay, walls, mut sizes) = prepared(&ball()?)?;
+    let (mut delaunay, walls, mut sizes) = prepared(&sphere(16, 32, 1.0).try_into()?)?;
     let refined = delaunay.refine_inside(
         &walls,
         &mut sizes,
@@ -248,7 +248,7 @@ fn a_tetrahedron_that_was_refused_is_passed_over_in_the_rounds_after() -> Result
 
 #[test]
 fn the_tetrahedron_that_is_the_most_too_large_is_refined_first() -> Result<(), AssertionError> {
-    let (mut delaunay, walls, mut sizes) = prepared(&ball()?)?;
+    let (mut delaunay, walls, mut sizes) = prepared(&rough()?)?;
     let worst = delaunay
         .too_large(&walls, &sizes, SETTINGS.ratio)
         .into_iter()
