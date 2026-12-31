@@ -84,8 +84,8 @@ where
             splits: Vec::new(),
         }
     }
-    /// Makes the slots compact, with the finite simplices first.
-    pub(super) fn put_finite_first(&mut self) {
+    /// Makes the slots compact, with the finite simplices first, and returns where each slot went.
+    pub(super) fn put_finite_first(&mut self) -> Vec<usize> {
         let (mut order, infinite): (Vec<usize>, Vec<usize>) = (0..self.len())
             .filter(|&simplex| self.alive(simplex))
             .partition(|&simplex| self.infinite(simplex).is_none());
@@ -109,5 +109,6 @@ where
         self.free.clear();
         self.created.clear();
         self.generation = vec![1; order.len()];
+        place
     }
 }

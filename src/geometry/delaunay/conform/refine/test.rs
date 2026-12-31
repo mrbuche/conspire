@@ -270,3 +270,44 @@ fn the_tetrahedron_that_is_the_most_too_large_is_refined_first() -> Result<(), A
     assert!((0..3).all(|axis| added[axis].value() == center[axis].value()));
     Ok(())
 }
+
+#[test]
+fn those_passed_over_are_those_too_large_before_a_round_and_after_it() -> Result<(), AssertionError>
+{
+    let spaced = Interior {
+        spacing: 1.5,
+        ..SETTINGS
+    };
+    let fine: Watertight = sphere(16, 32, 1.0).try_into()?;
+    for (solid, settings) in [(fine, spaced), (torus(24, 6), spaced)] {
+        let after = |rounds| -> Result<_, AssertionError> {
+            let (mut delaunay, walls, _) = prepared(&solid)?;
+            let settings = Interior { rounds, ..settings };
+            let mut sizes = settings.sizes(&delaunay, &walls);
+            let refined = delaunay.refine_inside(&walls, &mut sizes, settings);
+            let large: FxHashSet<[usize; 4]> = delaunay
+                .too_large(&walls, &sizes, settings.ratio)
+                .into_iter()
+                .map(|(_, element)| {
+                    let mut nodes = delaunay.element(element);
+                    nodes.sort_unstable();
+                    nodes
+                })
+                .collect();
+            Ok((refined, large))
+        };
+        for rounds in 1..12 {
+            let (next, _) = after(rounds + 1)?;
+            if next.rounds != rounds + 1 {
+                break;
+            }
+            let (_, before) = after(rounds - 1)?;
+            let (refined, large) = after(rounds)?;
+            assert_eq!(
+                next.passed_over - refined.passed_over,
+                large.intersection(&before).count()
+            );
+        }
+    }
+    Ok(())
+}
