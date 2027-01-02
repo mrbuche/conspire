@@ -31,7 +31,7 @@ macro_rules! test_thermoelastic_thermal_conduction_block {
                     Hessian, Quantity, Tensor,
                     assert::{Assert, AssertionError, perturbation},
                 },
-                units::{Length, Power, Temperature},
+                units::Temperature,
             };
             use crate::math::EPSILON;
             fn coupled_block() -> Block<
@@ -144,7 +144,7 @@ macro_rules! test_thermoelastic_thermal_conduction_block {
                     &uniform_temperatures(250.0),
                 )?
                 .iter()
-                    .try_for_each(|force| Assert::default().eq_within_fd_tol(&Quantity::<Power>::default(), &force.1))
+                    .try_for_each(|force| Assert::default().eq_within_fd_tol(&Quantity::default(), &force.1))
             }
             #[test]
             fn nodal_stiffnesses_match_finite_differences() -> Result<(), AssertionError> {
@@ -160,13 +160,13 @@ macro_rules! test_thermoelastic_thermal_conduction_block {
                     (0..4).try_for_each(|dof| {
                         let (forward, backward) = if dof < 3 {
                             let mut stepped = coordinates.clone();
-                            stepped[node_b][dof] += perturbation::<Length>(0.5 * EPSILON);
+                            stepped[node_b][dof] += perturbation(0.5 * EPSILON);
                             let forward = ThermoelasticThermalConductionElements::nodal_forces(
                                 &block,
                                 &stepped,
                                 &temperatures,
                             )?;
-                            stepped[node_b][dof] -= perturbation::<Length>(EPSILON);
+                            stepped[node_b][dof] -= perturbation(EPSILON);
                             let backward = ThermoelasticThermalConductionElements::nodal_forces(
                                 &block,
                                 &stepped,
@@ -175,13 +175,13 @@ macro_rules! test_thermoelastic_thermal_conduction_block {
                             (forward, backward)
                         } else {
                             let mut stepped = temperatures.clone();
-                            stepped[node_b] += perturbation::<Temperature>(0.5 * EPSILON);
+                            stepped[node_b] += perturbation(0.5 * EPSILON);
                             let forward = ThermoelasticThermalConductionElements::nodal_forces(
                                 &block,
                                 &coordinates,
                                 &stepped,
                             )?;
-                            stepped[node_b] -= perturbation::<Temperature>(EPSILON);
+                            stepped[node_b] -= perturbation(EPSILON);
                             let backward = ThermoelasticThermalConductionElements::nodal_forces(
                                 &block,
                                 &coordinates,

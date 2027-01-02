@@ -104,7 +104,7 @@ impl<U, V> Div<QuantitySparseVec2D<V>> for &QuantityVector<U>
 where
     U: UnitDiv<V>,
 {
-    type Output = QuantityVector<<U as UnitDiv<V>>::Output>;
+    type Output = QuantityVector<U::Output>;
     fn div(self, _quantity_sparse_vec_2d: QuantitySparseVec2D<V>) -> Self::Output {
         unimplemented!(
             "A mesh-scale step wants the sparse solver the caller supplies, which a division has nowhere to hold."

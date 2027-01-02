@@ -131,9 +131,9 @@ where
                                 gradient_vector_b,
                             ) * integration_weight
                         })
-                        .collect::<R>()
+                        .collect()
                 })
-                .collect::<M>()
+                .collect()
         })
         .sum()
 }
@@ -168,9 +168,9 @@ where
                                 gradient_vector_b,
                             ) * integration_weight
                         })
-                        .collect::<R>()
+                        .collect()
                 })
-                .collect::<M>()
+                .collect()
         })
         .sum()
 }

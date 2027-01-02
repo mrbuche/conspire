@@ -225,7 +225,7 @@ mod state_evolution {
             math::{integrate::BogackiShampine, optimize::NewtonRaphson},
         };
         let load = |t: Quantity<Time>| 1.0 + t.value();
-        let span = [Quantity::<Time>::new(0.0), Quantity::<Time>::new(1.0)];
+        let span = [Quantity::new(0.0), Quantity::new(1.0)];
         let (_, reference, _) = model()
             .root(
                 AppliedLoad::UniaxialStress(load, &span),
@@ -275,7 +275,7 @@ mod state_evolution {
             math::{Scalar, integrate::BogackiShampine, optimize::NewtonRaphson},
         };
         let load = |t: Quantity<Time>| 1.0 + t.value();
-        let span = [Quantity::<Time>::new(0.0), Quantity::<Time>::new(1.0)];
+        let span = [Quantity::new(0.0), Quantity::new(1.0)];
         let drift = |tol: Scalar| {
             let (_, _, state_variables) = model()
                 .root(
@@ -313,7 +313,7 @@ mod state_evolution {
             math::{Scalar, integrate::BogackiShampine, optimize::NewtonRaphson},
         };
         let load = |t: Quantity<Time>| 1.0 + t.value();
-        let span = [Quantity::<Time>::new(0.0), Quantity::<Time>::new(1.0)];
+        let span = [Quantity::new(0.0), Quantity::new(1.0)];
         let (_, reference, _) = model()
             .root(
                 AppliedLoad::UniaxialStress(load, &span),

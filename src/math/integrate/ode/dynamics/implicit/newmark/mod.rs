@@ -55,7 +55,7 @@ impl Newmark {
         }
         let t_0 = time[0];
         let t_f = time[time.len() - 1];
-        let dt_fixed = FixedStep::<T>::dt(self);
+        let dt_fixed = FixedStep::dt(self);
         let t_sol: Times<T>;
         if t_0 >= t_f {
             return Err(IntegrationError::InitialTimeNotLessThanFinalTime);
@@ -143,7 +143,7 @@ where
         initial_position: X,
         initial_velocity: Derivative<X, T>,
     ) -> Result<(Times<T>, UX, UV, UA), IntegrationError> {
-        let t_sol = self.time_grid::<T>(time)?;
+        let t_sol = self.time_grid(time)?;
         let (t_0, t_f) = (t_sol[0], t_sol[t_sol.len() - 1]);
         let (beta, gamma) = (self.beta, self.gamma);
         let mut index = 0;
@@ -248,7 +248,7 @@ where
         initial_velocity: Derivative<X, T>,
         initial_state: Y,
     ) -> Result<(Times<T>, UX, UV, UA, UY, UR), IntegrationError> {
-        let t_sol = self.time_grid::<T>(time)?;
+        let t_sol = self.time_grid(time)?;
         let t_f = t_sol[t_sol.len() - 1];
         let (beta, gamma) = (self.beta, self.gamma);
         let mut index = 0;

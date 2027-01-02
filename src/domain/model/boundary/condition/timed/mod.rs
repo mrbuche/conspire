@@ -38,7 +38,7 @@ where
         Timed {
             target,
             stride: L::STRIDE,
-            offset: <C as Component<L, I>>::OFFSET,
+            offset: C::OFFSET,
             prescription: move |time| C::prescription(value(time)),
             enforcement,
             layout: PhantomData,

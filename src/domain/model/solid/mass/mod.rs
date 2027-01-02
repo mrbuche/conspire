@@ -215,8 +215,7 @@ impl<const D: usize> InverseMass<D> for FixedLumpedMasses {
         &self,
         unbalanced_forces: &NodalForcesSolid<D>,
     ) -> NodalAccelerations<D> {
-        let mut accelerations =
-            InverseMass::<D>::nodal_accelerations(&self.masses, unbalanced_forces);
+        let mut accelerations = InverseMass::nodal_accelerations(&self.masses, unbalanced_forces);
         self.fixed
             .iter()
             .for_each(|&index| accelerations[index / D][index % D] = Default::default());

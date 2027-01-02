@@ -48,7 +48,7 @@ macro_rules! test_surface_potential {
             #[test]
             fn the_flux_is_the_derivative_of_the_potential_per_area() -> Result<(), AssertionError>
             {
-                let area = Quantity::<Area>::new(1.5);
+                let area = Quantity::new(1.5);
                 $fields.into_iter().try_for_each(|field: f64| {
                     let (field, step) = (Quantity::new(field), perturbation(EPSILON));
                     let potential = |field| SurfacePotential::potential(&$model, field, area);
@@ -59,7 +59,7 @@ macro_rules! test_surface_potential {
             }
             #[test]
             fn the_potential_is_the_least_where_the_flux_vanishes() {
-                let area = Quantity::<Area>::new(1.5);
+                let area = Quantity::new(1.5);
                 $fields.into_iter().for_each(|field: f64| {
                     let field = Quantity::new(field);
                     let flux = SurfaceFlux::flux(&$model, field);
@@ -92,7 +92,6 @@ macro_rules! test_surface {
                     Quantity,
                     assert::{Assert, AssertionError, perturbation},
                 },
-                units::Area,
             };
             crate::constitutive::diffusion::surface::test::test_surface_flux!(
                 flux, $model, $fields, $smooth

@@ -23,7 +23,7 @@ unsafe impl<T> Erase for TensorVector<T>
 where
     T: Erase + Tensor,
 {
-    type Erased = TensorVector<<T as Erase>::Erased>;
+    type Erased = TensorVector<T::Erased>;
     fn erase(&self) -> &Self::Erased {
         // SAFETY: the vector is transparent over a `Vec` of entries, which `T: Erase` says have
         // the layout of the entries of the erased vector, so the buffer is the same.
@@ -36,7 +36,7 @@ where
     T: Erase + Tensor,
 {
     /// Discards the configurations and unit of the vector, without copying.
-    pub fn into_erased(self) -> TensorVector<<T as Erase>::Erased> {
+    pub fn into_erased(self) -> TensorVector<T::Erased> {
         // SAFETY: the erased vector has the layout of this one, entries and buffer, so reading
         // it takes over the buffer, which `forget` then keeps from being freed twice.
         let erased = unsafe { read(self.erase()) };
@@ -225,7 +225,7 @@ where
     T: Tensor,
 {
     type Item = T;
-    type Unit = <T as Tensor>::Unit;
+    type Unit = T::Unit;
     fn iter(&self) -> impl Iterator<Item = &Self::Item> {
         self.0.iter()
     }
@@ -596,7 +596,7 @@ where
 impl<E, T> Differentiable<T> for TensorVector<E>
 where
     E: Differentiable<T> + Tensor,
-    <E as Differentiable<T>>::Derivative: Tensor,
+    E::Derivative: Tensor,
 {
-    type Derivative = TensorVector<<E as Differentiable<T>>::Derivative>;
+    type Derivative = TensorVector<E::Derivative>;
 }

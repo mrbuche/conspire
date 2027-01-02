@@ -33,10 +33,7 @@ fn field(coordinate: &ReferenceCoordinate) -> Quantity<Density> {
     }
 }
 
-fn block_with<D>(
-    density: D,
-    kernel: Kernel,
-) -> Block<NeoHookean, <D as DensityField>::Resolved<NodalDensities>>
+fn block_with<D>(density: D, kernel: Kernel) -> Block<NeoHookean, D::Resolved<NodalDensities>>
 where
     D: DensityField,
 {
@@ -122,7 +119,7 @@ mod plane {
     use crate::{
         domain::{
             NodalReferenceCoordinates,
-            boundary::{LoadAt, Loads, Solid},
+            boundary::{LoadAt, Loads},
             nodal::block::Block,
         },
         math::{
@@ -147,7 +144,7 @@ mod plane {
     fn reference() -> NodalReferenceCoordinates<2> {
         (0..SIDE * SIDE)
             .map(|index| {
-                ReferenceCoordinate::<2>::from([
+                ReferenceCoordinate::from([
                     (index % SIDE) as f64 * SPACING,
                     (index / SIDE) as f64 * SPACING,
                 ])
@@ -208,10 +205,7 @@ mod plane {
                     material(),
                     LEFT,
                     &reference(),
-                    (
-                        vec![area(); SIDE * SIDE],
-                        Quantity::<Length>::new(thickness)
-                    ),
+                    (vec![area(); SIDE * SIDE], Quantity::new(thickness)),
                     Quantity::new(2.5 * SPACING),
                 ))
                 .err(),
@@ -224,7 +218,7 @@ mod plane {
     fn the_lumped_masses_of_a_plane_total_its_mass() -> Result<(), AssertionError> {
         let block = block();
         let mass = block.mass();
-        let model = Model::<_, 2>::from((block, reference()));
+        let model = Model::from((block, reference()));
         let total: Quantity<Mass> = model.nodal_lumped_masses().iter().copied().sum();
         Assert::default().eq_within_tols(total, &mass)
     }
@@ -233,12 +227,12 @@ mod plane {
     fn the_weight_of_a_plane_is_its_mass_times_the_acceleration() -> Result<(), AssertionError> {
         let block = block();
         let mass = block.mass();
-        let model = Model::<_, 2>::from((block, reference()));
+        let model = Model::from((block, reference()));
         let acceleration: TensorRank1<2, Current, Acceleration> = [0.0, -2.0].into();
-        let weight = Loads::<Solid<2>>::new()
+        let weight = Loads::new()
             .body_acceleration(&model, Lumped, &acceleration)
             .unwrap();
-        let mut residual = NodalForcesSolid::<2>::zero(SIDE * SIDE);
+        let mut residual = NodalForcesSolid::zero(SIDE * SIDE);
         weight
             .subtract_at(
                 Time::seconds(0.0),
@@ -280,7 +274,7 @@ mod plane_conduction {
     fn reference() -> NodalReferenceCoordinates<2> {
         (0..SIDE * SIDE)
             .map(|index| {
-                ReferenceCoordinate::<2>::from([
+                ReferenceCoordinate::from([
                     (index % SIDE) as f64 * SPACING,
                     (index / SIDE) as f64 * SPACING,
                 ])
@@ -307,14 +301,14 @@ mod plane_conduction {
 
     fn model(conductivity: f64) -> Result<Model<Plane, 2>, ParticleError> {
         let reference = reference();
-        let block: Plane = Block::<Fourier, _, 2>::try_from((
+        let block: Plane = Block::try_from((
             fourier(conductivity),
             &reference,
             volumes(),
             radius(),
             Kernel::default(),
         ))?
-        .with_heat_capacity(Quantity::<VolumetricHeatCapacity>::new(10.0));
+        .with_heat_capacity(Quantity::new(10.0));
         Ok(Model::from((block, reference)))
     }
 
@@ -333,7 +327,7 @@ mod plane_conduction {
     -> Result<(), AssertionError> {
         let gradient = [3.0, -2.0];
         let reference = reference();
-        let nodes = Node::<2>::vec_from_particles(
+        let nodes = Node::vec_from_particles(
             reference.as_slice(),
             &volumes(),
             radius(),
@@ -403,12 +397,12 @@ mod plane_strain {
         constitutive::solid::{PlaneStrain, hyperelastic::NeoHookean},
         domain::{ElementModel, NodalReferenceCoordinates, nodal::block::Block},
         math::{
-            Current, Quantity, Tensor, TensorRank1,
+            Quantity, Tensor, TensorRank1,
             assert::{Assert, AssertionError},
         },
         mechanics::ReferenceCoordinate,
         sph::{ElasticElements, Kernel, Model},
-        units::{Area, Density, Length},
+        units::Density,
     };
 
     const SIDE: usize = 6;
@@ -419,7 +413,7 @@ mod plane_strain {
     fn reference() -> NodalReferenceCoordinates<2> {
         (0..SIDE * SIDE)
             .map(|index| {
-                ReferenceCoordinate::<2>::from([
+                ReferenceCoordinate::from([
                     (index % SIDE) as f64 * SPACING,
                     (index / SIDE) as f64 * SPACING,
                 ])
@@ -434,8 +428,8 @@ mod plane_strain {
             LEFT,
             &reference,
             (
-                vec![Quantity::<Area>::new(SPACING * SPACING); SIDE * SIDE],
-                Quantity::<Length>::new(0.5),
+                vec![Quantity::new(SPACING * SPACING); SIDE * SIDE],
+                Quantity::new(0.5),
             ),
             Quantity::new(2.5 * SPACING),
             Kernel::default(),
@@ -452,7 +446,7 @@ mod plane_strain {
             .coordinates()
             .iter()
             .map(|x| {
-                TensorRank1::<2, Current, Length>::from([
+                TensorRank1::from([
                     matrix[0][0] * x[0].value() + matrix[0][1] * x[1].value(),
                     matrix[1][0] * x[0].value() + matrix[1][1] * x[1].value(),
                 ])

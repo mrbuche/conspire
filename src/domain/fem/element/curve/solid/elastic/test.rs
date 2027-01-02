@@ -56,8 +56,7 @@ fn the_forces_on_the_two_nodes_are_equal_and_opposite() -> Result<(), AssertionE
         .nodal_forces(&model(), &coordinates(deformed(1.3, 0.7)))
         .unwrap();
     (0..3).try_for_each(|k| {
-        Assert::within(1e-12)
-            .eq_within_tols(forces[0][k] + forces[1][k], &Quantity::<Force>::new(0.0))
+        Assert::within(1e-12).eq_within_tols(forces[0][k] + forces[1][k], &Quantity::new(0.0))
     })
 }
 

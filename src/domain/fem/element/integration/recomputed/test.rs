@@ -42,7 +42,7 @@ fn is_the_element<const G: usize, const N: usize>() -> Result<(), AssertionError
 where
     LinearElement<G, N>: LinearFiniteElement<G, N> + ElasticFiniteElement<NeoHookean, G, 3, N, N>,
 {
-    let nodes = reference::<G, N>();
+    let nodes = reference();
     let element = LinearElement::from(ElementNodalReferenceCoordinates::from(nodes));
     let (derivatives, weights) = Recomputed::tables::<LinearElement<G, N>>();
     let recomputed = Recomputed::new(nodes.into(), &derivatives, &weights);

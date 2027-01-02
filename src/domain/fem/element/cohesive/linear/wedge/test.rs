@@ -1,7 +1,7 @@
 use crate::math::EPSILON;
+use crate::math::Quantity;
 use crate::math::assert::Assert;
 use crate::math::assert::perturbation;
-use crate::math::{Current, Quantity};
 use crate::{
     constitutive::cohesive::elastic::LinearElastic,
     fem::element::{
@@ -112,14 +112,12 @@ fn temporary_4() -> Result<(), AssertionError> {
         .into_iter()
         .sum::<Quantity<Area>>();
     let tangential_force = (TANGENTIAL_TRACTION_P * area).value_as::<Force>();
-    let normal_force = (NORMAL_TRACTION_P * area).value_as::<Force>();
+    let normal_force = (NORMAL_TRACTION_P * area).value_as();
     let nodal_forces_rotated_back = element
         .nodal_forces(&MODEL, &coordinates.into())?
         .into_iter()
         .map(|nodal_force| {
-            TensorRank2::<3, Current, Current>::from(
-                get_rotation_reference_configuration().transpose(),
-            ) * nodal_force
+            TensorRank2::from(get_rotation_reference_configuration().transpose()) * nodal_force
         })
         .collect::<ElementNodalForcesSolid<N>>();
     Assert::default().eq_within_tols(

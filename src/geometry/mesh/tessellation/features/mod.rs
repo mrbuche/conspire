@@ -10,7 +10,7 @@ use crate::{
         },
     },
     math::{CrossProduct, FxHashMap, FxHashSet, Quantity, Scalar, Tensor},
-    units::{Area, Dimensionless, Length},
+    units::{Dimensionless, Length},
 };
 use core::array::from_fn;
 
@@ -181,7 +181,7 @@ fn cell(point: &Coordinate<D>, spacing: Quantity<Length>) -> [i64; D] {
 fn closest_on(segment: &[Coordinate<D>; 2], point: &Coordinate<D>) -> Coordinate<D> {
     let along = &segment[1] - &segment[0];
     let length = &along * &along;
-    if length == Quantity::<Area>::new(0.0) {
+    if length == Quantity::new(0.0) {
         return segment[0].clone();
     }
     let fraction = Quantity::<Dimensionless>::new(

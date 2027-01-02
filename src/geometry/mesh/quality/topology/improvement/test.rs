@@ -100,7 +100,7 @@ fn delaunay_mesh(seed: u64) -> Mesh<3> {
 }
 
 fn mesh_of_points(points: Vec<[f64; 3]>) -> Mesh<3> {
-    let delaunay = Delaunay::try_from(Coordinates::<3>::from(points.clone())).unwrap();
+    let delaunay = Delaunay::try_from(Coordinates::from(points.clone())).unwrap();
     let tetrahedra: Vec<[usize; 4]> = (0..delaunay.number_of_elements())
         .map(|element| {
             let mut nodes: [usize; 4] = from_fn(|slot| delaunay.element(element)[slot]);

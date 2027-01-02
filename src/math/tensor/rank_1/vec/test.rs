@@ -79,7 +79,7 @@ fn from_vector_indivisible_capacity() -> Result<(), AssertionError> {
     assert!(!vec.capacity().is_multiple_of(3));
     Assert::eq(
         get_tensor_rank_1_vec(),
-        &TensorRank1Vec::<3, Current>::from(Vector::from(vec)),
+        &TensorRank1Vec::from(Vector::from(vec)),
     )
 }
 

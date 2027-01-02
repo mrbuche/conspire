@@ -35,7 +35,7 @@ fn a_displacement_is_held_at_a_distance_from_where_it_starts() {
     let prescribed = BoundaryConditions::<Solid<3>>::new().prescribe(
         Displacement::<1>,
         sets.by_name("bottom").unwrap(),
-        Quantity::<Length>::new(0.25),
+        Quantity::new(0.25),
     );
     assert_eq!(
         entries(prescribed.constraint()),
@@ -51,7 +51,7 @@ fn a_field_is_held_at_its_value() {
     let prescribed = BoundaryConditions::<Field<TemperatureUnit>>::new().prescribe_nodes(
         Temperature,
         [3, 1],
-        Quantity::<TemperatureUnit>::new(500.0),
+        Quantity::new(500.0),
     );
     assert_eq!(
         entries(prescribed.constraint()),
@@ -67,8 +67,8 @@ fn every_field_is_held_at_its_value() {
     let prescribed = BoundaryConditions::<
         Coupled<Coupled<Solid<3>, Field<TemperatureUnit>>, Field<ElectricPotential>>,
     >::new()
-    .prescribe_node(Temperature, 2, Quantity::<TemperatureUnit>::new(300.0))
-    .prescribe_node(Potential, 2, Quantity::<ElectricPotential>::new(1.5));
+    .prescribe_node(Temperature, 2, Quantity::new(300.0))
+    .prescribe_node(Potential, 2, Quantity::new(1.5));
     assert_eq!(
         entries(prescribed.constraint()),
         [
@@ -79,7 +79,7 @@ fn every_field_is_held_at_its_value() {
     let concentration = BoundaryConditions::<Field<ConcentrationUnit>>::new().prescribe_node(
         Concentration,
         4,
-        Quantity::<ConcentrationUnit>::new(2.0),
+        Quantity::new(2.0),
     );
     assert_eq!(
         entries(concentration.constraint()),
@@ -133,7 +133,7 @@ fn the_conditions_know_what_they_hold() {
         .fix_node(Displacement::<0>, 0)
         .prescribe_node(Displacement::<1>, 0, Quantity::<Length>::new(0.5));
     assert!(matches!(
-        Static::<Solid<3>>::held_constraint(&prescribed.0.1),
+        Static::held_constraint(&prescribed.0.1),
         EqualityConstraint::Fixed(_)
     ));
     assert_eq!(prescribed.1.prescription(), Prescription::Offset(0.5));
@@ -154,13 +154,13 @@ fn a_condition_is_eliminated_unless_made_otherwise() {
             Enforcement::Multipliers,
             Displacement::<2>,
             [1, 2],
-            Quantity::<Length>::new(0.25),
+            Quantity::new(0.25),
         )
         .prescribe_node_by(
             Enforcement::Elimination,
             Displacement::<0>,
             3,
-            Quantity::<Length>::new(0.125),
+            Quantity::new(0.125),
         );
     assert_eq!(
         [
@@ -188,7 +188,7 @@ fn a_condition_held_by_multipliers_keeps_its_indices_and_prescription() {
             Enforcement::Multipliers,
             Displacement::<2>,
             1,
-            Quantity::<Length>::new(0.5),
+            Quantity::new(0.5),
         )
         .prescribe_node(Displacement::<0>, 3, Quantity::<Length>::new(0.75))
         .fix_node(Displacement::<0>, 4);

@@ -818,7 +818,7 @@ where
                     .clone();
                 constraint_matrix
                     .fill(|row, column| rows.entries.get(&(row, column)).copied().unwrap_or(0.0));
-                let cache = RefCell::<Option<(Vector, Vector)>>::new(None);
+                let cache = RefCell::new(None);
                 let evaluate = |global: &Vector,
                                 local: &Vector,
                                 system: &mut MonolithicSystem|
@@ -846,7 +846,7 @@ where
                     |global, local| {
                         let mut system = cell.borrow_mut();
                         evaluate(global, local, &mut system)?;
-                        let mut loaded = NodalForcesSolid::<D>::zero(global.len() / D);
+                        let mut loaded = NodalForcesSolid::zero(global.len() / D);
                         applied_loads.subtract_at(
                             time,
                             &NodalCoordinates::from(global.clone()),
@@ -865,7 +865,7 @@ where
                         let mut system = cell.borrow_mut();
                         evaluate(global, local, &mut system)?;
                         let mut tangent_uu = system.tangent_uu.clone();
-                        let mut loaded = NodalStiffnessesSolid::<D>::zero(global.len() / D);
+                        let mut loaded = NodalStiffnessesSolid::zero(global.len() / D);
                         applied_loads.add_stiffness_at(
                             time,
                             &NodalCoordinates::from(global.clone()),

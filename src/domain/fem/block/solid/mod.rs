@@ -38,7 +38,7 @@ where
         &self,
         item: usize,
         nodal_coordinates: &NodalCoordinates<D>,
-        function: impl FnOnce(&<F as SolidItem>::Coordinates) -> T,
+        function: impl FnOnce(&F::Coordinates) -> T,
     ) -> T {
         function(&Self::element_coordinates(
             nodal_coordinates,
@@ -50,7 +50,7 @@ where
         item: usize,
         nodal_coordinates: &NodalCoordinates<D>,
         nodal_velocities: &NodalVelocities<D>,
-        function: impl FnOnce(&<F as SolidItem>::Coordinates, &<F as SolidItem>::Velocities) -> T,
+        function: impl FnOnce(&F::Coordinates, &F::Velocities) -> T,
     ) -> T {
         let nodes = &self.connectivity().iter().as_slice()[item];
         function(

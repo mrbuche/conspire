@@ -113,7 +113,7 @@ mod patch {
             optimize::NewtonRaphson,
         },
         mechanics::{Force, Traction},
-        units::{Energy, ForcePerLength, Length, Stress, Time},
+        units::{Energy, ForcePerLength, Stress, Time},
     };
     type Hex = Block<NeoHookean, Hexahedron, 8, 3, 8, 8>;
     const PULL: f64 = 1e-3;
@@ -168,7 +168,7 @@ mod patch {
     fn a_pulled_bar_stretches_by_the_traction_over_the_modulus() -> Result<(), AssertionError> {
         let model = model();
         let [bottom, pinned, along_x, along_y] = supports();
-        let conditions = BoundaryConditions::<Solid<3>>::new()
+        let conditions = BoundaryConditions::new()
             .fix(Displacement::<2>, &bottom)
             .fix(Displacement::<0>, &pinned)
             .fix(Displacement::<1>, &along_x)
@@ -189,7 +189,7 @@ mod patch {
                 abs_tol: 1e-3 * stretch,
                 ..Default::default()
             }
-            .eq_within_tols(by_root[node][2], &Quantity::<Length>::new(1.0 + stretch))
+            .eq_within_tols(by_root[node][2], &Quantity::new(1.0 + stretch))
         })
     }
     struct Springs(f64);
@@ -273,7 +273,7 @@ mod patch {
         const STIFFNESS: f64 = 3.0;
         let model = model();
         let [bottom, pinned, along_x, along_y] = supports();
-        let conditions = BoundaryConditions::<Solid<3>>::new()
+        let conditions = BoundaryConditions::new()
             .fix(Displacement::<2>, &bottom)
             .fix(Displacement::<0>, &pinned)
             .fix(Displacement::<1>, &along_x)
@@ -294,7 +294,7 @@ mod patch {
                 abs_tol: 1e-3 * stretch,
                 ..Default::default()
             }
-            .eq_within_tols(by_root[node][2], &Quantity::<Length>::new(1.0 + stretch))
+            .eq_within_tols(by_root[node][2], &Quantity::new(1.0 + stretch))
         })
     }
     fn at_rest(model: &Model<Hex, 3>) -> NodalCoordinates<3> {
@@ -314,7 +314,7 @@ mod patch {
     #[test]
     fn a_traction_that_depends_on_time_takes_the_time_it_is_given() -> Result<(), AssertionError> {
         let model = model();
-        let loads = Loads::<Solid<3>>::new().traction_with(
+        let loads = Loads::new().traction_with(
             &model,
             model.side_sets().iter().next().unwrap(),
             |time| Traction::from([0.0, 0.0, time.value()]),
@@ -323,20 +323,18 @@ mod patch {
         (4..8).for_each(|node| expected[node][2] = -3.0 / 4.0);
         Assert::default().eq_within_tols(
             residual_at(&loads, &model, 3.0),
-            NodalForcesSolid::<3>::from(expected),
+            NodalForcesSolid::from(expected),
         )
     }
     #[test]
     fn a_traction_that_depends_on_time_loads_the_forces_of_a_coupled_residual_only()
     -> Result<(), AssertionError> {
         use crate::{
-            domain::multiphysics::solid_thermal::{
-                NodalForcesSolidThermal, NodalStatesSolidThermal, join_states,
-            },
-            fem::boundary::{LoadAt, SolidThermal},
+            domain::multiphysics::solid_thermal::{NodalStatesSolidThermal, join_states},
+            fem::boundary::LoadAt,
         };
         let model = model();
-        let loads = Loads::<SolidThermal<3>>::new().traction_with(
+        let loads = Loads::new().traction_with(
             &model,
             model.side_sets().iter().next().unwrap(),
             |time| Traction::from([0.0, 0.0, time.value()]),
@@ -349,21 +347,16 @@ mod patch {
             .map(|_| {
                 crate::math::TensorTuple(
                     crate::mechanics::Force::from([0.0; 3]),
-                    crate::math::Quantity::<crate::units::Power>::new(0.0),
+                    crate::math::Quantity::new(0.0),
                 )
             })
-            .collect::<NodalForcesSolidThermal>();
+            .collect();
         loads.subtract_at(Time::seconds(3.0), &states, &mut residual)?;
         (0..8).try_for_each(|node| {
             let force = if node < 4 { 0.0 } else { -3.0 / 4.0 };
-            Assert::default().eq_within_tols(
-                residual[node].0[2],
-                &crate::math::Quantity::<crate::units::Force>::new(force),
-            )?;
-            Assert::default().eq_within_tols(
-                residual[node].1,
-                &crate::math::Quantity::<crate::units::Power>::new(0.0),
-            )
+            Assert::default()
+                .eq_within_tols(residual[node].0[2], &crate::math::Quantity::new(force))?;
+            Assert::default().eq_within_tols(residual[node].1, &crate::math::Quantity::new(0.0))
         })
     }
 
@@ -372,8 +365,8 @@ mod patch {
     -> Result<(), AssertionError> {
         let model = model();
         let side_set = model.side_sets().iter().next().unwrap();
-        let timed = Loads::<Solid<3>>::new()
-            .traction_with(&model, side_set, |_| Traction::from([0.0, 0.0, PULL]))?;
+        let timed =
+            Loads::new().traction_with(&model, side_set, |_| Traction::from([0.0, 0.0, PULL]))?;
         Assert::default().eq_within_tols(
             residual_at(&timed, &model, 7.0),
             residual_at(&loads(&model), &model, 0.0),
@@ -384,14 +377,14 @@ mod patch {
     -> Result<(), AssertionError> {
         let model = model();
         let [bottom, pinned, along_x, along_y] = supports();
-        let conditions = BoundaryConditions::<Solid<3>>::new()
+        let conditions = BoundaryConditions::new()
             .fix(Displacement::<2>, &bottom)
             .fix(Displacement::<0>, &pinned)
             .fix(Displacement::<1>, &along_x)
             .fix(Displacement::<0>, &along_y);
         let mut forces = [[0.0; 3]; 8];
         (4..8).for_each(|node| forces[node][2] = PULL / 4.0);
-        let nodal = Loads::<Solid<3>>::new().nodal_forces(model.coordinates(), forces.into())?;
+        let nodal = Loads::new().nodal_forces(model.coordinates(), forces.into())?;
         let by_nodes = model.root(&conditions, &nodal, NewtonRaphson::default())?;
         let by_traction = model.root(&conditions, &loads(&model), NewtonRaphson::default())?;
         Assert::default().eq_within_tols(&by_nodes, &by_traction)
@@ -400,7 +393,7 @@ mod patch {
     fn forces_need_a_node_each() {
         let model = model();
         let error = Loads::<Solid<3>>::new()
-            .nodal_forces(model.coordinates(), NodalForcesSolid::<3>::zero(3))
+            .nodal_forces(model.coordinates(), NodalForcesSolid::zero(3))
             .err()
             .unwrap();
         assert!(error.contains("one force for each node"));
@@ -416,7 +409,7 @@ mod rate {
         fem::{
             Model,
             block::Block,
-            boundary::{BoundaryConditions, ConstrainAt, Loads, Solid, SolidRate, Velocity},
+            boundary::{BoundaryConditions, ConstrainAt, Loads, Solid, Velocity},
             element::linear::Hexahedron,
             solid::{
                 elastic_hyperviscous::Minimize as _, loads::DeadLoad, viscoelastic::Root as _,
@@ -468,7 +461,7 @@ mod rate {
             .unwrap()
     }
     fn loads(model: &Model<Hex, 3>) -> Loads<Solid<3>, ((), DeadLoad)> {
-        Loads::<Solid<3>>::new()
+        Loads::new()
             .traction(
                 model,
                 model.side_sets().iter().next().unwrap(),
@@ -489,7 +482,7 @@ mod rate {
     -> Result<(), AssertionError> {
         let model = model();
         let [bottom, pinned, along_x, along_y] = supports();
-        let conditions = BoundaryConditions::<SolidRate<3>>::new()
+        let conditions = BoundaryConditions::new()
             .fix(Velocity::<2>, &bottom)
             .fix(Velocity::<0>, &pinned)
             .fix(Velocity::<1>, &along_x)
@@ -584,7 +577,7 @@ mod body {
         model: &Model<Hex, 3>,
         time: f64,
     ) -> NodalForcesSolid<3> {
-        let mut residual = NodalForcesSolid::<3>::zero(8);
+        let mut residual = NodalForcesSolid::zero(8);
         loads
             .subtract_at(
                 Time::seconds(time),
@@ -603,11 +596,8 @@ mod body {
     #[test]
     fn a_uniform_force_gives_each_node_its_share_of_the_volume() -> Result<(), AssertionError> {
         let model = model();
-        let loads = Loads::<Solid<3>>::new().body_force(
-            model.coordinates(),
-            &model.nodal_volumes(),
-            &force(-10.0),
-        )?;
+        let loads =
+            Loads::new().body_force(model.coordinates(), &model.nodal_volumes(), &force(-10.0))?;
         Assert::default().eq_within_tols(
             residual_at(&loads, &model, 0.0),
             &forces(|_| 10.0 * 6.0 / 8.0),
@@ -617,8 +607,8 @@ mod body {
     fn a_force_that_depends_on_position_is_integrated_against_the_shape_functions()
     -> Result<(), AssertionError> {
         let model = model();
-        let loads = Loads::<Solid<3>>::new()
-            .body_force_field(&model, |coordinate| force(coordinate[2].value()))?;
+        let loads =
+            Loads::new().body_force_field(&model, |coordinate| force(coordinate[2].value()))?;
         Assert::default().eq_within_tols(
             residual_at(&loads, &model, 0.0),
             &forces(|node| if node < 4 { -0.25 } else { -0.5 }),
@@ -627,11 +617,10 @@ mod body {
     #[test]
     fn a_force_that_depends_on_time_takes_the_time_it_is_given() -> Result<(), AssertionError> {
         let model = model();
-        let loads = Loads::<Solid<3>>::new().body_force_with(
-            model.coordinates(),
-            &model.nodal_volumes(),
-            |time| force(time.value()),
-        )?;
+        let loads =
+            Loads::new().body_force_with(model.coordinates(), &model.nodal_volumes(), |time| {
+                force(time.value())
+            })?;
         [2.0, 3.0].into_iter().try_for_each(|time| {
             Assert::default().eq_within_tols(
                 residual_at(&loads, &model, time),
@@ -707,7 +696,7 @@ mod follower {
     ) -> impl crate::fem::boundary::Constrain<Solid<3>> + crate::fem::boundary::ConstrainAt<Solid<3>> + 'a
     {
         let [bottom, pinned, along_x, along_y] = sets;
-        BoundaryConditions::<Solid<3>>::new()
+        BoundaryConditions::new()
             .fix(Displacement::<2>, bottom)
             .fix(Displacement::<0>, pinned)
             .fix(Displacement::<1>, along_x)
@@ -727,11 +716,11 @@ mod follower {
     fn pressed(pressure: f64) -> NodalCoordinates<3> {
         let model = model();
         let sets = sets();
-        let loads = Loads::<Solid<3>>::new()
+        let loads = Loads::new()
             .pressure(
                 &model,
                 model.side_sets().iter().next().unwrap(),
-                Quantity::<Stress>::new(pressure),
+                Quantity::new(pressure),
             )
             .unwrap();
         model
@@ -749,7 +738,7 @@ mod follower {
     fn pulled_by_the_same(pressure: f64) -> NodalCoordinates<3> {
         let model = model();
         let sets = sets();
-        let loads = Loads::<Solid<3>>::new()
+        let loads = Loads::new()
             .traction(
                 &model,
                 model.side_sets().iter().next().unwrap(),
@@ -789,7 +778,7 @@ mod follower {
         use crate::domain::thermal::NodalTemperatures;
         use crate::{
             domain::{
-                boundary::{LoadAt, LoadStiffnessAt, Loads, Solid, SolidThermal},
+                boundary::{LoadAt, LoadStiffnessAt, Loads},
                 multiphysics::solid_thermal::{
                     NodalForcesSolidThermal, NodalStiffnessesSolidThermal, join_states,
                 },
@@ -803,7 +792,6 @@ mod follower {
                 Quantity, Tensor, TensorArray, TensorRank1, TensorTuple,
                 assert::{Assert, AssertionError},
             },
-            units::{Power, Stress, Temperature, Time},
         };
         fn side_set() -> SideSet {
             SideSet::new(vec![(0, 5)]).with_faces(vec![vec![4, 5, 6, 7]])
@@ -822,9 +810,7 @@ mod follower {
             .into()
         }
         fn temperatures() -> NodalTemperatures {
-            (0..8)
-                .map(|_| Quantity::<Temperature>::new(300.0))
-                .collect()
+            (0..8).map(|_| Quantity::new(300.0)).collect()
         }
         #[test]
         fn a_pressure_that_is_a_function_of_time_is_the_pressure_it_gives_at_that_time()
@@ -832,25 +818,17 @@ mod follower {
             let model = super::model();
             let side_set = side_set();
             let x = deformed();
-            let time = Quantity::<Time>::new(2.0);
-            let fixed = Loads::<Solid<3>>::new().pressure(
-                &model,
-                &side_set,
-                Quantity::<Stress>::new(1.5),
-            )?;
-            let timed = Loads::<Solid<3>>::new().pressure_with(&model, &side_set, |time| {
-                Quantity::<Stress>::new(0.75) * time.value()
-            })?;
-            let (mut a, mut b) = (
-                NodalForcesSolid::<3>::zero(8),
-                NodalForcesSolid::<3>::zero(8),
-            );
+            let time = Quantity::new(2.0);
+            let fixed = Loads::new().pressure(&model, &side_set, Quantity::new(1.5))?;
+            let timed = Loads::new()
+                .pressure_with(&model, &side_set, |time| Quantity::new(0.75) * time.value())?;
+            let (mut a, mut b) = (NodalForcesSolid::zero(8), NodalForcesSolid::zero(8));
             fixed.subtract_at(time, &x, &mut a)?;
             timed.subtract_at(time, &x, &mut b)?;
             Assert::default().eq_within_tols(&a, &b)?;
             let (mut k, mut l) = (
-                NodalStiffnessesSolid::<3>::zero(8),
-                NodalStiffnessesSolid::<3>::zero(8),
+                NodalStiffnessesSolid::zero(8),
+                NodalStiffnessesSolid::zero(8),
             );
             fixed.add_stiffness_at(time, &x, &mut k)?;
             timed.add_stiffness_at(time, &x, &mut l)?;
@@ -862,28 +840,20 @@ mod follower {
             let model = super::model();
             let side_set = side_set();
             let x = deformed();
-            let time = Quantity::<Time>::new(0.0);
-            let plain = Loads::<Solid<3>>::new().pressure(
-                &model,
-                &side_set,
-                Quantity::<Stress>::new(1.5),
-            )?;
-            let coupled = Loads::<SolidThermal<3>>::new().pressure(
-                &model,
-                &side_set,
-                Quantity::<Stress>::new(1.5),
-            )?;
+            let time = Quantity::new(0.0);
+            let plain = Loads::new().pressure(&model, &side_set, Quantity::new(1.5))?;
+            let coupled = Loads::new().pressure(&model, &side_set, Quantity::new(1.5))?;
             let states = join_states(&x, &temperatures());
-            let mut forces = NodalForcesSolid::<3>::zero(8);
+            let mut forces = NodalForcesSolid::zero(8);
             plain.subtract_at(time, &x, &mut forces)?;
             let mut residual: NodalForcesSolidThermal = (0..8)
-                .map(|_| TensorTuple(TensorRank1::zero(), Quantity::<Power>::new(0.0)))
+                .map(|_| TensorTuple(TensorRank1::zero(), Quantity::new(0.0)))
                 .collect();
             coupled.subtract_at(time, &states, &mut residual)?;
             let mechanical: NodalForcesSolid<3> = residual.iter().map(|r| r.0.clone()).collect();
             Assert::default().eq_within_tols(&mechanical, &forces)?;
             assert!(residual.iter().all(|r| r.1.value() == 0.0));
-            let mut stiffnesses = NodalStiffnessesSolid::<3>::zero(8);
+            let mut stiffnesses = NodalStiffnessesSolid::zero(8);
             plain.add_stiffness_at(time, &x, &mut stiffnesses)?;
             let mut tangent = NodalStiffnessesSolidThermal::zero(8);
             coupled.add_stiffness_at(time, &states, &mut tangent)?;
@@ -935,8 +905,8 @@ mod follower {
             let model = dense();
             let sets = sets();
             let side_set = SideSet::new(vec![(0, 5)]).with_faces(vec![vec![4, 5, 6, 7]]);
-            let loads = Loads::<Solid<3>>::new()
-                .pressure(&model, &side_set, Quantity::<Stress>::new(0.8))
+            let loads = Loads::new()
+                .pressure(&model, &side_set, Quantity::new(0.8))
                 .unwrap();
             let (times, coordinates, ..) = ElasticImplicitDynamics::integrate(
                 &model,

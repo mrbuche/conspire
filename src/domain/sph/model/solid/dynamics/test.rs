@@ -57,7 +57,7 @@ fn weights<T, C>(model: &Model<T, 3>, mass: C) -> Loads<Solid<3>, ((), DeadLoad)
 where
     C: MassChoice<Model<T, 3>, 3>,
 {
-    Loads::<Solid<3>>::new()
+    Loads::new()
         .body_acceleration(model, mass, &gravity()[0])
         .unwrap()
 }
@@ -282,10 +282,7 @@ mod plane_strain {
             Checked, ElasticExplicitDynamics, Execution, HyperelasticElements, Lumped, Model,
             NodalCoordinates, NodalReferenceCoordinates, NodalVelocities,
         },
-        units::{
-            Acceleration, Area, Density, Energy, ForcePerLength, Length, Mass, STANDARD_GRAVITY,
-            Time,
-        },
+        units::{Acceleration, Density, Energy, ForcePerLength, Mass, STANDARD_GRAVITY, Time},
     };
 
     const SIDE: usize = 6;
@@ -316,8 +313,8 @@ mod plane_strain {
                 DENSITY,
                 &reference,
                 (
-                    vec![Quantity::<Area>::new(SPACING * SPACING); PARTICLES],
-                    Quantity::<Length>::new(THICKNESS),
+                    vec![Quantity::new(SPACING * SPACING); PARTICLES],
+                    Quantity::new(THICKNESS),
                 ),
                 Quantity::new(2.5 * SPACING),
             ))
@@ -330,7 +327,7 @@ mod plane_strain {
     fn start() -> NodalCoordinates<2> {
         reference()
             .iter()
-            .map(|x| TensorRank1::<2, Current, Length>::from([x[0].value(), x[1].value()]))
+            .map(|x| TensorRank1::from([x[0].value(), x[1].value()]))
             .collect::<Vec<_>>()
             .into()
     }
@@ -341,8 +338,7 @@ mod plane_strain {
 
     fn released() -> NodalCoordinates<2> {
         let mut coordinates = start();
-        coordinates[PARTICLES / 2 + SIDE / 2] +=
-            TensorRank1::<2, Current, Length>::from([1e-3, 0.0]);
+        coordinates[PARTICLES / 2 + SIDE / 2] += TensorRank1::from([1e-3, 0.0]);
         coordinates
     }
 
@@ -363,7 +359,7 @@ mod plane_strain {
         let model = model();
         let g = STANDARD_GRAVITY.in_meters_per_second_squared();
         let acceleration: TensorRank1<2, Current, Acceleration> = [0.0, -g].into();
-        let weights = Loads::<Solid<2>>::new()
+        let weights = Loads::new()
             .body_acceleration(&model, Lumped, &acceleration)
             .unwrap();
         let (times, coordinates, velocities, _) = model.integrate(
@@ -379,12 +375,7 @@ mod plane_strain {
         let elapsed = times[times.len() - 1].in_seconds();
         let fallen: NodalCoordinates<2> = reference()
             .iter()
-            .map(|x| {
-                TensorRank1::<2, Current, Length>::from([
-                    x[0].value(),
-                    x[1].value() - 0.5 * g * elapsed * elapsed,
-                ])
-            })
+            .map(|x| TensorRank1::from([x[0].value(), x[1].value() - 0.5 * g * elapsed * elapsed]))
             .collect::<Vec<_>>()
             .into();
         noise_tolerant().eq_within_tols(&coordinates[STEPS], &fallen)?;
@@ -524,8 +515,7 @@ mod plane_strain {
             .iter()
             .flat_map(|&mass| [mass; 2])
             .collect();
-        let mut dense =
-            vec![vec![Quantity::<ForcePerLength>::default(); masses.len()]; masses.len()];
+        let mut dense = vec![vec![Quantity::default(); masses.len()]; masses.len()];
         model
             .nodal_stiffnesses(&coordinates)
             .unwrap()

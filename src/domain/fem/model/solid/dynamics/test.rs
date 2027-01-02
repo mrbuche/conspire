@@ -59,7 +59,7 @@ fn weights<T, C>(model: &Model<T, 3>, mass: C) -> Loads<Solid<3>, ((), DeadLoad)
 where
     C: MassChoice<Model<T, 3>, 3>,
 {
-    Loads::<Solid<3>>::new()
+    Loads::new()
         .body_acceleration(model, mass, &gravity()[0])
         .unwrap()
 }
@@ -231,7 +231,7 @@ mod integrate {
             units::Length,
         };
         let (model, dt) = (model(), 1e-4);
-        let conditions = BoundaryConditions::<Solid<3>>::new()
+        let conditions = BoundaryConditions::new()
             .prescribe_nodes_with(Displacement::<0>, 0..3, |time| {
                 Length::meters(3.0 * time.value())
             })
@@ -369,7 +369,7 @@ mod integrate {
                 uniform_velocities([0.0; 3]),
             ),
             &(),
-            &Rows::<Solid<3>>::new(Enforcement::Multipliers).hold(0, Prescription::Initial),
+            &Rows::new(Enforcement::Multipliers).hold(0, Prescription::Initial),
         );
         assert!(result.is_err());
     }
@@ -433,7 +433,7 @@ mod integrate_implicit {
             units::Length,
         };
         let (model, dt) = (model(), 1e-3);
-        let conditions = BoundaryConditions::<Solid<3>>::new()
+        let conditions = BoundaryConditions::new()
             .prescribe_nodes_with(Displacement::<0>, 0..3, |time| {
                 Length::meters(3.0 * time.value())
             })
@@ -748,7 +748,7 @@ mod integrate_implicit {
         };
         let (model, dt) = (model(), 1e-3);
         let by = Enforcement::Multipliers;
-        let conditions = BoundaryConditions::<Solid<3>>::new()
+        let conditions = BoundaryConditions::new()
             .prescribe_nodes_with_by(by, Displacement::<0>, 0..3, |time| {
                 Length::meters(3.0 * time.value())
             })
@@ -847,7 +847,7 @@ mod consistent_masses {
     #[test]
     fn fixed_degrees_of_freedom_are_eliminated_from_the_solve() -> Result<(), AssertionError> {
         let masses = model().nodal_masses();
-        let inverse = MassMatrix::<3>::inverse(&masses, &FIXED)?;
+        let inverse = MassMatrix::inverse(&masses, &FIXED)?;
         let accelerations = inverse.nodal_accelerations(&unbalanced(&forces()));
         FIXED
             .iter()
@@ -866,11 +866,8 @@ mod consistent_masses {
     #[test]
     fn without_fixed_degrees_of_freedom_the_full_mass_is_solved() -> Result<(), AssertionError> {
         let masses = model().nodal_masses();
-        let free =
-            MassMatrix::<3>::inverse(&masses, &[])?.nodal_accelerations(&unbalanced(&forces()));
-        let full = masses
-            .factor::<3>()?
-            .nodal_accelerations(&unbalanced(&forces()));
+        let free = MassMatrix::inverse(&masses, &[])?.nodal_accelerations(&unbalanced(&forces()));
+        let full = masses.factor()?.nodal_accelerations(&unbalanced(&forces()));
         Assert {
             abs_tol: 1e-9,
             rel_tol: 1e-9,
@@ -1040,7 +1037,7 @@ mod bar_wave {
     ) -> Result<History, Failure> {
         let model = model();
         let (forces, _) = tip_load();
-        let loads = crate::domain::boundary::Loads::<crate::domain::boundary::Solid<3>>::new()
+        let loads = crate::domain::boundary::Loads::new()
             .nodal_forces(
                 &crate::domain::NodalReferenceCoordinates::from(self::coordinates()),
                 forces,
@@ -1216,10 +1213,7 @@ mod plane_strain {
             assert::{Assert, AssertionError},
             integrate::{IntegrationError, VelocityVerlet},
         },
-        units::{
-            Acceleration, Density, Energy, ForcePerLength, Length, Mass, STANDARD_GRAVITY, Stress,
-            Time,
-        },
+        units::{Acceleration, Density, Energy, Length, Mass, STANDARD_GRAVITY, Stress, Time},
     };
 
     const SIDE: usize = 6;
@@ -1272,7 +1266,7 @@ mod plane_strain {
     fn start() -> NodalCoordinates<2> {
         reference()
             .iter()
-            .map(|x| TensorRank1::<2, Current, Length>::from([x[0].value(), x[1].value()]))
+            .map(|x| TensorRank1::from([x[0].value(), x[1].value()]))
             .collect::<Vec<_>>()
             .into()
     }
@@ -1283,7 +1277,7 @@ mod plane_strain {
 
     fn released() -> NodalCoordinates<2> {
         let mut coordinates = start();
-        coordinates[NODES / 2 + SIDE / 2] += TensorRank1::<2, Current, Length>::from([1e-3, 0.0]);
+        coordinates[NODES / 2 + SIDE / 2] += TensorRank1::from([1e-3, 0.0]);
         coordinates
     }
 
@@ -1324,7 +1318,7 @@ mod plane_strain {
                         material(),
                         $connectivity,
                         &reference(),
-                        Quantity::<Length>::new(THICKNESS),
+                        Quantity::new(THICKNESS),
                     ))
                     .with_density(DENSITY)
                 }
@@ -1362,7 +1356,7 @@ mod plane_strain {
                     let model = model();
                     let g = STANDARD_GRAVITY.in_meters_per_second_squared();
                     let acceleration: TensorRank1<2, Current, Acceleration> = [0.0, -g].into();
-                    let weights = Loads::<Solid<2>>::new()
+                    let weights = Loads::new()
                         .body_acceleration(&model, Lumped, &acceleration)
                         .unwrap();
                     let (times, coordinates, velocities, _) = model.integrate(
@@ -1518,10 +1512,7 @@ mod plane_strain {
                         .iter()
                         .flat_map(|&mass| [mass; 2])
                         .collect();
-                    let mut dense = vec![
-                        vec![Quantity::<ForcePerLength>::default(); masses.len()];
-                        masses.len()
-                    ];
+                    let mut dense = vec![vec![Quantity::default(); masses.len()]; masses.len()];
                     model
                         .nodal_stiffnesses(&coordinates)
                         .unwrap()
@@ -1566,7 +1557,7 @@ mod plane_strain {
                     material(),
                     quadrilaterals(),
                     &reference(),
-                    Quantity::<Length>::new(THICKNESS),
+                    Quantity::new(THICKNESS),
                 ))
                 .with_density(DENSITY),
                 reference(),
@@ -1591,7 +1582,7 @@ mod plane_strain {
             let model = model();
             let g = STANDARD_GRAVITY.in_meters_per_second_squared();
             let acceleration: TensorRank1<2, Current, Acceleration> = [0.0, -g].into();
-            let weights = Loads::<Solid<2>>::new()
+            let weights = Loads::new()
                 .body_acceleration(&model, Consistent, &acceleration)
                 .unwrap();
             let (times, coordinates, velocities, _) = model.integrate(
@@ -1608,10 +1599,7 @@ mod plane_strain {
             let fallen: NodalCoordinates<2> = reference()
                 .iter()
                 .map(|x| {
-                    TensorRank1::<2, Current, Length>::from([
-                        x[0].value(),
-                        x[1].value() - 0.5 * g * elapsed * elapsed,
-                    ])
+                    TensorRank1::from([x[0].value(), x[1].value() - 0.5 * g * elapsed * elapsed])
                 })
                 .collect::<Vec<_>>()
                 .into();

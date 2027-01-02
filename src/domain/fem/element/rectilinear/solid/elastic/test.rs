@@ -10,7 +10,7 @@ use crate::{
         assert::{Assert, AssertionError},
     },
     mechanics::DeformationGradient,
-    units::{Area, Force, Length, Stress},
+    units::{Area, Length, Stress},
 };
 
 const BULK_MODULUS: f64 = 13.0;
@@ -52,7 +52,7 @@ fn the_forces_are_the_stress_along_the_bar_times_its_area_and_opposite_on_the_no
         ]))
         .unwrap()[0][0];
     Assert::default().eq_within_tols(forces[1][0], &(stress * area()))?;
-    Assert::within(1e-12).eq_within_tols(forces[0][0] + forces[1][0], &Quantity::<Force>::new(0.0))
+    Assert::within(1e-12).eq_within_tols(forces[0][0] + forces[1][0], &Quantity::new(0.0))
 }
 
 #[test]

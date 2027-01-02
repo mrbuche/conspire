@@ -9,7 +9,7 @@ use std::{
 pub(super) fn read<const D: usize, T, P>(path: P, nel: Vec<usize>) -> Result<Grid<D, T>>
 where
     T: FromStr,
-    <T as FromStr>::Err: Display,
+    T::Err: Display,
     P: AsRef<Path>,
 {
     let nel: [usize; D] = nel.clone().try_into().map_err(|_| {

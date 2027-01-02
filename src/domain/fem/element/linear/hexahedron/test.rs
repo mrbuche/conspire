@@ -307,7 +307,7 @@ mod timed_velocity {
             .into()
     }
     fn conditions() -> impl ConstrainAt<SolidRate<3>> {
-        BoundaryConditions::<SolidRate<3>>::new()
+        BoundaryConditions::new()
             .fix_nodes(Velocity::<0>, (0..9).map(|node| 3 * node))
             .fix_node(Velocity::<1>, 0)
             .fix_node(Velocity::<2>, 0)

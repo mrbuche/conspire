@@ -132,8 +132,8 @@ where
     F: ContractWith<F, Output = Quantity<A>> + Jacobian + Mul<StepSize<F, X>, Output = X>,
     for<'a> &'a F: Mul<StepSize<F, X>, Output = X>,
     X: Jacobian + Solution + SecantWith<F, Step = StepSize<F, X>>,
-    <X as Tensor>::Unit: UnitDiv<<F as Tensor>::Unit>,
-    <<X as Tensor>::Unit as UnitDiv<<F as Tensor>::Unit>>::Output: UnitMul<A>,
+    X::Unit: UnitDiv<F::Unit>,
+    <X::Unit as UnitDiv<F::Unit>>::Output: UnitMul<A>,
     for<'a> &'a Matrix: Mul<&'a X, Output = Vector>,
 {
     fn root(
@@ -193,8 +193,8 @@ where
     J: ContractWith<J, Output = Quantity<A>> + Jacobian + Mul<StepSize<J, X>, Output = X>,
     for<'a> &'a J: Mul<StepSize<J, X>, Output = X>,
     X: Jacobian + Solution + SecantWith<J, Step = StepSize<J, X>>,
-    <X as Tensor>::Unit: UnitDiv<<J as Tensor>::Unit>,
-    <<X as Tensor>::Unit as UnitDiv<<J as Tensor>::Unit>>::Output: UnitMul<A>,
+    X::Unit: UnitDiv<<J as Tensor>::Unit>,
+    <<X as Tensor>::Unit as UnitDiv<J::Unit>>::Output: UnitMul<A>,
     for<'a> &'a Matrix: Mul<&'a X, Output = Vector>,
 {
     fn minimize(
@@ -261,8 +261,8 @@ where
     F: ContractWith<F, Output = Quantity<A>> + Jacobian + Mul<StepSize<F, X>, Output = X>,
     for<'a> &'a F: Mul<StepSize<F, X>, Output = X>,
     X: Jacobian + Solution + SecantWith<F, Step = StepSize<F, X>>,
-    <X as Tensor>::Unit: UnitDiv<<F as Tensor>::Unit>,
-    <<X as Tensor>::Unit as UnitDiv<<F as Tensor>::Unit>>::Output: UnitMul<A>,
+    X::Unit: UnitDiv<F::Unit>,
+    <X::Unit as UnitDiv<F::Unit>>::Output: UnitMul<A>,
 {
     let constraint = if let Some((constraint_matrix, multipliers)) = linear_equality_constraint {
         Some(multipliers * constraint_matrix)
@@ -321,8 +321,8 @@ where
     F: ContractWith<F, Output = Quantity<A>> + Jacobian + Mul<StepSize<F, X>, Output = X>,
     for<'a> &'a F: Mul<StepSize<F, X>, Output = X>,
     X: Jacobian + Solution + SecantWith<F, Step = StepSize<F, X>>,
-    <X as Tensor>::Unit: UnitDiv<<F as Tensor>::Unit>,
-    <<X as Tensor>::Unit as UnitDiv<<F as Tensor>::Unit>>::Output: UnitMul<A>,
+    X::Unit: UnitDiv<F::Unit>,
+    <X::Unit as UnitDiv<F::Unit>>::Output: UnitMul<A>,
 {
     let mut relative_scale = None;
     let mut residual: F;
@@ -379,7 +379,7 @@ where
     Q: StepEstimator,
     F: Jacobian + Mul<StepSize<F, X>, Output = X>,
     X: Jacobian + SecantWith<F, Step = StepSize<F, X>>,
-    <X as Tensor>::Unit: UnitDiv<<F as Tensor>::Unit>,
+    X::Unit: UnitDiv<F::Unit>,
     for<'a> &'a Matrix: Mul<&'a X, Output = Vector>,
 {
     if S::SEARCHES {
@@ -446,8 +446,8 @@ where
     F: ContractWith<F, Output = Quantity<A>> + Jacobian + Mul<StepSize<F, X>, Output = X>,
     for<'a> &'a F: Mul<StepSize<F, X>, Output = X>,
     X: Jacobian + Solution + SecantWith<F, Step = StepSize<F, X>>,
-    <X as Tensor>::Unit: UnitDiv<<F as Tensor>::Unit>,
-    <<X as Tensor>::Unit as UnitDiv<<F as Tensor>::Unit>>::Output: UnitMul<A>,
+    X::Unit: UnitDiv<F::Unit>,
+    <X::Unit as UnitDiv<F::Unit>>::Output: UnitMul<A>,
     for<'a> &'a Matrix: Mul<&'a X, Output = Vector>,
 {
     if S::SEARCHES {

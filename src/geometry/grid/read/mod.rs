@@ -41,14 +41,14 @@ impl<const D: usize, T, P> TryFrom<Input<P>> for Grid<D, T>
 where
     P: AsRef<Path>,
     T: NpyType + FromStr,
-    <T as FromStr>::Err: Display,
+    T::Err: Display,
 {
     type Error = ErrorIO;
     fn try_from(input: Input<P>) -> Result<Self, Self::Error> {
         match input {
             Input::Spn(path, nel) => spn::read(path, nel),
             Input::Npy(path) => {
-                let npy = Npy::<T>::read(path)?;
+                let npy = Npy::read(path)?;
                 let nel: [usize; D] = npy.shape.try_into().map_err(|shape: Vec<usize>| {
                     ErrorIO::new(
                         ErrorKind::InvalidData,

@@ -68,7 +68,7 @@ pub(super) fn frame<'a, K: Ord + Clone>(
         return Err("the triangle is degenerate");
     }
     let place = |key: &K| place(feature(key), &nodes);
-    let mut found = BTreeMap::<&K, &Coordinate<3>>::new();
+    let mut found = BTreeMap::new();
     for (key, position) in points {
         if !matches!(place(key)?, Place::Corner(_)) {
             found.insert(key, position);

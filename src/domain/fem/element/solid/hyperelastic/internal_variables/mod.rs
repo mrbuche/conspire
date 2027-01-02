@@ -35,7 +35,7 @@ pub trait HyperelasticIVFiniteElement<
     for<'a> &'a Matrix: Mul<&'a V, Output = Vector>,
     for<'a> &'a CscMatrix: Mul<&'a V, Output = Vector>,
     V: Erase<Erased = E> + Jacobian + Solution,
-    <V as Tensor>::Unit: UnitDiv<<V as Tensor>::Unit, Output = Dimensionless>,
+    V::Unit: UnitDiv<V::Unit, Output = Dimensionless>,
 {
     fn helmholtz_free_energy(
         &self,
@@ -57,7 +57,7 @@ where
     for<'a> &'a Matrix: Mul<&'a V, Output = Vector>,
     for<'a> &'a CscMatrix: Mul<&'a V, Output = Vector>,
     V: Erase<Erased = E> + Jacobian + Solution,
-    <V as Tensor>::Unit: UnitDiv<<V as Tensor>::Unit, Output = Dimensionless>,
+    V::Unit: UnitDiv<V::Unit, Output = Dimensionless>,
 {
     fn helmholtz_free_energy(
         &self,
@@ -77,7 +77,7 @@ where
                     )? * integration_weight)
                 },
             )
-            .sum_at_points::<Quantity<Energy>>()
+            .sum_at_points()
             .map_err(Into::into)
     }
 }

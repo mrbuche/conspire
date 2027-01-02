@@ -51,7 +51,7 @@ fn the_force_ignores_the_stress_in_the_dimensions_that_it_does_not_have()
 fn the_stiffness_in_two_dimensions_is_the_part_of_the_one_in_three() -> Result<(), AssertionError> {
     let tangent = material().first_piola_kirchhoff_tangent_stiffness(&gradient())?;
     let volume: Quantity<Volume> = Quantity::new(2.0);
-    let found = restrict::<2, _>(&tangent).contract_second_fourth_with_first(
+    let found = restrict(&tangent).contract_second_fourth_with_first(
         &gradient_vector(0.5, -1.0),
         &gradient_vector(-0.3, 0.8),
     ) * volume;

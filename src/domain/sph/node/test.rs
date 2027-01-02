@@ -386,7 +386,7 @@ fn areas(
 }
 
 fn the_gradient_vectors_in_two_dimensions() -> (Vec<Node<2>>, Vec<ReferenceCoordinate<2>>) {
-    let coordinates = cloud_in::<2>(400);
+    let coordinates = cloud_in(400);
     let nodes = Node::vec_from_particles(
         &coordinates,
         &areas(400, 4.0 / 400.0, 1.0),
@@ -451,7 +451,7 @@ fn a_node_in_two_dimensions_is_singular_when_its_neighbors_are_on_a_line() {
 #[test]
 fn a_node_in_two_dimensions_stands_for_its_area_times_the_thickness() -> Result<(), AssertionError>
 {
-    let coordinates = cloud_in::<2>(400);
+    let coordinates = cloud_in(400);
     let nodes = Node::vec_from_particles(
         &coordinates,
         &areas(400, 4.0 / 400.0, 0.25),
@@ -460,14 +460,14 @@ fn a_node_in_two_dimensions_stands_for_its_area_times_the_thickness() -> Result<
     )
     .unwrap();
     nodes.iter().try_for_each(|node| {
-        tolerance(1e-12).eq_within_tols(node.volume(), &Quantity::<Volume>::new(4.0 / 400.0 * 0.25))
+        tolerance(1e-12).eq_within_tols(node.volume(), &Quantity::new(4.0 / 400.0 * 0.25))
     })
 }
 
 #[test]
 fn the_gradient_vectors_in_two_dimensions_do_not_depend_on_the_thickness()
 -> Result<(), AssertionError> {
-    let coordinates = cloud_in::<2>(400);
+    let coordinates = cloud_in(400);
     let nodes = |thickness: Scalar| {
         Node::vec_from_particles(
             &coordinates,
@@ -488,7 +488,7 @@ fn the_gradient_vectors_in_two_dimensions_do_not_depend_on_the_thickness()
 
 #[test]
 fn a_thickness_that_is_not_a_positive_number_is_an_error() {
-    let coordinates = cloud_in::<2>(400);
+    let coordinates = cloud_in(400);
     [0.0, -1.0, Scalar::NAN].iter().for_each(|&thickness| {
         assert_eq!(
             Node::vec_from_particles(
@@ -510,17 +510,14 @@ fn a_node_in_one_dimension_stands_for_its_length_times_the_cross_section()
         (0..10).map(|i| [0.1 * i as Scalar].into()).collect();
     let nodes = Node::vec_from_particles(
         &coordinates,
-        &(
-            vec![Quantity::<Length>::new(0.1); 10],
-            Quantity::<Area>::new(0.02),
-        ),
+        &(vec![Quantity::new(0.1); 10], Quantity::new(0.02)),
         radius(0.25),
         Kernel::default(),
     )
     .unwrap();
-    nodes.iter().try_for_each(|node| {
-        tolerance(1e-12).eq_within_tols(node.volume(), &Quantity::<Volume>::new(0.002))
-    })
+    nodes
+        .iter()
+        .try_for_each(|node| tolerance(1e-12).eq_within_tols(node.volume(), &Quantity::new(0.002)))
 }
 
 mod plane_strain {
@@ -550,7 +547,7 @@ mod plane_strain {
             .iter()
             .map(|x| {
                 let (a, b) = (x[0].value(), x[1].value());
-                TensorRank1::<2, Current, Length>::from([
+                TensorRank1::from([
                     1.1 * a + 0.2 * b + 0.03 * (3.0 * b).sin(),
                     -0.1 * a + 0.9 * b + 0.03 * (2.0 * a).cos(),
                 ])
@@ -645,7 +642,7 @@ mod plane_strain {
         let (nodes, reference) = the_gradient_vectors_in_two_dimensions();
         let current: NodalCoordinates<2> = reference
             .iter()
-            .map(|x| TensorRank1::<2, Current, Length>::from([x[0].value(), x[1].value()]))
+            .map(|x| TensorRank1::from([x[0].value(), x[1].value()]))
             .collect();
         nodes.iter().try_for_each(|node| {
             node.nodal_forces(&material(), &current)

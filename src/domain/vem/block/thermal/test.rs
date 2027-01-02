@@ -2,7 +2,7 @@ use crate::domain::thermal::NodalTemperatures;
 use crate::{
     constitutive::thermal::conduction::Fourier,
     math::{Quantity, Scalar},
-    units::{PowerPerLengthTemperature, Temperature},
+    units::PowerPerLengthTemperature,
     vem::{
         Checked, Lumped, NodalReferenceCoordinates, Unchecked,
         block::Block,
@@ -93,10 +93,7 @@ pub(crate) fn block_with<C>(model: C) -> Block<C, Element> {
 }
 
 pub(crate) fn temperatures(values: &[Scalar]) -> NodalTemperatures {
-    values
-        .iter()
-        .map(|&value| Quantity::<Temperature>::new(value))
-        .collect()
+    values.iter().map(|&value| Quantity::new(value)).collect()
 }
 
 pub(crate) fn pseudorandom() -> Vec<Scalar> {

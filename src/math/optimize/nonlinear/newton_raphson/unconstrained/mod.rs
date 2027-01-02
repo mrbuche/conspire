@@ -1,5 +1,5 @@
 use crate::math::{
-    Hessian, Jacobian, Scalar, Solution, SquareMatrix, Tensor, Vector,
+    Hessian, Jacobian, Scalar, Solution, SquareMatrix, Vector,
     optimize::{Direct, OptimizationError, StepSize},
     sparse::SparseSolver,
 };
@@ -30,7 +30,7 @@ where
     J: Jacobian,
     for<'a> &'a J: Div<H, Output = X>,
     X: Solution,
-    <X as Tensor>::Unit: UnitRatio,
+    X::Unit: UnitRatio,
     for<'a> &'a X: Mul<StepSize<X, X>, Output = X> + Mul<Scalar, Output = X>,
 {
     let mut decrement;

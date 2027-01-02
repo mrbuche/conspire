@@ -123,7 +123,7 @@ impl Corefined {
             .chain(second_vertices.iter())
             .collect();
         let mut renumbered = FxHashMap::<usize, usize>::default();
-        let mut vertices = Vec::<Coordinate<3>>::new();
+        let mut vertices = Vec::new();
         let faces: Vec<[usize; 3]> = faces
             .into_iter()
             .map(|face| {

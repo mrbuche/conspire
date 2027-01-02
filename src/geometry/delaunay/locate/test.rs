@@ -10,7 +10,7 @@ fn walking<const D: usize>() -> Result<(), AssertionError>
 where
     Delaunay<D>: Predicates<D>,
 {
-    let (lattice, mut nodes) = lattice::<D>();
+    let (lattice, mut nodes) = lattice();
     let points = coordinates(
         &lattice
             .iter()
@@ -18,7 +18,7 @@ where
             .collect::<Vec<_>>(),
     );
     nodes.chunks_exact_mut(D + 1).for_each(|simplex| {
-        if Delaunay::<D>::orient(|slot| &points[simplex[slot]]) == Ordering::Less {
+        if Delaunay::orient(|slot| &points[simplex[slot]]) == Ordering::Less {
             simplex.swap(1, 2)
         }
     });

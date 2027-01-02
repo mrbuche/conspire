@@ -10,7 +10,7 @@ use crate::{
     },
     math::Quantity,
     sph::Model,
-    units::{Density, Rate},
+    units::Density,
 };
 use core::f64::consts::PI;
 
@@ -43,7 +43,7 @@ fn lowest(kernel: Kernel, radius: f64, count: usize) -> Vec<f64> {
             ),
             &model.nodal_lumped_masses(),
             &[],
-            Quantity::<Rate>::new(0.01 * scale()),
+            Quantity::new(0.01 * scale()),
             count,
         )
         .unwrap()

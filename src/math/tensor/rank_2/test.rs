@@ -502,41 +502,41 @@ fn from_iter() {
 fn from_0_0_for_1_0() -> Result<(), AssertionError> {
     let tensor: TensorRank2<3, Current, Reference> =
         get_tensor_rank_2::<Reference, Reference>().into();
-    Assert::eq(get_tensor_rank_2::<Current, Reference>(), &tensor)
+    Assert::eq(get_tensor_rank_2(), &tensor)
 }
 
 #[test]
 fn from_0_0_for_1_1() -> Result<(), AssertionError> {
     let tensor: TensorRank2<3, Current, Current> =
         get_tensor_rank_2::<Reference, Reference>().into();
-    Assert::eq(get_tensor_rank_2::<Current, Current>(), &tensor)
+    Assert::eq(get_tensor_rank_2(), &tensor)
 }
 
 #[test]
 fn from_0_1_for_0_0() -> Result<(), AssertionError> {
     let tensor: TensorRank2<3, Reference, Reference> =
         get_tensor_rank_2::<Reference, Current>().into();
-    Assert::eq(get_tensor_rank_2::<Reference, Reference>(), &tensor)
+    Assert::eq(get_tensor_rank_2(), &tensor)
 }
 
 #[test]
 fn from_1_0_for_0_0() -> Result<(), AssertionError> {
     let tensor: TensorRank2<3, Reference, Reference> =
         get_tensor_rank_2::<Current, Reference>().into();
-    Assert::eq(get_tensor_rank_2::<Reference, Reference>(), &tensor)
+    Assert::eq(get_tensor_rank_2(), &tensor)
 }
 
 #[test]
 fn from_1_1_for_1_0() -> Result<(), AssertionError> {
     let tensor: TensorRank2<3, Current, Reference> = get_tensor_rank_2::<Current, Current>().into();
-    Assert::eq(get_tensor_rank_2::<Current, Reference>(), &tensor)
+    Assert::eq(get_tensor_rank_2(), &tensor)
 }
 
 #[test]
 fn from_1_2_for_1_0() -> Result<(), AssertionError> {
     let tensor: TensorRank2<3, Current, Reference> =
         get_tensor_rank_2::<Current, Intermediate>().into();
-    Assert::eq(get_tensor_rank_2::<Current, Reference>(), &tensor)
+    Assert::eq(get_tensor_rank_2(), &tensor)
 }
 
 #[test]
@@ -1214,7 +1214,7 @@ fn restrict_is_the_part_in_the_first_dimensions() {
 #[test]
 fn restrict_to_all_of_the_dimensions_is_the_tensor() {
     let tensor_rank_2 = get_tensor_rank_2_dim_4();
-    assert_eq!(tensor_rank_2.restrict::<4>(), tensor_rank_2);
+    assert_eq!(tensor_rank_2.restrict(), tensor_rank_2);
 }
 
 #[test]
@@ -1253,10 +1253,7 @@ fn symmetric_part_keeps_a_symmetric_tensor_and_drops_an_antisymmetric_one() {
     let symmetric = tensor_rank_2.symmetric_part();
     assert_eq!(symmetric.symmetric_part(), symmetric);
     let antisymmetric = (&tensor_rank_2 - tensor_rank_2.transpose()) * 0.5;
-    assert_eq!(
-        antisymmetric.symmetric_part(),
-        TensorRank2::<4, Current, Current>::zero()
-    );
+    assert_eq!(antisymmetric.symmetric_part(), TensorRank2::zero());
 }
 
 #[test]
@@ -1323,7 +1320,7 @@ fn a_vector_takes_the_layout_that_filling_one_gives() -> Result<(), AssertionErr
     let tensor = TensorRank2::<3, Current, Current>::from(get_array_dim_3());
     let mut flat = Vector::zero(9);
     Jacobian::fill_into(&tensor, &mut flat);
-    let rebuilt = TensorRank2::<3, Current, Current>::from(flat);
+    let rebuilt = TensorRank2::from(flat);
     Assert::default().eq_within_tols(&rebuilt, &tensor)
 }
 

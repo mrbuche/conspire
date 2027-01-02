@@ -56,10 +56,9 @@ impl<const D: usize, T> Segmentation<D, T> {
 impl<const D: usize, T: Copy> Segmentation<D, T> {
     /// Sub-segmentation over the given index ranges, with its origin shifted to match.
     pub fn extract(&self, ranges: [Range<usize>; D]) -> Self {
-        let translate = from_fn::<_, D, _>(|axis| {
-            self.translate[axis] + ranges[axis].start as f64 * self.scale[axis]
-        })
-        .into();
+        let translate =
+            from_fn(|axis| self.translate[axis] + ranges[axis].start as f64 * self.scale[axis])
+                .into();
         Self {
             grid: self.grid.extract(ranges),
             scale: self.scale.clone(),

@@ -327,7 +327,7 @@ fn viscoplastic_model() -> ElasticMultiplicativeViscoplastic<AlmansiHamelEuleria
 }
 
 fn conditions() -> impl ConstrainAt<Solid<3>> {
-    BoundaryConditions::<Solid<3>>::new()
+    BoundaryConditions::new()
         .fix_nodes(Displacement::<0>, [2, 3, 6, 7, 11])
         .fix_node(Displacement::<1>, 6)
         .fix_node(Displacement::<2>, 6)

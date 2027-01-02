@@ -138,7 +138,7 @@ impl<const D: usize> Facets<D> {
         T: Cell,
     {
         let mut nodes = FxHashMap::<[usize; D], usize>::default();
-        let mut coordinates = Coordinates::<D>::new();
+        let mut coordinates = Coordinates::new();
         leaves.iter().for_each(|&index| {
             let (corner, length) = corner_length(&tree.nodes[index]);
             (0..N).for_each(|k| {
@@ -182,9 +182,7 @@ impl<const D: usize> Facets<D> {
         self.coordinates
     }
     pub(crate) fn corners<const N: usize>(&self, corner: [usize; D], length: usize) -> [usize; N] {
-        from_fn(|k| {
-            self.nodes[&from_fn::<_, D, _>(|axis| corner[axis] + ((k >> axis) & 1) * length)]
-        })
+        from_fn(|k| self.nodes[&from_fn(|axis| corner[axis] + ((k >> axis) & 1) * length)])
     }
     /// The polygon of the facet of a cell of the given `corner` and `size`,
     /// lying in `plane` normal to `axis`, with the hanging nodes of any finer
@@ -229,7 +227,7 @@ impl<const D: usize> Facets<D> {
                     (tangents[1], span[1] + va * size, span[1] + vb * size)
                 };
                 if let Some(line) =
-                    self.lines[tangent].get(&from_fn::<_, 2, _>(|j| key[(tangent + 1 + j) % D]))
+                    self.lines[tangent].get(&from_fn(|j| key[(tangent + 1 + j) % D]))
                 {
                     let (min, max) = (from.min(unto), from.max(unto));
                     let interior = line

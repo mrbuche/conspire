@@ -49,10 +49,7 @@ where
 {
     let wrapped = Wrapped::from((inner.clone(), VolumeAverage));
     Assert::eq(wrapped.integration_weights(), inner.integration_weights())?;
-    Assert::eq(
-        FiniteElement::<G, M, N, P>::volume(&wrapped),
-        &inner.volume(),
-    )?;
+    Assert::eq(FiniteElement::volume(&wrapped), &inner.volume())?;
     Assert::eq(Wrapped::<E>::integration_points(), E::integration_points())?;
     Assert::eq(Wrapped::<E>::parametric_weights(), E::parametric_weights())?;
     Assert::eq(
@@ -67,7 +64,7 @@ where
 
 #[test]
 fn hexahedron_is_the_wrapped_element() -> Result<(), AssertionError> {
-    is_the_wrapped_element::<_, 8, 3, 8, 8>(Hexahedron::from(hexahedron_coordinates()))
+    is_the_wrapped_element(Hexahedron::from(hexahedron_coordinates()))
 }
 
 #[test]
@@ -77,7 +74,7 @@ fn tetrahedron_is_the_wrapped_element() -> Result<(), AssertionError> {
 
 #[test]
 fn quadrilateral_is_the_wrapped_element() -> Result<(), AssertionError> {
-    is_the_wrapped_element::<_, 4, 2, 4, 4>(Quadrilateral::from((
+    is_the_wrapped_element(Quadrilateral::from((
         [[0.0, 0.0], [1.1, 0.1], [1.0, 0.9], [0.1, 1.0]].into(),
         Length::meters(0.3),
     )))
@@ -85,7 +82,7 @@ fn quadrilateral_is_the_wrapped_element() -> Result<(), AssertionError> {
 
 #[test]
 fn triangle_is_the_wrapped_element() -> Result<(), AssertionError> {
-    is_the_wrapped_element::<_, 1, 2, 3, 3>(Triangle::from((
+    is_the_wrapped_element(Triangle::from((
         [[0.0, 0.0], [1.0, 0.1], [0.2, 1.0]].into(),
         Length::meters(0.3),
     )))
@@ -147,7 +144,7 @@ fn the_coefficients_of_the_volume_average_are_the_shares_of_the_volume()
 -> Result<(), AssertionError> {
     let element = Hexahedron::from(ElementNodalReferenceCoordinates::from(HEXAHEDRON));
     let weights = element.integration_weights();
-    let volume = FiniteElement::<8, 3, 8, 8>::volume(&element);
+    let volume = FiniteElement::volume(&element);
     let coefficients = VolumeAverage.coefficients(weights);
     Assert::default().eq_within_tols(coefficients.iter().map(|c| c.value()).sum::<f64>(), &1.0)?;
     coefficients
@@ -183,9 +180,9 @@ fn the_deformation_gradients_of_a_hexahedron_share_the_ratio_of_the_volumes()
 -> Result<(), AssertionError> {
     let reference = Hexahedron::from(ElementNodalReferenceCoordinates::from(HEXAHEDRON));
     let current = pushed(HEXAHEDRON);
-    let ratio = FiniteElement::<8, 3, 8, 8>::volume(&Hexahedron::from(
-        ElementNodalReferenceCoordinates::from(current),
-    )) / FiniteElement::<8, 3, 8, 8>::volume(&reference);
+    let ratio = FiniteElement::volume(&Hexahedron::from(ElementNodalReferenceCoordinates::from(
+        current,
+    ))) / FiniteElement::volume(&reference);
     let wrapped = Wrapped::from((reference.clone(), VolumeAverage));
     let own = reference.deformation_gradients(&current.into());
     let shared = wrapped.deformation_gradients(&current.into());
@@ -300,7 +297,7 @@ where
 #[test]
 fn the_rates_of_a_hexahedron_are_the_derivatives_of_its_deformation_gradients()
 -> Result<(), AssertionError> {
-    are_the_time_derivatives::<_, 8, 3, 8>(
+    are_the_time_derivatives(
         Hexahedron::from(ElementNodalReferenceCoordinates::from(HEXAHEDRON)),
         pushed(HEXAHEDRON),
     )
@@ -309,7 +306,7 @@ fn the_rates_of_a_hexahedron_are_the_derivatives_of_its_deformation_gradients()
 #[test]
 fn the_rates_of_a_quadrilateral_are_the_derivatives_of_its_deformation_gradients()
 -> Result<(), AssertionError> {
-    are_the_time_derivatives::<_, 4, 2, 4>(
+    are_the_time_derivatives(
         Quadrilateral::from((QUADRILATERAL.into(), Length::meters(0.3))),
         pushed(QUADRILATERAL),
     )
@@ -348,9 +345,8 @@ fn the_deformation_gradients_of_a_quadrilateral_share_the_ratio_of_the_areas()
     let thickness = Length::meters(0.3);
     let reference = Quadrilateral::from((QUADRILATERAL.into(), thickness));
     let current = pushed(QUADRILATERAL);
-    let ratio =
-        FiniteElement::<4, 2, 4, 4>::volume(&Quadrilateral::from((current.into(), thickness)))
-            / FiniteElement::<4, 2, 4, 4>::volume(&reference);
+    let ratio = FiniteElement::volume(&Quadrilateral::from((current.into(), thickness)))
+        / FiniteElement::volume(&reference);
     let wrapped = Wrapped::from((reference.clone(), VolumeAverage));
     let own = reference.deformation_gradients(&current.into());
     let shared = wrapped.deformation_gradients(&current.into());

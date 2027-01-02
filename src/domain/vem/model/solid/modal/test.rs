@@ -54,7 +54,7 @@ fn cells() -> Model<Cells, 3> {
     let reference = coordinates().into();
     let (elements_faces, faces_nodes) = connectivity();
     (
-        Block::<_, Element>::from((
+        Block::from((
             material(),
             elements_faces,
             faces_nodes,
@@ -71,7 +71,7 @@ fn flowing_cells() -> Model<Flowing, 3> {
     let reference = coordinates().into();
     let (elements_faces, faces_nodes) = connectivity();
     (
-        Block::<_, Element>::from((
+        Block::from((
             flowing(),
             elements_faces,
             faces_nodes,
@@ -88,7 +88,7 @@ fn viscoelastic_cells() -> Model<Viscoelastic, 3> {
     let reference = coordinates().into();
     let (elements_faces, faces_nodes) = connectivity();
     (
-        Block::<_, Element>::from((
+        Block::from((
             viscoelasticity(),
             elements_faces,
             faces_nodes,
@@ -105,7 +105,7 @@ fn plastic_cells() -> Model<Plastic, 3> {
     let reference = coordinates().into();
     let (elements_faces, faces_nodes) = connectivity();
     (
-        Block::<_, Element>::from((
+        Block::from((
             plasticity(),
             elements_faces,
             faces_nodes,
@@ -142,7 +142,7 @@ mod plastic {
         plastic_free_energy_follows_the_elastic(
             &model,
             &model.initial_state(),
-            &plastic_state::<1>(model.initial_state(), 1.1),
+            &plastic_state(model.initial_state(), 1.1),
             &cells(),
         )
     }

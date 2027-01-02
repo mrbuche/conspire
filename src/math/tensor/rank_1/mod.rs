@@ -65,7 +65,7 @@ impl<const D: usize, I, U> PartialEq for TensorRank1<D, I, U> {
 impl<const D: usize, I, U> TensorRank1<D, I, U> {
     pub(super) fn canonical(&self) -> &TensorRank1<D, Reference, Dimensionless> {
         // SAFETY: only the labels differ, and they are zero-sized, so the layouts are the same.
-        unsafe { transmute::<&Self, &TensorRank1<D, Reference, Dimensionless>>(self) }
+        unsafe { transmute(self) }
     }
     /// Asserts that the tensor carries the given unit.
     pub fn with_unit<V>(self) -> TensorRank1<D, I, V> {
@@ -80,7 +80,7 @@ impl<const D: usize, I, U> TensorRank1<D, I, U> {
     }
     fn into_canonical(self) -> TensorRank1<D, Reference, Dimensionless> {
         // SAFETY: only the labels differ, and they are zero-sized, so the layouts are the same.
-        unsafe { transmute_copy::<Self, TensorRank1<D, Reference, Dimensionless>>(&self) }
+        unsafe { transmute_copy(&self) }
     }
 }
 
@@ -88,9 +88,7 @@ pub(super) fn relabel<const D: usize, I, U>(
     tensor: TensorRank1<D, Reference, Dimensionless>,
 ) -> TensorRank1<D, I, U> {
     // SAFETY: only the labels differ, and they are zero-sized, so the layouts are the same.
-    unsafe {
-        transmute_copy::<TensorRank1<D, Reference, Dimensionless>, TensorRank1<D, I, U>>(&tensor)
-    }
+    unsafe { transmute_copy(&tensor) }
 }
 
 impl<const D: usize, I, U> TensorRank1<D, I, U> {
@@ -302,7 +300,7 @@ impl<const D: usize, I, U, V> Mul<Quantity<V>> for TensorRank1<D, I, U>
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank1<D, I, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank1<D, I, U::Output>;
     fn mul(self, quantity: Quantity<V>) -> Self::Output {
         relabel(self.into_canonical() * quantity.value())
     }
@@ -312,7 +310,7 @@ impl<const D: usize, I, U, V> Mul<Quantity<V>> for &TensorRank1<D, I, U>
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank1<D, I, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank1<D, I, U::Output>;
     fn mul(self, quantity: Quantity<V>) -> Self::Output {
         relabel(self.canonical() * quantity.value())
     }
@@ -322,7 +320,7 @@ impl<const D: usize, I, U, V> Mul<&Quantity<V>> for TensorRank1<D, I, U>
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank1<D, I, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank1<D, I, U::Output>;
     fn mul(self, quantity: &Quantity<V>) -> Self::Output {
         self * *quantity
     }
@@ -332,7 +330,7 @@ impl<const D: usize, I, U, V> Mul<&Quantity<V>> for &TensorRank1<D, I, U>
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank1<D, I, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank1<D, I, U::Output>;
     fn mul(self, quantity: &Quantity<V>) -> Self::Output {
         self * *quantity
     }
@@ -342,7 +340,7 @@ impl<const D: usize, I, U, V> Div<Quantity<V>> for TensorRank1<D, I, U>
 where
     U: UnitDiv<V>,
 {
-    type Output = TensorRank1<D, I, <U as UnitDiv<V>>::Output>;
+    type Output = TensorRank1<D, I, U::Output>;
     fn div(self, quantity: Quantity<V>) -> Self::Output {
         relabel(self.into_canonical() / quantity.value())
     }
@@ -352,7 +350,7 @@ impl<const D: usize, I, U, V> Div<Quantity<V>> for &TensorRank1<D, I, U>
 where
     U: UnitDiv<V>,
 {
-    type Output = TensorRank1<D, I, <U as UnitDiv<V>>::Output>;
+    type Output = TensorRank1<D, I, U::Output>;
     fn div(self, quantity: Quantity<V>) -> Self::Output {
         relabel(self.canonical() / quantity.value())
     }
@@ -713,7 +711,7 @@ impl<const D: usize, I, U, V> Mul<TensorRank1<D, I, V>> for TensorRank1<D, I, U>
 where
     U: UnitMul<V>,
 {
-    type Output = Quantity<<U as UnitMul<V>>::Output>;
+    type Output = Quantity<U::Output>;
     fn mul(self, tensor_rank_1: TensorRank1<D, I, V>) -> Self::Output {
         &self * &tensor_rank_1
     }
@@ -723,7 +721,7 @@ impl<const D: usize, I, U, V> Mul<&TensorRank1<D, I, V>> for TensorRank1<D, I, U
 where
     U: UnitMul<V>,
 {
-    type Output = Quantity<<U as UnitMul<V>>::Output>;
+    type Output = Quantity<U::Output>;
     fn mul(self, tensor_rank_1: &TensorRank1<D, I, V>) -> Self::Output {
         Quantity::new(
             self.into_iter()
@@ -738,7 +736,7 @@ impl<const D: usize, I, U, V> Mul<TensorRank1<D, I, V>> for &TensorRank1<D, I, U
 where
     U: UnitMul<V>,
 {
-    type Output = Quantity<<U as UnitMul<V>>::Output>;
+    type Output = Quantity<U::Output>;
     fn mul(self, tensor_rank_1: TensorRank1<D, I, V>) -> Self::Output {
         Quantity::new(
             self.iter()
@@ -769,7 +767,7 @@ impl<const D: usize, I, J, U, V> Div<TensorRank2<D, I, J, V>> for &TensorRank1<D
 where
     U: UnitDiv<V>,
 {
-    type Output = TensorRank1<D, J, <U as UnitDiv<V>>::Output>;
+    type Output = TensorRank1<D, J, U::Output>;
     fn div(self, tensor_rank_2: TensorRank2<D, I, J, V>) -> Self::Output {
         relabel(tensor_rank_2.canonical().clone().inverse() * self.canonical())
     }
@@ -779,7 +777,7 @@ impl<const D: usize, I, U, V> ContractWith<TensorRank1<D, I, V>> for TensorRank1
 where
     U: UnitMul<V>,
 {
-    type Output = Quantity<<U as UnitMul<V>>::Output>;
+    type Output = Quantity<U::Output>;
     fn contract_with(&self, tensor_rank_1: &TensorRank1<D, I, V>) -> Self::Output {
         Quantity::new(self.canonical().full_contraction(tensor_rank_1.canonical()))
     }
@@ -789,5 +787,5 @@ impl<const D: usize, I, U, T> Differentiable<T> for TensorRank1<D, I, U>
 where
     U: UnitDiv<T>,
 {
-    type Derivative = TensorRank1<D, I, <U as UnitDiv<T>>::Output>;
+    type Derivative = TensorRank1<D, I, U::Output>;
 }

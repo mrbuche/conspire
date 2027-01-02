@@ -117,14 +117,12 @@ pub(crate) fn subset(
     id: &mut impl FnMut(usize) -> usize,
 ) -> Connectivity {
     match block {
-        Connectivity::Hexahedral(_) => Connectivity::Hexahedral(primitive::<8>(kept, id).into()),
-        Connectivity::Pyramidal(_) => Connectivity::Pyramidal(primitive::<5>(kept, id).into()),
-        Connectivity::Quadrilateral(_) => {
-            Connectivity::Quadrilateral(primitive::<4>(kept, id).into())
-        }
-        Connectivity::Tetrahedral(_) => Connectivity::Tetrahedral(primitive::<4>(kept, id).into()),
-        Connectivity::Triangular(_) => Connectivity::Triangular(primitive::<3>(kept, id).into()),
-        Connectivity::Wedge(_) => Connectivity::Wedge(primitive::<6>(kept, id).into()),
+        Connectivity::Hexahedral(_) => Connectivity::Hexahedral(primitive(kept, id).into()),
+        Connectivity::Pyramidal(_) => Connectivity::Pyramidal(primitive(kept, id).into()),
+        Connectivity::Quadrilateral(_) => Connectivity::Quadrilateral(primitive(kept, id).into()),
+        Connectivity::Tetrahedral(_) => Connectivity::Tetrahedral(primitive(kept, id).into()),
+        Connectivity::Triangular(_) => Connectivity::Triangular(primitive(kept, id).into()),
+        Connectivity::Wedge(_) => Connectivity::Wedge(primitive(kept, id).into()),
         Connectivity::Polyhedral(c) => {
             Connectivity::Polyhedral(polytopal(c.faces_nodes(), kept, id).into())
         }

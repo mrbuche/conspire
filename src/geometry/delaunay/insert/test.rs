@@ -84,7 +84,7 @@ fn lattices<const D: usize>(factorial: i64) -> Result<(), AssertionError>
 where
     Delaunay<D>: Predicates<D>,
 {
-    let (points, _) = lattice::<D>();
+    let (points, _) = lattice();
     let delaunay = triangulated(&floats(&points), &mut Lcg(12))?;
     assert_eq!(volume(&delaunay, &points), factorial * CELLS.pow(D as u32));
     Ok(())
@@ -155,7 +155,7 @@ fn points_in_one_plane_but_one_are_triangulated_from_it() -> Result<(), Assertio
 
 #[test]
 fn a_point_given_twice_is_an_error_naming_both() {
-    let mut points: Vec<[f64; 3]> = floats(&lattice::<3>().0);
+    let mut points: Vec<[f64; 3]> = floats(&lattice().0);
     points.push(points[37]);
     assert_eq!(
         Delaunay::new(coordinates(&points)).err(),

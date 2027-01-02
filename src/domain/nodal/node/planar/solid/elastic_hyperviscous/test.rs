@@ -10,7 +10,7 @@ use crate::{
 };
 
 fn at_rest() -> NodalVelocities<2> {
-    NodalVelocities::<2>::zero(4)
+    NodalVelocities::zero(4)
 }
 
 #[test]

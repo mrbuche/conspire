@@ -3,7 +3,7 @@ use super::super::{Class, Sign, Vertex};
 use crate::{
     geometry::mesh::Connectivity,
     math::{CrossProduct, FxHashSet, Quantity, Tensor},
-    units::{Length, Volume},
+    units::Length,
 };
 
 #[test]
@@ -149,7 +149,7 @@ fn tables_double_crossing_edge() {
                 .cross(&(&coordinates[element[3]] - &coordinates[element[0]]))
                 * &(&coordinates[element[4]] - &coordinates[element[0]]);
             assert!(
-                (volume - Quantity::<Volume>::new(0.4)).abs() < Quantity::<Volume>::new(1e-9),
+                (volume - Quantity::new(0.4)).abs() < Quantity::new(1e-9),
                 "{volume}"
             )
         }

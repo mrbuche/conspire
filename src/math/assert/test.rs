@@ -14,7 +14,7 @@ fn assert_eq_from_fd_fail() {
     Assert::default()
         .eq_within_fd_tol(
             TensorRank1::<_, Current>::from([1.0, 2.0, 3.0]),
-            &TensorRank1::<_, Current>::from([3.0, 2.0, 1.0]),
+            &TensorRank1::from([3.0, 2.0, 1.0]),
         )
         .unwrap()
 }
@@ -23,7 +23,7 @@ fn assert_eq_from_fd_fail() {
 fn assert_eq_from_fd_success() -> Result<(), AssertionError> {
     Assert::default().eq_within_fd_tol(
         TensorRank1::<_, Current>::from([1.0, 2.0, 3.0]),
-        &TensorRank1::<_, Current>::from([1.0, 2.0, 3.0]),
+        &TensorRank1::from([1.0, 2.0, 3.0]),
     )
 }
 
@@ -31,7 +31,7 @@ fn assert_eq_from_fd_success() -> Result<(), AssertionError> {
 fn assert_eq_from_fd_weak() -> Result<(), AssertionError> {
     Assert::default().eq_within_fd_tol(
         TensorRank1List::<_, Current, 1>::from([[EPSILON * 1.01]]),
-        &TensorRank1List::<_, Current, 1>::from([[EPSILON * 1.02]]),
+        &TensorRank1List::from([[EPSILON * 1.02]]),
     )
 }
 
@@ -41,7 +41,7 @@ fn assert_eq_within_tols_fail() {
     Assert::default()
         .eq_within_tols(
             TensorRank1::<_, Current>::from([1.0, 2.0, 3.0]),
-            &TensorRank1::<_, Current>::from([3.0, 2.0, 1.0]),
+            &TensorRank1::from([3.0, 2.0, 1.0]),
         )
         .unwrap()
 }
@@ -58,7 +58,7 @@ fn assert_eq_within_tols_fail_new() {
     Assert::default()
         .eq_within_tols(
             TensorRank1::<_, Current>::from([1.0, 2.0, 3.0]),
-            TensorRank1::<_, Current>::from([3.0, 2.0, 1.0]),
+            TensorRank1::from([3.0, 2.0, 1.0]),
         )
         .unwrap()
 }
@@ -69,7 +69,7 @@ fn assert_eq_within_fd_tol_fail_new() {
     Assert::default()
         .eq_within_fd_tol(
             TensorRank1::<_, Current>::from([1.0, 2.0, 3.0]),
-            TensorRank1::<_, Current>::from([3.0, 2.0, 1.0]),
+            TensorRank1::from([3.0, 2.0, 1.0]),
         )
         .unwrap()
 }
@@ -79,7 +79,7 @@ fn assert_eq_within_fd_tol_success_new() {
     Assert::default()
         .eq_within_fd_tol(
             TensorRank1::<_, Current>::from([1.0, 2.0, 3.0]),
-            TensorRank1::<_, Current>::from([1.0, 2.0, 3.0]),
+            TensorRank1::from([1.0, 2.0, 3.0]),
         )
         .unwrap()
 }
@@ -88,7 +88,7 @@ fn assert_eq_within_fd_tol_success_new() {
 #[allow(clippy::needless_borrows_for_generic_args)]
 fn assert_eq_owned_and_ref_combinations() -> Result<(), AssertionError> {
     let a = || TensorRank1::<3, Current>::from([1.0, 2.0, 3.0]);
-    let b = || TensorRank1::<3, Current>::from([1.0, 2.0, 3.0]);
+    let b = || TensorRank1::from([1.0, 2.0, 3.0]);
     Assert::eq(a(), b())?;
     Assert::eq(&a(), b())?;
     Assert::eq(a(), &b())?;

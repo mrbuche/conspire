@@ -62,7 +62,7 @@ where
         nodal_temperatures: &NodalTemperatures,
     ) -> Result<NodalForcesSolidThermal<D>, ElementModelError> {
         let mut nodal_forces = (0..nodal_coordinates.len())
-            .map(|_| NodalForceSolidThermal::<D>::default())
+            .map(|_| NodalForceSolidThermal::default())
             .collect();
         self.nodal_forces_into(
             nodal_coordinates,

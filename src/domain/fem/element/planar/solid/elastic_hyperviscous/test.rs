@@ -26,7 +26,7 @@ where
             Error = FiniteElementError,
         >,
 {
-    let at_rest = PlanarElementNodalVelocities::<N>::from([[0.0; 2]; N]);
+    let at_rest = PlanarElementNodalVelocities::from([[0.0; 2]; N]);
     let elastic = ViscoelasticItem::nodal_forces(
         element,
         &hyperviscoelastic_material(),
@@ -165,7 +165,7 @@ fn the_dissipation_is_proportional_to_the_thickness() -> Result<(), AssertionErr
 
 #[test]
 fn a_body_at_rest_dissipates_nothing() -> Result<(), AssertionError> {
-    let at_rest = PlanarElementNodalVelocities::<4>::from([[0.0; 2]; 4]);
+    let at_rest = PlanarElementNodalVelocities::from([[0.0; 2]; 4]);
     let dissipation = ElasticHyperviscousItem::viscous_dissipation(
         &quadrilateral(0.3),
         &hyperviscoelastic_material(),

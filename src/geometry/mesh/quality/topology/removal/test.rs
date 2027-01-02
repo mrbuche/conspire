@@ -69,7 +69,7 @@ fn angles(ring: &Ring) -> Vec<Quantity<Angle>> {
 
 impl Ring {
     fn points_of(&self) -> Coordinates<3> {
-        Coordinates::<3>::from(self.points.clone())
+        Coordinates::from(self.points.clone())
     }
     fn worst(&self, angles: &[Quantity<Angle>]) -> usize {
         (0..angles.len())

@@ -52,7 +52,7 @@ fn model() -> Model<Plastic, 3> {
 }
 
 fn conditions() -> impl ConstrainAt<Solid<3>> {
-    BoundaryConditions::<Solid<3>>::new()
+    BoundaryConditions::new()
         .fix_nodes(Displacement::<1>, 0..5)
         .fix_nodes(Displacement::<2>, 0..5)
         .fix_nodes(Displacement::<0>, [0, 2, 3])

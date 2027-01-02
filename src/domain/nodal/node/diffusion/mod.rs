@@ -94,7 +94,7 @@ where
         Ok(self
             .gradient_vectors()
             .iter()
-            .map(|gradient_vector| force::<C::Balance, D>(&flux, gradient_vector, self.volume))
+            .map(|gradient_vector| force(&flux, gradient_vector, self.volume))
             .collect())
     }
     fn nodal_stiffnesses(

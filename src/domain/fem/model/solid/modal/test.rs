@@ -170,7 +170,7 @@ mod plastic {
         plastic_free_energy_follows_the_elastic(
             &model,
             &model.initial_state(),
-            &plastic_state::<8>(model.initial_state(), 1.1),
+            &plastic_state(model.initial_state(), 1.1),
             &hexes(),
         )
     }

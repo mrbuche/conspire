@@ -43,7 +43,7 @@ fn refused(conditions: &impl ConstrainAt<Solid<3>>, stepping: Stepping) -> Strin
 
 #[test]
 fn what_is_held_is_given_in_order_and_what_is_fixed_has_no_velocity() {
-    let conditions = BoundaryConditions::<Solid<3>>::new()
+    let conditions = BoundaryConditions::new()
         .fix_nodes(Displacement::<0>, [2, 0])
         .prescribe_nodes(Displacement::<1>, [1], Length::meters(0.5));
     let mut found = coordinates();
@@ -66,15 +66,14 @@ fn what_is_held_is_given_in_order_and_what_is_fixed_has_no_velocity() {
 
 #[test]
 fn the_targets_are_where_the_last_condition_holds_each_moved_degree_of_freedom() {
-    let conditions = BoundaryConditions::<Solid<3>>::new()
+    let conditions = BoundaryConditions::new()
         .fix_nodes(Displacement::<0>, [3])
         .prescribe_nodes_with(Displacement::<1>, [2, 0], |time| {
             Length::meters(time.value())
         })
         .prescribe_nodes(Displacement::<1>, [0], Length::meters(100.0))
         .prescribe_nodes(Displacement::<0>, [3, 1], Length::meters(5.0));
-    let rows =
-        Rows::<Solid<3>>::new(Enforcement::Elimination).hold(11, Prescription::Absolute(-1.0));
+    let rows = Rows::new(Enforcement::Elimination).hold(11, Prescription::Absolute(-1.0));
     let conditions = (conditions, rows);
     let mut found = coordinates();
     let (held, _, motion) = Motion::start(
@@ -131,7 +130,7 @@ fn a_moved_degree_of_freedom_that_is_not_held_elsewhere_is_where_it_starts() {
 #[test]
 fn a_degree_of_freedom_that_is_not_in_the_model_is_refused() {
     for prescription in [Prescription::Initial, Prescription::Offset(1.0)] {
-        let rows = Rows::<Solid<3>>::new(Enforcement::Elimination).hold(12, prescription);
+        let rows = Rows::new(Enforcement::Elimination).hold(12, prescription);
         let message = refused(&rows, Stepping::Explicit);
         assert!(
             message.contains("12") && message.contains("not in the model"),
@@ -142,7 +141,7 @@ fn a_degree_of_freedom_that_is_not_in_the_model_is_refused() {
 
 #[test]
 fn multipliers_are_refused_by_explicit_steps_and_taken_by_implicit_ones() {
-    let rows = Rows::<Solid<3>>::new(Enforcement::Multipliers).hold(0, Prescription::Initial);
+    let rows = Rows::new(Enforcement::Multipliers).hold(0, Prescription::Initial);
     let message = refused(&rows, Stepping::Explicit);
     assert!(message.contains("multipliers"), "{message}");
     assert!(

@@ -93,14 +93,14 @@ where
         let coordinates: Coordinates<D> = points
             .chunks(components)
             .map(|point| {
-                core::array::from_fn::<_, D, _>(|i| match scale {
+                core::array::from_fn(|i| match scale {
                     Some(scale) => scale(point[i]).value(),
                     None => point[i],
                 })
                 .into()
             })
             .collect();
-        let mut mesh = Mesh::<D>::from((
+        let mut mesh = Mesh::from((
             blocks(&connectivity, &offsets, &types, &cell_faces)?,
             coordinates,
         ));
@@ -158,12 +158,12 @@ fn block(
     faces: &[Vec<Vec<usize>>],
 ) -> Result<Connectivity> {
     Ok(match cell_type {
-        5 => Connectivity::Triangular(arrays::<3>(cells)?.into()),
-        9 => Connectivity::Quadrilateral(arrays::<4>(cells)?.into()),
-        10 => Connectivity::Tetrahedral(arrays::<4>(cells)?.into()),
-        12 => Connectivity::Hexahedral(arrays::<8>(cells)?.into()),
-        13 => Connectivity::Wedge(arrays::<6>(cells)?.into()),
-        14 => Connectivity::Pyramidal(arrays::<5>(cells)?.into()),
+        5 => Connectivity::Triangular(arrays(cells)?.into()),
+        9 => Connectivity::Quadrilateral(arrays(cells)?.into()),
+        10 => Connectivity::Tetrahedral(arrays(cells)?.into()),
+        12 => Connectivity::Hexahedral(arrays(cells)?.into()),
+        13 => Connectivity::Wedge(arrays(cells)?.into()),
+        14 => Connectivity::Pyramidal(arrays(cells)?.into()),
         42 => polyhedral(faces),
         other => return Err(invalid(format!("unsupported VTK cell type: {other}"))),
     })

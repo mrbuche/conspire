@@ -62,7 +62,7 @@ impl<C, F, D>
         PolytopalConnectivity<3>,
         &NodalReferenceCoordinates,
         Scalar,
-    )> for Block<C, F, <D as DensityField>::Resolved<ElementDensities>>
+    )> for Block<C, F, D::Resolved<ElementDensities>>
 where
     F: VirtualElement,
     D: DensityField,
@@ -103,7 +103,7 @@ impl<C, F, D>
         Vec<Vec<usize>>,
         &NodalReferenceCoordinates,
         Scalar,
-    )> for Block<C, F, <D as DensityField>::Resolved<ElementDensities>>
+    )> for Block<C, F, D::Resolved<ElementDensities>>
 where
     F: VirtualElement,
     D: DensityField,

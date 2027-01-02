@@ -22,7 +22,7 @@ macro_rules! test_thermoelastic_thermal_conduction_time_scale_block {
                 Quantity<Density>,
                 Quantity<VolumetricHeatCapacity>,
             > {
-                Block::<_, _, G, M, N, P, _>::from((
+                Block::from((
                     (
                         AlmansiHamel {
                             bulk_modulus: BULK_MODULUS,

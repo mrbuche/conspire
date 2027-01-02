@@ -1,5 +1,5 @@
 use crate::math::{
-    Jacobian, Scalar, Solution, Tensor, Vector,
+    Jacobian, Scalar, Solution, Vector,
     optimize::{OptimizationError, StepSize},
 };
 use crate::units::UnitRatio;
@@ -28,7 +28,7 @@ where
     S: Display,
     J: Jacobian,
     X: Jacobian + Solution,
-    <X as Tensor>::Unit: UnitRatio,
+    X::Unit: UnitRatio,
     for<'a> &'a X: Mul<StepSize<X, X>, Output = X>,
 {
     let mut applied = Vector::zero(initial_guess.size());

@@ -7,7 +7,7 @@ use crate::{
     constitutive::electrical::dielectric::Linear,
     domain::{diffusion::DiffusionElements, electrical::NodalPotentials},
     math::{Hessian, Quantity, Scalar, Tensor},
-    units::{ElectricPotential, Permittivity},
+    units::Permittivity,
     vem::{block::Block, element::Element},
 };
 
@@ -20,10 +20,7 @@ fn dielectric() -> B {
 }
 
 fn potentials(values: &[Scalar]) -> NodalPotentials {
-    values
-        .iter()
-        .map(|&value| Quantity::<ElectricPotential>::new(value))
-        .collect()
+    values.iter().map(|&value| Quantity::new(value)).collect()
 }
 
 fn charges(block: &B, values: &[Scalar]) -> Vec<Scalar> {

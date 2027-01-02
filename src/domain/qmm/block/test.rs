@@ -4,7 +4,7 @@ use crate::{
     domain::qmm::test::cube,
     domain::{
         ElementModel, Minimize, NodalCoordinates, NodalReferenceCoordinates, Root,
-        boundary::{Enforcement, Loads, Rows, Solid},
+        boundary::{Enforcement, Loads, Rows},
         qmm::{Discretization, Support},
         solid::{
             NodalForcesSolid, NodalStiffnessesSolid, SolidElements, elastic::ElasticElements,
@@ -103,13 +103,13 @@ fn nodal_forces_and_stiffnesses_finite_difference() -> Result<(), AssertionError
     coordinates[1] += Displacement::from([0.03, -0.02, 0.015]);
     let nodal_stiffnesses = block.nodal_stiffnesses(&coordinates).unwrap();
     let number_of_nodes = reference.len();
-    let mut finite_difference = NodalStiffnessesSolid::<3>::zero(number_of_nodes);
+    let mut finite_difference = NodalStiffnessesSolid::zero(number_of_nodes);
     (0..number_of_nodes).for_each(|node_b| {
         (0..3).for_each(|j| {
             let mut perturbed = coordinates.clone();
-            perturbed[node_b][j] += perturbation::<Length>(0.5 * EPSILON);
+            perturbed[node_b][j] += perturbation(0.5 * EPSILON);
             let forces_plus = block.nodal_forces(&perturbed).unwrap();
-            perturbed[node_b][j] -= perturbation::<Length>(EPSILON);
+            perturbed[node_b][j] -= perturbation(EPSILON);
             let forces_minus = block.nodal_forces(&perturbed).unwrap();
             (0..number_of_nodes).for_each(|node_a| {
                 (0..3).for_each(|i| {
@@ -134,9 +134,9 @@ fn nodal_forces_are_the_gradient_of_the_helmholtz_free_energy() -> Result<(), As
     (0..reference.len()).try_for_each(|node| {
         (0..3).try_for_each(|j| {
             let mut perturbed = coordinates.clone();
-            perturbed[node][j] += perturbation::<Length>(0.5 * EPSILON);
+            perturbed[node][j] += perturbation(0.5 * EPSILON);
             let energy_plus = block.helmholtz_free_energy(&perturbed).unwrap();
-            perturbed[node][j] -= perturbation::<Length>(EPSILON);
+            perturbed[node][j] -= perturbation(EPSILON);
             let energy_minus = block.helmholtz_free_energy(&perturbed).unwrap();
             let gradient = (energy_plus - energy_minus) / perturbation::<Length>(EPSILON);
             Assert::default().eq_within_fd_tol(forces[node][j], &gradient)
@@ -157,15 +157,14 @@ fn solve_approximates_an_affine_field_from_its_boundary_values() -> Result<(), A
         .filter(|&node| on_the_boundary(&reference, node))
         .collect();
     assert!(boundary.len() < number_of_nodes, "no interior seed");
-    let held = boundary.iter().fold(
-        Rows::<Solid<3>>::new(Enforcement::Elimination),
-        |rows, &node| {
+    let held = boundary
+        .iter()
+        .fold(Rows::new(Enforcement::Elimination), |rows, &node| {
             let target = &deformation_gradient() * &reference[node];
             (0..3).fold(rows, |rows, c| {
                 rows.hold(3 * node + c, Prescription::Absolute(target[c].value()))
             })
-        },
-    );
+        });
     let block = Block::from((constitutive_model(), discretization.clone()));
     let model = discretization.model(constitutive_model());
     let coordinates = Root::root(&model, &held, &(), NewtonRaphson::default())?;
@@ -206,15 +205,14 @@ fn minimizing_the_energy_agrees_with_solving_for_zero_force() -> Result<(), Asse
         .filter(|&node| on_the_boundary(&reference, node))
         .collect();
     assert!(boundary.len() < number_of_nodes, "no interior seed");
-    let held = boundary.iter().fold(
-        Rows::<Solid<3>>::new(Enforcement::Elimination),
-        |rows, &node| {
+    let held = boundary
+        .iter()
+        .fold(Rows::new(Enforcement::Elimination), |rows, &node| {
             let target = &deformation_gradient() * &reference[node];
             (0..3).fold(rows, |rows, c| {
                 rows.hold(3 * node + c, Prescription::Absolute(target[c].value()))
             })
-        },
-    );
+        });
     let model = discretization.model(constitutive_model());
     let by_root = Root::root(&model, &held, &(), NewtonRaphson::default())?;
     let by_minimize = Minimize::minimize(&model, &held, &(), NewtonRaphson::default())?;
@@ -238,19 +236,18 @@ fn recovers_an_affine_field_exactly_with_tractions(
         .filter(|&node| on_the_boundary(&reference, node))
         .collect();
     assert!(boundary.len() < number_of_nodes, "no interior seed");
-    let held = boundary.iter().fold(
-        Rows::<Solid<3>>::new(Enforcement::Multipliers),
-        |rows, &node| {
+    let held = boundary
+        .iter()
+        .fold(Rows::new(Enforcement::Multipliers), |rows, &node| {
             let target = &deformation_gradient() * &reference[node];
             (0..3).fold(rows, |rows, c| {
                 rows.hold(3 * node + c, Prescription::Absolute(target[c].value()))
             })
-        },
-    );
+        });
     let stress = constitutive_model()
         .first_piola_kirchhoff_stress(&deformation_gradient())
         .unwrap();
-    let mut external = NodalForcesSolid::<3>::zero(number_of_nodes);
+    let mut external = NodalForcesSolid::zero(number_of_nodes);
     (0..3)
         .flat_map(|axis| [(axis, 0.0, -1.0), (axis, 1.0, 1.0)])
         .for_each(|(axis, side, sign)| {
@@ -267,7 +264,7 @@ fn recovers_an_affine_field_exactly_with_tractions(
         });
     let block = Block::from((constitutive_model(), discretization.clone()));
     let model = discretization.model(constitutive_model());
-    let loads = Loads::<Solid<3>>::new()
+    let loads = Loads::new()
         .nodal_forces(model.coordinates(), external)
         .unwrap();
     let coordinates = Root::root(&model, &held, &loads, NewtonRaphson::default())?;
@@ -387,19 +384,18 @@ mod planar {
             })
             .collect();
         assert!(boundary.len() < number_of_nodes, "no interior seed");
-        let held = boundary.iter().fold(
-            Rows::<Solid<2>>::new(Enforcement::Multipliers),
-            |rows, &node| {
+        let held = boundary
+            .iter()
+            .fold(Rows::new(Enforcement::Multipliers), |rows, &node| {
                 let target = &deformation_gradient() * &reference[node];
                 (0..2).fold(rows, |rows, c| {
                     rows.hold(2 * node + c, Prescription::Absolute(target[c].value()))
                 })
-            },
-        );
+            });
         let stress = constitutive_model()
             .first_piola_kirchhoff_stress(&embedded())
             .unwrap();
-        let mut external = NodalForcesSolid::<2>::zero(number_of_nodes);
+        let mut external = NodalForcesSolid::zero(number_of_nodes);
         (0..2)
             .flat_map(|axis| [(axis, 0.0, -1.0), (axis, 1.0, 1.0)])
             .for_each(|(axis, side, sign)| {
@@ -412,13 +408,12 @@ mod planar {
                         })
                     })
                     .collect();
-                let traction =
-                    TensorRank1::<2, Current, _>::from(from_fn(|i| sign * stress[i][axis].value()));
+                let traction = TensorRank1::from(from_fn(|i| sign * stress[i][axis].value()));
                 external += &discretization.traction(&mesh, &faces, &traction).unwrap();
             });
         let block = Block::from((PlaneStrain(constitutive_model()), discretization.clone()));
         let model = discretization.model(PlaneStrain(constitutive_model()));
-        let loads = Loads::<Solid<2>>::new()
+        let loads = Loads::new()
             .nodal_forces(model.coordinates(), external)
             .unwrap();
         let coordinates = Root::root(&model, &held, &loads, NewtonRaphson::default())?;

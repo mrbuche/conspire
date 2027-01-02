@@ -36,8 +36,8 @@ pub fn moving_least_squares<const D: usize, I, U>(
         .iter()
         .map(|offset| offset.norm().value())
         .fold(0.0, Scalar::max);
-    let scale = Quantity::<U>::new(if largest > 0.0 { largest } else { 1.0 });
-    let exponents = exponents::<D>(degree);
+    let scale = Quantity::new(if largest > 0.0 { largest } else { 1.0 });
+    let exponents = exponents(degree);
     let q = exponents.len();
     let basis: Vec<Vector> = offsets
         .iter()

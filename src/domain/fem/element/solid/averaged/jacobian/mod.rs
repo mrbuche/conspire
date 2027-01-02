@@ -160,7 +160,7 @@ impl<E, A> AveragedJacobianElement<E, A> {
         let jacobians = deformation_gradients
             .iter()
             .map(|deformation_gradient| deformation_gradient.restrict::<M>().determinant())
-            .collect::<TensorRank1<G, _>>();
+            .collect();
         let averaged_jacobian = &coefficients * &jacobians;
         (coefficients, jacobians, averaged_jacobian)
     }

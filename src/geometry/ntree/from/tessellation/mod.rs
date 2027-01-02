@@ -129,12 +129,11 @@ where
             for child in children {
                 let corner = tree.nodes[child].corner;
                 let child_extent: Scalar = tree.nodes[child].length.scalar();
-                let minimum = Coordinate::<3>::from(from_fn::<_, 3, _>(|ax| {
+                let minimum = Coordinate::from(from_fn(|ax| {
                     center[ax] + min_length * (corner[ax].scalar() - half)
                 }));
-                let maximum = Coordinate::<3>::from(from_fn::<_, 3, _>(|ax| {
-                    minimum[ax] + min_length * child_extent
-                }));
+                let maximum =
+                    Coordinate::from(from_fn(|ax| minimum[ax] + min_length * child_extent));
                 let bbox = BoundingBox::from(CoordinateList::const_from([minimum, maximum]));
                 let inside: Vec<usize> = overlapping
                     .iter()

@@ -6,7 +6,7 @@ use crate::{
         solid::{PlaneStrain, hyperelastic::NeoHookean},
     },
     math::{Quantity, Reference, Scalar, TensorRank1, assert::Assert},
-    units::{Length, ReciprocalLength, Stress, Velocity, Viscosity, Volume},
+    units::{ReciprocalLength, Stress, Viscosity},
 };
 
 pub(super) const STEP: Scalar = 1e-6;
@@ -45,11 +45,7 @@ pub(super) fn node() -> Node<2> {
         [0.02, 0.5].into(),
         [-0.07, -0.55].into(),
     ];
-    Node::new(
-        Quantity::<Volume>::new(0.37),
-        vec![0, 1, 2, 3],
-        gradient_vectors,
-    )
+    Node::new(Quantity::new(0.37), vec![0, 1, 2, 3], gradient_vectors)
 }
 
 pub(super) fn coordinates() -> NodalCoordinates<2> {
@@ -62,12 +58,12 @@ pub(super) fn velocities() -> NodalVelocities<2> {
 
 pub(super) fn moved(by: Scalar, neighbor: usize, axis: usize) -> NodalCoordinates<2> {
     let mut coordinates = coordinates();
-    coordinates[neighbor][axis] += Quantity::<Length>::new(by);
+    coordinates[neighbor][axis] += Quantity::new(by);
     coordinates
 }
 
 pub(super) fn sped(by: Scalar, neighbor: usize, axis: usize) -> NodalVelocities<2> {
     let mut velocities = velocities();
-    velocities[neighbor][axis] += Quantity::<Velocity>::new(by);
+    velocities[neighbor][axis] += Quantity::new(by);
     velocities
 }

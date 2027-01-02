@@ -25,7 +25,7 @@ where
             Error = FiniteElementError,
         >,
 {
-    let at_rest = PlanarElementNodalVelocities::<N>::from([[0.0; 2]; N]);
+    let at_rest = PlanarElementNodalVelocities::from([[0.0; 2]; N]);
     let forces = ViscoelasticItem::nodal_forces(
         element,
         &hyperviscoelastic_material(),

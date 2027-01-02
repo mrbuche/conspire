@@ -44,15 +44,15 @@ impl FxHasher {
 impl Hasher for FxHasher {
     #[inline]
     fn write(&mut self, mut bytes: &[u8]) {
-        while let Some((word, rest)) = bytes.split_first_chunk::<8>() {
+        while let Some((word, rest)) = bytes.split_first_chunk() {
             self.add(u64::from_le_bytes(*word));
             bytes = rest;
         }
-        if let Some((word, rest)) = bytes.split_first_chunk::<4>() {
+        if let Some((word, rest)) = bytes.split_first_chunk() {
             self.add(u32::from_le_bytes(*word) as u64);
             bytes = rest;
         }
-        if let Some((word, rest)) = bytes.split_first_chunk::<2>() {
+        if let Some((word, rest)) = bytes.split_first_chunk() {
             self.add(u16::from_le_bytes(*word) as u64);
             bytes = rest;
         }

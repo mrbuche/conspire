@@ -44,12 +44,8 @@ type MixedBlocks =
 #[test]
 fn fem_and_vem_blocks_combine_via_trait_bounds() {
     let coordinates = reference_coordinates();
-    let fem_block = FemBlock::<NeoHookean, Tetrahedron<1>, _, _, _, _>::from((
-        constitutive_model(),
-        vec![[8, 9, 10, 11]],
-        &coordinates,
-    ));
-    let vem_block = VemBlock::<NeoHookean, VemElement>::from((
+    let fem_block = FemBlock::from((constitutive_model(), vec![[8, 9, 10, 11]], &coordinates));
+    let vem_block = VemBlock::from((
         constitutive_model(),
         vec![vec![0, 1, 2, 3, 4, 5]],
         vec![

@@ -110,12 +110,7 @@ where
 {
     /// Returns the quantity twice over, as the units the halves of a tuple take
     /// from it.
-    pub const fn halves(
-        self,
-    ) -> (
-        Quantity<<U as UnitHalves>::First>,
-        Quantity<<U as UnitHalves>::Second>,
-    ) {
+    pub const fn halves(self) -> (Quantity<U::First>, Quantity<U::Second>) {
         (Quantity::new(self.0), Quantity::new(self.0))
     }
 }
@@ -125,7 +120,7 @@ where
     U: UnitRoot,
 {
     /// Returns the square root, which carries the unit this one is the square of.
-    pub fn sqrt(self) -> Quantity<<U as UnitRoot>::Output> {
+    pub fn sqrt(self) -> Quantity<U::Output> {
         Quantity::new(self.0.sqrt())
     }
 }
@@ -436,7 +431,7 @@ impl<U, V> Mul<Quantity<V>> for Quantity<U>
 where
     U: UnitMul<V>,
 {
-    type Output = Quantity<<U as UnitMul<V>>::Output>;
+    type Output = Quantity<U::Output>;
     fn mul(self, quantity: Quantity<V>) -> Self::Output {
         Quantity::new(self.0 * quantity.0)
     }
@@ -446,7 +441,7 @@ impl<U, V> Mul<Quantity<V>> for &Quantity<U>
 where
     U: UnitMul<V>,
 {
-    type Output = Quantity<<U as UnitMul<V>>::Output>;
+    type Output = Quantity<U::Output>;
     fn mul(self, quantity: Quantity<V>) -> Self::Output {
         Quantity::new(self.0 * quantity.0)
     }
@@ -456,7 +451,7 @@ impl<U, V> Div<Quantity<V>> for &Quantity<U>
 where
     U: UnitDiv<V>,
 {
-    type Output = Quantity<<U as UnitDiv<V>>::Output>;
+    type Output = Quantity<U::Output>;
     fn div(self, quantity: Quantity<V>) -> Self::Output {
         Quantity::new(self.0 / quantity.value())
     }
@@ -466,7 +461,7 @@ impl<U, V> Div<Quantity<V>> for Quantity<U>
 where
     U: UnitDiv<V>,
 {
-    type Output = Quantity<<U as UnitDiv<V>>::Output>;
+    type Output = Quantity<U::Output>;
     fn div(self, quantity: Quantity<V>) -> Self::Output {
         Quantity::new(self.0 / quantity.0)
     }
@@ -562,7 +557,7 @@ impl<U> Div<Quantity<U>> for TensorRank0
 where
     U: UnitInv,
 {
-    type Output = Quantity<<U as UnitInv>::Output>;
+    type Output = Quantity<U::Output>;
     fn div(self, quantity: Quantity<U>) -> Self::Output {
         Quantity::new(self / quantity.0)
     }
@@ -804,5 +799,5 @@ impl<U, T> Differentiable<T> for Quantity<U>
 where
     U: UnitDiv<T>,
 {
-    type Derivative = Quantity<<U as UnitDiv<T>>::Output>;
+    type Derivative = Quantity<U::Output>;
 }

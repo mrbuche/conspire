@@ -209,10 +209,7 @@ impl Mesh<3> {
                                 .map(|&node| slopes[node].clone())
                                 .collect::<Gradient>())
                         },
-                        nodes
-                            .iter()
-                            .map(|&node| current[node].clone())
-                            .collect::<Coordinates<3>>(),
+                        nodes.iter().map(|&node| current[node].clone()).collect(),
                         Vec::new(),
                     )
                     .map_err(|_| MeshError::Minimization)?;

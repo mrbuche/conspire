@@ -19,7 +19,7 @@ fn same_units_add() {
 #[test]
 fn dividing_a_stress_by_a_viscosity_is_a_rate() {
     let rate: Quantity<Rate> = Modulus::new(6.0) / Viscous::new(2.0);
-    assert_eq!(rate, Quantity::<Rate>::new(3.0))
+    assert_eq!(rate, Quantity::new(3.0))
 }
 
 #[test]
@@ -78,8 +78,8 @@ fn the_ratio_of_two_lengths_has_no_unit() {
 #[test]
 fn the_ratio_of_two_pairs_has_no_unit() {
     use crate::units::{Dimensionless, Length, Temperature};
-    let ratio: Quantity<Dimensionless> = Quantity::<(Length, Temperature)>::new(1.0)
-        .ratio(Quantity::<(Length, Temperature)>::new(8.0));
+    let ratio: Quantity<Dimensionless> =
+        Quantity::<(Length, Temperature)>::new(1.0).ratio(Quantity::new(8.0));
     assert_eq!(ratio.value(), 0.125)
 }
 
@@ -107,10 +107,10 @@ fn the_inverse_trigonometric_functions_give_an_angle() {
     let close = |one: Quantity<Angle>, degrees: f64| {
         assert!((one.in_degrees() - degrees).abs() < 1e-12, "{one}")
     };
-    close(Quantity::<Dimensionless>::new(0.5).acos(), 60.0);
-    close(Quantity::<Dimensionless>::new(0.5).asin(), 30.0);
-    close(Quantity::<Dimensionless>::new(1.0).atan(), 45.0);
-    close(Quantity::<Dimensionless>::new(-1.0).acos(), 180.0);
+    close(Quantity::new(0.5).acos(), 60.0);
+    close(Quantity::new(0.5).asin(), 30.0);
+    close(Quantity::new(1.0).atan(), 45.0);
+    close(Quantity::new(-1.0).acos(), 180.0);
     close(Modulus::new(1.0).atan2(Modulus::new(-1.0)), 135.0);
 }
 

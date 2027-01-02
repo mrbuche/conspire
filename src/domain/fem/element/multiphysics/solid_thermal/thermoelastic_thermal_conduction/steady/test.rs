@@ -75,9 +75,9 @@ macro_rules! test_thermoelastic_thermal_conduction_element {
                 FiniteElementError,
             > {
                 let mut nodal_coordinates = coordinates();
-                nodal_coordinates[node][direction] += perturbation::<Length>(0.5 * EPSILON);
+                nodal_coordinates[node][direction] += perturbation(0.5 * EPSILON);
                 let forward = forces(&nodal_coordinates, &temperatures())?;
-                nodal_coordinates[node][direction] -= perturbation::<Length>(EPSILON);
+                nodal_coordinates[node][direction] -= perturbation(EPSILON);
                 let backward = forces(&nodal_coordinates, &temperatures())?;
                 Ok((forward, backward))
             }
@@ -91,9 +91,9 @@ macro_rules! test_thermoelastic_thermal_conduction_element {
                 FiniteElementError,
             > {
                 let mut nodal_temperatures = temperatures();
-                nodal_temperatures[node] += perturbation::<Temperature>(0.5 * EPSILON);
+                nodal_temperatures[node] += perturbation(0.5 * EPSILON);
                 let forward = forces(&coordinates(), &nodal_temperatures)?;
-                nodal_temperatures[node] -= perturbation::<Temperature>(EPSILON);
+                nodal_temperatures[node] -= perturbation(EPSILON);
                 let backward = forces(&coordinates(), &nodal_temperatures)?;
                 Ok((forward, backward))
             }

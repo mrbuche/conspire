@@ -39,7 +39,7 @@ impl<const D: usize, I, J, K, U, V> Mul<TensorRank2SparseVec2D<D, J, K, V>>
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank2SparseVec2D<D, I, K, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank2SparseVec2D<D, I, K, U::Output>;
     fn mul(self, tensor_rank_2_sparse_vec_2d: TensorRank2SparseVec2D<D, J, K, V>) -> Self::Output {
         tensor_rank_2_sparse_vec_2d
             .into_iter()
@@ -60,7 +60,7 @@ impl<const D: usize, I, J, K, U, V> Mul<TensorRank2<D, J, K, V>>
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank2SparseVec2D<D, I, K, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank2SparseVec2D<D, I, K, U::Output>;
     fn mul(self, tensor_rank_2: TensorRank2<D, J, K, V>) -> Self::Output {
         self.into_iter()
             .map(|row| {

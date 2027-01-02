@@ -165,7 +165,7 @@ impl Interfaces {
 /// A surface of the faces that use the `positions`, without the positions nothing uses.
 fn surface(faces: Vec<[usize; 3]>, positions: &[&Coordinate<3>]) -> Tessellation {
     let mut renumbered = FxHashMap::<usize, usize>::default();
-    let mut vertices = Vec::<Coordinate<3>>::new();
+    let mut vertices = Vec::new();
     let faces: Vec<[usize; 3]> = faces
         .into_iter()
         .map(|face| {
@@ -199,7 +199,7 @@ fn unify<'a>(
             .iter_mut()
             .enumerate()
             .for_each(|(volume, map)| share(&faces[volume], map, |spot| &spot.own));
-        let mut groups = Groups::<Name>::default();
+        let mut groups = Groups::default();
         links.iter().for_each(|[a, b]| groups.join(a, b));
         let mut found = false;
         for (volume, map) in pieces.iter().enumerate() {
@@ -315,8 +315,8 @@ fn weld(
 
 fn build(solids: Vec<Watertight>) -> Result<Interfaces, &'static str> {
     let tessellations: Vec<&Tessellation> = solids.iter().map(Watertight::tessellation).collect();
-    let mut offsets = Vec::<Offsets>::new();
-    let mut coordinates = Vec::<Coordinate<3>>::new();
+    let mut offsets = Vec::new();
+    let mut coordinates = Vec::new();
     let mut triangles = Vec::<[usize; 3]>::new();
     let mut faces = Vec::<Vec<[usize; 3]>>::new();
     for tessellation in &tessellations {
@@ -627,7 +627,7 @@ fn build(solids: Vec<Watertight>) -> Result<Interfaces, &'static str> {
                 let (a, b) = (renumber(a), renumber(b));
                 [a.min(b), a.max(b)]
             })
-            .collect::<FxHashSet<_>>();
+            .collect();
     }
     let positions: Vec<&Coordinate<3>> = vertices.iter().collect();
     let mut kept: Vec<[usize; 3]> = Vec::new();

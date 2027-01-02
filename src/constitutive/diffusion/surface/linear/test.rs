@@ -5,12 +5,12 @@ use crate::{
         Quantity,
         assert::{Assert, AssertionError},
     },
-    units::{Power, PowerPerArea, PowerPerAreaTemperature, Temperature},
+    units::{Power, Temperature},
 };
 
 fn model() -> Linear<Power> {
     Linear {
-        coefficient: Quantity::<PowerPerAreaTemperature>::new(4.0),
+        coefficient: Quantity::new(4.0),
         ambient: Quantity::<Temperature>::new(10.0),
     }
 }
@@ -23,17 +23,12 @@ fn the_flux_is_the_coefficient_times_the_difference_from_the_ambient() -> Result
     [(13.0, 12.0), (10.0, 0.0), (7.0, -12.0)]
         .into_iter()
         .try_for_each(|(field, flux)| {
-            Assert::default().eq_within_tols(
-                model().flux(Quantity::<Temperature>::new(field)),
-                &Quantity::<PowerPerArea>::new(flux),
-            )
+            Assert::default()
+                .eq_within_tols(model().flux(Quantity::new(field)), &Quantity::new(flux))
         })
 }
 
 #[test]
 fn the_tangent_is_the_coefficient() -> Result<(), AssertionError> {
-    Assert::default().eq_within_tols(
-        model().tangent(Quantity::<Temperature>::new(3.0)),
-        &Quantity::<PowerPerAreaTemperature>::new(4.0),
-    )
+    Assert::default().eq_within_tols(model().tangent(Quantity::new(3.0)), &Quantity::new(4.0))
 }

@@ -95,8 +95,8 @@ impl<'a> Sizing<'a> {
                 targets: Vec::new(),
             };
         }
-        let mut min_coord = [Quantity::<Length>::new(Scalar::INFINITY); D];
-        let mut max_coord = [Quantity::<Length>::new(Scalar::NEG_INFINITY); D];
+        let mut min_coord = [Quantity::new(Scalar::INFINITY); D];
+        let mut max_coord = [Quantity::new(Scalar::NEG_INFINITY); D];
         for point in coordinates {
             for ax in 0..D {
                 min_coord[ax] = min_coord[ax].min(point[ax]);
@@ -176,9 +176,7 @@ impl<'a> Sizing<'a> {
             })
             .collect();
         Self {
-            center: Coordinate::<D>::from(from_fn::<_, D, _>(|ax| {
-                (min_coord[ax] + max_coord[ax]) / 2.0
-            })),
+            center: Coordinate::from(from_fn(|ax| (min_coord[ax] + max_coord[ax]) / 2.0)),
             coordinates,
             elements,
             levels,

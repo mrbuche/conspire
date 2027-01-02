@@ -5,7 +5,6 @@ use super::super::Tessellation;
 use crate::{
     geometry::{Coordinate, Coordinates},
     math::{CrossProduct, FxHashMap, Quantity, Scalar, Tensor},
-    units::Volume,
 };
 use core::f64::consts::TAU;
 
@@ -29,7 +28,7 @@ impl Tessellation {
             .map(|face| [face[0], face[1], face[2]])
             .collect();
         let (shells, number) = shells(&faces);
-        let mut volumes = vec![Quantity::<Volume>::default(); number];
+        let mut volumes = vec![Quantity::default(); number];
         let mut lowest = vec![usize::MAX; number];
         let mut members = vec![Vec::new(); number];
         for (f, face) in faces.iter().enumerate() {

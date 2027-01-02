@@ -7,7 +7,7 @@ use crate::{
         solid::{mass::InertialMass, modal::HyperelasticModes},
     },
     math::{Quantity, Tensor},
-    units::{Density, Rate, Stress},
+    units::{Density, Stress},
 };
 
 const DENSITY: f64 = 7.8e3;
@@ -59,7 +59,7 @@ fn lowest(masses: &impl InertialMass<3>, count: usize) -> Vec<f64> {
             &reference(),
             masses,
             &[],
-            Quantity::<Rate>::new(0.01 * scale()),
+            Quantity::new(0.01 * scale()),
             count,
         )
         .unwrap()
@@ -140,7 +140,7 @@ mod planar {
                 &reference,
                 &model.nodal_masses(),
                 &[],
-                Quantity::<Rate>::new(0.01 * scale()),
+                Quantity::new(0.01 * scale()),
                 8,
             )
             .unwrap()

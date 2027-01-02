@@ -6,7 +6,7 @@ use crate::{
 };
 
 fn weights() -> Vec<Quantity<Volume>> {
-    [0.5, 1.5, 2.0].map(Quantity::<Volume>::new).to_vec()
+    [0.5, 1.5, 2.0].map(Quantity::new).to_vec()
 }
 
 #[test]

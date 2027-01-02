@@ -48,7 +48,7 @@ where
             .iter()
             .find_map(|(name, file)| (name == "volume").then_some(file))
             .ok_or_else(|| invalid("vtkMultiBlockDataSet has no \"volume\" block".into()))?;
-        let mut mesh = Mesh::<D>::read_vtk_unstructured(join(volume_file))?;
+        let mut mesh = Mesh::read_vtk_unstructured(join(volume_file))?;
         let mut side_sets = Vec::new();
         let mut side_set_labels = Vec::new();
         for (name, file) in &entries {

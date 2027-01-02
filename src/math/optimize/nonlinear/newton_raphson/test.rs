@@ -743,7 +743,7 @@ mod units {
                     STIFFNESS * (x.value() - 1.0).cosh(),
                 ))
             },
-            Quantity::<Length>::new(7.0),
+            Quantity::new(7.0),
             vec![EqualityConstraint::None],
             None,
         )

@@ -97,7 +97,7 @@ impl Mesh<3> {
                 },
                 Connectivity::Hexahedral,
             ),
-            Some(Connectivity::Tetrahedral(_)) => self.peel_sheets::<3, 4>(
+            Some(Connectivity::Tetrahedral(_)) => self.peel_sheets(
                 layers,
                 exposed,
                 |connectivity| matches!(connectivity, Connectivity::Tetrahedral(_)),
@@ -196,7 +196,7 @@ impl Mesh<3> {
             return Err("the exposed boundary is not a manifold");
         }
         let pair = |higher: usize, lower: Option<usize>| (labels[higher], lower.map(|b| labels[b]));
-        let mut patches_of = vec![Vec::<Pair>::new(); self.number_of_nodes()];
+        let mut patches_of = vec![Vec::new(); self.number_of_nodes()];
         for &(higher, lower, face) in &sheets {
             for node in face {
                 if !patches_of[node].contains(&pair(higher, lower)) {

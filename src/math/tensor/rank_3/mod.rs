@@ -63,30 +63,17 @@ impl<const D: usize, I, J, K, U> PartialEq for TensorRank3<D, I, J, K, U> {
 impl<const D: usize, I, J, K, U> TensorRank3<D, I, J, K, U> {
     fn canonical(&self) -> &TensorRank3<D, Reference, Reference, Reference, Dimensionless> {
         // SAFETY: only the labels differ, and they are zero-sized, so the layouts are the same.
-        unsafe {
-            transmute::<&Self, &TensorRank3<D, Reference, Reference, Reference, Dimensionless>>(
-                self,
-            )
-        }
+        unsafe { transmute(self) }
     }
     fn canonical_mut(
         &mut self,
     ) -> &mut TensorRank3<D, Reference, Reference, Reference, Dimensionless> {
         // SAFETY: only the labels differ, and they are zero-sized, so the layouts are the same.
-        unsafe {
-            transmute::<
-                &mut Self,
-                &mut TensorRank3<D, Reference, Reference, Reference, Dimensionless>,
-            >(self)
-        }
+        unsafe { transmute(self) }
     }
     fn into_canonical(self) -> TensorRank3<D, Reference, Reference, Reference, Dimensionless> {
         // SAFETY: only the labels differ, and they are zero-sized, so the layouts are the same.
-        unsafe {
-            transmute_copy::<Self, TensorRank3<D, Reference, Reference, Reference, Dimensionless>>(
-                &self,
-            )
-        }
+        unsafe { transmute_copy(&self) }
     }
 }
 
@@ -94,12 +81,7 @@ pub(super) fn relabel<const D: usize, I, J, K, U>(
     tensor: TensorRank3<D, Reference, Reference, Reference, Dimensionless>,
 ) -> TensorRank3<D, I, J, K, U> {
     // SAFETY: only the labels differ, and they are zero-sized, so the layouts are the same.
-    unsafe {
-        transmute_copy::<
-            TensorRank3<D, Reference, Reference, Reference, Dimensionless>,
-            TensorRank3<D, I, J, K, U>,
-        >(&tensor)
-    }
+    unsafe { transmute_copy(&tensor) }
 }
 
 impl<const D: usize> TensorRank3<D, Reference, Reference, Reference, Dimensionless> {
@@ -242,13 +224,7 @@ impl<const D: usize, I, J, K, U> TensorArray for TensorRank3<D, I, J, K, U> {
         panic!()
     }
     fn zero() -> Self {
-        relabel(TensorRank3::<
-            D,
-            Reference,
-            Reference,
-            Reference,
-            Dimensionless,
-        >::zero_core())
+        relabel(TensorRank3::zero_core())
     }
 }
 

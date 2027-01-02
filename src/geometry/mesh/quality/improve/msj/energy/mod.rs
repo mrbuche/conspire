@@ -254,7 +254,7 @@ impl Energy<'_> {
         coordinates: &Coordinates<3>,
         mut gradient: Option<&mut Gradient>,
     ) -> Quantity<Area> {
-        let mut total = Quantity::<Area>::default();
+        let mut total = Quantity::default();
         let mut scratch = self.scratch.lock().unwrap();
         let Scratch {
             actives,
@@ -385,7 +385,7 @@ pub(super) fn node_scales(
     scales: &QuantityVector<Length>,
     nodes: usize,
 ) -> QuantityVector<Length> {
-    let mut sum = QuantityVector::<Length>::zero(nodes);
+    let mut sum = QuantityVector::zero(nodes);
     let mut count = vec![0_usize; nodes];
     hexes.iter().zip(scales).for_each(|(hex, &scale)| {
         hex.iter().for_each(|&node| {
@@ -393,7 +393,7 @@ pub(super) fn node_scales(
             count[node] += 1
         })
     });
-    let mut sizes = QuantityVector::<Length>::zero(nodes);
+    let mut sizes = QuantityVector::zero(nodes);
     boundary
         .iter()
         .for_each(|&node| sizes[node] = sum[node] / count[node].max(1) as Scalar);

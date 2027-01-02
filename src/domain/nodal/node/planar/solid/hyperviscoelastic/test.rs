@@ -13,7 +13,7 @@ use crate::{
 #[test]
 fn the_elastic_forces_are_the_derivatives_of_the_energy() -> Result<(), AssertionError> {
     let node = node();
-    let at_rest = NodalVelocities::<2>::zero(4);
+    let at_rest = NodalVelocities::zero(4);
     let forces = ViscoelasticItem::nodal_forces(
         &node,
         &hyperviscoelastic_material(),

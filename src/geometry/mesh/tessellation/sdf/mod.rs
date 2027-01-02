@@ -27,7 +27,7 @@ impl Tessellation {
         let centroids = mesh.centroids();
         let normals: DirectionsRef<'_, 3> = self.normals.iter().flatten().collect();
         let number_of_faces = normals.len();
-        let mut face_diameters = vec![Quantity::<Length>::default(); number_of_faces];
+        let mut face_diameters = vec![Quantity::default(); number_of_faces];
         let threads = available_parallelism().map_or(1, |threads| threads.get());
         let chunk_size = number_of_faces.div_ceil(threads).max(1);
         scope(|scope| {

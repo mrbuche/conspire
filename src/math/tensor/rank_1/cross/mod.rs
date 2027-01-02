@@ -16,7 +16,7 @@ impl<I, U, V> CrossProduct<TensorRank1<3, I, V>> for &TensorRank1<3, I, U>
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank1<3, I, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank1<3, I, U::Output>;
     fn cross(self, other: TensorRank1<3, I, V>) -> Self::Output {
         TensorRank1::from([
             self[1] * other[2] - self[2] * other[1],
@@ -30,7 +30,7 @@ impl<'a, I, U, V> CrossProduct<&'a TensorRank1<3, I, V>> for &TensorRank1<3, I, 
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank1<3, I, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank1<3, I, U::Output>;
     fn cross(self, other: &'a TensorRank1<3, I, V>) -> Self::Output {
         TensorRank1::from([
             self[1] * other[2] - self[2] * other[1],

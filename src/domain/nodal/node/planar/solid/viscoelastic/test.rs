@@ -94,7 +94,7 @@ fn the_dampings_are_the_derivatives_of_the_forces() -> Result<(), AssertionError
 fn a_node_at_rest_has_the_forces_of_the_elastic_model_alone() -> Result<(), AssertionError> {
     use crate::domain::item::solid::elastic::ElasticItem;
     let node = node();
-    let at_rest = NodalVelocities::<2>::zero(4);
+    let at_rest = NodalVelocities::zero(4);
     let viscoelastic =
         ViscoelasticItem::nodal_forces(&node, &material(), &coordinates(), &at_rest)?;
     let elastic = ElasticItem::nodal_forces(&node, &PlaneStrain(elastic()), &coordinates())?;

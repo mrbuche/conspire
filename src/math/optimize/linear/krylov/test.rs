@@ -461,7 +461,7 @@ mod nodal {
     use super::*;
     use crate::math::optimize::{Jacobi, Scaled};
     use crate::{
-        math::{Current, Quantity, QuantityVector, Tensor, TensorRank1Vec},
+        math::{Current, Quantity, Tensor, TensorRank1Vec},
         units::{Force, ForcePerLength, Length},
     };
     type Displacements = TensorRank1Vec<3, Current, Length>;
@@ -493,7 +493,7 @@ mod nodal {
         Jacobi(
             (0..NODES)
                 .map(|node| Quantity::new(grounded(node) + 2.0 * COUPLING))
-                .collect::<QuantityVector<ForcePerLength>>(),
+                .collect(),
         )
     }
     fn load() -> Forces {

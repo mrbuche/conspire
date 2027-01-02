@@ -110,9 +110,9 @@ fn a_step_takes_the_unit_of_the_solution_over_the_residual() {
     let mut secant = Secant::new(&Quantity::<Length>::new(1.0));
     let estimator = barzilai_borwein(BarzilaiBorweinStep::Short);
     let residual = |x: &Quantity<Length>| Quantity::<ReciprocalLength>::new(4.0 * x.value());
-    let start = Quantity::<Length>::new(1.0);
+    let start = Quantity::new(1.0);
     secant.step_size(&estimator, &start, &residual(&start), Step::new(0.5));
-    let next = Quantity::<Length>::new(0.25);
+    let next = Quantity::new(0.25);
     let size: Step = secant.step_size(&estimator, &next, &residual(&next), Step::new(0.5));
     assert!((size.value() - 0.25).abs() < 1e-12)
 }

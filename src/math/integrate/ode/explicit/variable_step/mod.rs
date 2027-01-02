@@ -233,11 +233,7 @@ where
     /// ```math
     /// e_{n+1} = \Big\Vert h \textstyle\sum_i d_i\,\mathbf{k}_i \Big\Vert
     /// ```
-    fn error(
-        &self,
-        dt: Quantity<T>,
-        k: &[Derivative<Y, T>],
-    ) -> Result<Quantity<<Y as Tensor>::Unit>, String> {
+    fn error(&self, dt: Quantity<T>, k: &[Derivative<Y, T>]) -> Result<Quantity<Y::Unit>, String> {
         let mut sum = &k[0] * Self::Tableau::D[0];
         for (d, slope) in Self::Tableau::D.iter().zip(k.iter()).skip(1) {
             sum += slope * *d;
@@ -252,7 +248,7 @@ where
         dt: Quantity<T>,
         k: &mut [Derivative<Y, T>],
         y_trial: &mut Y,
-    ) -> Result<Quantity<<Y as Tensor>::Unit>, String> {
+    ) -> Result<Quantity<Y::Unit>, String> {
         Self::slopes(&mut function, y, t, dt, k, y_trial)?;
         self.error(dt, k)
     }
@@ -269,7 +265,7 @@ where
         dt: &mut Quantity<T>,
         k: &mut [Derivative<Y, T>],
         y_trial: &Y,
-        e: Quantity<<Y as Tensor>::Unit>,
+        e: Quantity<Y::Unit>,
     ) -> Result<(), String> {
         let relative = self.error_norm().apply(y_trial) * self.rel_tol();
         let tolerance = Quantity::new(self.abs_tol()).max(relative);
@@ -333,7 +329,7 @@ where
                 )
             })
             .collect();
-        let y_int = interpolate_hermite::<Flat<Y>, U, T>(&segments, time.as_slice())
+        let y_int = interpolate_hermite(&segments, time.as_slice())
             .expect("Flat::reconstruct is infallible");
         let mut dydt_int = V::new();
         for time_k in time.iter() {
@@ -380,7 +376,7 @@ where
         dt: Quantity<T>,
         k: &mut [Derivative<Y, T>],
         y_trial: &mut Y,
-    ) -> Result<Quantity<<Y as Tensor>::Unit>, String> {
+    ) -> Result<Quantity<Y::Unit>, String> {
         Self::slopes(&mut function, y, t, dt, k, y_trial)?;
         k[Self::SLOPES - 1] = function(t + dt, y_trial)?;
         self.error(dt, k)
@@ -397,7 +393,7 @@ where
         dt: &mut Quantity<T>,
         k: &mut [Derivative<Y, T>],
         y_trial: &Y,
-        e: Quantity<<Y as Tensor>::Unit>,
+        e: Quantity<Y::Unit>,
     ) -> Result<(), String> {
         let relative = self.error_norm().apply(y_trial) * self.rel_tol();
         let tolerance = Quantity::new(self.abs_tol()).max(relative);

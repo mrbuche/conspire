@@ -49,13 +49,13 @@ mod plane {
         let model = Fourier {
             thermal_conductivity: THERMAL_CONDUCTIVITY,
         };
-        let gradient = TemperatureGradient::<2>::from([3.0, -4.0]);
+        let gradient = TemperatureGradient::from([3.0, -4.0]);
         let scalar = model.thermal_conductivity;
-        Diffusion::<2>::flux(&model, &gradient)?
+        Diffusion::flux(&model, &gradient)?
             .iter()
             .zip((gradient.clone() * -scalar).iter())
             .try_for_each(|(flux_i, entry_i)| Assert::eq(flux_i, entry_i))?;
-        Diffusion::<2>::tangent(&model, &gradient)?
+        Diffusion::tangent(&model, &gradient)?
             .iter()
             .enumerate()
             .try_for_each(|(i, row)| {

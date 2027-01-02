@@ -321,7 +321,7 @@ macro_rules! test_helmholtz_free_energy {
                             finite_difference -= block.helmholtz_free_energy(&nodal_coordinates)?;
                             Ok((finite_difference
                                 / $crate::math::Quantity::<$crate::units::Length>::new(EPSILON))
-                            .value_as::<$crate::units::Force>())
+                            .value_as())
                         })
                         .collect()
                 })
@@ -982,7 +982,7 @@ macro_rules! test_finite_element_block_with_elastic_hyperviscous_constitutive_mo
                                 block.viscous_dissipation(&nodal_coordinates, &nodal_velocities)?;
                             Ok((finite_difference
                                 / $crate::math::Quantity::<$crate::units::Velocity>::new(EPSILON))
-                            .value_as::<$crate::units::Force>())
+                            .value_as())
                         })
                         .collect()
                 })
@@ -1022,7 +1022,7 @@ macro_rules! test_finite_element_block_with_elastic_hyperviscous_constitutive_mo
                                 .dissipation_potential(&nodal_coordinates, &nodal_velocities)?;
                             Ok((finite_difference
                                 / $crate::math::Quantity::<$crate::units::Velocity>::new(EPSILON))
-                            .value_as::<$crate::units::Force>())
+                            .value_as())
                         })
                         .collect()
                 })
@@ -2185,7 +2185,7 @@ macro_rules! test_finite_element_block_with_hyperelastic_viscoplastic_constituti
                                 .helmholtz_free_energy(&nodal_coordinates, &state_variables)?;
                             Ok((finite_difference
                                 / $crate::math::Quantity::<$crate::units::Length>::new(EPSILON))
-                            .value_as::<$crate::units::Force>())
+                            .value_as())
                         })
                         .collect()
                 })

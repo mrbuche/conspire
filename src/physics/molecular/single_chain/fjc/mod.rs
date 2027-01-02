@@ -1,7 +1,6 @@
 #[cfg(test)]
 mod test;
 
-use crate::math::Current;
 use crate::{
     math::{
         Quantity, Scalar,
@@ -202,7 +201,7 @@ impl MonteCarlo for FreelyJointedChain {
                 let sin_theta = (1.0 - cos_theta * cos_theta).sqrt();
                 let phi = TAU * random_uniform();
                 let (sin_phi, cos_phi) = phi.sin_cos();
-                Vector::<Current>::from([sin_theta * cos_phi, sin_theta * sin_phi, cos_theta])
+                Vector::from([sin_theta * cos_phi, sin_theta * sin_phi, cos_theta])
             })
             .collect()
     }

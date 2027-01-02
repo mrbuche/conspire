@@ -6,11 +6,11 @@ use crate::{
 
 #[test]
 fn an_element_that_integrates_at_all_of_its_points_shares_what_it_integrates_with() {
-    let (derivatives, weights) = <Hexahedron as DeviceElement<8, 8>>::shared();
+    let (derivatives, weights) = Hexahedron::shared();
     assert_eq!(derivatives.len(), 8 * 8 * 3);
     assert_eq!(weights.len(), 8);
-    assert_eq!(<Hexahedron as DeviceElement<8, 8>>::KIND, DeviceKind::Full);
-    assert_eq!(<Hexahedron as DeviceElement<8, 8>>::VALUES, 0);
+    assert_eq!(Hexahedron::KIND, DeviceKind::Full);
+    assert_eq!(Hexahedron::VALUES, 0);
 }
 
 #[test]

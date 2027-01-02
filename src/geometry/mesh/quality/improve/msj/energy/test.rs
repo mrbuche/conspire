@@ -8,7 +8,6 @@ use super::{Energy, Reach, displacements, scales};
 use crate::{
     geometry::{Coordinates, mesh::Connectivity},
     math::{Quantity, Scalar, Tensor, TensorListVec},
-    units::Area,
 };
 use std::sync::Mutex;
 
@@ -27,7 +26,7 @@ fn parallel_evaluation_matches_the_serial_sum_exactly() {
     let kinds = vec![0u8; hexes.len()];
     let scales = scales(&hexes, &kinds, &coordinates);
     let theta = Quantity::new(0.3);
-    let mut total = Quantity::<Area>::default();
+    let mut total = Quantity::default();
     let mut gradient = Gradient::zero(coordinates.len());
     hexes.iter().zip(&scales).for_each(|(hex, &scale)| {
         let nodes = hex.iter().map(|&node| coordinates[node].clone()).collect();

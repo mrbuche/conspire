@@ -59,12 +59,9 @@ fn the_kernel_is_the_one_that_was_given() -> Result<(), AssertionError> {
         .iter()
         .zip(spline.iter())
         .map(|(a, b)| (a - b).norm())
-        .fold(
-            Quantity::<crate::units::Force>::new(0.0),
-            |largest, norm| {
-                if norm > largest { norm } else { largest }
-            },
-        );
+        .fold(Quantity::new(0.0), |largest, norm| {
+            if norm > largest { norm } else { largest }
+        });
     assert!(difference > Quantity::new(1e-6));
     Ok(())
 }
@@ -154,9 +151,7 @@ fn the_forces_on_the_particles_sum_to_zero() -> Result<(), AssertionError> {
     let coordinates = deformed(&reference);
     KERNELS.iter().try_for_each(|&kernel| {
         let forces = block(5, kernel).nodal_forces(&coordinates)?;
-        let total = forces
-            .iter()
-            .sum::<TensorRank1<3, Current, crate::units::Force>>();
+        let total = forces.iter().sum();
         tolerance(1e-12).eq_within_tols(&total, &TensorRank1::zero())
     })
 }
@@ -189,13 +184,13 @@ fn the_forces_and_stiffnesses_are_those_of_the_energy() -> Result<(), AssertionE
     let block = block(side, Kernel::default());
     let nodal_stiffnesses = block.nodal_stiffnesses(&coordinates)?;
     let number_of_nodes = reference.len();
-    let mut finite_difference = NodalStiffnessesSolid::<3>::zero(number_of_nodes);
+    let mut finite_difference = NodalStiffnessesSolid::zero(number_of_nodes);
     (0..number_of_nodes).for_each(|node_b| {
         (0..3).for_each(|j| {
             let mut perturbed = coordinates.clone();
-            perturbed[node_b][j] += perturbation::<Length>(0.5 * EPSILON);
+            perturbed[node_b][j] += perturbation(0.5 * EPSILON);
             let forces_plus = block.nodal_forces(&perturbed).unwrap();
-            perturbed[node_b][j] -= perturbation::<Length>(EPSILON);
+            perturbed[node_b][j] -= perturbation(EPSILON);
             let forces_minus = block.nodal_forces(&perturbed).unwrap();
             (0..number_of_nodes).for_each(|node_a| {
                 (0..3).for_each(|i| {

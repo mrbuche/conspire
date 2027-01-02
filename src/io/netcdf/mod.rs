@@ -120,8 +120,8 @@ pub unsafe trait NcType: Default + Copy {
 
 #[inline]
 fn swap_words<const N: usize>(src: &[u8], dst: &mut [u8], swap: impl Fn([u8; N]) -> [u8; N]) {
-    let (src, _) = src.as_chunks::<N>();
-    let (dst, _) = dst.as_chunks_mut::<N>();
+    let (src, _) = src.as_chunks();
+    let (dst, _) = dst.as_chunks_mut();
     for (s, d) in src.iter().zip(dst) {
         *d = swap(*s);
     }
@@ -133,7 +133,7 @@ unsafe impl NcType for i32 {
     const SIZE: usize = 4;
     #[inline]
     fn xdr_swap(src: &[u8], dst: &mut [u8]) {
-        swap_words::<4>(src, dst, |w| u32::from_ne_bytes(w).to_be_bytes());
+        swap_words(src, dst, |w| u32::from_ne_bytes(w).to_be_bytes());
     }
 }
 
@@ -143,7 +143,7 @@ unsafe impl NcType for f32 {
     const SIZE: usize = 4;
     #[inline]
     fn xdr_swap(src: &[u8], dst: &mut [u8]) {
-        swap_words::<4>(src, dst, |w| u32::from_ne_bytes(w).to_be_bytes());
+        swap_words(src, dst, |w| u32::from_ne_bytes(w).to_be_bytes());
     }
 }
 
@@ -153,6 +153,6 @@ unsafe impl NcType for f64 {
     const SIZE: usize = 8;
     #[inline]
     fn xdr_swap(src: &[u8], dst: &mut [u8]) {
-        swap_words::<8>(src, dst, |w| u64::from_ne_bytes(w).to_be_bytes());
+        swap_words(src, dst, |w| u64::from_ne_bytes(w).to_be_bytes());
     }
 }

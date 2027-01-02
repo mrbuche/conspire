@@ -193,11 +193,7 @@ fn logm_near_identity_five_terms() -> Result<(), AssertionError> {
 
 #[test]
 fn dlogm_diagonal_matches_finite_difference_of_logm() -> Result<(), AssertionError> {
-    let tensor = TensorRank2::<3, Current, Current>::from([
-        [2.0, 0.0, 0.0],
-        [0.0, 0.5, 0.0],
-        [0.0, 0.0, 1.5],
-    ]);
+    let tensor = TensorRank2::from([[2.0, 0.0, 0.0], [0.0, 0.5, 0.0], [0.0, 0.0, 1.5]]);
     let dlogm = tensor.dlogm()?;
     let epsilon = 1e-6;
     let directions = [

@@ -76,7 +76,7 @@ fn assert_on_the_ball(mesh: &Mesh<3>) -> Result<(), AssertionError> {
         .try_for_each(|node| {
             Assert::default().eq_within_tols(
                 (&mesh.coordinates()[node] - &Coordinate::const_from([0.0; 3])).norm(),
-                &Quantity::<Length>::new(RADIUS),
+                &Quantity::new(RADIUS),
             )
         })
 }
@@ -141,7 +141,7 @@ fn assert_on(mesh: &Mesh<3>, solid: &impl SolidOracle) -> Result<(), AssertionEr
         .try_for_each(|node| {
             Assert::default().eq_within_tols(
                 solid.signed_distance(&mesh.coordinates()[node]),
-                &Quantity::<Length>::default(),
+                &Quantity::default(),
             )
         })
 }

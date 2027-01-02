@@ -46,7 +46,7 @@ pub(crate) fn converged<L, S>(
 pub(crate) fn shorten<L, S, X>(newton_raphson: &NewtonRaphson<L, S>, decrement: &mut X) -> Scalar
 where
     X: Tensor,
-    <X as Tensor>::Unit: UnitRatio,
+    X::Unit: UnitRatio,
 {
     if let TrustRegion::Fixed { radius, norm } = newton_raphson.trust_region {
         let size = norm.apply(decrement);

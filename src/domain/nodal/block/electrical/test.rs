@@ -2,7 +2,6 @@ use crate::{
     constitutive::{electrical::dielectric::Linear, thermal::conduction::Fourier},
     domain::{
         Model, diffusion::DiffusionElements, electrical::NodalPotentials, nodal::block::Block,
-        thermal::NodalTemperatures,
     },
     math::{
         Hessian, Tensor,
@@ -103,7 +102,7 @@ pub(crate) fn the_charges_match_the_heat_flows_of_a_conductor_with_the_same_numb
         &initial
             .iter()
             .map(|volts| Temperature::kelvin(volts.value()))
-            .collect::<NodalTemperatures>(),
+            .collect(),
     )?;
     (0..initial.len()).try_for_each(|node| near(charges[node].value(), flows[node].value(), 1e-12))
 }
@@ -165,7 +164,7 @@ mod cbm {
 
     fn model() -> Dielectric {
         (
-            Block::<Linear>::from((
+            Block::from((
                 Linear {
                     permittivity: Permittivity::farads_per_meter(2.5),
                 },
@@ -179,7 +178,7 @@ mod cbm {
 
     fn conductor() -> Conductor {
         (
-            Block::<Fourier>::from((
+            Block::from((
                 Fourier {
                     thermal_conductivity: PowerPerLengthTemperature::watts_per_meter_kelvin(2.5),
                 },

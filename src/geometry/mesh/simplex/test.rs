@@ -86,7 +86,7 @@ fn triangle_embedded_in_space() -> Result<(), AssertionError> {
     let points = [place(0.0, 0.0), place(2.0, 0.0), place(0.0, 3.0)];
     let triangle = simplex(points);
     close(triangle.volume, 3.0)?;
-    let full = ShapeGradient::<3>::from([2.0, -1.0, 0.5]);
+    let full = ShapeGradient::from([2.0, -1.0, 0.5]);
     let field = |p: [f64; 3]| (&full * &Coordinate::from(p)).value();
     let gradient = gradient_of(&triangle, points.map(field));
     let normal = TensorRank1::<3, Reference>::from([0.0, -s, c]);
@@ -105,7 +105,7 @@ fn gradients_sum_to_zero_and_reproduce_linear_fields() -> Result<(), AssertionEr
     let tetrahedron = simplex(points);
     let constant = gradient_of(&tetrahedron, [1.0; 4]);
     within().eq_within_tols(&constant, &ShapeGradient::from([0.0; 3]))?;
-    let slope = ShapeGradient::<3>::from([1.5, -2.0, 0.25]);
+    let slope = ShapeGradient::from([1.5, -2.0, 0.25]);
     let gradient = gradient_of(
         &tetrahedron,
         points.map(|p| (&slope * &Coordinate::from(p)).value()),
@@ -132,7 +132,7 @@ fn mesh() -> Mesh<2> {
 #[test]
 fn simplices_over_a_subset_of_elements() -> Result<(), AssertionError> {
     let mesh = mesh();
-    let all = mesh.simplices_over::<3>(&[0, 1]).unwrap();
+    let all = mesh.simplices_over(&[0, 1]).unwrap();
     assert_eq!(all.len(), 2);
     assert_eq!(all[1].nodes, [1, 3, 2]);
     let second = mesh.simplices_over::<3>(&[1]).unwrap();

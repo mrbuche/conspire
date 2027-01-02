@@ -13,7 +13,7 @@ macro_rules! test_explicit_fixed_step {
         test_explicit!($integration);
         #[test]
         fn dxdt_eq_neg_x() -> Result<(), AssertionError> {
-            $crate::math::assert::Assert::eq(&FixedStep::<Time>::dt(&$integration), &TIME_STEP)?;
+            $crate::math::assert::Assert::eq(&FixedStep::dt(&$integration), &TIME_STEP)?;
             let (time, solution, function): (
                 Times,
                 TensorVector<Quantity>,
@@ -42,7 +42,7 @@ macro_rules! test_explicit_fixed_step {
         }
         #[test]
         fn eval_times() -> Result<(), AssertionError> {
-            $crate::math::assert::Assert::eq(&FixedStep::<Time>::dt(&$integration), &TIME_STEP)?;
+            $crate::math::assert::Assert::eq(&FixedStep::dt(&$integration), &TIME_STEP)?;
             let (time, solution, function): (
                 Times,
                 TensorVector<Quantity>,
@@ -100,13 +100,7 @@ macro_rules! test_explicit_fixed_step {
                         TensorVector<Quantity<Rate>>,
                     >,
             {
-                <I::Tableau as crate::math::integrate::ButcherTableau>::STAGES.min(
-                    <I as crate::math::integrate::Explicit<
-                        Quantity,
-                        TensorVector<Quantity>,
-                        TensorVector<Quantity<Rate>>,
-                    >>::SLOPES,
-                )
+                <I::Tableau as crate::math::integrate::ButcherTableau>::STAGES.min(I::SLOPES)
             }
             let mut evaluations = 0;
             let (time, ..): (Times, TensorVector<Quantity>, TensorVector<Quantity<Rate>>) =

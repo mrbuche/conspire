@@ -105,7 +105,7 @@ fn decide<A: Arithmetic>(
             let u = u.map(raw);
             // `F_u` of the ends, and `F_v` of them, with `v` the plane that is being tested.
             let (a, b) = plane_values::<A>(u, p, q);
-            let (c, d) = plane_values::<A>(plane, p, q);
+            let (c, d) = plane_values(plane, p, q);
             let numerator = a.times(&d).minus(c.times(&b));
             let denominator = a.minus(b);
             let (Some(numerator), Some(denominator)) =
@@ -121,7 +121,7 @@ fn decide<A: Arithmetic>(
         Derived::Tpi(planes) => {
             let planes = planes.map(|plane| plane.map(raw));
             let origin = plane[0];
-            let (x, w) = triple::<A>(planes, origin);
+            let (x, w) = triple(planes, origin);
             let normal = normal::<A>(plane);
             let numerator = dot(&normal, &x);
             let (Some(numerator), Some(w)) = (numerator.certain_sign(), w.certain_sign()) else {
@@ -146,10 +146,10 @@ fn plane_values<A: Arithmetic>(plane: [Point; 3], p: Point, q: Point) -> (A, A) 
 /// Where three planes meet, from the point `origin`: the numerator `X` of the position, which is
 /// `X / w`, and the determinant `w`.
 fn triple<A: Arithmetic>(planes: [[Point; 3]; 3], origin: Point) -> ([A; 3], A) {
-    let normals: [[A; 3]; 3] = planes.map(normal::<A>);
+    let normals: [[A; 3]; 3] = planes.map(normal);
     // The plane `i` is `n_i · x = d_i`, for `x` measured from the origin.
     let offsets: [A; 3] =
-        from_fn(|i| dot(&normals[i], &difference::<A>(planes[i][0], origin)).compact());
+        from_fn(|i| dot(&normals[i], &difference(planes[i][0], origin)).compact());
     let crosses = [
         cross(&normals[1], &normals[2]),
         cross(&normals[2], &normals[0]),
@@ -172,7 +172,7 @@ fn difference<A: Arithmetic>(a: Point, b: Point) -> [A; 3] {
 
 /// The normal of the plane through three points, as the cross product of two of its edges.
 fn normal<A: Arithmetic>([a, b, c]: [Point; 3]) -> [A; 3] {
-    cross(&difference::<A>(b, a), &difference::<A>(c, a))
+    cross(&difference(b, a), &difference(c, a))
 }
 
 fn cross<A: Arithmetic>(u: &[A; 3], v: &[A; 3]) -> [A; 3] {

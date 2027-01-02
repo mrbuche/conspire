@@ -39,7 +39,7 @@ where
         Self {
             target,
             stride: L::STRIDE,
-            offset: <C as Component<L, I>>::OFFSET,
+            offset: C::OFFSET,
             prescription,
             enforcement,
             layout: PhantomData,

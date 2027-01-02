@@ -56,7 +56,7 @@ fn heat<const D: usize, const N: usize>(
     let n = nodes.len();
     let mut stiffness = Entries::default();
     let mut mass = Vector::zero(n);
-    let mut length = Quantity::<Length>::new(0.0);
+    let mut length = Quantity::new(0.0);
     simplices.iter().for_each(|simplex| {
         let ids = simplex.nodes.map(local);
         let corners = || ids.iter().zip(&simplex.nodes).zip(&simplex.gradients);

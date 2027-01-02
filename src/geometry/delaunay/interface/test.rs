@@ -16,7 +16,7 @@ macro_rules! public {
     ($name:ident, $dimension:literal, $block:ident) => {
         #[test]
         fn $name() -> Result<(), AssertionError> {
-            let (lattice, _) = lattice::<$dimension>();
+            let (lattice, _) = lattice();
             let delaunay = Delaunay::try_from(coordinates(&floats(&lattice)))?;
             let quarters: Vec<[i64; $dimension]> =
                 lattice.iter().map(|point| point.map(|x| 4 * x)).collect();
@@ -88,7 +88,7 @@ macro_rules! insertion {
                 simplices
             };
             let mut random = Lcg(7);
-            let (lattice, _) = lattice::<$dimension>();
+            let (lattice, _) = lattice();
             let mut scattered: Vec<[f64; $dimension]> = (0..300)
                 .map(|_| from_fn(|_| (random.bits() % 9) as f64 / 8.0))
                 .collect();

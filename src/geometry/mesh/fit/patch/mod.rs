@@ -15,7 +15,6 @@ use crate::{
         oracle::SurfaceOracle,
     },
     math::{Quantity, Scalar},
-    units::Length,
 };
 use alloc::collections::VecDeque;
 use core::mem::replace;
@@ -96,8 +95,8 @@ impl Mesh<3> {
             .for_each(|(index, &node)| slot[node] = Some(index));
         let unknowns = nodes.len();
         let mut epsilon: Scalar = 1.0;
-        let mut previous = Quantity::<Length>::new(Scalar::INFINITY);
-        let mut window = VecDeque::<Quantity<Length>>::with_capacity(WINDOW);
+        let mut previous = Quantity::new(Scalar::INFINITY);
+        let mut window = VecDeque::with_capacity(WINDOW);
         for sweep in 0..sweeps {
             let (lengths, scales) = sizes(&neighbors, &elements, coordinates);
             let mut state = Sweep {

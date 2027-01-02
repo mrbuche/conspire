@@ -27,7 +27,7 @@ use crate::{
         Quantity,
         optimize::{EqualityConstraint, EqualityConstraints, NewtonRaphson},
     },
-    units::{Length, Power, Temperature as TemperatureUnit, Time},
+    units::Time,
 };
 
 struct Raw(Vec<EqualityConstraint>);
@@ -90,10 +90,10 @@ fn dilation() -> f64 {
 
 fn prescribed_conditions() -> impl Constrain<SolidThermal<3>> {
     let moved = |node: usize, direction: usize| {
-        Quantity::<Length>::new((dilation() - 1.0) * coordinates()[node][direction].value())
+        Quantity::new((dilation() - 1.0) * coordinates()[node][direction].value())
     };
     BoundaryConditions::new()
-        .prescribe_nodes(Temperature, 0..NODES, Quantity::<TemperatureUnit>::new(HOT))
+        .prescribe_nodes(Temperature, 0..NODES, Quantity::new(HOT))
         .prescribe_node(Displacement::<0>, 0, moved(0, 0))
         .prescribe_node(Displacement::<1>, 0, moved(0, 1))
         .prescribe_node(Displacement::<2>, 0, moved(0, 2))
@@ -115,16 +115,11 @@ fn fixed_conditions() -> impl Constrain<SolidThermal<3>> {
 
 fn multiplied_conditions() -> impl Constrain<SolidThermal<3>> {
     let moved = |node: usize, direction: usize| {
-        Quantity::<Length>::new((dilation() - 1.0) * coordinates()[node][direction].value())
+        Quantity::new((dilation() - 1.0) * coordinates()[node][direction].value())
     };
     let multipliers = Enforcement::Multipliers;
     BoundaryConditions::new()
-        .prescribe_nodes_by(
-            multipliers,
-            Temperature,
-            0..NODES,
-            Quantity::<TemperatureUnit>::new(HOT),
-        )
+        .prescribe_nodes_by(multipliers, Temperature, 0..NODES, Quantity::new(HOT))
         .prescribe_node_by(multipliers, Displacement::<0>, 0, moved(0, 0))
         .prescribe_node_by(multipliers, Displacement::<1>, 0, moved(0, 1))
         .prescribe_node_by(multipliers, Displacement::<2>, 0, moved(0, 2))
@@ -147,7 +142,7 @@ fn a_force_on_a_free_node_moves_it_along_the_force() {
     let moved = |force: f64| {
         let mut forces = [[0.0; 3]; NODES];
         forces[3][2] = force;
-        let loads = Loads::<SolidThermal<3>>::new()
+        let loads = Loads::new()
             .nodal_forces(&coordinates(), NodalForcesSolid::from(forces))
             .unwrap();
         <Model<B, 3> as Root<
@@ -186,8 +181,8 @@ fn heated_conditions() -> impl Constrain<SolidThermal<3>> {
 #[test]
 fn a_heat_source_on_a_free_node_warms_it_in_proportion() {
     let warmed = |heat: f64| {
-        let mut sources = vec![Quantity::<Power>::new(0.0); NODES];
-        sources[NODES - 1] = Quantity::<Power>::new(heat);
+        let mut sources = vec![Quantity::new(0.0); NODES];
+        sources[NODES - 1] = Quantity::new(heat);
         let loads = Loads::<SolidThermal<3>>::new().source(sources.into_iter().collect());
         <Model<B, 3> as Root<
             NodalForcesSolidThermal,
@@ -392,7 +387,7 @@ mod dynamics {
     fn model() -> Model<Both, 3> {
         (
             Massive::from((coupled(), DENSITY, connectivity(), &reference()))
-                .with_heat_capacity(Quantity::<VolumetricHeatCapacity>::new(HEAT_CAPACITY)),
+                .with_heat_capacity(Quantity::new(HEAT_CAPACITY)),
             reference(),
         )
             .into()
@@ -486,10 +481,10 @@ mod dynamics {
     #[test]
     fn nodes_moved_with_the_body_leave_it_in_uniform_motion() -> Result<(), AssertionError> {
         use crate::{
-            fem::boundary::{BoundaryConditions, ConstrainAt, Displacement, SolidThermal},
+            fem::boundary::{BoundaryConditions, ConstrainAt, Displacement},
             units::Length,
         };
-        let conditions = BoundaryConditions::<SolidThermal<3>>::new()
+        let conditions = BoundaryConditions::new()
             .prescribe_nodes_with(Displacement::<0>, 0..3, |time| {
                 Length::meters(0.3 * time.value())
             })
@@ -707,7 +702,7 @@ mod dynamics {
         let reference = NodalReferenceCoordinates::from(bar_coordinates());
         (
             Massive::from((coupled(), DENSITY, bar_connectivity(), &reference))
-                .with_heat_capacity(Quantity::<VolumetricHeatCapacity>::new(heat_capacity)),
+                .with_heat_capacity(Quantity::new(heat_capacity)),
             reference,
         )
             .into()
@@ -834,7 +829,7 @@ mod dynamics {
                 connectivity(),
                 &reference(),
             ))
-            .with_heat_capacity(Quantity::<VolumetricHeatCapacity>::new(HEAT_CAPACITY)),
+            .with_heat_capacity(Quantity::new(HEAT_CAPACITY)),
             reference(),
         )
             .into()
@@ -929,10 +924,10 @@ mod dynamics {
         #[test]
         fn nodes_moved_with_the_body_leave_it_in_uniform_motion() -> Result<(), AssertionError> {
             use crate::{
-                fem::boundary::{BoundaryConditions, ConstrainAt, Displacement, SolidThermal},
+                fem::boundary::{BoundaryConditions, ConstrainAt, Displacement},
                 units::Length,
             };
-            let conditions = BoundaryConditions::<SolidThermal<3>>::new()
+            let conditions = BoundaryConditions::new()
                 .prescribe_nodes_with(Displacement::<0>, 0..3, |time| {
                     Length::meters(0.3 * time.value())
                 })
@@ -980,13 +975,11 @@ mod dynamics {
         fn nodes_moved_with_the_body_by_multipliers_leave_it_in_uniform_motion()
         -> Result<(), AssertionError> {
             use crate::{
-                fem::boundary::{
-                    BoundaryConditions, ConstrainAt, Displacement, Enforcement, SolidThermal,
-                },
+                fem::boundary::{BoundaryConditions, ConstrainAt, Displacement, Enforcement},
                 units::Length,
             };
             let by = Enforcement::Multipliers;
-            let conditions = BoundaryConditions::<SolidThermal<3>>::new()
+            let conditions = BoundaryConditions::new()
                 .prescribe_nodes_with_by(by, Displacement::<0>, 0..3, |time| {
                     Length::meters(0.3 * time.value())
                 })
@@ -1070,7 +1063,6 @@ mod dynamics {
                     rates::ThermoelasticThermalConductionRateElements, rates::add_heatings,
                 },
                 math::Hessian,
-                units::Rate,
             };
             let rate = 7.0;
             let (mut tangent, heatings) =
@@ -1092,7 +1084,7 @@ mod dynamics {
                         .collect::<Vec<_>>()
                 })
                 .collect::<Vec<_>>();
-            add_heatings(&mut tangent, &heatings, Quantity::<Rate>::new(rate));
+            add_heatings(&mut tangent, &heatings, Quantity::new(rate));
             let mut any = false;
             (0..COORDINATES.len()).for_each(|a| {
                 (0..COORDINATES.len()).for_each(|b| {
@@ -1229,7 +1221,7 @@ mod quasistatic {
     }
     fn model() -> Model<Capacitive, 3> {
         (
-            Block::<Coupled, Tetrahedron<4>, 4, 3, 4, 4>::from((
+            Block::from((
                 (
                     AlmansiHamel {
                         bulk_modulus: BULK_MODULUS,
@@ -1245,7 +1237,7 @@ mod quasistatic {
                 vec![[0, 1, 2, 3], [1, 2, 3, 4]],
                 &reference(),
             ))
-            .with_heat_capacity(Quantity::<VolumetricHeatCapacity>::new(HEAT_CAPACITY)),
+            .with_heat_capacity(Quantity::new(HEAT_CAPACITY)),
             reference(),
         )
             .into()

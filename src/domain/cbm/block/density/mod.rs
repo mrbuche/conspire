@@ -19,7 +19,7 @@ impl<C, D>
         PrimitiveConnectivity<3, 4>,
         &NodalReferenceCoordinates<3>,
         Weighting,
-    )> for Block<C, <D as DensityField>::Resolved<NodalDensities>>
+    )> for Block<C, D::Resolved<NodalDensities>>
 where
     D: DensityField,
 {
@@ -54,7 +54,7 @@ impl<C, D>
         D,
         PrimitiveConnectivity<3, 4>,
         &NodalReferenceCoordinates<3>,
-    )> for Block<C, <D as DensityField>::Resolved<NodalDensities>>
+    )> for Block<C, D::Resolved<NodalDensities>>
 where
     D: DensityField,
 {

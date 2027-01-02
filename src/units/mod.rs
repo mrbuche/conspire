@@ -50,7 +50,7 @@ pub trait UnitRatio: Sized + UnitDiv<Self, Output: IsDimensionless> {}
 impl<U> UnitRatio for U
 where
     U: UnitDiv<U>,
-    <U as UnitDiv<U>>::Output: IsDimensionless,
+    U::Output: IsDimensionless,
 {
 }
 
@@ -761,7 +761,7 @@ where
     A: UnitMul<C>,
     B: UnitMul<D>,
 {
-    type Output = (<A as UnitMul<C>>::Output, <B as UnitMul<D>>::Output);
+    type Output = (A::Output, B::Output);
 }
 
 impl<A, B, C, D> UnitDiv<(C, D)> for (A, B)
@@ -769,7 +769,7 @@ where
     A: UnitDiv<C>,
     B: UnitDiv<D>,
 {
-    type Output = (<A as UnitDiv<C>>::Output, <B as UnitDiv<D>>::Output);
+    type Output = (A::Output, B::Output);
 }
 
 macro_rules! unit_inverses {

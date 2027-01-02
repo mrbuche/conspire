@@ -45,8 +45,8 @@ use crate::{
         optimize::{NewtonRaphson, Tolerances},
     },
     units::{
-        Area, Density, Length, PowerDensity, PowerPerAreaTemperature, Stress,
-        Temperature as TemperatureUnit, Time, VolumetricHeatCapacity,
+        Density, Length, PowerDensity, Stress, Temperature as TemperatureUnit, Time,
+        VolumetricHeatCapacity,
     },
 };
 
@@ -102,7 +102,7 @@ fn planar() -> Model<Planar, 2> {
             Canonical::from((PlaneStrain(material()), conduction())),
             TRIANGLES.to_vec(),
             &plane(),
-            Quantity::<Length>::new(THICKNESS),
+            Quantity::new(THICKNESS),
         )),
         plane(),
     )
@@ -134,11 +134,11 @@ fn held_in_the_plane() -> impl Constrain<SolidThermal<2>> {
         .fix_node(Displacement::<0>, 0)
         .fix_node(Displacement::<0>, 3)
         .fix_node(Displacement::<1>, 0)
-        .prescribe_nodes(Temperature, [0, 3], Quantity::<TemperatureUnit>::new(HOT))
+        .prescribe_nodes(Temperature, [0, 3], Quantity::new(HOT))
         .prescribe_nodes(
             Temperature,
             [1, 2],
-            Quantity::<TemperatureUnit>::new(REFERENCE_TEMPERATURE.value()),
+            Quantity::new(REFERENCE_TEMPERATURE.value()),
         )
 }
 
@@ -158,15 +158,11 @@ fn held_in_space() -> impl Constrain<SolidThermal<3>> {
         .fix_node(Displacement::<0>, 7)
         .fix_node(Displacement::<1>, 0)
         .fix_node(Displacement::<1>, 4)
-        .prescribe_nodes(
-            Temperature,
-            [0, 3, 4, 7],
-            Quantity::<TemperatureUnit>::new(HOT),
-        )
+        .prescribe_nodes(Temperature, [0, 3, 4, 7], Quantity::new(HOT))
         .prescribe_nodes(
             Temperature,
             [1, 2, 5, 6],
-            Quantity::<TemperatureUnit>::new(REFERENCE_TEMPERATURE.value()),
+            Quantity::new(REFERENCE_TEMPERATURE.value()),
         )
 }
 
@@ -191,13 +187,13 @@ fn agree(
 fn a_steady_solve_in_the_plane_is_the_extruded_solve() -> Result<(), AssertionError> {
     let mut forces = [[0.0; 2]; 4];
     forces[2][0] = 1e-3;
-    let loads_in_the_plane = Loads::<SolidThermal<2>>::new()
+    let loads_in_the_plane = Loads::new()
         .nodal_forces(&plane(), NodalForcesSolid::from(forces))
         .unwrap();
     let mut forces = [[0.0; 3]; 8];
     forces[2][0] = 0.5e-3;
     forces[6][0] = 0.5e-3;
-    let loads_in_space = Loads::<SolidThermal<3>>::new()
+    let loads_in_space = Loads::new()
         .nodal_forces(&space(), NodalForcesSolid::from(forces))
         .unwrap();
     let in_the_plane = <Model<Planar, 2> as Root<
@@ -237,7 +233,7 @@ fn planar_capacitive() -> Model<PlanarCapacitive, 2> {
             Canonical::from((PlaneStrain(material()), conduction())),
             TRIANGLES.to_vec(),
             &plane(),
-            Quantity::<Length>::new(THICKNESS),
+            Quantity::new(THICKNESS),
         ))
         .with_heat_capacity(heat_capacity()),
         plane(),
@@ -304,11 +300,7 @@ fn a_quasistatic_solve_in_the_plane_is_the_extruded_solve() -> Result<(), Assert
         .fix_node(Displacement::<1>, 4)
         .fix_nodes(Temperature, [1, 2, 5, 6])
         .prescribe_nodes_with(Temperature, [0, 3, 4, 7], ramp);
-    let initial = |nodes: usize| {
-        (0..nodes)
-            .map(|_| REFERENCE_TEMPERATURE)
-            .collect::<NodalTemperatures>()
-    };
+    let initial = |nodes: usize| (0..nodes).map(|_| REFERENCE_TEMPERATURE).collect();
     let (_, coordinates_in_the_plane, _, temperatures_in_the_plane, _) =
         ThermoelasticThermalConductionQuasistatic::integrate(
             &planar_capacitive(),
@@ -357,9 +349,9 @@ fn a_quasistatic_solve_in_the_plane_is_the_extruded_solve() -> Result<(), Assert
 
 #[test]
 fn heat_sources_and_surfaces_in_the_plane_are_those_in_space() -> Result<(), AssertionError> {
-    let area = Quantity::<Area>::new(0.5 * THICKNESS);
+    let area = Quantity::new(0.5 * THICKNESS);
     let convection = Newton {
-        coefficient: Quantity::<PowerPerAreaTemperature>::new(4.0),
+        coefficient: Quantity::new(4.0),
         ambient: Quantity::<TemperatureUnit>::new(REFERENCE_TEMPERATURE.value()),
     };
     let density = Quantity::<PowerDensity>::new(0.2);
@@ -373,7 +365,7 @@ fn heat_sources_and_surfaces_in_the_plane_are_those_in_space() -> Result<(), Ass
         .source_density(&extruded().nodal_volumes(), density)
         .with_surface(
             [0.0, 0.5, 0.5, 0.0, 0.0, 0.5, 0.5, 0.0]
-                .map(|share| Quantity::<Area>::new(share * 0.5 * THICKNESS))
+                .map(|share| Quantity::new(share * 0.5 * THICKNESS))
                 .to_vec(),
             convection,
         );
@@ -384,7 +376,7 @@ fn heat_sources_and_surfaces_in_the_plane_are_those_in_space() -> Result<(), Ass
         .prescribe_nodes(
             Temperature,
             [0, 3],
-            Quantity::<TemperatureUnit>::new(REFERENCE_TEMPERATURE.value()),
+            Quantity::new(REFERENCE_TEMPERATURE.value()),
         );
     let heated_in_space = BoundaryConditions::new()
         .fix_node(Displacement::<2>, 0)
@@ -404,7 +396,7 @@ fn heat_sources_and_surfaces_in_the_plane_are_those_in_space() -> Result<(), Ass
         .prescribe_nodes(
             Temperature,
             [0, 3, 4, 7],
-            Quantity::<TemperatureUnit>::new(REFERENCE_TEMPERATURE.value()),
+            Quantity::new(REFERENCE_TEMPERATURE.value()),
         );
     let in_the_plane = <Model<Planar, 2> as Root<
         NodalForcesSolidThermal<2>,
@@ -458,9 +450,9 @@ fn planar_massive(
             Canonical::from((PlaneStrain(material()), conduction())),
             triangles.to_vec(),
             &coordinates,
-            Quantity::<Length>::new(THICKNESS),
+            Quantity::new(THICKNESS),
         ))
-        .with_density(Quantity::<Density>::new(DENSITY))
+        .with_density(Quantity::new(DENSITY))
         .with_heat_capacity(heat_capacity()),
         coordinates,
     )
@@ -474,7 +466,7 @@ fn extruded_massive() -> Model<ExtrudedMassive, 3> {
             WEDGES.to_vec(),
             &space(),
         ))
-        .with_density(Quantity::<Density>::new(DENSITY))
+        .with_density(Quantity::new(DENSITY))
         .with_heat_capacity(heat_capacity()),
         space(),
     )
@@ -637,10 +629,10 @@ fn an_implicit_run_in_the_plane_is_the_extruded_run() -> Result<(), AssertionErr
 fn the_wave_time_scale_of_a_triangle_is_that_of_its_stiffness_and_mass()
 -> Result<(), AssertionError> {
     let corners: [[Scalar; 2]; 3] = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
-    let reference = NodalReferenceCoordinates::<2>::from(corners);
+    let reference = NodalReferenceCoordinates::from(corners);
     let model = planar_massive(&[[0, 1, 2]], reference.clone());
     let temperatures = initial_temperatures(3);
-    let at_rest = NodalVelocities::<2>::zero(3);
+    let at_rest = NodalVelocities::zero(3);
     let step = 1e-6;
     let force = |shifted: &NodalCoordinates<2>| -> Vec<Scalar> {
         model

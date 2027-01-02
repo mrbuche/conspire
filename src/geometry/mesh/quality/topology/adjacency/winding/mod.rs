@@ -6,7 +6,6 @@ use crate::{
     geometry::Coordinates,
     hash::FxHashMap,
     math::{CrossProduct, Quantity},
-    units::Volume,
 };
 use core::array::from_fn;
 
@@ -16,7 +15,7 @@ impl Tetrahedra {
     ///
     /// Then a tetrahedron that is not positive is inverted or flat, and not numbered the other way.
     pub(super) fn can_repair(&self, points: &Coordinates<3>) -> bool {
-        let mut volume = Quantity::<Volume>::default();
+        let mut volume = Quantity::default();
         let agreed = self.slots().all(|slot| {
             let [a, b, c, d] = self.nodes[slot].map(|node| &points[node]);
             volume += (b - a).cross(c - a) * (d - a);

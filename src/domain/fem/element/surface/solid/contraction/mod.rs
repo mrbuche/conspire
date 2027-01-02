@@ -101,7 +101,7 @@ where
                 .iter()
                 .zip(element.integration_weights.iter()
                 .zip(element.reference_normals().iter()
-                .zip(SurfaceElement::<G, N, O>::normal_gradients(nodal_coordinates))
+                .zip(SurfaceElement::normal_gradients(nodal_coordinates))
             )
             ),
         )

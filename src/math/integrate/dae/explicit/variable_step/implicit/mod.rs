@@ -21,7 +21,7 @@ where
     V: TensorVec<Item = Derivative<Y, T>>,
     T: UnitInv,
     for<'a> &'a Y: Mul<Scalar, Output = Y>
-        + Mul<Quantity<<T as UnitInv>::Output>, Output = Derivative<Y, T>>
+        + Mul<Quantity<T::Output>, Output = Derivative<Y, T>>
         + Sub<&'a Y, Output = Y>,
     for<'a> &'a Derivative<Y, T>:
         Mul<Scalar, Output = Derivative<Y, T>> + Mul<Quantity<T>, Output = Y>,
@@ -47,7 +47,7 @@ where
         let mut dt = t_f - t_0;
         let mut t_sol = Times::new();
         t_sol.push(t_0);
-        let mut dydt = &initial_condition * Quantity::<<T as UnitInv>::Output>::default();
+        let mut dydt = &initial_condition * Quantity::default();
         let mut y = initial_condition;
         let mut k = vec![Derivative::<Y, T>::default(); Self::SLOPES];
         k[0] = evolution(t, &y, &dydt)?;
@@ -182,7 +182,7 @@ where
     V: TensorVec<Item = Derivative<Y, T>>,
     T: UnitInv,
     for<'a> &'a Y: Mul<Scalar, Output = Y>
-        + Mul<Quantity<<T as UnitInv>::Output>, Output = Derivative<Y, T>>
+        + Mul<Quantity<T::Output>, Output = Derivative<Y, T>>
         + Sub<&'a Y, Output = Y>,
     for<'a> &'a Derivative<Y, T>:
         Mul<Scalar, Output = Derivative<Y, T>> + Mul<Quantity<T>, Output = Y>,
@@ -199,7 +199,7 @@ where
     V: TensorVec<Item = Derivative<Y, T>>,
     T: UnitInv,
     for<'a> &'a Y: Mul<Scalar, Output = Y>
-        + Mul<Quantity<<T as UnitInv>::Output>, Output = Derivative<Y, T>>
+        + Mul<Quantity<T::Output>, Output = Derivative<Y, T>>
         + Sub<&'a Y, Output = Y>,
     for<'a> &'a Derivative<Y, T>:
         Mul<Scalar, Output = Derivative<Y, T>> + Mul<Quantity<T>, Output = Y>,
@@ -238,7 +238,7 @@ where
     V: TensorVec<Item = Derivative<Y, T>>,
     T: UnitInv,
     for<'a> &'a Y: Mul<Scalar, Output = Y>
-        + Mul<Quantity<<T as UnitInv>::Output>, Output = Derivative<Y, T>>
+        + Mul<Quantity<T::Output>, Output = Derivative<Y, T>>
         + Sub<&'a Y, Output = Y>,
     for<'a> &'a Derivative<Y, T>:
         Mul<Scalar, Output = Derivative<Y, T>> + Mul<Quantity<T>, Output = Y>,
@@ -254,7 +254,7 @@ where
     V: TensorVec<Item = Derivative<Y, T>>,
     T: UnitInv,
     for<'a> &'a Y: Mul<Scalar, Output = Y>
-        + Mul<Quantity<<T as UnitInv>::Output>, Output = Derivative<Y, T>>
+        + Mul<Quantity<T::Output>, Output = Derivative<Y, T>>
         + Sub<&'a Y, Output = Y>,
     for<'a> &'a Derivative<Y, T>:
         Mul<Scalar, Output = Derivative<Y, T>> + Mul<Quantity<T>, Output = Y>,
@@ -289,7 +289,7 @@ where
     V: TensorVec<Item = Derivative<Y, T>>,
     T: UnitInv,
     for<'a> &'a Y: Mul<Scalar, Output = Y>
-        + Mul<Quantity<<T as UnitInv>::Output>, Output = Derivative<Y, T>>
+        + Mul<Quantity<T::Output>, Output = Derivative<Y, T>>
         + Sub<&'a Y, Output = Y>,
     for<'a> &'a Derivative<Y, T>:
         Mul<Scalar, Output = Derivative<Y, T>> + Mul<Quantity<T>, Output = Y>,
@@ -332,7 +332,7 @@ where
     V: TensorVec<Item = Derivative<Y, T>>,
     T: UnitInv,
     for<'a> &'a Y: Mul<Scalar, Output = Y>
-        + Mul<Quantity<<T as UnitInv>::Output>, Output = Derivative<Y, T>>
+        + Mul<Quantity<T::Output>, Output = Derivative<Y, T>>
         + Sub<&'a Y, Output = Y>,
     for<'a> &'a Derivative<Y, T>:
         Mul<Scalar, Output = Derivative<Y, T>> + Mul<Quantity<T>, Output = Y>,
@@ -348,7 +348,7 @@ where
     V: TensorVec<Item = Derivative<Y, T>>,
     T: UnitInv,
     for<'a> &'a Y: Mul<Scalar, Output = Y>
-        + Mul<Quantity<<T as UnitInv>::Output>, Output = Derivative<Y, T>>
+        + Mul<Quantity<T::Output>, Output = Derivative<Y, T>>
         + Sub<&'a Y, Output = Y>,
     for<'a> &'a Derivative<Y, T>:
         Mul<Scalar, Output = Derivative<Y, T>> + Mul<Quantity<T>, Output = Y>,

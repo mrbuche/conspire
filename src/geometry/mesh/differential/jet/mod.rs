@@ -4,7 +4,7 @@ mod test;
 use crate::{
     geometry::{Coordinate, Coordinates, Direction},
     math::{CrossProduct, FxHashSet, Quantity, SquareMatrix, Tensor, TensorRank1Vec, Vector},
-    units::{Area, ReciprocalLength},
+    units::ReciprocalLength,
 };
 
 const D: usize = 3;
@@ -83,7 +83,7 @@ pub(crate) fn vertex_jets(
 ) -> Vec<Option<Jet>> {
     let count = coordinates.len();
     let mut neighbors = vec![FxHashSet::default(); count];
-    let mut normals = TensorRank1Vec::<D, _, Area>::zero(count);
+    let mut normals = TensorRank1Vec::zero(count);
     for &[a, b, c] in connectivity {
         for (i, j) in [(a, b), (b, c), (c, a)] {
             neighbors[i].insert(j);

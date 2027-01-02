@@ -87,8 +87,8 @@ fn the_largest_radius_of_a_mesh_and_the_most_that_a_change_may_make_are_found_fr
 
 #[test]
 fn a_tetrahedron_is_admitted_if_its_radius_and_its_ratio_are_within_the_caps() {
-    let corner = CORNER.map(Coordinate::<3>::from);
-    let regular = REGULAR.map(Coordinate::<3>::from);
+    let corner = CORNER.map(Coordinate::from);
+    let regular = REGULAR.map(Coordinate::from);
     let caps = |size: f64, ratio: Option<f64>| Caps {
         size: Length::meters(size),
         ratio,

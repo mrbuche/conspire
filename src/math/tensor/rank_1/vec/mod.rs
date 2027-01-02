@@ -310,7 +310,7 @@ impl<const D: usize, I, J, U, V> Div<TensorRank2SparseVec2D<D, I, J, V>>
 where
     U: UnitDiv<V>,
 {
-    type Output = TensorRank1Vec<D, J, <U as UnitDiv<V>>::Output>;
+    type Output = TensorRank1Vec<D, J, U::Output>;
     fn div(self, _tensor_rank_2_sparse_vec_2d: TensorRank2SparseVec2D<D, I, J, V>) -> Self::Output {
         unimplemented!(
             "A mesh-scale step wants the sparse solver the caller supplies, which a division has nowhere to hold."
@@ -323,7 +323,7 @@ impl<const D: usize, I, J, U, V> Div<TensorRank2SparseVec2DSymmetric<D, I, J, V>
 where
     U: UnitDiv<V>,
 {
-    type Output = TensorRank1Vec<D, J, <U as UnitDiv<V>>::Output>;
+    type Output = TensorRank1Vec<D, J, U::Output>;
     fn div(
         self,
         _tensor_rank_2_sparse_symmetric_vec_2d: TensorRank2SparseVec2DSymmetric<D, I, J, V>,

@@ -95,8 +95,8 @@ impl Tessellation {
         let mut faces_nodes = Vec::new();
         let mut face_owner = Vec::new();
         let mut elements_faces = Vec::<Vec<usize>>::new();
-        let mut fractions = Vec::<Scalar>::new();
-        let mut scales = Vec::<Quantity<Length>>::new();
+        let mut fractions = Vec::new();
+        let mut scales = Vec::new();
         let mut whole = FxHashSet::<usize>::default();
         let mut offset = 0;
         mesh.iter().try_for_each(|block| {

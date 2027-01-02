@@ -7,7 +7,7 @@ use crate::math::REL_TOL;
 use crate::{
     geometry::{Coordinate, Direction, bbox::BoundingBox, bvh::ray::Ray},
     math::{Quantity, Scalar},
-    units::{Area, Length},
+    units::Length,
 };
 
 impl<const D: usize> Ray<D> {
@@ -18,8 +18,8 @@ impl<const D: usize> Ray<D> {
         &self.direction
     }
     pub fn intersects(&self, bounding_box: &BoundingBox<D>) -> Option<Quantity<Length>> {
-        let mut t_min = Quantity::<Length>::default();
-        let mut t_max = Quantity::<Length>::new(Scalar::INFINITY);
+        let mut t_min = Quantity::default();
+        let mut t_max = Quantity::new(Scalar::INFINITY);
         for axis in 0..D {
             let inverse_direction = self.inverse_direction[axis];
             let mut t_near = (bounding_box.minimum()[axis] - self.origin[axis]) * inverse_direction;
@@ -79,7 +79,7 @@ impl Ray<3> {
         let u = cx * by - cy * bx;
         let v = ax * cy - ay * cx;
         let w = bx * ay - by * ax;
-        let zero = Quantity::<Area>::default();
+        let zero = Quantity::default();
         if (u < zero || v < zero || w < zero) && (u > zero || v > zero || w > zero) {
             return None;
         }

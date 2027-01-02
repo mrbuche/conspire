@@ -3,7 +3,7 @@ macro_rules! test_finite_element_block {
         macro_rules! setup_block {
             ($constitutive_model: expr, $constitutive_model_type: ident) => {
                 fn get_block() -> Block<$constitutive_model_type, $element, G, M, N, P> {
-                    Block::<$constitutive_model_type, $element, G, M, N, P>::from((
+                    Block::from((
                         $constitutive_model,
                         get_connectivity(),
                         &get_reference_coordinates_block(),
@@ -11,7 +11,7 @@ macro_rules! test_finite_element_block {
                 }
                 fn get_block_transformed() -> Block<$constitutive_model_type, $element, G, M, N, P>
                 {
-                    Block::<$constitutive_model_type, $element, G, M, N, P>::from((
+                    Block::from((
                         $constitutive_model,
                         get_connectivity(),
                         &get_reference_coordinates_transformed_block(),
@@ -176,7 +176,7 @@ macro_rules! test_surface_finite_element_block {
         macro_rules! setup_block {
             ($constitutive_model: expr, $constitutive_model_type: ident) => {
                 fn get_block() -> Block<$constitutive_model_type, $element, G, M, N, P> {
-                    Block::<$constitutive_model_type, $element, G, M, N, P>::from((
+                    Block::from((
                         $constitutive_model,
                         get_connectivity(),
                         &get_reference_coordinates_block(),
@@ -185,7 +185,7 @@ macro_rules! test_surface_finite_element_block {
                 }
                 fn get_block_transformed() -> Block<$constitutive_model_type, $element, G, M, N, P>
                 {
-                    Block::<$constitutive_model_type, $element, G, M, N, P>::from((
+                    Block::from((
                         $constitutive_model,
                         get_connectivity(),
                         &get_reference_coordinates_transformed_block(),
@@ -444,11 +444,10 @@ macro_rules! displacement_conditions {
             use crate::{
                 fem::boundary::{Displacement, Enforcement, Rows},
                 math::Quantity,
-                units::Length,
             };
             (0..matrix.len()).fold(Rows::new(Enforcement::Multipliers), |rows, row| {
                 let (node, component, value) = selected(matrix, values, row, $dimension);
-                let offset = Quantity::<Length>::new(value - reference(node, component));
+                let offset = Quantity::new(value - reference(node, component));
                 match component {
                     $($axis => rows.add(Displacement::<$axis>, node, offset),)*
                     _ => unreachable!("The component is not one of the dimensions."),
@@ -532,7 +531,7 @@ mod conditions {
     fn fields_come_back_as_the_rows_they_came_from() {
         let (a, b) = rows();
         let mut guess = Vector::zero(9);
-        let conditions = field_conditions(Temperature, &a, &b, Quantity::<TemperatureUnit>::new);
+        let conditions = field_conditions(Temperature, &a, &b, Quantity::new);
         let held: crate::fem::boundary::Rows<crate::fem::boundary::Field<TemperatureUnit>> =
             conditions;
         assert_eq!(

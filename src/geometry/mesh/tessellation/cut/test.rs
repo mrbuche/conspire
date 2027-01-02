@@ -248,7 +248,7 @@ fn scaled(surface: &Watertight, scale: f64) -> Watertight {
         .iter()
         .flat_map(|block| block.iter())
         .map(|face| [face[0], face[1], face[2]])
-        .collect::<Vec<_>>();
+        .collect();
     let coordinates: Coordinates<3> = mesh
         .coordinates()
         .iter()
@@ -421,7 +421,7 @@ fn rotated_box(minimum: [f64; 3], maximum: [f64; 3], angle: f64) -> Watertight {
         core::array::from_fn(|d| p[d] * cos + cross[d] * sin + axis[d] * dot * (1.0 - cos))
     };
     let triangles = match &plain.mesh().connectivities()[0] {
-        Connectivity::Triangular(triangles) => triangles.iter().copied().collect::<Vec<_>>(),
+        Connectivity::Triangular(triangles) => triangles.iter().copied().collect(),
         _ => panic!(),
     };
     let coordinates: Vec<[f64; 3]> = plain
@@ -649,7 +649,7 @@ fn check_octree_tet_background(tessellation: &Watertight, graded: bool) {
     octree
         .equilibrate(Balancing::Strong(1), Pairing::Regular)
         .unwrap();
-    let leaves = Mesh::<3>::from(octree).number_of_elements();
+    let leaves = Mesh::from(octree).number_of_elements();
     if graded {
         assert!(
             (6 * leaves..=14 * leaves).contains(&mesh.number_of_elements()),

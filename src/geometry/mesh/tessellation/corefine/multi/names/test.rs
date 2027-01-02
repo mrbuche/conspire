@@ -52,7 +52,7 @@ fn joined_items_share_the_smallest_as_root_in_any_order() {
 
 #[test]
 fn separate_groups_stay_separate() {
-    let mut groups = Groups::<Name>::default();
+    let mut groups = Groups::default();
     let name = |n| Name::new([Feature::Vertex(n)]);
     groups.join(&name(3), &name(1));
     groups.join(&name(8), &name(6));

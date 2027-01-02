@@ -51,6 +51,6 @@ where
         item: usize,
         reference_coordinates: &NodalReferenceCoordinates<D>,
     ) -> Vec<Quantity<HeatCapacity>> {
-        self.shared_lumps::<VolumetricHeatCapacity>(item, reference_coordinates)
+        self.shared_lumps(item, reference_coordinates)
     }
 }

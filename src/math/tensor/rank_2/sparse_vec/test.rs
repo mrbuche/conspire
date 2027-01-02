@@ -48,7 +48,7 @@ fn from_iterator_indexes_sequentially() {
 
 #[test]
 fn add_and_sub_merge_disjoint_and_overlapping_entries() {
-    let mut other = TensorRank2SparseVec::<2, Current, Current>::default();
+    let mut other = TensorRank2SparseVec::default();
     other[0] += block(7.0);
     other[1] += block(5.0);
     let sum = sparse_vec() + other.clone();

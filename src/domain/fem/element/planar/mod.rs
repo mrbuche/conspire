@@ -77,24 +77,24 @@ where
     SurfaceElement<G, N, O>: FiniteElement<G, M, N, P>,
 {
     fn integration_points() -> ParametricCoordinates<G, M> {
-        SurfaceElement::<G, N, O>::integration_points()
+        SurfaceElement::integration_points()
     }
     fn integration_weights(&self) -> &IntegrationWeights<G, Volume> {
         &self.integration_weights
     }
     fn parametric_reference() -> ParametricReference<M, N> {
-        SurfaceElement::<G, N, O>::parametric_reference()
+        SurfaceElement::parametric_reference()
     }
     fn parametric_weights() -> ScalarList<G> {
-        SurfaceElement::<G, N, O>::parametric_weights()
+        SurfaceElement::parametric_weights()
     }
     fn shape_functions(parametric_coordinate: ParametricCoordinate<M>) -> ShapeFunctions<P> {
-        SurfaceElement::<G, N, O>::shape_functions(parametric_coordinate)
+        SurfaceElement::shape_functions(parametric_coordinate)
     }
     fn shape_functions_gradients(
         parametric_coordinate: ParametricCoordinate<M>,
     ) -> ShapeFunctionsGradients<M, P> {
-        SurfaceElement::<G, N, O>::shape_functions_gradients(parametric_coordinate)
+        SurfaceElement::shape_functions_gradients(parametric_coordinate)
     }
 }
 
@@ -128,23 +128,23 @@ where
     Element<2, G, N, O>: FiniteElement<G, M, N, P>,
 {
     fn integration_points() -> ParametricCoordinates<G, M> {
-        Element::<2, G, N, O>::integration_points()
+        Element::integration_points()
     }
     fn integration_weights(&self) -> &IntegrationWeights<G, Volume> {
         self.element.integration_weights()
     }
     fn parametric_reference() -> ParametricReference<M, N> {
-        Element::<2, G, N, O>::parametric_reference()
+        Element::parametric_reference()
     }
     fn parametric_weights() -> ScalarList<G> {
-        Element::<2, G, N, O>::parametric_weights()
+        Element::parametric_weights()
     }
     fn shape_functions(parametric_coordinate: ParametricCoordinate<M>) -> ShapeFunctions<P> {
-        Element::<2, G, N, O>::shape_functions(parametric_coordinate)
+        Element::shape_functions(parametric_coordinate)
     }
     fn shape_functions_gradients(
         parametric_coordinate: ParametricCoordinate<M>,
     ) -> ShapeFunctionsGradients<M, P> {
-        Element::<2, G, N, O>::shape_functions_gradients(parametric_coordinate)
+        Element::shape_functions_gradients(parametric_coordinate)
     }
 }

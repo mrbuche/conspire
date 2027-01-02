@@ -277,7 +277,7 @@ impl Resident {
     /// them with [`download_into`](Self::download_into): copying into nodes that are made for it
     /// has been measured to take several times as long as copying into nodes that are kept.
     pub fn download(&self) -> Result<NodalForcesSolid<3>, GpuError> {
-        let mut forces = NodalForcesSolid::<3>::zero(self.nodes);
+        let mut forces = NodalForcesSolid::zero(self.nodes);
         self.download_into(&mut forces)?;
         Ok(forces)
     }

@@ -25,7 +25,7 @@ where
                 connectivities.len()
             ));
         }
-        let connectivity = PolytopalConnectivity::<3>::try_from(connectivities.remove(0))?;
+        let connectivity = PolytopalConnectivity::try_from(connectivities.remove(0))?;
         Ok(Block::from((
             constitutive_model,
             connectivity,

@@ -3,7 +3,7 @@ use crate::{
     constitutive::solid::{elastic::Elastic, hyperelastic::NeoHookean},
     domain::{
         ElementModel, Minimize, Model, NodalCoordinates, NodalVelocities, Root,
-        boundary::{Conservative, Enforcement, Load, LoadStiffness, Loads, Rows, Solid},
+        boundary::{Conservative, Enforcement, Load, LoadStiffness, Loads, Rows},
         lumping::Lumped,
         qmm::{Discretization, Support, block::Block, test::cube},
         solid::{
@@ -87,7 +87,7 @@ fn tractions(discretization: &Discretization, mesh: &Mesh<3>) -> NodalForcesSoli
     let stress = constitutive_model()
         .first_piola_kirchhoff_stress(&deformation_gradient())
         .unwrap();
-    let mut external = NodalForcesSolid::<3>::zero(discretization.coordinates().len());
+    let mut external = NodalForcesSolid::zero(discretization.coordinates().len());
     (0..3)
         .flat_map(|axis| [(axis, 0.0, -1.0), (axis, 1.0, 1.0)])
         .for_each(|(axis, side, sign)| {
@@ -110,11 +110,11 @@ fn error(value: f64) -> f64 {
     let discretization = discretization(&mesh);
     let expected = affine(&discretization);
     let [x, y, z] = penalties(&discretization, &mesh, value);
-    let loads = Loads::<Solid<3>>::new().with(x).with(y).with(z);
+    let loads = Loads::new().with(x).with(y).with(z);
     let model = discretization.model(constitutive_model());
     let coordinates = Root::root(
         &model,
-        &Rows::<Solid<3>>::new(Enforcement::Elimination),
+        &Rows::new(Enforcement::Elimination),
         &loads,
         NewtonRaphson::default(),
     )
@@ -134,22 +134,22 @@ fn forces_and_stiffness_are_derivatives_of_the_energy() -> Result<(), AssertionE
     let coordinates = perturbed(&discretization);
     let number_of_nodes = coordinates.len();
     let forces = |coordinates: &NodalCoordinates<3>| {
-        let mut forces = NodalForcesSolid::<3>::zero(number_of_nodes);
+        let mut forces = NodalForcesSolid::zero(number_of_nodes);
         penalty.subtract_from(coordinates, &mut forces).unwrap();
         forces
     };
-    let mut tangent = NodalStiffnessesSolid::<3>::zero(number_of_nodes);
+    let mut tangent = NodalStiffnessesSolid::zero(number_of_nodes);
     penalty
         .add_stiffness_to(&coordinates, &mut tangent)
         .unwrap();
-    let mut finite_difference = NodalStiffnessesSolid::<3>::zero(number_of_nodes);
+    let mut finite_difference = NodalStiffnessesSolid::zero(number_of_nodes);
     let base = forces(&coordinates);
     (0..number_of_nodes).try_for_each(|node_b| {
         (0..3).try_for_each(|j| {
             let mut plus = coordinates.clone();
-            plus[node_b][j] += perturbation::<Length>(0.5 * EPSILON);
+            plus[node_b][j] += perturbation(0.5 * EPSILON);
             let mut minus = coordinates.clone();
-            minus[node_b][j] -= perturbation::<Length>(0.5 * EPSILON);
+            minus[node_b][j] -= perturbation(0.5 * EPSILON);
             let energy = (penalty.potential_energy(&plus).unwrap()
                 - penalty.potential_energy(&minus).unwrap())
                 / perturbation::<Length>(EPSILON);
@@ -183,7 +183,7 @@ fn an_affine_field_is_exact_with_its_tractions_at_any_stiffness() -> Result<(), 
     let [x, y, z] = penalties(&discretization, &mesh, 100.0);
     let external = tractions(&discretization, &mesh);
     let model = discretization.model(constitutive_model());
-    let loads = Loads::<Solid<3>>::new()
+    let loads = Loads::new()
         .nodal_forces(model.coordinates(), external)
         .unwrap()
         .with(x)
@@ -191,7 +191,7 @@ fn an_affine_field_is_exact_with_its_tractions_at_any_stiffness() -> Result<(), 
         .with(z);
     let coordinates = Root::root(
         &model,
-        &Rows::<Solid<3>>::new(Enforcement::Elimination),
+        &Rows::new(Enforcement::Elimination),
         &loads,
         NewtonRaphson::default(),
     )?;
@@ -207,9 +207,9 @@ fn minimizing_agrees_with_solving() -> Result<(), AssertionError> {
     let discretization = discretization(&mesh);
     let loads = || {
         let [x, y, z] = penalties(&discretization, &mesh, 1e3);
-        Loads::<Solid<3>>::new().with(x).with(y).with(z)
+        Loads::new().with(x).with(y).with(z)
     };
-    let free = Rows::<Solid<3>>::new(Enforcement::Elimination);
+    let free = Rows::new(Enforcement::Elimination);
     let model: Model<Block<NeoHookean>, 3> = discretization.clone().model(constitutive_model());
     let by_root = Root::root(&model, &free, &loads(), NewtonRaphson::default())?;
     let by_minimize = Minimize::minimize(&model, &free, &loads(), NewtonRaphson::default())?;
@@ -259,7 +259,7 @@ fn an_implicit_motion_stays_at_the_affine_field_that_the_loads_hold() -> Result<
     let block = Block::from((constitutive_model(), discretization))
         .with_density(Density::kilograms_per_cubic_meter(1.0));
     let model: Model<_, 3> = (block, coordinates).into();
-    let loads = Loads::<Solid<3>>::new()
+    let loads = Loads::new()
         .nodal_forces(model.coordinates(), external)
         .unwrap()
         .with(x)
@@ -275,7 +275,7 @@ fn an_implicit_motion_stays_at_the_affine_field_that_the_loads_hold() -> Result<
         &[Time::seconds(0.0), Time::seconds(0.1)],
         (expected.clone(), velocities),
         &loads,
-        &Rows::<Solid<3>>::new(Enforcement::Elimination),
+        &Rows::new(Enforcement::Elimination),
     )?;
     coordinates[coordinates.len() - 1]
         .iter()
@@ -296,7 +296,7 @@ where
     let block = Block::from((constitutive_model(), discretization))
         .with_density(Density::kilograms_per_cubic_meter(1.0));
     let model: Model<_, 3> = (block, reference.clone()).into();
-    let loads = Loads::<Solid<3>>::new()
+    let loads = Loads::new()
         .nodal_forces(model.coordinates(), external)
         .unwrap()
         .with(x)
@@ -318,7 +318,7 @@ where
         &[Time::seconds(0.0), Time::seconds(100.0 * step)],
         (initial, velocities),
         &loads,
-        &Rows::<Solid<3>>::new(Enforcement::Elimination),
+        &Rows::new(Enforcement::Elimination),
     )?;
     Ok(coordinates
         .iter()

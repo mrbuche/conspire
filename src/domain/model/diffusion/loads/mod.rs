@@ -475,7 +475,7 @@ where
         .iter()
         .zip(areas)
         .map(|(&field, &area)| model.potential(field, area))
-        .sum::<Energy<S>>())
+        .sum())
 }
 
 fn subtract_surface_coupled<S, const D: usize>(
