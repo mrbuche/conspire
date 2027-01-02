@@ -210,7 +210,7 @@ impl Tessellation {
             block.iter().enumerate().for_each(|(local, element)| {
                 if classes[offset + local] == Class::Cut {
                     local_faces.iter().for_each(|face| {
-                        let corners = from_fn::<_, 4, _>(|i| element[face[i]]);
+                        let corners = from_fn(|i| element[face[i]]);
                         let mut key = corners;
                         key.sort_unstable();
                         face_loops.entry(key).or_insert(corners);

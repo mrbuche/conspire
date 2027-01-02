@@ -99,10 +99,7 @@ impl NodalStabilization {
     }
     /// The factor $`s\,\alpha\,h`$ for a field of scalars, with $`\alpha`$ the largest entry of
     /// the tangent of the flux at no gradient.
-    pub(super) fn scalar_scale<U>(
-        &self,
-        tangent: Quantity<U>,
-    ) -> Quantity<<U as UnitMul<Length>>::Output>
+    pub(super) fn scalar_scale<U>(&self, tangent: Quantity<U>) -> Quantity<U::Output>
     where
         U: UnitMul<Length>,
     {
@@ -165,7 +162,7 @@ impl NodalStabilization {
             .offsets(values)
             .into_iter()
             .map(|offset| offset.norm_squared())
-            .sum::<Quantity<Square<T::Unit>>>();
+            .sum();
         let integral: E = scale * squares;
         integral * 0.5
     }

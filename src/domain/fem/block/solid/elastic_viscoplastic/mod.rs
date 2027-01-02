@@ -71,14 +71,14 @@ where
     ViscoplasticStateVariables<G, Y>: Clone + Differentiable + Tensor,
     ViscoplasticStateVariablesHistory<G, Y>: TensorVec<Item = ViscoplasticStateVariables<G, Y>>,
 {
-    type Field = List<<C as StateEvolution<Time, Y>>::Field>;
+    type Field = List<C::Field>;
     type State = ViscoplasticStateVariables<G, Y>;
     type History = ViscoplasticStateVariablesHistory<G, Y>;
     fn flatten(state: &ViscoplasticStateVariables<G, Y>) -> TensorVector<PointStateVariables<Y>> {
-        flatten_state::<G, Y>(state)
+        flatten_state(state)
     }
     fn unflatten(flat: &TensorVector<PointStateVariables<Y>>) -> ViscoplasticStateVariables<G, Y> {
-        unflatten_state::<G, Y>(flat)
+        unflatten_state(flat)
     }
     fn dae_rate(
         &self,

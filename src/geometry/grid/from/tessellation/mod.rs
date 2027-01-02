@@ -15,8 +15,8 @@ impl Voxels<usize> {
         let bvh = tessellation.bvh();
         let elements: Vec<&[usize]> = mesh.connectivities().iter().flatten().collect();
         let coordinates = mesh.coordinates();
-        let mut min = [Quantity::<Length>::new(f64::INFINITY); 3];
-        let mut max = [Quantity::<Length>::new(f64::NEG_INFINITY); 3];
+        let mut min = [Quantity::new(f64::INFINITY); 3];
+        let mut max = [Quantity::new(f64::NEG_INFINITY); 3];
         for point in coordinates {
             (0..3).for_each(|ax| {
                 min[ax] = min[ax].min(point[ax]);
@@ -41,7 +41,7 @@ impl Voxels<usize> {
                         voxels.iter_mut().enumerate().for_each(|(local, voxel)| {
                             let flat = offset + local;
                             let index = [flat % nx, flat / nx % ny, flat / layer];
-                            let center = Coordinate::from(from_fn::<_, 3, _>(|ax| {
+                            let center = Coordinate::from(from_fn(|ax| {
                                 min[ax] + (index[ax] as f64 + 0.5) * size
                             }));
                             let ray = (center, direction.clone()).into();

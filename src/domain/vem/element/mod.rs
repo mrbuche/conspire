@@ -14,7 +14,7 @@ use crate::{
         TensorRank1Vec, TensorRank1Vec2D, TensorVector,
     },
     mechanics::ReferenceCoordinate,
-    units::{Area, Length, ReciprocalLength, Volume},
+    units::{Length, ReciprocalLength, Volume},
     vem::{NodalCoordinates, NodalReferenceCoordinates, NodalVelocities},
 };
 use core::fmt::{self, Debug, Formatter};
@@ -153,7 +153,7 @@ impl
             });
         let element_center =
             nodal_coordinates.iter().sum::<ReferenceCoordinate>() / (element_nodes.len() as Scalar);
-        let mut area_vectors = vec![TensorRank1::<3, Reference, Area>::zero(); element_nodes.len()];
+        let mut area_vectors = vec![TensorRank1::zero(); element_nodes.len()];
         let mut six_volumes = Vec::new();
         faces_nodes
             .iter()

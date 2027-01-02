@@ -32,8 +32,8 @@ impl Watertight {
         mesh.retain_elements(|_, element, _| {
             let (minimum, maximum) = element.iter().fold(
                 (
-                    Quantity::<Length>::new(Scalar::INFINITY),
-                    Quantity::<Length>::new(Scalar::NEG_INFINITY),
+                    Quantity::new(Scalar::INFINITY),
+                    Quantity::new(Scalar::NEG_INFINITY),
                 ),
                 |(minimum, maximum), &node| (minimum.min(signed[node]), maximum.max(signed[node])),
             );
@@ -53,7 +53,7 @@ impl Tessellation {
         let normals: DirectionsRef<'_, D> = self.normals().iter().flatten().collect();
         let directions = NORMALIZED_DIRECTIONS;
         let number_of_nodes = coordinates.len();
-        let mut signed = vec![Quantity::<Length>::new(Scalar::NEG_INFINITY); number_of_nodes];
+        let mut signed = vec![Quantity::new(Scalar::NEG_INFINITY); number_of_nodes];
         let threads = available_parallelism().map_or(1, |threads| threads.get());
         let chunk_size = number_of_nodes.div_ceil(threads).max(1);
         scope(|scope| {

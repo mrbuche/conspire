@@ -274,7 +274,7 @@ where
                         .iter()
                         .zip(solution.iter())
                         .map(|(entry, solution_l)| entry * solution_l)
-                        .sum::<Scalar>(),
+                        .sum(),
                 )
             })
         });

@@ -103,10 +103,10 @@ unsafe impl<T1, T2> Erase for TensorTuple<T1, T2>
 where
     T1: Erase + Tensor,
     T2: Erase + Tensor,
-    <T1 as Erase>::Erased: Tensor,
-    <T2 as Erase>::Erased: Tensor,
+    T1::Erased: Tensor,
+    T2::Erased: Tensor,
 {
-    type Erased = TensorTuple<<T1 as Erase>::Erased, <T2 as Erase>::Erased>;
+    type Erased = TensorTuple<T1::Erased, T2::Erased>;
     fn erase(&self) -> &Self::Erased {
         // SAFETY: the tuple is `repr(C)` over two fields that `T1: Erase` and `T2: Erase` say have
         // the layout of the fields of the erased tuple.
@@ -180,7 +180,7 @@ where
     T2: Tensor,
 {
     type Item = T1::Item;
-    type Unit = (<T1 as Tensor>::Unit, <T2 as Tensor>::Unit);
+    type Unit = (T1::Unit, T2::Unit);
     fn error_count_zero(&self, tol_abs: Scalar, tol_rel: Scalar) -> Option<usize> {
         let error_count = self.0.error_count_zero(tol_abs, tol_rel).unwrap_or(0)
             + self.1.error_count_zero(tol_abs, tol_rel).unwrap_or(0);
@@ -601,9 +601,8 @@ impl<T1, T2, T> Differentiable<T> for TensorTuple<T1, T2>
 where
     T1: Differentiable<T> + Tensor,
     T2: Differentiable<T> + Tensor,
-    <T1 as Differentiable<T>>::Derivative: Tensor,
-    <T2 as Differentiable<T>>::Derivative: Tensor,
+    T1::Derivative: Tensor,
+    T2::Derivative: Tensor,
 {
-    type Derivative =
-        TensorTuple<<T1 as Differentiable<T>>::Derivative, <T2 as Differentiable<T>>::Derivative>;
+    type Derivative = TensorTuple<T1::Derivative, T2::Derivative>;
 }

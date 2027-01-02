@@ -1,8 +1,6 @@
 use crate::{
     constitutive::diffusion::{Diffusion, Diffusive},
-    domain::{
-        block::diffusion::DiffusionItems, diffusion::NodalFields, item::diffusion::DiffusionItem,
-    },
+    domain::{block::diffusion::DiffusionItems, diffusion::NodalFields},
     vem::{block::Block, element::diffusion::DiffusionVirtualElement},
 };
 
@@ -35,7 +33,7 @@ where
         &self,
         item: usize,
         nodal_fields: &NodalFields<C::Balance>,
-        function: impl FnOnce(&<F as DiffusionItem<C, 3>>::Fields) -> T,
+        function: impl FnOnce(&F::Fields) -> T,
     ) -> T {
         function(&Self::element_fields::<C::Balance>(
             &self.elements_nodes()[item],

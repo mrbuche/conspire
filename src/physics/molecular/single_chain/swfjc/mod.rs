@@ -1,7 +1,6 @@
 #[cfg(test)]
 mod test;
 
-use crate::math::Current;
 use crate::{
     math::{Quantity, Scalar, random::random_uniform},
     mechanics::Vector,
@@ -167,7 +166,7 @@ impl MonteCarlo for SquareWellFreelyJointedChain {
                 let phi = TAU * random_uniform();
                 let (sin_phi, cos_phi) = phi.sin_cos();
                 let lambda = 1.0 + max_strain * random_uniform();
-                Vector::<Current>::from([
+                Vector::from([
                     lambda * sin_theta * cos_phi,
                     lambda * sin_theta * sin_phi,
                     lambda * cos_theta,

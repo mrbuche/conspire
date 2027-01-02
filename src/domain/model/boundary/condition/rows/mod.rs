@@ -42,10 +42,7 @@ impl<L> Rows<L> {
         L: Layout,
         C: Component<L, I> + Prescribable,
     {
-        self.hold(
-            L::STRIDE * node + <C as Component<L, I>>::OFFSET,
-            C::prescription(value),
-        )
+        self.hold(L::STRIDE * node + C::OFFSET, C::prescription(value))
     }
 }
 

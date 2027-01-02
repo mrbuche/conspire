@@ -5,7 +5,7 @@ use crate::{
         Quantity, TensorRank1List,
         assert::{Assert, AssertionError},
     },
-    units::{Area, Length, Time, Velocity},
+    units::Time,
 };
 use core::array::from_fn;
 
@@ -15,11 +15,7 @@ const ANGLE: f64 = 0.4;
 const STRETCH: f64 = 1.5;
 
 fn element() -> Line<3> {
-    (
-        TensorRank1List::<3, Reference, 2, Length>::from(REFERENCE),
-        Quantity::<Area>::new(0.3),
-    )
-        .into()
+    (TensorRank1List::from(REFERENCE), Quantity::new(0.3)).into()
 }
 
 fn turned(coordinate: [f64; 3]) -> [f64; 3] {
@@ -46,8 +42,7 @@ fn deformed(stretch: f64, turn: bool) -> [[f64; 3]; 2] {
 }
 
 fn gradient(coordinates: [[f64; 3]; 2]) -> DeformationGradient {
-    element().deformation_gradients(&TensorRank1List::<3, Current, 2, Length>::from(coordinates))[0]
-        .clone()
+    element().deformation_gradients(&TensorRank1List::from(coordinates))[0].clone()
 }
 
 fn turned_tangent() -> [f64; 3] {
@@ -91,8 +86,7 @@ fn the_gradient_does_not_stretch_what_is_across_the_curve() -> Result<(), Assert
     [[1.0, 0.0, 0.0], [0.0, 0.8, -0.6], [0.6, 0.64, -0.48]]
         .into_iter()
         .try_for_each(|v| {
-            let mapped: [Quantity; 3] =
-                from_fn(|k| (0..3).map(|l| f[k][l] * v[l]).sum::<Quantity>());
+            let mapped: [Quantity; 3] = from_fn(|k| (0..3).map(|l| f[k][l] * v[l]).sum());
             let norm_squared = mapped.iter().map(|m| *m * *m).sum::<Quantity>();
             let along = mapped.iter().zip(t).map(|(m, t)| *m * t).sum::<Quantity>();
             let expected = v.iter().map(|v| v * v).sum::<f64>();
@@ -125,8 +119,8 @@ fn the_rate_is_the_derivative_of_the_gradient() -> Result<(), AssertionError> {
     };
     let (forward, backward) = (moved(1.0), moved(-1.0));
     let rate = element().deformation_gradient_rates(
-        &TensorRank1List::<3, Current, 2, Length>::from(base),
-        &TensorRank1List::<3, Current, 2, Velocity>::from(velocities),
+        &TensorRank1List::from(base),
+        &TensorRank1List::from(velocities),
     )[0]
     .clone();
     (0..3).try_for_each(|k| {

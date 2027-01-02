@@ -112,7 +112,7 @@ fn electrodes(
             crate::fem::boundary::Potential,
             &matrix,
             &rhs,
-            Quantity::<crate::units::ElectricPotential>::new,
+            Quantity::new,
         ),
         bottom,
         top,

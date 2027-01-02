@@ -586,7 +586,7 @@ mod cbm {
     }
 
     fn block() -> Block<Fourier> {
-        Block::<Fourier>::from((
+        Block::from((
             Fourier {
                 thermal_conductivity: PowerPerLengthTemperature::watts_per_meter_kelvin(50.0),
             },

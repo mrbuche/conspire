@@ -170,7 +170,7 @@ where
         near: Quantity<Rate>,
         count: usize,
     ) -> Result<DampedModes<D>, ModalError> {
-        let at_rest = NodalVelocities::<D>::zero(nodal_coordinates.len());
+        let at_rest = NodalVelocities::zero(nodal_coordinates.len());
         let tangent = self
             .nodal_stiffnesses(nodal_coordinates, &at_rest)
             .map_err(|error| ModalError::upstream(error, "the stiffnesses"))?;
@@ -252,7 +252,7 @@ fn modes_of<const D: usize>(
     let shifted = near * near;
     masses.add_to_stiffnesses(-shifted, &mut tangent);
     let shift = shifted.value();
-    let factors = FreeFactored::<D>::factor_blocks(&tangent, fixed)
+    let factors = FreeFactored::factor_blocks(&tangent, fixed)
         .map_err(|error| ModalError::upstream(error, "the shifted stiffnesses"))?;
     let free = factors.free();
     let total = D * nodes;

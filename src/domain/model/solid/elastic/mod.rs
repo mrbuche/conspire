@@ -148,7 +148,7 @@ where
         workers.try_for_each_chunk(forces, ITEMS_PER_CHUNK, |first, slots| {
             slots.iter_mut().enumerate().try_for_each(|(offset, slot)| {
                 *slot = Some(self.forces_of(first + offset, nodal_coordinates)?);
-                Ok::<(), ElementModelError>(())
+                Ok(())
             })
         })?;
         let forces = &*forces;

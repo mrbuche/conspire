@@ -2,7 +2,7 @@ use crate::{
     constitutive::solid::PlaneStrain,
     domain::{
         Root,
-        boundary::{Enforcement, Loads, Rows, Solid},
+        boundary::{Enforcement, Loads, Rows},
         qmm::{
             Planar, Support,
             penalty::test::{constitutive_model, stiffness},
@@ -47,13 +47,13 @@ fn an_affine_field_in_plane_strain_is_approached_as_the_stiffness_grows() {
                 )
                 .unwrap()
         });
-        let loads = Loads::<Solid<2>>::new().with(x).with(y);
+        let loads = Loads::new().with(x).with(y);
         let model = discretization
             .clone()
             .model(PlaneStrain(constitutive_model()));
         let coordinates = Root::root(
             &model,
-            &Rows::<Solid<2>>::new(Enforcement::Elimination),
+            &Rows::new(Enforcement::Elimination),
             &loads,
             NewtonRaphson::default(),
         )

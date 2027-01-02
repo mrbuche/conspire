@@ -70,7 +70,7 @@ impl<const D: usize> Mesh<D> {
             .map(|connectivity| {
                 connectivity
                     .element_labels()
-                    .map(|labels| labels.iter().map(|&label| label as i32).collect::<Vec<_>>())
+                    .map(|labels| labels.iter().map(|&label| label as i32).collect())
             })
             .collect::<Option<Vec<Vec<i32>>>>()
             .map(|per_block| per_block.into_iter().flatten().collect());

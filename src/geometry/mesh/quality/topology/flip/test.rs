@@ -273,7 +273,7 @@ fn a_mesh_that_is_not_all_tetrahedra_is_refused() {
 fn delaunay_mesh(seed: u64, count: usize) -> Mesh<3> {
     let mut random = Lcg(seed);
     let points: Vec<[f64; 3]> = (0..count).map(|_| from_fn(|_| random.unit())).collect();
-    let delaunay = Delaunay::try_from(Coordinates::<3>::from(points.clone())).unwrap();
+    let delaunay = Delaunay::try_from(Coordinates::from(points.clone())).unwrap();
     let tetrahedra = (0..delaunay.number_of_elements())
         .map(|element| {
             let mut nodes: [usize; 4] = from_fn(|slot| delaunay.element(element)[slot]);
@@ -613,7 +613,7 @@ fn state(mesh: &Mesh<3>) -> (usize, f64, f64) {
     tetrahedra(mesh)
         .iter()
         .fold((0, 0.0, 0.0), |(invalid, sum, size), nodes| {
-            let [a, b, c, d] = nodes.map(|node| Coordinate::<3>::from(points[node]));
+            let [a, b, c, d] = nodes.map(|node| Coordinate::from(points[node]));
             let volume = (((&b - &a).cross(&(&c - &a))) * (&d - &a)).value() / 6.0;
             let wrong = orient3d(&a, &b, &c, &d) != Ordering::Less;
             (

@@ -114,7 +114,7 @@ fn ends(
             crate::fem::boundary::Concentration,
             &matrix,
             &rhs,
-            Quantity::<crate::units::Concentration>::new,
+            Quantity::new,
         ),
         bottom,
         top,

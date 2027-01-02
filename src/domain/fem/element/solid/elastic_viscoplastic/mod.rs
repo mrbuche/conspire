@@ -122,7 +122,7 @@ where
             .map(|(deformation_gradient, state_variable)| {
                 constitutive_model.state_variables_evolution(deformation_gradient, state_variable)
             })
-            .collect_at_points::<ViscoplasticEvolution<G, Y>>()
+            .collect_at_points()
             .map_err(Into::into)
     }
 }

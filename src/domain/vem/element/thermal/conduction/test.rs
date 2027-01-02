@@ -5,7 +5,7 @@ use crate::{
     constitutive::thermal::conduction::Fourier,
     math::{Quantity, Scalar, Tensor},
     mechanics::ReferenceCoordinate,
-    units::{PowerPerLengthTemperature, Temperature},
+    units::PowerPerLengthTemperature,
     vem::element::{
         Element, ElementNodalReferenceCoordinates, VirtualElement,
         thermal::{ElementNodalTemperatures, ThermalVirtualElement},
@@ -123,10 +123,7 @@ fn cases(stabilization: Scalar) -> Vec<(Element, Nodes)> {
 }
 
 fn temperatures(values: &[Scalar]) -> ElementNodalTemperatures {
-    values
-        .iter()
-        .map(|&value| Quantity::<Temperature>::new(value))
-        .collect()
+    values.iter().map(|&value| Quantity::new(value)).collect()
 }
 
 fn pseudorandom(count: usize) -> Vec<Scalar> {

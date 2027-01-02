@@ -9,7 +9,7 @@ use crate::{
 };
 
 fn at(conditions: &impl ConstrainAt<SolidRate<3>>, time: f64) -> Vec<(usize, Prescription)> {
-    let mut constraints = conditions.constraint_at(Quantity::<Time>::new(time));
+    let mut constraints = conditions.constraint_at(Quantity::new(time));
     match constraints.pop() {
         Some(EqualityConstraint::Prescribed(held)) => held,
         _ => panic!("expected a prescribed constraint last"),
@@ -18,11 +18,10 @@ fn at(conditions: &impl ConstrainAt<SolidRate<3>>, time: f64) -> Vec<(usize, Pre
 
 #[test]
 fn a_value_follows_time() {
-    let conditions = BoundaryConditions::<SolidRate<3>>::new().prescribe_nodes_with(
-        Velocity::<1>,
-        [0, 2],
-        |time| VelocityUnit::meters_per_second(2.0 * time.value()),
-    );
+    let conditions =
+        BoundaryConditions::new().prescribe_nodes_with(Velocity::<1>, [0, 2], |time| {
+            VelocityUnit::meters_per_second(2.0 * time.value())
+        });
     assert_eq!(
         at(&conditions, 1.5),
         [

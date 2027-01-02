@@ -582,7 +582,7 @@ pub(super) fn arrange<'a>(
             }
         }
     }
-    let mut points = Vec::<Point>::new();
+    let mut points = Vec::new();
     let mut numbered = FxHashMap::<usize, usize>::default();
     for (index, junction) in junctions.iter().enumerate() {
         let root = same.find(&index);

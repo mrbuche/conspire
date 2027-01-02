@@ -656,7 +656,7 @@ where
     }
     fn random_nondimensional_link_vectors(&self, nondimensional_force: Scalar) -> Configuration;
     fn random_configuration(&self, nondimensional_force: Scalar) -> Configuration {
-        let mut position = TensorRank1::<3, Current>::zero();
+        let mut position = TensorRank1::zero();
         self.random_nondimensional_link_vectors(nondimensional_force)
             .into_iter()
             .map(|displacement| {

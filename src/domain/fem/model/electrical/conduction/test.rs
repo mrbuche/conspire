@@ -112,7 +112,7 @@ fn electrodes(
             crate::fem::boundary::Potential,
             &matrix,
             &rhs,
-            Quantity::<crate::units::ElectricPotential>::new,
+            Quantity::new,
         ),
         bottom,
         top,
@@ -249,9 +249,7 @@ mod source {
     const RISE: f64 = 0.5;
     fn linear(coordinates: &NodalReferenceCoordinates<3>) -> NodalPotentials {
         (0..8)
-            .map(|node| {
-                Quantity::<ElectricPotential>::new(RISE * coordinates[node][2].value() / GAP)
-            })
+            .map(|node| Quantity::new(RISE * coordinates[node][2].value() / GAP))
             .collect()
     }
     fn injection(
@@ -264,10 +262,10 @@ mod source {
                 if node >= 4 {
                     forces[node]
                 } else {
-                    Quantity::<Current>::new(0.0)
+                    Quantity::new(0.0)
                 }
             })
-            .collect::<NodalCurrents>();
+            .collect();
         Loads::<Field<ElectricPotential>>::new().source(sources)
     }
     fn grounded() -> impl Constrain<Field<ElectricPotential>> {

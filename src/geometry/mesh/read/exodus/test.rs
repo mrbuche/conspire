@@ -17,7 +17,7 @@ fn round_trip() {
             "target/read_exodus_round_trip.exo",
         )))
         .unwrap();
-    let read = Mesh::<3>::try_from(Input::Exodus("target/read_exodus_round_trip.exo")).unwrap();
+    let read = Mesh::try_from(Input::Exodus("target/read_exodus_round_trip.exo")).unwrap();
     let expected_coords = Coordinates::from(COORDINATES);
     assert_eq!(read.coordinates(), &expected_coords);
     match &read.connectivities()[0] {
@@ -69,7 +69,7 @@ fn round_trip_polyhedral() {
             "target/read_exodus_round_trip_polyhedral.exo",
         )))
         .unwrap();
-    let read = Mesh::<3>::try_from(Input::Exodus(
+    let read = Mesh::try_from(Input::Exodus(
         "target/read_exodus_round_trip_polyhedral.exo",
     ))
     .unwrap();
@@ -328,7 +328,7 @@ fn round_trip_polygonal() {
         )))
         .unwrap();
     let read =
-        Mesh::<3>::try_from(Input::Exodus("target/read_exodus_round_trip_polygonal.exo")).unwrap();
+        Mesh::try_from(Input::Exodus("target/read_exodus_round_trip_polygonal.exo")).unwrap();
     assert_eq!(read.coordinates(), &coordinates);
     match &read.connectivities()[0] {
         Connectivity::Polygonal(poly) => {
@@ -346,7 +346,7 @@ fn netcdf4_matches_classic() {
     let classic = Mesh::<3>::try_from(Input::Exodus(&classic_path)).unwrap();
     for name in ["sphere_nc4.nc", "sphere_nc4_zip.nc"] {
         let path = format!("{FIXTURES}/{name}");
-        let read = Mesh::<3>::try_from(Input::Exodus(&path)).unwrap();
+        let read = Mesh::try_from(Input::Exodus(&path)).unwrap();
         assert_eq!(
             read.coordinates(),
             classic.coordinates(),
@@ -370,7 +370,7 @@ fn netcdf4_write_then_read_round_trip() {
             threads: 2,
         }))
         .unwrap();
-    let read = Mesh::<3>::try_from(Input::Exodus("target/exodus_netcdf4_round_trip.exo")).unwrap();
+    let read = Mesh::try_from(Input::Exodus("target/exodus_netcdf4_round_trip.exo")).unwrap();
     assert_eq!(read.coordinates(), &Coordinates::from(COORDINATES));
     match &read.connectivities()[0] {
         Connectivity::Triangular(triangles) => assert!(triangles.iter().eq(CONNECTIVITY.iter())),
@@ -516,7 +516,7 @@ fn nul_terminated_exo_bytes(elem_type: &[u8], nodes: usize) -> Vec<u8> {
 fn reads_nul_terminated_tetra() {
     let path = "target/read_exodus_nul_terminated_tetra.exo";
     std::fs::write(path, nul_terminated_exo_bytes(b"TETRA", 4)).unwrap();
-    let read = Mesh::<3>::try_from(Input::Exodus(path)).unwrap();
+    let read = Mesh::try_from(Input::Exodus(path)).unwrap();
     assert_eq!(
         read.coordinates(),
         &Coordinates::from([

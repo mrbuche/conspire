@@ -72,7 +72,7 @@ impl Cell {
                 }
             })
             .collect();
-        let faces = self.faces.as_chunks::<3>().0.to_vec();
+        let faces = self.faces.as_chunks().0.to_vec();
         (self.vertices, faces, normals, self.values)
     }
     pub(super) fn new_z_value(&mut self) {

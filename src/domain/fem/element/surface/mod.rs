@@ -225,7 +225,7 @@ where
     /// The derivatives of the normal at each integration point with respect to the coordinates.
     fn normal_gradients(nodal_coordinates: &ElementNodalCoordinates<P>) -> NormalGradients<P, G> {
         let levi_civita_symbol = LEVI_CIVITA;
-        let mut normalization = Quantity::<Area>::new(0.0);
+        let mut normalization = Quantity::new(0.0);
         let mut normal_vector = Normal::zero();
         Self::shape_functions_gradients_at_integration_points().into_iter()
         .zip(Self::bases(nodal_coordinates))
@@ -266,7 +266,7 @@ where
     ) -> NormalRates<G> {
         let identity = IDENTITY;
         let levi_civita_symbol = LEVI_CIVITA;
-        let mut normalization = Quantity::<Area>::new(0.0);
+        let mut normalization = Quantity::new(0.0);
         Self::bases(nodal_coordinates)
             .into_iter()
             .zip(Self::normals(nodal_coordinates).into_iter()

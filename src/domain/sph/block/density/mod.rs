@@ -13,7 +13,7 @@ use crate::{
 };
 
 impl<C, F, P, const D: usize> TryFrom<(C, F, &NodalReferenceCoordinates<D>, P, Quantity<Length>)>
-    for Block<C, <F as DensityField<D>>::Resolved<NodalDensities>, D>
+    for Block<C, F::Resolved<NodalDensities>, D>
 where
     F: DensityField<D>,
     P: Particles<D>,
@@ -48,7 +48,7 @@ impl<C, F, P, const D: usize>
         P,
         Quantity<Length>,
         Kernel,
-    )> for Block<C, <F as DensityField<D>>::Resolved<NodalDensities>, D>
+    )> for Block<C, F::Resolved<NodalDensities>, D>
 where
     F: DensityField<D>,
     P: Particles<D>,

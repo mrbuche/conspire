@@ -17,7 +17,7 @@ use crate::{
         Quantity, Tensor,
         assert::{Assert, AssertionError, perturbation},
     },
-    units::{Power, PowerPerArea, PowerTemperature, Temperature, Time},
+    units::{Power, PowerPerArea, Temperature, Time},
 };
 
 type Hex = Block<Fourier, Hexahedron, 8, 3, 8, 8>;
@@ -54,7 +54,7 @@ fn residual_at(
     loads: &impl crate::fem::boundary::LoadAt<NodalFields<Power>, NodalForces<Power>>,
     time: f64,
 ) -> NodalForces<Power> {
-    let mut residual = NodalForces::<Power>::zero(8);
+    let mut residual = NodalForces::zero(8);
     loads
         .subtract_at(
             Time::seconds(time),
@@ -66,14 +66,12 @@ fn residual_at(
 }
 
 fn forces(entries: impl Fn(usize) -> f64) -> NodalForces<Power> {
-    (0..8)
-        .map(|node| Quantity::<Power>::new(entries(node)))
-        .collect()
+    (0..8).map(|node| Quantity::new(entries(node))).collect()
 }
 
 fn held(top: f64) -> NodalFields<Power> {
     (0..8)
-        .map(|node| Quantity::<Temperature>::new(if node < 4 { 0.0 } else { top }))
+        .map(|node| Quantity::new(if node < 4 { 0.0 } else { top }))
         .collect()
 }
 
@@ -91,7 +89,7 @@ fn a_flux_through_a_face_gives_each_node_its_share_of_the_area() -> Result<(), A
     let loads = Loads::<Field<Temperature>>::new().flux::<Power>(
         &model,
         model.side_sets().iter().next().unwrap(),
-        Quantity::<PowerPerArea>::new(5.0),
+        Quantity::new(5.0),
     )?;
     Assert::default().eq_within_tols(
         residual_at(&loads, 0.0),
@@ -105,7 +103,7 @@ fn a_flux_that_depends_on_time_takes_the_time_it_is_given() -> Result<(), Assert
     let loads = Loads::<Field<Temperature>>::new().flux_with::<Power, _>(
         &model,
         model.side_sets().iter().next().unwrap(),
-        |time| Quantity::<PowerPerArea>::new(time.value()),
+        |time| Quantity::new(time.value()),
     )?;
     [2.0, 3.0].into_iter().try_for_each(|time| {
         Assert::default().eq_within_tols(
@@ -141,12 +139,11 @@ fn a_flux_through_the_top_of_a_held_bar_raises_it_by_the_flux_times_the_length_o
         math::optimize::NewtonRaphson,
     };
     let model = model();
-    let conditions = BoundaryConditions::<Field<Temperature>>::new()
-        .fix_nodes(crate::fem::boundary::Temperature, 0..4);
+    let conditions = BoundaryConditions::new().fix_nodes(crate::fem::boundary::Temperature, 0..4);
     let loads = Loads::<Field<Temperature>>::new().flux::<Power>(
         &model,
         model.side_sets().iter().next().unwrap(),
-        Quantity::<PowerPerArea>::new(5.0),
+        Quantity::new(5.0),
     )?;
     let temperatures = <Model<Hex, 3> as Root<
         NodalForces<Power>,
@@ -158,9 +155,7 @@ fn a_flux_through_the_top_of_a_held_bar_raises_it_by_the_flux_times_the_length_o
 }
 
 fn temperatures() -> NodalFields<Power> {
-    (0..8)
-        .map(|node| Quantity::<Temperature>::new(node as f64))
-        .collect()
+    (0..8).map(|node| Quantity::new(node as f64)).collect()
 }
 
 #[test]
@@ -169,16 +164,15 @@ fn the_energy_of_a_flux_that_depends_on_time_is_that_of_the_flux_at_the_time()
     let model = model();
     let side_set = model.side_sets().iter().next().unwrap();
     let loads =
-        Loads::<Field<Temperature>>::new().flux_with::<Power, _>(&model, side_set, |time| {
-            Quantity::<PowerPerArea>::new(time.value())
-        })?;
+        Loads::<Field<Temperature>>::new()
+            .flux_with::<Power, _>(&model, side_set, |time| Quantity::new(time.value()))?;
     let (early, late) = (
         loads.potential_energy_at(Time::seconds(2.0), &temperatures())?,
         loads.potential_energy_at(Time::seconds(3.0), &temperatures())?,
     );
     let top = (4..8).sum::<usize>() as f64 * 6.0 / 4.0;
-    Assert::default().eq_within_tols(early, &Quantity::<PowerTemperature>::new(-2.0 * top))?;
-    Assert::default().eq_within_tols(late, &Quantity::<PowerTemperature>::new(-3.0 * top))
+    Assert::default().eq_within_tols(early, &Quantity::new(-2.0 * top))?;
+    Assert::default().eq_within_tols(late, &Quantity::new(-3.0 * top))
 }
 
 #[test]
@@ -225,9 +219,7 @@ fn the_products_of_a_flux_and_of_an_energy_exist_for_every_balance_model() {
 fn a_heat_flux_that_depends_on_time_leaves_the_forces_of_a_coupled_residual_alone()
 -> Result<(), AssertionError> {
     use crate::{
-        domain::multiphysics::solid_thermal::{
-            NodalForcesSolidThermal, NodalStatesSolidThermal, join_states,
-        },
+        domain::multiphysics::solid_thermal::{NodalStatesSolidThermal, join_states},
         fem::{
             NodalCoordinates,
             boundary::{LoadAt, SolidThermal},
@@ -237,23 +229,20 @@ fn a_heat_flux_that_depends_on_time_leaves_the_forces_of_a_coupled_residual_alon
     let loads = Loads::<SolidThermal<3>>::new().flux_with(
         &model,
         model.side_sets().iter().next().unwrap(),
-        |time| Quantity::<PowerPerArea>::new(time.value()),
+        |time| Quantity::new(time.value()),
     )?;
     let coordinates: NodalCoordinates<3> = model.coordinates().clone().into();
     let states: NodalStatesSolidThermal = join_states(&coordinates, &NodalFields::<Power>::zero(8));
     let mut residual = (0..8)
         .map(|_| {
-            crate::math::TensorTuple(
-                crate::mechanics::Force::from([0.0; 3]),
-                Quantity::<crate::units::Power>::new(0.0),
-            )
+            crate::math::TensorTuple(crate::mechanics::Force::from([0.0; 3]), Quantity::new(0.0))
         })
-        .collect::<NodalForcesSolidThermal>();
+        .collect();
     loads.subtract_at(Time::seconds(2.0), &states, &mut residual)?;
     (0..8).try_for_each(|node| {
         assert!(residual[node].0.iter().all(|force| force.value() == 0.0));
         let heat = if node < 4 { 0.0 } else { -2.0 * 6.0 / 4.0 };
-        Assert::default().eq_within_tols(residual[node].1, &Quantity::<Power>::new(heat))
+        Assert::default().eq_within_tols(residual[node].1, &Quantity::new(heat))
     })
 }
 
@@ -320,9 +309,7 @@ mod volumetric {
     #[test]
     fn a_heat_source_leaves_the_forces_of_a_coupled_residual_alone() -> Result<(), AssertionError> {
         use crate::{
-            domain::multiphysics::solid_thermal::{
-                NodalForcesSolidThermal, NodalStatesSolidThermal, join_states,
-            },
+            domain::multiphysics::solid_thermal::{NodalStatesSolidThermal, join_states},
             fem::NodalCoordinates,
         };
         let model = model();
@@ -337,15 +324,14 @@ mod volumetric {
             .map(|_| {
                 crate::math::TensorTuple(
                     crate::mechanics::Force::from([0.0; 3]),
-                    Quantity::<Power>::new(0.0),
+                    Quantity::new(0.0),
                 )
             })
-            .collect::<NodalForcesSolidThermal>();
+            .collect();
         loads.subtract_at(Time::seconds(2.0), &states, &mut residual)?;
         (0..8).try_for_each(|node| {
             assert!(residual[node].0.iter().all(|force| force.value() == 0.0));
-            Assert::default()
-                .eq_within_tols(residual[node].1, &Quantity::<Power>::new(-2.0 * 6.0 / 8.0))
+            Assert::default().eq_within_tols(residual[node].1, &Quantity::new(-2.0 * 6.0 / 8.0))
         })
     }
 }
@@ -360,18 +346,16 @@ fn a_convection_through_the_top_of_a_held_bar_settles_between_the_ambient_and_th
             diffusion::NodalStiffnesses,
         },
         math::optimize::NewtonRaphson,
-        units::PowerPerAreaTemperature,
     };
     let model = model();
-    let conditions = BoundaryConditions::<Field<Temperature>>::new()
-        .fix_nodes(crate::fem::boundary::Temperature, 0..4);
+    let conditions = BoundaryConditions::new().fix_nodes(crate::fem::boundary::Temperature, 0..4);
     let (coefficient, ambient) = (4.0, 10.0);
     let loads = Loads::<Field<Temperature>>::new().surface(
         &model,
         model.side_sets().iter().next().unwrap(),
         Newton {
-            coefficient: Quantity::<PowerPerAreaTemperature>::new(coefficient),
-            ambient: Quantity::<Temperature>::new(ambient),
+            coefficient: Quantity::new(coefficient),
+            ambient: Quantity::new(ambient),
         },
     )?;
     let temperatures = <Model<Hex, 3> as Root<
@@ -402,26 +386,23 @@ fn a_convection_through_the_top_of_a_held_bar_settles_between_the_ambient_and_th
 
 #[test]
 fn the_residual_of_a_convection_is_the_gradient_of_its_potential() -> Result<(), AssertionError> {
-    use crate::{
-        fem::boundary::{Conservative, Load},
-        units::PowerPerAreaTemperature,
-    };
+    use crate::fem::boundary::{Conservative, Load};
     let model = model();
     let loads = Loads::<Field<Temperature>>::new().surface(
         &model,
         model.side_sets().iter().next().unwrap(),
         Newton {
-            coefficient: Quantity::<PowerPerAreaTemperature>::new(4.0),
-            ambient: Quantity::<Temperature>::new(10.0),
+            coefficient: Quantity::new(4.0),
+            ambient: Quantity::new(10.0),
         },
     )?;
     let convection = &loads;
     let fields: NodalFields<Power> = (0..8)
-        .map(|node| Quantity::<Temperature>::new(1.0 + node as f64))
+        .map(|node| Quantity::new(1.0 + node as f64))
         .collect();
-    let mut residual = NodalForces::<Power>::zero(8);
+    let mut residual = NodalForces::zero(8);
     convection.subtract_from(&fields, &mut residual)?;
-    let step = perturbation::<Temperature>(EPSILON);
+    let step = perturbation(EPSILON);
     (0..8).try_for_each(|node| {
         let shifted = |sign: f64| {
             let mut shifted = fields.clone();
@@ -449,15 +430,14 @@ fn a_radiation_onto_the_top_of_a_held_bar_balances_the_conduction_through_it()
         units::STEFAN_BOLTZMANN_CONSTANT,
     };
     let model = model();
-    let conditions = BoundaryConditions::<Field<Temperature>>::new()
-        .fix_nodes(crate::fem::boundary::Temperature, 0..4);
+    let conditions = BoundaryConditions::new().fix_nodes(crate::fem::boundary::Temperature, 0..4);
     let (emissivity, ambient) = (0.5, 300.0);
     let loads = Loads::<Field<Temperature>>::new().surface(
         &model,
         model.side_sets().iter().next().unwrap(),
         StefanBoltzmann {
             emissivity,
-            ambient: Quantity::<Temperature>::new(ambient),
+            ambient: Quantity::new(ambient),
         },
     )?;
     let temperatures = <Model<Hex, 3> as Root<
@@ -502,24 +482,24 @@ mod timed_surface {
             Quantity, QuantityVector,
             assert::{Assert, AssertionError},
         },
-        units::{Power, PowerPerAreaTemperature, PowerPerTemperature, Temperature, Time},
+        units::{Power, PowerPerTemperature, Temperature, Time},
     };
     fn newton(ambient: f64) -> Newton {
         Newton {
-            coefficient: Quantity::<PowerPerAreaTemperature>::new(4.0),
-            ambient: Quantity::<Temperature>::new(ambient),
+            coefficient: Quantity::new(4.0),
+            ambient: Quantity::new(ambient),
         }
     }
     fn fields() -> NodalFields<Power> {
         (0..8)
-            .map(|node| Quantity::<Temperature>::new(1.0 + node as f64))
+            .map(|node| Quantity::new(1.0 + node as f64))
             .collect()
     }
     fn residual(
         loads: &impl LoadAt<NodalFields<Power>, NodalForces<Power>>,
         time: f64,
     ) -> NodalForces<Power> {
-        let mut residual = NodalForces::<Power>::zero(8);
+        let mut residual = NodalForces::zero(8);
         loads
             .subtract_at(Time::seconds(time), &fields(), &mut residual)
             .unwrap();

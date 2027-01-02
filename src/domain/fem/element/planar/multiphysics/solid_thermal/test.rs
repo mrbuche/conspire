@@ -145,7 +145,7 @@ where
         (0..2).try_for_each(|k| {
             let forces = |step: Scalar| {
                 let mut coordinates = coordinates.clone();
-                coordinates[node_b][k] += perturbation::<Length>(step);
+                coordinates[node_b][k] += perturbation(step);
                 steady_forces(element, &coordinates, &temperatures())
             };
             let (forward, backward) = (forces(0.5 * EPSILON), forces(-0.5 * EPSILON));
@@ -184,7 +184,7 @@ where
     (0..N).try_for_each(|node_b| {
         let forces = |step: Scalar| {
             let mut nodal_temperatures = temperatures();
-            nodal_temperatures[node_b] += perturbation::<Temperature>(step);
+            nodal_temperatures[node_b] += perturbation(step);
             steady_forces(element, coordinates, &nodal_temperatures)
         };
         let (forward, backward) = (forces(0.5 * EPSILON), forces(-0.5 * EPSILON));
@@ -217,7 +217,7 @@ where
     (0..N).try_for_each(|node_b| {
         let forces = |step: Scalar| {
             let mut nodal_temperatures = temperatures();
-            nodal_temperatures[node_b] += perturbation::<Temperature>(step);
+            nodal_temperatures[node_b] += perturbation(step);
             steady_forces(element, coordinates, &nodal_temperatures)
         };
         let (forward, backward) = (forces(0.5 * EPSILON), forces(-0.5 * EPSILON));
@@ -299,12 +299,12 @@ where
         (0..2).try_for_each(|k| {
             let in_velocity = |step: Scalar| {
                 let mut nodal_velocities = velocities();
-                nodal_velocities[node_b][k] += perturbation::<Velocity>(step);
+                nodal_velocities[node_b][k] += perturbation(step);
                 rate_forces(element, coordinates, &nodal_velocities, &temperatures())
             };
             let in_coordinate = |step: Scalar| {
                 let mut coordinates = coordinates.clone();
-                coordinates[node_b][k] += perturbation::<Length>(step);
+                coordinates[node_b][k] += perturbation(step);
                 rate_forces(element, &coordinates, &velocities(), &temperatures())
             };
             let (v_forward, v_backward) = (in_velocity(0.5 * EPSILON), in_velocity(-0.5 * EPSILON));
@@ -348,7 +348,7 @@ where
     (0..N).try_for_each(|node_b| {
         let forces = |step: Scalar| {
             let mut nodal_temperatures = temperatures();
-            nodal_temperatures[node_b] += perturbation::<Temperature>(step);
+            nodal_temperatures[node_b] += perturbation(step);
             rate_forces(element, coordinates, &velocities(), &nodal_temperatures)
         };
         let (forward, backward) = (forces(0.5 * EPSILON), forces(-0.5 * EPSILON));

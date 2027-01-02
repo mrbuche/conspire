@@ -6,7 +6,6 @@ use crate::{
         lumping::{Consistent, Lumped},
         qmm::{Discretization, Support, block::Block},
         solid::{
-            NodalForcesSolid,
             dynamics::{ElasticExplicitDynamics, Execution, test::fixed_dofs},
             mass::{InverseMass, MassMatrix},
         },
@@ -227,7 +226,7 @@ fn consistent_masses_conserve_momentum_and_agree_on_a_uniform_acceleration()
     total
         .iter()
         .for_each(|&component| assert!(component.abs() < 1e-9 * scale, "{total:?}"));
-    let inverse = MassMatrix::<3>::inverse(&masses, &[]).unwrap();
+    let inverse = MassMatrix::inverse(&masses, &[]).unwrap();
     let uniform = [0.0, 0.0, -9.81];
     let accelerations = inverse.nodal_accelerations(
         &masses
@@ -240,7 +239,7 @@ fn consistent_masses_conserve_momentum_and_agree_on_a_uniform_acceleration()
             )
             .iter()
             .map(|force| -force)
-            .collect::<NodalForcesSolid<3>>(),
+            .collect(),
     );
     accelerations
         .iter()
@@ -486,7 +485,7 @@ mod planar {
         constitutive::solid::PlaneStrain,
         domain::qmm::test::square,
         domain::{
-            boundary::{Enforcement, Rows, Solid},
+            boundary::{Enforcement, Rows},
             solid::time_scale::TimeScaleElements,
         },
     };
@@ -542,7 +541,7 @@ mod planar {
             &[Time::seconds(0.0), Time::seconds(STEPS as f64 * step)],
             (stretched, velocities),
             &(),
-            &Rows::<Solid<2>>::new(Enforcement::Elimination),
+            &Rows::new(Enforcement::Elimination),
         )
         .unwrap();
         let masses = model.nodal_lumped_masses();

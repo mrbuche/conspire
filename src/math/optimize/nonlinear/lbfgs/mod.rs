@@ -136,7 +136,7 @@ where
     J: ContractWith<X, Output = Quantity<U>> + FlatView + Tensor,
     X: FlatView + Solution + Tensor<Unit = W>,
     Dimensionless: UnitMul<U, Output = U>,
-    W: UnitDiv<<J as Tensor>::Unit>,
+    W: UnitDiv<J::Unit>,
 {
     fn minimize(
         &self,
@@ -194,7 +194,7 @@ where
         J: ContractWith<X, Output = Quantity<U>> + FlatView + Tensor,
         X: FlatView + Solution + Tensor<Unit = W>,
         Dimensionless: UnitMul<U, Output = U>,
-        W: UnitDiv<<J as Tensor>::Unit>,
+        W: UnitDiv<J::Unit>,
     {
         self.descend_from(
             &mut Corrections::default(),

@@ -215,7 +215,7 @@ fn rkmk_step_makes_one_rate_evaluation_per_stage_and_reuses_its_scratch() {
 #[test]
 fn rkmk_step_is_one_step_of_the_integrator() {
     let a = FpRate::from(constant_exponent());
-    let dt = Quantity::<Time>::new(0.3);
+    let dt = Quantity::new(0.3);
     let rate = |t: Quantity<Time>, _: &Fp| Ok(a.clone() * (1.0 / (1.0 + t.value())));
     let (_, points): (Times, TensorVector<Fp>) =
         integrate_rkmk::<Unimodular<Current>, BogackiShampine, _, _>(

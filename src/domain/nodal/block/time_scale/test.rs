@@ -25,7 +25,7 @@ fn dense_stiffnesses(
         .iter()
         .flat_map(|&mass| [mass; 3])
         .collect();
-    let mut dense = vec![vec![Quantity::<ForcePerLength>::default(); masses.len()]; masses.len()];
+    let mut dense = vec![vec![Quantity::default(); masses.len()]; masses.len()];
     stiffnesses.iter().enumerate().for_each(|(a, row)| {
         row.entries().for_each(|(b, block)| {
             (0..3).for_each(|i| (0..3).for_each(|j| dense[3 * a + i][3 * b + j] = block[i][j]))

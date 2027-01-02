@@ -1,14 +1,11 @@
 #[cfg(test)]
 mod test;
 
-use crate::math::FxHashMap;
-use crate::{
-    geometry::{
-        Coordinates,
-        mesh::{Connectivities, Connectivity, Mesh, NodeSet, SideSet},
-    },
-    math::Scalar,
+use crate::geometry::{
+    Coordinates,
+    mesh::{Connectivities, Connectivity, Mesh, NodeSet, SideSet},
 };
+use crate::math::FxHashMap;
 use core::{
     iter::Peekable,
     str::{FromStr, Lines},
@@ -34,13 +31,13 @@ where
     fn read_abaqus(input: P) -> Result<Self> {
         let text = read_to_string(input)?;
         let mut lines = text.lines().peekable();
-        let mut points = Vec::<[Scalar; D]>::new();
+        let mut points = Vec::new();
         let mut node_labels = Vec::<usize>::new();
         let mut node_index = FxHashMap::<usize, usize>::default();
         let mut element_index = FxHashMap::<usize, usize>::default();
-        let mut blocks = Vec::<Connectivity>::new();
-        let mut node_sets = Vec::<NodeSet>::new();
-        let mut side_sets = Vec::<SideSet>::new();
+        let mut blocks = Vec::new();
+        let mut node_sets = Vec::new();
+        let mut side_sets = Vec::new();
         while let Some(line) = lines.next() {
             let line = line.trim();
             if line.is_empty() || line.starts_with("**") || !line.starts_with('*') {
@@ -122,7 +119,7 @@ where
             }
         }
         let coordinates: Coordinates<D> = points.into_iter().map(|point| point.into()).collect();
-        let mut mesh = Mesh::<D>::from((Connectivities::from(blocks), coordinates, node_labels));
+        let mut mesh = Mesh::from((Connectivities::from(blocks), coordinates, node_labels));
         if !node_sets.is_empty() {
             mesh.set_node_sets(node_sets.into());
         }
@@ -142,27 +139,27 @@ fn element_block(
 ) -> Result<Connectivity> {
     let (mut block, labels) = match element_type {
         "S3" | "S3R" | "CPS3" | "CPE3" | "STRI3" => {
-            let (nodes, labels) = elements::<3>(lines, node_index, element_index, offset)?;
+            let (nodes, labels) = elements(lines, node_index, element_index, offset)?;
             (Connectivity::Triangular(nodes.into()), labels)
         }
         "S4" | "S4R" | "CPS4" | "CPS4R" | "CPE4" => {
-            let (nodes, labels) = elements::<4>(lines, node_index, element_index, offset)?;
+            let (nodes, labels) = elements(lines, node_index, element_index, offset)?;
             (Connectivity::Quadrilateral(nodes.into()), labels)
         }
         "C3D4" => {
-            let (nodes, labels) = elements::<4>(lines, node_index, element_index, offset)?;
+            let (nodes, labels) = elements(lines, node_index, element_index, offset)?;
             (Connectivity::Tetrahedral(nodes.into()), labels)
         }
         "C3D5" => {
-            let (nodes, labels) = elements::<5>(lines, node_index, element_index, offset)?;
+            let (nodes, labels) = elements(lines, node_index, element_index, offset)?;
             (Connectivity::Pyramidal(nodes.into()), labels)
         }
         "C3D6" => {
-            let (nodes, labels) = elements::<6>(lines, node_index, element_index, offset)?;
+            let (nodes, labels) = elements(lines, node_index, element_index, offset)?;
             (Connectivity::Wedge(nodes.into()), labels)
         }
         "C3D8" | "C3D8R" => {
-            let (nodes, labels) = elements::<8>(lines, node_index, element_index, offset)?;
+            let (nodes, labels) = elements(lines, node_index, element_index, offset)?;
             (Connectivity::Hexahedral(nodes.into()), labels)
         }
         other => return Err(invalid(format!("unsupported Abaqus element type: {other}"))),

@@ -25,7 +25,7 @@ pub(crate) fn largest_eigenvalue<K, M>(
     size: usize,
     stiffness: impl Fn(usize, usize) -> Quantity<K>,
     masses: &[Quantity<M>],
-) -> Quantity<<K as UnitDiv<M>>::Output>
+) -> Quantity<K::Output>
 where
     K: UnitDiv<M>,
 {
@@ -104,7 +104,7 @@ pub(crate) fn eigenvalues_below<K, M>(
     size: usize,
     stiffness: impl Fn(usize, usize) -> Quantity<K>,
     masses: &[Quantity<M>],
-    bound: Quantity<<K as UnitDiv<M>>::Output>,
+    bound: Quantity<K::Output>,
 ) -> bool
 where
     K: UnitDiv<M>,

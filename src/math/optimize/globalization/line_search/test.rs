@@ -11,7 +11,7 @@ fn search(strong: bool) -> f64 {
     }
     .search(
         |n: Quantity<Dimensionless>| Ok((Quantity::new(1.0) - n).powi(2) / 2.0),
-        |n: Quantity<Dimensionless>| Ok(Quantity::<Dimensionless>::new(1.0) - n),
+        |n: Quantity<Dimensionless>| Ok(Quantity::new(1.0) - n),
         Quantity::new(3.0),
     )
     .unwrap()
@@ -33,10 +33,9 @@ mod vetting {
     ) -> Result<Quantity<Dimensionless>, LineSearchError> {
         Armijo::default().search(
             |n: Quantity<Dimensionless>| {
-                value.clone().map(|value| {
-                    Quantity::<Dimensionless>::new(value)
-                        - n * Quantity::<Dimensionless>::new(slope)
-                })
+                value
+                    .clone()
+                    .map(|value| Quantity::new(value) - n * Quantity::<Dimensionless>::new(slope))
             },
             |_: Quantity<Dimensionless>| Ok(Quantity::<Dimensionless>::new(slope)),
             Quantity::new(step),

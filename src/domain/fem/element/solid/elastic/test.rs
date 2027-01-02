@@ -100,17 +100,16 @@ fn the_forces_from_data_with_the_element_last_are_the_forces_of_the_element() {
     let model = model();
     for (item, (element, size)) in elements.iter().zip(sizes).enumerate() {
         let coordinates = current_coordinates(size);
-        let found =
-            <Hexahedron as ElasticFiniteElement<NeoHookean, G, 3, N, N>>::nodal_forces_from(
-                &ElementLast {
-                    values: &values,
-                    items,
-                    item,
-                },
-                &model,
-                &coordinates,
-            )
-            .unwrap();
+        let found = Hexahedron::nodal_forces_from(
+            &ElementLast {
+                values: &values,
+                items,
+                item,
+            },
+            &model,
+            &coordinates,
+        )
+        .unwrap();
         let expected = element.nodal_forces(&model, &coordinates).unwrap();
         assert_eq!(bits(&found), bits(&expected), "element {item}");
     }
@@ -144,16 +143,15 @@ fn a_stress_that_fails_at_an_integration_point_is_reported_at_that_point() {
     let model = model();
     let coordinates = current_coordinates(1.0);
     for point in [0, 3, G - 1] {
-        let error =
-            <Hexahedron as ElasticFiniteElement<NeoHookean, G, 3, N, N>>::nodal_forces_from(
-                &Inverted {
-                    element: &element,
-                    point,
-                },
-                &model,
-                &coordinates,
-            )
-            .expect_err("the stress at the point fails");
+        let error = Hexahedron::nodal_forces_from(
+            &Inverted {
+                element: &element,
+                point,
+            },
+            &model,
+            &coordinates,
+        )
+        .expect_err("the stress at the point fails");
         assert_eq!(error.point, Some(point));
         assert!(matches!(
             error.source,
@@ -168,11 +166,7 @@ fn both_ways_to_make_the_forces_report_the_first_integration_point_that_fails() 
     let model = model();
     let inverted: ElementNodalCoordinates<N> = CUBE.map(|[x, y, z]| [-x, y, z]).into();
     let from_list = element.nodal_forces(&model, &inverted).unwrap_err();
-    let from_data =
-        <Hexahedron as ElasticFiniteElement<NeoHookean, G, 3, N, N>>::nodal_forces_from(
-            &element, &model, &inverted,
-        )
-        .unwrap_err();
+    let from_data = Hexahedron::nodal_forces_from(&element, &model, &inverted).unwrap_err();
     assert_eq!(from_list.point, Some(0));
     assert_eq!(from_data.point, from_list.point);
     assert!(from_list == from_data);

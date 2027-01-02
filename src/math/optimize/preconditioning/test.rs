@@ -27,20 +27,16 @@ fn a_multiple_of_the_identity_takes_force_to_length() {
 
 #[test]
 fn a_diagonal_divides_each_node_by_its_entry() {
-    let diagonal: QuantityVector<ForcePerLength> = [2.0, 3.0]
-        .into_iter()
-        .map(Quantity::<ForcePerLength>::new)
-        .collect();
+    let diagonal: QuantityVector<ForcePerLength> =
+        [2.0, 3.0].into_iter().map(Quantity::new).collect();
     let displacements: Displacements = Jacobi(diagonal).apply(&forces());
     assert_eq!(entries(&displacements), [1.0, 2.0, 3.0, 1.0, 3.0, 4.0])
 }
 
 #[test]
 fn a_diagonal_divides_scalar_items_too() {
-    let diagonal: QuantityVector<ForcePerLength> = [2.0, 4.0]
-        .into_iter()
-        .map(Quantity::<ForcePerLength>::new)
-        .collect();
+    let diagonal: QuantityVector<ForcePerLength> =
+        [2.0, 4.0].into_iter().map(Quantity::new).collect();
     let loads: QuantityVector<Force> = [6.0, 8.0].into_iter().map(Quantity::new).collect();
     let lengths: QuantityVector<Length> = Jacobi(diagonal).apply(&loads);
     assert_eq!(

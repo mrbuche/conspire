@@ -89,7 +89,7 @@ fn values<A: Arithmetic>(
         Cutter::Face([a, b, c]) => {
             let [a, b, c] = [a, b, c].map(|point| raw(point));
             Ok(Some(
-                [p, q].map(|point| orient3d::value::<A>(a, b, c, raw(point))),
+                [p, q].map(|point| orient3d::value(a, b, c, raw(point))),
             ))
         }
         Cutter::Edge([r, s]) => {

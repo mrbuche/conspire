@@ -368,7 +368,7 @@ impl Mesh<3> {
         U: Slot,
     {
         let (leaves, _) = leaves(&octree);
-        let facets = Facets::<3>::new(&octree, &leaves);
+        let facets = Facets::new(&octree, &leaves);
         let mut builder = Builder::new(&facets);
         let mut connectivity = Vec::with_capacity(6 * leaves.len());
         let (mut plain, mut templated) = (0, 0);
@@ -380,7 +380,7 @@ impl Mesh<3> {
                 .all(|facet| facet.len() == 1 && facet[0].len() == 4)
             {
                 plain += 1;
-                connectivity.extend(kuhn(&facets.corners::<8>(corner, length)))
+                connectivity.extend(kuhn(&facets.corners(corner, length)))
             } else {
                 templated += 1;
                 let mut hanging = Vec::new();
@@ -409,7 +409,7 @@ impl Mesh<3> {
                     (None, Some(&(edge, node))) if hanging.len() == 1 && refined.is_empty() => {
                         let (axis, low) = CUBE_EDGES[edge];
                         connectivity.extend(kuhn_cut(
-                            &facets.corners::<8>(corner, length),
+                            &facets.corners(corner, length),
                             low,
                             low | (1 << axis),
                             node,

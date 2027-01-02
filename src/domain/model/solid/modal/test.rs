@@ -666,10 +666,8 @@ macro_rules! inelastic_bar_tests {
             use $elements as _;
             use $modes as _;
             let model = $model();
-            let state = $crate::domain::solid::modal::test::plastic_state::<$points>(
-                model.initial_state(),
-                $plastic,
-            );
+            let state =
+                $crate::domain::solid::modal::test::plastic_state(model.initial_state(), $plastic);
             let find = |stretch: f64, near: f64, count: usize| {
                 Ok(model
                     .modes(
@@ -693,10 +691,8 @@ macro_rules! inelastic_bar_tests {
             use $elements as _;
             use $modes as _;
             let model = $model();
-            let state = $crate::domain::solid::modal::test::plastic_state::<$points>(
-                model.initial_state(),
-                $plastic,
-            );
+            let state =
+                $crate::domain::solid::modal::test::plastic_state(model.initial_state(), $plastic);
             let find = |stretch: f64, near: f64, count: usize| {
                 Ok(model
                     .modes(

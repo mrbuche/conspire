@@ -19,7 +19,7 @@ fn first_element(mesh: &Mesh<3>, block: usize) -> &[usize] {
 fn read(name: &str, text: &str) -> std::io::Result<Mesh<3>> {
     let path = format!("target/{name}.off");
     write(&path, text).unwrap();
-    Mesh::<3>::read_off(path)
+    Mesh::read_off(path)
 }
 
 #[test]

@@ -276,7 +276,7 @@ impl Rank2 for SquareMatrix {
                         .map(|(self_ij, self_j)| self_ij * self_j[i])
                         .sum::<Scalar>()
                 })
-                .sum::<Scalar>(),
+                .sum(),
         )
     }
     fn trace(&self) -> Quantity<Dimensionless> {

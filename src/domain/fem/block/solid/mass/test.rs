@@ -139,7 +139,7 @@ mod consistent {
             .nodal_masses()
             .iter()
             .map(|row| total(row.entries().map(|(_, entry)| *entry)))
-            .collect::<NodalLumpedMasses>();
+            .collect();
         Assert::default().eq_within_tols(model.nodal_lumped_masses(), &row_sums)
     }
 }

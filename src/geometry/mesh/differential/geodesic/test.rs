@@ -126,7 +126,7 @@ fn wraps_around_a_slit() {
     let across = nearest(&mesh, [0.75, 0.4, 0.0]);
     let d = mesh.geodesic_distances(source).unwrap();
     let euclidean = distance(&mesh, across, source);
-    let expected = Quantity::<Length>::new(2.0 * 0.25f64.hypot(0.1));
+    let expected = Quantity::new(2.0 * 0.25f64.hypot(0.1));
     assert!(euclidean < Quantity::new(0.25));
     assert!(d[across] > expected * 0.8, "{} vs {expected}", d[across]);
     assert!(d[across] < expected * 1.2, "{} vs {expected}", d[across]);
@@ -151,7 +151,7 @@ fn follows_a_curved_surface() -> Result<(), AssertionError> {
     let opposite = nearest(&mesh, [-1.0, 0.0, 0.5]);
     let d = mesh.geodesic_distances(source).unwrap();
     exactly(distance(&mesh, source, opposite).value(), 2.0)?;
-    let arc = Quantity::<Length>::new(PI);
+    let arc = Quantity::new(PI);
     assert!(
         relative_error(d[opposite], arc) < 0.1,
         "{} vs arc {arc}",
@@ -299,7 +299,7 @@ fn wall_distance(n: usize) -> Quantity<Length> {
 
 #[test]
 fn tetrahedra_wrap_around_a_wall() {
-    let expected = Quantity::<Length>::new(2.0 * 0.15f64.hypot(0.5) + 0.2);
+    let expected = Quantity::new(2.0 * 0.15f64.hypot(0.5) + 0.2);
     let (coarse, fine) = (wall_distance(12), wall_distance(16));
     assert!(fine < coarse, "{fine} not below {coarse}");
     assert!(fine > expected * 0.85, "{fine} vs {expected}");

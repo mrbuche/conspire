@@ -416,7 +416,7 @@ mod elastic {
             let densities = [DENSITY].into();
             let full_densities = [DENSITY; 8].into();
             Assert::default().eq_within_tols(
-                LumpedItem::<Density>::nodal_lumped(
+                LumpedItem::nodal_lumped(
                     &Hexahedron::from(reference_coordinates()),
                     &densities,
                     &reference_coordinates(),
@@ -431,11 +431,8 @@ mod elastic {
         #[test]
         fn lumped_masses_add_up_to_the_mass() -> Result<(), AssertionError> {
             let element = Hexahedron::from(reference_coordinates());
-            let masses = LumpedItem::<Density>::nodal_lumped(
-                &element,
-                &[DENSITY].into(),
-                &reference_coordinates(),
-            );
+            let masses =
+                LumpedItem::nodal_lumped(&element, &[DENSITY].into(), &reference_coordinates());
             Assert::default().eq_within_tols(
                 masses.iter().map(|mass| mass.value()).sum::<f64>(),
                 DENSITY.value() * element.volume().value(),
@@ -446,11 +443,7 @@ mod elastic {
             let element = Hexahedron::from(reference_coordinates());
             let time_scale = fastest_time_scale(
                 &element.nodal_stiffnesses(&model(), &homogeneous()).unwrap(),
-                &LumpedItem::<Density>::nodal_lumped(
-                    &element,
-                    &[DENSITY].into(),
-                    &reference_coordinates(),
-                ),
+                &LumpedItem::nodal_lumped(&element, &[DENSITY].into(), &reference_coordinates()),
             )
             .value();
             assert!(time_scale.is_finite() && time_scale > 0.0)

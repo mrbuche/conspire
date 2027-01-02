@@ -10,7 +10,7 @@ impl<const D: usize, const L: usize, const M: usize, const N: usize, U>
 {
     fn from(orthotree: Orthotree<D, L, M, N, u16, U>) -> Self {
         let mut coord_map: FxHashMap<u64, usize> = FxHashMap::default();
-        let mut coords = Coordinates::<D>::new();
+        let mut coords = Coordinates::new();
         let face_mask: usize = if D <= 2 { (1 << D) - 1 } else { 3 };
         let connectivity: Vec<[usize; N]> = orthotree
             .nodes

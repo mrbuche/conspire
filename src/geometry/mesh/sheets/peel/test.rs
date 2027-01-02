@@ -307,7 +307,7 @@ fn an_interface_reaching_a_boundary_that_is_not_exposed_is_refused() {
 
 #[test]
 fn an_exposed_boundary_that_is_not_a_manifold_is_refused() {
-    let mesh = Mesh::<3>::from_lattice_cells(
+    let mesh = Mesh::from_lattice_cells(
         [([0, 0, 0], 0), ([1, 1, 0], 0)],
         [2, 2, 1],
         &[1.0; 3].into(),

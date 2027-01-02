@@ -34,24 +34,24 @@ where
     CurveElement<1, G, N, O>: FiniteElement<G, M, N, P>,
 {
     fn integration_points() -> ParametricCoordinates<G, M> {
-        CurveElement::<1, G, N, O>::integration_points()
+        CurveElement::integration_points()
     }
     fn integration_weights(&self) -> &IntegrationWeights<G, Volume> {
         &self.integration_weights
     }
     fn parametric_reference() -> ParametricReference<M, N> {
-        CurveElement::<1, G, N, O>::parametric_reference()
+        CurveElement::parametric_reference()
     }
     fn parametric_weights() -> ScalarList<G> {
-        CurveElement::<1, G, N, O>::parametric_weights()
+        CurveElement::parametric_weights()
     }
     fn shape_functions(parametric_coordinate: ParametricCoordinate<M>) -> ShapeFunctions<P> {
-        CurveElement::<1, G, N, O>::shape_functions(parametric_coordinate)
+        CurveElement::shape_functions(parametric_coordinate)
     }
     fn shape_functions_gradients(
         parametric_coordinate: ParametricCoordinate<M>,
     ) -> ShapeFunctionsGradients<M, P> {
-        CurveElement::<1, G, N, O>::shape_functions_gradients(parametric_coordinate)
+        CurveElement::shape_functions_gradients(parametric_coordinate)
     }
 }
 

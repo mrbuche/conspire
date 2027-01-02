@@ -30,8 +30,8 @@ fn hermite_grid(points: usize) -> Vec<f64> {
 
 #[test]
 fn hermite_on_a_flat_field_is_the_free_interpolant() {
-    let h = Quantity::<Time>::new(0.3);
-    let t_0 = Quantity::<Time>::new(0.7);
+    let h = Quantity::new(0.3);
+    let t_0 = Quantity::new(0.7);
     let (y_0, y_1) = (Quantity::new(1.2), Quantity::new(0.4));
     let (v_0, v_1) = (Rate::per_second(-2.5), Rate::per_second(-0.9));
     let segment =

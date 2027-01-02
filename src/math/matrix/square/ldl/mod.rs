@@ -173,7 +173,7 @@ impl LdlDecomposition {
         let Self { ldl, column, .. } = self;
         let source = &column[k + 1..n];
         let back = &mut ldl.0[k + 1..];
-        let (quads, tail) = back.as_chunks_mut::<4>();
+        let (quads, tail) = back.as_chunks_mut();
         quads
             .iter_mut()
             .enumerate()
@@ -214,7 +214,7 @@ impl LdlDecomposition {
         let source = &column[k + 2..n];
         let paired = &other[k + 2..n];
         let back = &mut ldl.0[k + 2..];
-        let (quads, tail) = back.as_chunks_mut::<4>();
+        let (quads, tail) = back.as_chunks_mut();
         quads
             .iter_mut()
             .enumerate()

@@ -150,7 +150,7 @@ where
     StepSize<J, X>: Mul<Quantity<Dimensionless>, Output = StepSize<J, X>>,
     X: Jacobian + Solution + SecantWith<J, Step = StepSize<J, X>>,
     <X as Tensor>::Unit: UnitDiv<<J as Tensor>::Unit>,
-    <<X as Tensor>::Unit as UnitDiv<<J as Tensor>::Unit>>::Output: UnitMul<A>,
+    <X::Unit as UnitDiv<J::Unit>>::Output: UnitMul<A>,
 {
     fn minimize(
         &self,
@@ -206,8 +206,8 @@ where
     A: UnitDiv<A, Output = Dimensionless>,
     StepSize<F, X>: Mul<Quantity<Dimensionless>, Output = StepSize<F, X>>,
     X: Jacobian + Solution + SecantWith<F, Step = StepSize<F, X>>,
-    <X as Tensor>::Unit: UnitDiv<<F as Tensor>::Unit>,
-    <<X as Tensor>::Unit as UnitDiv<<F as Tensor>::Unit>>::Output: UnitMul<A>,
+    X::Unit: UnitDiv<F::Unit>,
+    <X::Unit as UnitDiv<F::Unit>>::Output: UnitMul<A>,
 {
     let mut gradient = |argument: &X| -> Result<F, String> {
         let mut residual = jacobian(argument)?;

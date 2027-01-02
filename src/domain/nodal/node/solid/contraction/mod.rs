@@ -57,7 +57,7 @@ where
         tangents: &FirstPiolaKirchhoffTangentStiffnessList<1>,
         _: &Self::Coordinates,
     ) -> NodalStiffnesses<D> {
-        let tangent = restrict::<D, _>(&tangents[0]);
+        let tangent = restrict(&tangents[0]);
         self.gradient_vectors()
             .iter()
             .map(|gradient_vector_a| {
@@ -97,7 +97,7 @@ where
         rate_tangents: &FirstPiolaKirchhoffRateTangentStiffnessList<1>,
         _: &Self::Coordinates,
     ) -> NodalDampings<D> {
-        let rate_tangent = restrict::<D, _>(&rate_tangents[0]);
+        let rate_tangent = restrict(&rate_tangents[0]);
         self.gradient_vectors()
             .iter()
             .map(|gradient_vector_a| {

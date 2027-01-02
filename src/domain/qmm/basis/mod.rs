@@ -175,7 +175,7 @@ impl<const D: usize> Mesh<D> {
                 entries?
                     .into_iter()
                     .for_each(|(node, weight)| nodes_seeds[node].push((index, weight)));
-                Ok::<_, &'static str>(())
+                Ok(())
             })?;
         let covered = self
             .node_element_connectivity()
@@ -204,7 +204,7 @@ impl<const D: usize> Mesh<D> {
                     .iter()
                     .zip(functions)
                     .for_each(|(&(index, _), value)| values[index].push((node, value)));
-                Ok::<_, &'static str>(())
+                Ok(())
             })?;
         Ok(Basis {
             seeds: seeds.to_vec(),

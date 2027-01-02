@@ -15,7 +15,7 @@ use crate::{
         mesh::{Mesh, MeshError},
     },
     math::{CrossProduct, Quantity, Tensor, TensorVec},
-    units::{Angle, Length},
+    units::Angle,
 };
 use core::iter::once;
 
@@ -200,7 +200,7 @@ impl Tetrahedra {
                 let longest = [b - a, c - b, a - c]
                     .iter()
                     .map(|edge| edge.norm())
-                    .fold(Quantity::<Length>::default(), Quantity::max);
+                    .fold(Quantity::default(), Quantity::max);
                 let into = if &normal * (&points[nodes[opposite]] - a) < Quantity::default() {
                     -longest
                 } else {

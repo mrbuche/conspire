@@ -131,7 +131,7 @@ impl PressureSides<2> for Edges {
         self.0.iter().for_each(|&(nodes, thickness)| {
             nodes
                 .into_iter()
-                .zip(Line::<2>::pressure_stiffnesses(pressure))
+                .zip(Line::pressure_stiffnesses(pressure))
                 .for_each(|(node_a, row)| {
                     nodes
                         .into_iter()

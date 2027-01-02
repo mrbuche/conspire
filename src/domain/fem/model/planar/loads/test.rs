@@ -179,14 +179,14 @@ fn a_traction_on_a_side_is_the_traction_on_the_face_of_the_extruded_body()
         plane.side_sets().iter().next().unwrap(),
         space.side_sets().iter().next().unwrap(),
     );
-    let planar = Loads::<Solid<2>>::new()
+    let planar = Loads::new()
         .traction(&plane, plane_side, &[2.0, 3.0].into())
         .map_err(|message| AssertionError { message })?;
-    let extruded = Loads::<Solid<3>>::new()
+    let extruded = Loads::new()
         .traction(&space, space_side, &[2.0, 3.0, 0.0].into())
         .map_err(|message| AssertionError { message })?;
-    let mut plane_residual = NodalForcesSolid::<2>::zero(4);
-    let mut space_residual = NodalForcesSolid::<3>::zero(8);
+    let mut plane_residual = NodalForcesSolid::zero(4);
+    let mut space_residual = NodalForcesSolid::zero(8);
     planar
         .subtract_at(
             Time::seconds(0.0),
@@ -215,14 +215,14 @@ fn a_traction_on_a_side_is_the_traction_on_the_face_of_the_extruded_body()
 fn a_traction_on_a_side_is_half_of_its_length_times_the_thickness_at_each_node()
 -> Result<(), AssertionError> {
     let (plane, _) = square_and_slab(0.3)?;
-    let loads = Loads::<Solid<2>>::new()
+    let loads = Loads::new()
         .traction(
             &plane,
             plane.side_sets().iter().next().unwrap(),
             &[2.0, 3.0].into(),
         )
         .map_err(|message| AssertionError { message })?;
-    let mut residual = NodalForcesSolid::<2>::zero(4);
+    let mut residual = NodalForcesSolid::zero(4);
     loads
         .subtract_at(
             Time::seconds(0.0),
@@ -232,7 +232,7 @@ fn a_traction_on_a_side_is_half_of_its_length_times_the_thickness_at_each_node()
         .map_err(|message| AssertionError { message })?;
     Assert::default().eq_within_tols(
         residual,
-        NodalForcesSolid::<2>::from([[0.0; 2], [-0.3, -0.45], [-0.3, -0.45], [0.0; 2]]),
+        NodalForcesSolid::from([[0.0; 2], [-0.3, -0.45], [-0.3, -0.45], [0.0; 2]]),
     )
 }
 
@@ -254,22 +254,22 @@ fn a_pressure_on_a_side_is_the_pressure_on_the_face_of_the_extruded_body()
 -> Result<(), AssertionError> {
     let (plane, space) = square_and_slab(0.3)?;
     let (x_plane, x_space) = moved(0.3);
-    let planar = Loads::<Solid<2>>::new()
+    let planar = Loads::new()
         .pressure(
             &plane,
             plane.side_sets().iter().next().unwrap(),
             Stress::pascals(1.5),
         )
         .map_err(|message| AssertionError { message })?;
-    let extruded = Loads::<Solid<3>>::new()
+    let extruded = Loads::new()
         .pressure(
             &space,
             space.side_sets().iter().next().unwrap(),
             Stress::pascals(1.5),
         )
         .map_err(|message| AssertionError { message })?;
-    let mut plane_residual = NodalForcesSolid::<2>::zero(4);
-    let mut space_residual = NodalForcesSolid::<3>::zero(8);
+    let mut plane_residual = NodalForcesSolid::zero(4);
+    let mut space_residual = NodalForcesSolid::zero(8);
     planar
         .subtract_at(Time::seconds(0.0), &x_plane, &mut plane_residual)
         .map_err(|message| AssertionError { message })?;
@@ -291,22 +291,22 @@ fn the_stiffness_of_a_pressure_on_a_side_is_that_on_the_face_of_the_extruded_bod
 -> Result<(), AssertionError> {
     let (plane, space) = square_and_slab(0.3)?;
     let (x_plane, x_space) = moved(0.3);
-    let planar = Loads::<Solid<2>>::new()
+    let planar = Loads::new()
         .pressure(
             &plane,
             plane.side_sets().iter().next().unwrap(),
             Stress::pascals(1.5),
         )
         .map_err(|message| AssertionError { message })?;
-    let extruded = Loads::<Solid<3>>::new()
+    let extruded = Loads::new()
         .pressure(
             &space,
             space.side_sets().iter().next().unwrap(),
             Stress::pascals(1.5),
         )
         .map_err(|message| AssertionError { message })?;
-    let mut plane_tangent = NodalStiffnessesSolid::<2>::zero(4);
-    let mut space_tangent = NodalStiffnessesSolid::<3>::zero(8);
+    let mut plane_tangent = NodalStiffnessesSolid::zero(4);
+    let mut space_tangent = NodalStiffnessesSolid::zero(8);
     planar
         .add_stiffness_at(Time::seconds(0.0), &x_plane, &mut plane_tangent)
         .map_err(|message| AssertionError { message })?;
@@ -336,18 +336,15 @@ fn a_pressure_that_is_a_function_of_time_is_the_pressure_it_gives_at_that_time()
     let (plane, _) = square_and_slab(0.3)?;
     let (x_plane, _) = moved(0.3);
     let side_set = plane.side_sets().iter().next().unwrap();
-    let fixed = Loads::<Solid<2>>::new()
+    let fixed = Loads::new()
         .pressure(&plane, side_set, Stress::pascals(1.5))
         .map_err(|message| AssertionError { message })?;
-    let timed = Loads::<Solid<2>>::new()
+    let timed = Loads::new()
         .pressure_with(&plane, side_set, |time| {
             Stress::pascals(0.75) * time.value()
         })
         .map_err(|message| AssertionError { message })?;
-    let (mut a, mut b) = (
-        NodalForcesSolid::<2>::zero(4),
-        NodalForcesSolid::<2>::zero(4),
-    );
+    let (mut a, mut b) = (NodalForcesSolid::zero(4), NodalForcesSolid::zero(4));
     fixed
         .subtract_at(Time::seconds(2.0), &x_plane, &mut a)
         .map_err(|message| AssertionError { message })?;
@@ -380,7 +377,7 @@ fn a_flux_through_a_side_is_the_flux_through_the_face_of_the_extruded_body()
     let extruded = Loads::<Field<Temperature>>::new()
         .flux::<Power>(&space, space.side_sets().iter().next().unwrap(), flux)
         .map_err(|message| AssertionError { message })?;
-    let (mut a, mut b) = (NodalForces::<Power>::zero(4), NodalForces::<Power>::zero(8));
+    let (mut a, mut b) = (NodalForces::zero(4), NodalForces::zero(8));
     planar
         .subtract_at(Time::seconds(0.0), &NodalFields::<Power>::zero(4), &mut a)
         .map_err(|message| AssertionError { message })?;

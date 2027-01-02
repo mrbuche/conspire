@@ -39,7 +39,7 @@ fn round_trip_mixed() {
     Mesh::from((connectivities, coordinates))
         .write(Output::Abaqus(path))
         .unwrap();
-    let mesh = Mesh::<3>::read_abaqus(path).unwrap();
+    let mesh = Mesh::read_abaqus(path).unwrap();
     assert_eq!(mesh.number_of_nodes(), 12);
     assert_eq!(mesh.number_of_element_blocks(), 4);
     assert_eq!(mesh.number_of_elements(), 4);
@@ -64,7 +64,7 @@ fn reads_sparse_ids_continuation_and_comments() {
          5, 100, 200, 300, 400,\n   500, 600, 700, 800\n",
     )
     .unwrap();
-    let mesh = Mesh::<3>::read_abaqus(path).unwrap();
+    let mesh = Mesh::read_abaqus(path).unwrap();
     assert_eq!(mesh.number_of_nodes(), 8);
     assert_eq!(mesh.number_of_element_blocks(), 1);
     assert_eq!(first_element(&mesh, 0), [0, 1, 2, 3, 4, 5, 6, 7]);
@@ -234,7 +234,7 @@ fn reads_node_labels() {
          *Element, TYPE=S3\n7, 10, 20, 30\n",
     )
     .unwrap();
-    let mesh = Mesh::<3>::read_abaqus(path).unwrap();
+    let mesh = Mesh::read_abaqus(path).unwrap();
     assert_eq!(mesh.node_labels(), Some([10, 20, 30].as_slice()));
     assert_eq!(first_element(&mesh, 0), [0, 1, 2]);
 }

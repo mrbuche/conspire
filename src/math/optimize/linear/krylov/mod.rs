@@ -282,8 +282,8 @@ where
         let mut basis = vec![residual.clone()];
         let mut weights = vec![one];
         let mut preconditioned = Vec::new();
-        let mut triangle = Vec::<Vec<Quantity>>::new();
-        let mut rotations = Vec::<(Quantity, Quantity)>::new();
+        let mut triangle = Vec::new();
+        let mut rotations = Vec::new();
         let mut projected = vec![one];
         let mut inner = 0;
         while inner < restart && steps < max_steps {

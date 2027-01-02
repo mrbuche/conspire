@@ -39,7 +39,7 @@ fn round_trip_mixed() {
     Mesh::from((connectivities, coordinates))
         .write(Output::Vtk(Vtk::UnstructuredGrid(Compression::Off(path))))
         .unwrap();
-    let mesh = Mesh::<3>::read_vtk_unstructured(path).unwrap();
+    let mesh = Mesh::read_vtk_unstructured(path).unwrap();
     assert_eq!(mesh.number_of_nodes(), 12);
     assert_eq!(mesh.number_of_element_blocks(), 4);
     assert_eq!(mesh.number_of_elements(), 4);
@@ -70,7 +70,7 @@ fn reads_ascii() {
          </Cells></Piece></UnstructuredGrid></VTKFile>\n",
     )
     .unwrap();
-    let mesh = Mesh::<3>::read_vtk_unstructured(path).unwrap();
+    let mesh = Mesh::read_vtk_unstructured(path).unwrap();
     assert_eq!(mesh.number_of_nodes(), 4);
     assert_eq!(mesh.number_of_element_blocks(), 1);
     assert_eq!(first_element(&mesh, 0), [0, 1, 2, 3]);
@@ -118,7 +118,7 @@ fn round_trip_compressed() {
     Mesh::from((connectivities, coordinates))
         .write(Output::Vtk(Vtk::UnstructuredGrid(Compression::On(path))))
         .unwrap();
-    let mesh = Mesh::<3>::read_vtk_unstructured(path).unwrap();
+    let mesh = Mesh::read_vtk_unstructured(path).unwrap();
     assert_eq!(mesh.number_of_nodes(), 12);
     assert_eq!(mesh.number_of_element_blocks(), 4);
     assert_eq!(mesh.number_of_elements(), 4);
@@ -160,13 +160,13 @@ fn round_trip_compressed_large_mesh_spans_multiple_blocks() {
         }
     }
     let path = "target/round_trip_compressed_large.vtu";
-    Mesh::<3>::from((
+    Mesh::from((
         vec![Connectivity::Hexahedral(connectivity.into())],
         coordinates.into(),
     ))
     .write(Output::Vtk(Vtk::UnstructuredGrid(Compression::On(path))))
     .unwrap();
-    let mesh = Mesh::<3>::read_vtk_unstructured(path).unwrap();
+    let mesh = Mesh::read_vtk_unstructured(path).unwrap();
     assert_eq!(mesh.number_of_nodes(), side * side * side);
     assert_eq!(
         mesh.number_of_elements(),
@@ -314,7 +314,7 @@ fn round_trip_mixed_hexahedral_and_polyhedral() {
     Mesh::from((vec![hex, poly], coordinates))
         .write(Output::Vtk(Vtk::UnstructuredGrid(Compression::Off(path))))
         .unwrap();
-    let mesh = Mesh::<3>::read_vtk_unstructured(path).unwrap();
+    let mesh = Mesh::read_vtk_unstructured(path).unwrap();
     assert_eq!(mesh.number_of_element_blocks(), 2);
     assert_eq!(first_element(&mesh, 0), [0, 1, 2, 3, 4, 5, 6, 7]);
     match &mesh.connectivities()[1] {
@@ -352,7 +352,7 @@ mod units_label {
     fn read(label: Option<&str>, name: &str) -> Mesh<3> {
         let path = format!("target/units_label_{name}.vtu");
         write(&path, vtu(label)).unwrap();
-        Mesh::<3>::read_vtk_unstructured(&path).unwrap()
+        Mesh::read_vtk_unstructured(&path).unwrap()
     }
 
     fn x_of_node_one(mesh: &Mesh<3>) -> f64 {

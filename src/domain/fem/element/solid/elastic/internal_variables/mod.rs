@@ -53,7 +53,7 @@ pub trait ElasticIVFiniteElement<
     C::Residual: Erase<Erased = E>,
     Self: SolidFiniteElement<G, M, N, P>,
     V: Erase<Erased = E> + Jacobian + Solution,
-    <V as Tensor>::Unit: UnitDiv<<V as Tensor>::Unit, Output = Dimensionless>,
+    V::Unit: UnitDiv<V::Unit, Output = Dimensionless>,
     E: Tensor,
     for<'a> &'a C::Residual: Div<C::TangentVv, Output = V>,
     for<'a> &'a V: Mul<Quantity<Dimensionless>, Output = V> + Mul<Scalar, Output = V>,
@@ -126,7 +126,7 @@ where
     C: ElasticIV<V>,
     C::Residual: Erase<Erased = E>,
     V: Erase<Erased = E> + Jacobian + Solution,
-    <V as Tensor>::Unit: UnitDiv<<V as Tensor>::Unit, Output = Dimensionless>,
+    V::Unit: UnitDiv<V::Unit, Output = Dimensionless>,
     E: Tensor,
     for<'a> &'a C::Residual: Div<C::TangentVv, Output = V>,
     for<'a> &'a V: Mul<Quantity<Dimensionless>, Output = V> + Mul<Scalar, Output = V>,
@@ -345,7 +345,7 @@ where
     C::Residual: Erase<Erased = E>,
     Self: SolidFiniteElement<G, 3, N, P>,
     V: Erase<Erased = E> + Jacobian + Solution,
-    <V as Tensor>::Unit: UnitDiv<<V as Tensor>::Unit, Output = Dimensionless>,
+    V::Unit: UnitDiv<V::Unit, Output = Dimensionless>,
     E: Tensor,
     for<'a> &'a C::Residual: Div<C::TangentVv, Output = V>,
     for<'a> &'a V: Mul<Quantity<Dimensionless>, Output = V> + Mul<Scalar, Output = V>,
@@ -373,7 +373,7 @@ where
                     internal_variables_point,
                 )
             })
-            .collect_at_points::<InternalVariables<G, V>>()
+            .collect_at_points()
             .map_err(Into::into)
     }
     fn internal_variables_increment(
@@ -399,7 +399,7 @@ where
                     )
                 },
             )
-            .collect_at_points::<InternalVariables<G, V>>()
+            .collect_at_points()
             .map_err(Into::into)
     }
     fn nodal_forces(

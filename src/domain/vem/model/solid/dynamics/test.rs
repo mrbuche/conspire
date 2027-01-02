@@ -42,7 +42,7 @@ fn model() -> Model<B, 3> {
         vec![0, 2, 4],
     ];
     (
-        Block::<_, Element>::from((
+        Block::from((
             NeoHookean {
                 shear_modulus: Stress::pascals(3.0e9),
                 bulk_modulus: Stress::pascals(13.0e9),
@@ -72,7 +72,7 @@ fn weights<T, C>(
 where
     C: MassChoice<Model<T, 3>, 3>,
 {
-    crate::domain::boundary::Loads::<crate::domain::boundary::Solid<3>>::new()
+    crate::domain::boundary::Loads::new()
         .body_acceleration(model, mass, &gravity()[0])
         .unwrap()
 }

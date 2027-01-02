@@ -5,7 +5,7 @@ use crate::{
 };
 
 fn angles_of(points: [[f64; 3]; 4]) -> Option<[f64; 6]> {
-    let points = points.map(Coordinate::<3>::from);
+    let points = points.map(Coordinate::from);
     dihedral_angles(points.each_ref()).map(|angles| angles.map(|angle| angle.in_degrees()))
 }
 
@@ -172,7 +172,7 @@ fn a_flat_tetrahedron_has_a_smallest_angle_of_zero_in_every_order_of_its_nodes()
     for order in 0..256 {
         let order = [0, 1, 2, 3].map(|slot| order >> (2 * slot) & 3);
         if (0..4).all(|node| order.contains(&node)) {
-            let points = order.map(|node| Coordinate::<3>::from(rectangle[node]));
+            let points = order.map(|node| Coordinate::from(rectangle[node]));
             assert_eq!(smallest(points.each_ref()).in_degrees(), 0.0, "{order:?}");
             assert_eq!(largest(points.each_ref()).in_degrees(), 180.0, "{order:?}");
         }

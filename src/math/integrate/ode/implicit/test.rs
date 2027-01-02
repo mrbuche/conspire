@@ -20,9 +20,7 @@ macro_rules! test_implicit_fixed_step {
             let function = |t: Quantity<Time>, y: &Quantity| {
                 Ok::<Quantity<Rate>, IntegrationError>(*y * *y * (t * RATE) * RATE * -0.5)
             };
-            let jacobian = |t: Quantity<Time>, y: &Quantity| {
-                Ok::<Quantity<Rate>, IntegrationError>(*y * (t * RATE) * RATE * -1.0)
-            };
+            let jacobian = |t: Quantity<Time>, y: &Quantity| Ok(*y * (t * RATE) * RATE * -1.0);
             let dt = TIME_STEP;
             let t_trial = t + dt;
             let y_trial = y + function(t, &y)? * dt;

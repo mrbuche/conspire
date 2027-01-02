@@ -160,7 +160,7 @@ pub(crate) fn condensed<C: ElasticPlastic>(
                     effective[i][j][k][l] -= Quantity::new(
                         (0..SIZE)
                             .map(|m| k_uv[3 * i + j][m] * solved[3 * k + l][m])
-                            .sum::<Scalar>(),
+                            .sum(),
                     )
                 }
             }

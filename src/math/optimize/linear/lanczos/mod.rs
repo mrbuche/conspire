@@ -100,8 +100,8 @@ impl Lanczos {
         let free = size - locked.len();
         let want = want.min(free);
         let limit = self.max_steps.min(free);
-        let mut basis = Vec::<Vector>::with_capacity(limit);
-        let mut mass_basis = Vec::<Vector>::with_capacity(limit);
+        let mut basis = Vec::with_capacity(limit);
+        let mut mass_basis = Vec::with_capacity(limit);
         let mut alphas = Vec::with_capacity(limit);
         let mut betas = Vec::with_capacity(limit);
         let (start, mass_start) =

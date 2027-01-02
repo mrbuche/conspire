@@ -8,7 +8,7 @@ use crate::{
         Quantity,
         assert::{Assert, AssertionError},
     },
-    units::{ElectricPotential, Energy, Length, PowerPerAreaTemperatureFourth, Time},
+    units::{ElectricPotential, Energy, Length, Time},
 };
 
 #[test]
@@ -77,8 +77,5 @@ fn stefan_boltzmann_constant() -> Result<(), AssertionError> {
         rel_tol: 1e-8,
         ..Default::default()
     }
-    .eq_within_tols(
-        STEFAN_BOLTZMANN_CONSTANT,
-        &Quantity::<PowerPerAreaTemperatureFourth>::new(expected),
-    )
+    .eq_within_tols(STEFAN_BOLTZMANN_CONSTANT, &Quantity::new(expected))
 }

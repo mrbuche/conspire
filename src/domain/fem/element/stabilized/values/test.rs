@@ -17,7 +17,7 @@ use core::array::from_fn;
 type Hexahedron = StabilizedElement<8>;
 
 fn bent() -> Hexahedron {
-    let reference = <Hexahedron as FiniteElement<1, 3, 8, 8>>::parametric_reference();
+    let reference = Hexahedron::parametric_reference();
     let nodes: [[f64; 3]; 8] = from_fn(|a| {
         let xi = &reference[a];
         let wobble = |i: usize| 0.05 * (1.3 * a as f64 + i as f64).sin();
@@ -27,11 +27,11 @@ fn bent() -> Hexahedron {
             1.2 * xi[2].value() + 0.1 * xi[0].value() + wobble(2),
         ]
     });
-    ElementNodalReferenceCoordinates::<8>::from(nodes).into()
+    ElementNodalReferenceCoordinates::from(nodes).into()
 }
 
 fn alternating(element: &Hexahedron) -> ElementNodalCoordinates<8> {
-    let reference = <Hexahedron as FiniteElement<1, 3, 8, 8>>::parametric_reference();
+    let reference = Hexahedron::parametric_reference();
     let nodes: [[f64; 3]; 8] = from_fn(|a| {
         let sign = if a % 2 == 0 { 1.0 } else { -1.0 };
         let xi = &reference[a];

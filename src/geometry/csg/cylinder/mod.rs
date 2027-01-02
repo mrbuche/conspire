@@ -47,7 +47,7 @@ impl SolidOracle for Cylinder {
         let radial = distance - self.radius;
         let half = self.height * 0.5;
         let axial = (self.axis.along(point) - half).abs() - half;
-        let outside = Coordinate::<2>::from([radial.max(zero), axial.max(zero)]).norm();
+        let outside = Coordinate::from([radial.max(zero), axial.max(zero)]).norm();
         outside + radial.max(axial).min(zero)
     }
 }

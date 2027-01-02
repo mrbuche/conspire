@@ -238,7 +238,7 @@ fn config_a_templates_bound_the_patch_triangles() {
         for scale in [1.0, 2.5] {
             let octree = tree(&tessellation, scale);
             let (leaves, _) = leaves(&octree);
-            let facets = super::Facets::<3>::new(&octree, &leaves);
+            let facets = super::Facets::new(&octree, &leaves);
             let mut builder = super::Builder::new(&facets);
             for &index in &leaves {
                 let (corner, length) = super::corner_length(&octree.nodes[index]);

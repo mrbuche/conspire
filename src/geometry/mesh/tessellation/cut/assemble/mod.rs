@@ -147,7 +147,7 @@ fn build_cut_cells(
                     let clipped = polygons.len();
                     let mut keys: Vec<Vertex> = adjacency.keys().copied().collect();
                     keys.sort_unstable();
-                    let mut visited = FxHashSet::<Vertex>::default();
+                    let mut visited = FxHashSet::default();
                     keys.into_iter().for_each(|start| {
                         if visited.insert(start) {
                             let mut polygon = vec![point(start)];

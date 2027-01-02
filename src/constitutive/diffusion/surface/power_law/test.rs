@@ -5,20 +5,20 @@ use crate::{
         Quantity,
         assert::{Assert, AssertionError},
     },
-    units::{Power, PowerPerArea, PowerPerAreaTemperature, Temperature},
+    units::{Power, PowerPerArea, Temperature},
 };
 
 fn model(exponent: f64) -> PowerLaw<Power> {
     PowerLaw {
-        coefficient: Quantity::<PowerPerAreaTemperature>::new(4.0),
-        ambient: Quantity::<Temperature>::new(10.0),
-        reference: Quantity::<Temperature>::new(2.0),
+        coefficient: Quantity::new(4.0),
+        ambient: Quantity::new(10.0),
+        reference: Quantity::new(2.0),
         exponent,
     }
 }
 
 fn kelvin(value: f64) -> Quantity<Temperature> {
-    Quantity::<Temperature>::new(value)
+    Quantity::new(value)
 }
 
 fn flux(value: f64) -> Quantity<PowerPerArea> {
@@ -68,9 +68,6 @@ fn an_exponent_of_one_is_linear() -> Result<(), AssertionError> {
     [3.0, 10.0, 14.0].into_iter().try_for_each(|field| {
         Assert::default()
             .eq_within_tols(model(1.0).flux(kelvin(field)), &flux(4.0 * (field - 10.0)))?;
-        Assert::default().eq_within_tols(
-            model(1.0).tangent(kelvin(field)),
-            &Quantity::<PowerPerAreaTemperature>::new(4.0),
-        )
+        Assert::default().eq_within_tols(model(1.0).tangent(kelvin(field)), &Quantity::new(4.0))
     })
 }

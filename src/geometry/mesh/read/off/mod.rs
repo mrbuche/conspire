@@ -59,7 +59,7 @@ where
         let vertices: usize = parse(counts[0], counts_number)?;
         let faces: usize = parse(counts[1], counts_number)?;
         let _edges: usize = parse(counts[2], counts_number)?;
-        let mut coordinates = Vec::<[Scalar; D]>::with_capacity(vertices.min(text.len()));
+        let mut coordinates = Vec::with_capacity(vertices.min(text.len()));
         for _ in 0..vertices {
             let (number, line) = lines.next().ok_or_else(end_of_file)?;
             let tokens: Vec<&str> = line.split_whitespace().collect();
@@ -118,7 +118,7 @@ where
                 "line {number}: unexpected content after the last face, check the counts in the header"
             )));
         }
-        let mut blocks = Vec::<Connectivity>::new();
+        let mut blocks = Vec::new();
         if !triangles.is_empty() {
             blocks.push(Connectivity::Triangular(triangles.into()));
         }

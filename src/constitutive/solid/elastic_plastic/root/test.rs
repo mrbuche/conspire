@@ -153,7 +153,7 @@ fn a_turning_load_takes_more_steps_as_the_tolerance_tightens() -> Result<(), Ass
 #[test]
 fn steps_end_on_every_requested_time_and_only_there() -> Result<(), AssertionError> {
     let model = model(1.0);
-    let requested = [0.0, 0.3, 0.55, 1.0].map(Quantity::<Time>::new);
+    let requested = [0.0, 0.3, 0.55, 1.0].map(Quantity::new);
     let (accepted, gradients, states) = model.root(
         AppliedLoad::UniaxialStress(ramp, &requested),
         solver(),

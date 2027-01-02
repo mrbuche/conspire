@@ -12,7 +12,7 @@ use crate::{
         assert::{Assert, AssertionError},
     },
     mechanics::ReferenceCoordinate,
-    units::{Density, Energy, HeatCapacity, Power, SpecificHeat, Time, VolumetricHeatCapacity},
+    units::{Density, Energy, HeatCapacity, SpecificHeat, Time, VolumetricHeatCapacity},
 };
 
 const DENSITY: Quantity<Density> = Density::kilograms_per_cubic_meter(7.8e3);
@@ -46,12 +46,8 @@ macro_rules! model {
             3,
         > {
             (
-                Block::<(), Tetrahedron<$g>, $g, 3, 4, 4>::from((
-                    (),
-                    CONNECTIVITY.to_vec(),
-                    &coordinates(),
-                ))
-                .with_heat_capacity(capacity()),
+                Block::from(((), CONNECTIVITY.to_vec(), &coordinates()))
+                    .with_heat_capacity(capacity()),
                 coordinates(),
             )
                 .into()
@@ -129,7 +125,7 @@ fn varies_with_the_density() -> Result<(), AssertionError> {
 fn factors_to_the_inverse_with_fixed_nodes() {
     let capacities = model_four_points().nodal_heat_capacities();
     let factors = capacities.factor(&[0]).expect("factors");
-    let heating = QuantityVector::<Power>::from([
+    let heating = QuantityVector::from([
         (Energy::joules(0.0) / Time::seconds(1.0)),
         (Energy::joules(1.0) / Time::seconds(1.0)),
         (Energy::joules(-2.0) / Time::seconds(1.0)),

@@ -60,7 +60,7 @@ pub(super) fn crossing(first: Triangle, second: Triangle) -> Result<Meeting, &'s
     ) else {
         return Ok(Meeting::Apart);
     };
-    let mut ends = Vec::<End>::with_capacity(4);
+    let mut ends = Vec::with_capacity(4);
     for local in ends_first {
         let (start, finish, point) = boundary_point(first, second, &sides_first, local);
         if let Some(on) = locate(start, finish, second) {

@@ -314,7 +314,7 @@ macro_rules! test_surface_finite_element {
                 $crate::math::assert::Assert::default().eq_within_tols(
                     &$element::traction_forces(&reference_coordinates(), &traction)
                         .into_iter()
-                        .sum::<$crate::mechanics::Force>(),
+                        .sum(),
                     &(&traction * area),
                 )
             }
@@ -324,7 +324,7 @@ macro_rules! test_surface_finite_element {
             use $crate::units::{Length, Stress};
             const PRESSURE: f64 = 3.0;
             fn pressure() -> $crate::math::Quantity<Stress> {
-                $crate::math::Quantity::<Stress>::new(PRESSURE)
+                $crate::math::Quantity::new(PRESSURE)
             }
             #[test]
             fn a_flat_face_carries_the_pressure_on_its_area_vector() -> Result<(), AssertionError> {
@@ -802,7 +802,7 @@ macro_rules! test_finite_element_inner {
                             .iter()
                             .try_for_each(|shape_functions| {
                                 $crate::math::assert::Assert::default().eq_within_tols(
-                                    &shape_functions.iter().sum::<$crate::math::Quantity>(),
+                                    &shape_functions.iter().sum(),
                                     &$crate::math::Quantity::new(1.0),
                                 )
                             })
@@ -1334,7 +1334,7 @@ macro_rules! test_helmholtz_free_energy {
                                 .helmholtz_free_energy(&$constitutive_model, &nodal_coordinates)?;
                             Ok((finite_difference
                                 / $crate::math::Quantity::<$crate::units::Length>::new(EPSILON))
-                            .value_as::<$crate::units::Force>())
+                            .value_as())
                         })
                         .collect()
                 })
@@ -2083,7 +2083,7 @@ macro_rules! test_finite_element_with_elastic_hyperviscous_constitutive_model {
                             )?;
                             Ok((finite_difference
                                 / $crate::math::Quantity::<$crate::units::Velocity>::new(EPSILON))
-                            .value_as::<$crate::units::Force>())
+                            .value_as())
                         })
                         .collect()
                 })
@@ -2124,7 +2124,7 @@ macro_rules! test_finite_element_with_elastic_hyperviscous_constitutive_model {
                             )?;
                             Ok((finite_difference
                                 / $crate::math::Quantity::<$crate::units::Velocity>::new(EPSILON))
-                            .value_as::<$crate::units::Force>())
+                            .value_as())
                         })
                         .collect()
                 })
@@ -2747,7 +2747,7 @@ macro_rules! test_finite_element_with_hyperelastic_viscoplastic_constitutive_mod
                             )?;
                             Ok((finite_difference
                                 / $crate::math::Quantity::<$crate::units::Length>::new(EPSILON))
-                            .value_as::<$crate::units::Force>())
+                            .value_as())
                         })
                         .collect()
                 })

@@ -22,9 +22,9 @@ where
 unsafe impl<T, const N: usize> Erase for TensorList<T, N>
 where
     T: Erase + Tensor,
-    <T as Erase>::Erased: Tensor,
+    T::Erased: Tensor,
 {
-    type Erased = TensorList<<T as Erase>::Erased, N>;
+    type Erased = TensorList<T::Erased, N>;
     fn erase(&self) -> &Self::Erased {
         // SAFETY: the list is transparent over an array of entries, which `T: Erase` says have
         // the layout of the entries of the erased list.
@@ -115,7 +115,7 @@ where
     T: Tensor,
 {
     type Item = T;
-    type Unit = <T as Tensor>::Unit;
+    type Unit = T::Unit;
     fn iter(&self) -> impl Iterator<Item = &Self::Item> {
         self.0.iter()
     }
@@ -445,7 +445,7 @@ where
 impl<E, T, const N: usize> Differentiable<T> for TensorList<E, N>
 where
     E: Differentiable<T> + Tensor,
-    <E as Differentiable<T>>::Derivative: Tensor,
+    E::Derivative: Tensor,
 {
-    type Derivative = TensorList<<E as Differentiable<T>>::Derivative, N>;
+    type Derivative = TensorList<E::Derivative, N>;
 }

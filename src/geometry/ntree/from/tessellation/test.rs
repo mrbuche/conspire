@@ -84,9 +84,7 @@ fn cube(divisions: usize) -> (Vec<[f64; 3]>, Vec<[usize; 3]>) {
     let mut faces: Vec<[usize; 3]> = Vec::new();
     let mut node = |grid: [usize; 3]| {
         *lookup.entry(grid).or_insert_with(|| {
-            points.push(from_fn::<_, 3, _>(|axis| {
-                grid[axis] as f64 / divisions as f64
-            }));
+            points.push(from_fn(|axis| grid[axis] as f64 / divisions as f64));
             points.len() - 1
         })
     };
@@ -123,7 +121,7 @@ fn pored_cube(radius: f64) -> Tessellation {
     pore.mesh()
         .coordinates()
         .iter()
-        .for_each(|point| points.push(from_fn::<_, 3, _>(|axis| point[axis].value() + 0.5)));
+        .for_each(|point| points.push(from_fn(|axis| point[axis].value() + 0.5)));
     pore.mesh()
         .connectivities()
         .iter()
@@ -161,10 +159,7 @@ fn refinement(tessellation: &Watertight, curvature: CurvatureSizing) -> (f64, Ve
             let size = (0..3)
                 .map(|axis| max[axis] - min[axis])
                 .fold(0.0_f64, f64::max);
-            (
-                size,
-                from_fn::<_, 3, _>(|axis| 0.5 * (min[axis] + max[axis])),
-            )
+            (size, from_fn(|axis| 0.5 * (min[axis] + max[axis])))
         })
         .collect();
     let finest = cells

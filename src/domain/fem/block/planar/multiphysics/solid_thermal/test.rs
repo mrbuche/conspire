@@ -25,7 +25,7 @@ use crate::{
         EPSILON, Hessian, Quantity, Scalar, Tensor,
         assert::{Assert, AssertionError, perturbation},
     },
-    units::{Length, Temperature, Velocity},
+    units::{Temperature, Velocity},
 };
 
 type Model = Canonical<PlaneStrain<NeoHookean>, Fourier>;
@@ -52,7 +52,7 @@ fn block() -> PlanarBlock {
         )),
         CONNECTIVITY.to_vec(),
         &REFERENCE.to_vec().into(),
-        Quantity::<Length>::new(0.3),
+        Quantity::new(0.3),
     ))
 }
 
@@ -85,27 +85,27 @@ fn temperatures() -> NodalTemperatures {
 fn the_stiffnesses_of_the_assembly_are_the_derivatives_of_its_forces() -> Result<(), AssertionError>
 {
     let block = block();
-    let stiffnesses = ThermoelasticThermalConductionElements::<2>::nodal_stiffnesses(
+    let stiffnesses = ThermoelasticThermalConductionElements::nodal_stiffnesses(
         &block,
         &coordinates(),
         &temperatures(),
     )?;
     let forces = |coordinates: &NodalCoordinates<2>, temperatures: &NodalTemperatures| {
-        ThermoelasticThermalConductionElements::<2>::nodal_forces(&block, coordinates, temperatures)
+        ThermoelasticThermalConductionElements::nodal_forces(&block, coordinates, temperatures)
     };
     (0..NODES).try_for_each(|node_b| {
         (0..3).try_for_each(|dof| {
             let (forward, backward) = if dof < 2 {
                 let mut stepped = coordinates();
-                stepped[node_b][dof] += perturbation::<Length>(0.5 * EPSILON);
+                stepped[node_b][dof] += perturbation(0.5 * EPSILON);
                 let forward = forces(&stepped, &temperatures())?;
-                stepped[node_b][dof] -= perturbation::<Length>(EPSILON);
+                stepped[node_b][dof] -= perturbation(EPSILON);
                 (forward, forces(&stepped, &temperatures())?)
             } else {
                 let mut stepped = temperatures();
-                stepped[node_b] += perturbation::<Temperature>(0.5 * EPSILON);
+                stepped[node_b] += perturbation(0.5 * EPSILON);
                 let forward = forces(&coordinates(), &stepped)?;
-                stepped[node_b] -= perturbation::<Temperature>(EPSILON);
+                stepped[node_b] -= perturbation(EPSILON);
                 (forward, forces(&coordinates(), &stepped)?)
             };
             (0..NODES).try_for_each(|node_a| {
@@ -128,13 +128,13 @@ fn the_stiffnesses_of_the_assembly_are_the_derivatives_of_its_forces() -> Result
 #[test]
 fn at_rest_the_forces_of_the_assembly_are_the_steady_forces() -> Result<(), AssertionError> {
     let block = block();
-    let steady = ThermoelasticThermalConductionElements::<2>::nodal_forces(
+    let steady = ThermoelasticThermalConductionElements::nodal_forces(
         &block,
         &coordinates(),
         &temperatures(),
     )?;
     let at_rest = (0..NODES).map(|_| [0.0; 2]).collect::<Vec<_>>().into();
-    let transient = ThermoelasticThermalConductionRateElements::<2>::nodal_forces(
+    let transient = ThermoelasticThermalConductionRateElements::nodal_forces(
         &block,
         &coordinates(),
         &at_rest,
@@ -155,14 +155,14 @@ fn at_rest_the_forces_of_the_assembly_are_the_steady_forces() -> Result<(), Asse
 fn the_heatings_of_the_assembly_are_the_derivatives_of_its_heat_forces()
 -> Result<(), AssertionError> {
     let block = block();
-    let (_, heatings) = ThermoelasticThermalConductionRateElements::<2>::nodal_stiffnesses(
+    let (_, heatings) = ThermoelasticThermalConductionRateElements::nodal_stiffnesses(
         &block,
         &coordinates(),
         &velocities(),
         &temperatures(),
     )?;
     let forces = |velocities: &NodalVelocities<2>| {
-        ThermoelasticThermalConductionRateElements::<2>::nodal_forces(
+        ThermoelasticThermalConductionRateElements::nodal_forces(
             &block,
             &coordinates(),
             velocities,
@@ -178,9 +178,9 @@ fn the_heatings_of_the_assembly_are_the_derivatives_of_its_heat_forces()
     (0..NODES).try_for_each(|node_b| {
         (0..2).try_for_each(|k| {
             let mut stepped = velocities();
-            stepped[node_b][k] += perturbation::<Velocity>(0.5 * EPSILON);
+            stepped[node_b][k] += perturbation(0.5 * EPSILON);
             let forward = forces(&stepped)?;
-            stepped[node_b][k] -= perturbation::<Velocity>(EPSILON);
+            stepped[node_b][k] -= perturbation(EPSILON);
             let backward = forces(&stepped)?;
             (0..NODES)
                 .filter(|&node_a| shares(node_a, node_b))

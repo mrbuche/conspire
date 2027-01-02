@@ -47,7 +47,7 @@ fn solid_angle_weights(coordinates: &ElementNodalReferenceCoordinates) -> [Scala
         solid_angle(2, [0, 1, 3]),
         solid_angle(3, [0, 1, 2]),
     ];
-    let sum = angles.iter().sum::<Quantity<Angle>>();
+    let sum = angles.iter().sum();
     angles.map(|angle| angle.ratio(sum).value())
 }
 
@@ -108,7 +108,7 @@ impl Node {
                 (Tetrahedron::from(coordinates), weights)
             })
             .unzip();
-        let mut volumes = vec![Quantity::<Volume>::new(0.0); reference_coordinates.len()];
+        let mut volumes = vec![Quantity::new(0.0); reference_coordinates.len()];
         connectivity
             .iter()
             .zip(elements.iter())

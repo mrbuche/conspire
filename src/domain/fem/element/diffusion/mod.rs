@@ -131,7 +131,7 @@ where
             .iter()
             .map(|gradient| constitutive_model.flux(gradient))
             .collect_at_points::<DiffusionFluxes<C, G, D>>()?;
-        Ok(forces::<_, C::Balance, _, D>(
+        Ok(forces(
             &fluxes,
             self.gradient_vectors(),
             self.integration_weights(),

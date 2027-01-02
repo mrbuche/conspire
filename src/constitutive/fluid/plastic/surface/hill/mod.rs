@@ -3,7 +3,7 @@ use crate::{
     constitutive::ConstitutiveError,
     math::{ContractWith, Intermediate, Quantity, Tensor, TensorArray, TensorRank1, TensorRank2},
     mechanics::{FlowDirectionPlastic, MandelStressElastic, Scalar, StretchingRatePlastic},
-    units::{Dimensionless, Dissipation, Rate, Stress},
+    units::{Dimensionless, Dissipation, Stress},
 };
 
 /// The Hill yield surface for orthotropic plasticity.[^1]
@@ -135,9 +135,9 @@ impl YieldSurface for Hill {
             [1.0 - h, f + h + 1.0, 1.0 - f],
             [1.0 - g, 1.0 - f, f + g + 1.0],
         ]);
-        let rates = TensorRank1::<3, Intermediate, Rate>::from([d[0][0], d[1][1], d[2][2]]);
+        let rates = TensorRank1::from([d[0][0], d[1][1], d[2][2]]);
         let solved = normal.inverse() * &rates;
-        let dual = TensorRank2::<3, Intermediate, Intermediate, Rate>::from([
+        let dual = TensorRank2::from([
             [solved[0], d[0][1] / n, d[0][2] / m],
             [d[0][1] / n, solved[1], d[1][2] / l],
             [d[0][2] / m, d[1][2] / l, solved[2]],

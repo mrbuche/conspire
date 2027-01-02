@@ -40,7 +40,7 @@ fn round_trip_mixed() {
     Mesh::from((connectivities, coordinates))
         .write(Output::Medit(path))
         .unwrap();
-    let mesh = Mesh::<3>::read_medit(path).unwrap();
+    let mesh = Mesh::read_medit(path).unwrap();
     assert_eq!(mesh.number_of_nodes(), 12);
     assert_eq!(mesh.number_of_element_blocks(), 4);
     assert_eq!(mesh.number_of_elements(), 4);
@@ -65,7 +65,7 @@ fn skips_edges_and_corners() {
          Tetrahedra\n1\n1 2 3 4 0\nEnd\n",
     )
     .unwrap();
-    let mesh = Mesh::<3>::read_medit(path).unwrap();
+    let mesh = Mesh::read_medit(path).unwrap();
     assert_eq!(mesh.number_of_nodes(), 4);
     assert_eq!(mesh.number_of_element_blocks(), 1);
     assert_eq!(first_element(&mesh, 0), [0, 1, 2, 3]);

@@ -13,7 +13,7 @@ use crate::{
         Quantity, Tensor,
         assert::{Assert, AssertionError},
     },
-    units::{Length, Volume},
+    units::Length,
 };
 use std::{sync::Barrier, thread::scope};
 
@@ -37,10 +37,7 @@ fn flipped(face: [usize; 3]) -> [usize; 3] {
 fn a_cube_has_no_defects() -> Result<(), AssertionError> {
     let defects = cube(unit()).defects();
     assert!(defects.is_empty(), "{defects:?}");
-    Assert::default().eq_within_tols(
-        cube(unit()).enclosed_volume(),
-        &Quantity::<Volume>::new(1.0),
-    )
+    Assert::default().eq_within_tols(cube(unit()).enclosed_volume(), &Quantity::new(1.0))
 }
 
 #[test]

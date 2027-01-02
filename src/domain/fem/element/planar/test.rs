@@ -1,12 +1,9 @@
 use super::*;
-use crate::{
-    math::assert::{Assert, AssertionError},
-    units::{Area, Length},
-};
+use crate::math::assert::{Assert, AssertionError};
 
 pub(super) fn triangle(thickness: f64) -> Triangle {
     (
-        PlanarElementNodalReferenceCoordinates::<3>::from([[0.0, 0.0], [2.0, 0.0], [0.0, 1.0]]),
+        PlanarElementNodalReferenceCoordinates::from([[0.0, 0.0], [2.0, 0.0], [0.0, 1.0]]),
         Quantity::new(thickness),
     )
         .into()
@@ -14,7 +11,7 @@ pub(super) fn triangle(thickness: f64) -> Triangle {
 
 pub(super) fn quadrilateral(thickness: f64) -> Quadrilateral {
     (
-        PlanarElementNodalReferenceCoordinates::<4>::from([
+        PlanarElementNodalReferenceCoordinates::from([
             [0.0, 0.0],
             [2.0, 0.0],
             [2.0, 1.0],
@@ -27,24 +24,21 @@ pub(super) fn quadrilateral(thickness: f64) -> Quadrilateral {
 
 #[test]
 fn the_volume_of_a_triangle_is_its_area_times_its_thickness() -> Result<(), AssertionError> {
-    Assert::default().eq_within_tols(triangle(0.5).volume(), &Quantity::<Volume>::new(0.5))
+    Assert::default().eq_within_tols(triangle(0.5).volume(), &Quantity::new(0.5))
 }
 
 #[test]
 fn the_volume_of_a_quadrilateral_is_its_area_times_its_thickness() -> Result<(), AssertionError> {
-    Assert::default().eq_within_tols(quadrilateral(0.25).volume(), &Quantity::<Volume>::new(0.5))
+    Assert::default().eq_within_tols(quadrilateral(0.25).volume(), &Quantity::new(0.5))
 }
 
 #[test]
 fn the_thickness_is_the_one_that_the_element_is_made_with() -> Result<(), AssertionError> {
-    Assert::default().eq_within_tols(triangle(0.3).thickness(), &Quantity::<Length>::new(0.3))?;
-    Assert::default().eq_within_tols(
-        quadrilateral(0.7).thickness(),
-        &Quantity::<Length>::new(0.7),
-    )?;
+    Assert::default().eq_within_tols(triangle(0.3).thickness(), &Quantity::new(0.3))?;
+    Assert::default().eq_within_tols(quadrilateral(0.7).thickness(), &Quantity::new(0.7))?;
     Assert::default().eq_within_tols(
         triangle(0.3).volume() / triangle(0.3).thickness(),
-        &Quantity::<Area>::new(1.0),
+        &Quantity::new(1.0),
     )
 }
 

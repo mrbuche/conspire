@@ -91,34 +91,19 @@ impl<const D: usize, I, J, K, L, U> TensorRank4<D, I, J, K, L, U> {
         &self,
     ) -> &TensorRank4<D, Reference, Reference, Reference, Reference, Dimensionless> {
         // SAFETY: only the labels differ, and they are zero-sized, so the layouts are the same.
-        unsafe {
-            transmute::<
-                &Self,
-                &TensorRank4<D, Reference, Reference, Reference, Reference, Dimensionless>,
-            >(self)
-        }
+        unsafe { transmute(self) }
     }
     fn canonical_mut(
         &mut self,
     ) -> &mut TensorRank4<D, Reference, Reference, Reference, Reference, Dimensionless> {
         // SAFETY: only the labels differ, and they are zero-sized, so the layouts are the same.
-        unsafe {
-            transmute::<
-                &mut Self,
-                &mut TensorRank4<D, Reference, Reference, Reference, Reference, Dimensionless>,
-            >(self)
-        }
+        unsafe { transmute(self) }
     }
     fn into_canonical(
         self,
     ) -> TensorRank4<D, Reference, Reference, Reference, Reference, Dimensionless> {
         // SAFETY: only the labels differ, and they are zero-sized, so the layouts are the same.
-        unsafe {
-            transmute_copy::<
-                Self,
-                TensorRank4<D, Reference, Reference, Reference, Reference, Dimensionless>,
-            >(&self)
-        }
+        unsafe { transmute_copy(&self) }
     }
 }
 
@@ -126,12 +111,7 @@ fn relabel<const D: usize, I, J, K, L, U>(
     tensor: TensorRank4<D, Reference, Reference, Reference, Reference, Dimensionless>,
 ) -> TensorRank4<D, I, J, K, L, U> {
     // SAFETY: only the labels differ, and they are zero-sized, so the layouts are the same.
-    unsafe {
-        transmute_copy::<
-            TensorRank4<D, Reference, Reference, Reference, Reference, Dimensionless>,
-            TensorRank4<D, I, J, K, L, U>,
-        >(&tensor)
-    }
+    unsafe { transmute_copy(&tensor) }
 }
 
 impl<I, J, K, L, U> TensorRank4<3, I, J, K, L, U> {
@@ -261,12 +241,7 @@ impl<I, J, K, U> From<TensorRank4<3, I, J, K, Reference, U>>
 {
     fn from(tensor_rank_4: TensorRank4<3, I, J, K, Reference, U>) -> Self {
         // SAFETY: only the labels differ, and they are zero-sized, so the layouts are the same.
-        unsafe {
-            transmute::<
-                TensorRank4<3, I, J, K, Reference, U>,
-                TensorRank4<3, I, J, K, Intermediate, U>,
-            >(tensor_rank_4)
-        }
+        unsafe { transmute(tensor_rank_4) }
     }
 }
 
@@ -275,12 +250,7 @@ impl<J, L, U> From<TensorRank4<3, Current, J, Current, L, U>>
 {
     fn from(tensor_rank_4: TensorRank4<3, Current, J, Current, L, U>) -> Self {
         // SAFETY: only the labels differ, and they are zero-sized, so the layouts are the same.
-        unsafe {
-            transmute::<
-                TensorRank4<3, Current, J, Current, L, U>,
-                TensorRank4<3, Intermediate, J, Intermediate, L, U>,
-            >(tensor_rank_4)
-        }
+        unsafe { transmute(tensor_rank_4) }
     }
 }
 
@@ -289,12 +259,7 @@ impl<I, K, U> From<TensorRank4<3, I, Reference, K, Reference, U>>
 {
     fn from(tensor_rank_4: TensorRank4<3, I, Reference, K, Reference, U>) -> Self {
         // SAFETY: only the labels differ, and they are zero-sized, so the layouts are the same.
-        unsafe {
-            transmute::<
-                TensorRank4<3, I, Reference, K, Reference, U>,
-                TensorRank4<3, I, Intermediate, K, Intermediate, U>,
-            >(tensor_rank_4)
-        }
+        unsafe { transmute(tensor_rank_4) }
     }
 }
 
@@ -303,12 +268,7 @@ impl<K, U> From<TensorRank4<3, Reference, Reference, K, Reference, U>>
 {
     fn from(tensor_rank_4: TensorRank4<3, Reference, Reference, K, Reference, U>) -> Self {
         // SAFETY: only the labels differ, and they are zero-sized, so the layouts are the same.
-        unsafe {
-            transmute::<
-                TensorRank4<3, Reference, Reference, K, Reference, U>,
-                TensorRank4<3, Intermediate, Intermediate, K, Intermediate, U>,
-            >(tensor_rank_4)
-        }
+        unsafe { transmute(tensor_rank_4) }
     }
 }
 
@@ -591,14 +551,7 @@ impl<const D: usize, I, J, K, L, U> TensorArray for TensorRank4<D, I, J, K, L, U
         ))
     }
     fn zero() -> Self {
-        relabel(TensorRank4::<
-            D,
-            Reference,
-            Reference,
-            Reference,
-            Reference,
-            Dimensionless,
-        >::zero_core())
+        relabel(TensorRank4::zero_core())
     }
 }
 
@@ -756,9 +709,9 @@ impl<const D: usize, I, J, K, L, U, V, W>
     for TensorRank4<D, I, J, K, L, U>
 where
     U: UnitMul<V>,
-    <U as UnitMul<V>>::Output: UnitMul<W>,
+    U::Output: UnitMul<W>,
 {
-    type Output = TensorRank2<D, I, K, <<U as UnitMul<V>>::Output as UnitMul<W>>::Output>;
+    type Output = TensorRank2<D, I, K, <U::Output as UnitMul<W>>::Output>;
     fn contract_second_fourth_with_first(
         &self,
         tensor_rank_1_a: &TensorRank1<D, J, V>,
@@ -825,7 +778,7 @@ impl<const D: usize, I, J, K, L, U, V> ContractThirdFourthWithFirstSecond<&Tenso
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank2<D, I, J, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank2<D, I, J, U::Output>;
     fn contract_third_fourth_with_first_second(
         self,
         tensor_rank_2: &TensorRank2<D, K, L, V>,
@@ -839,7 +792,7 @@ impl<const D: usize, I, J, K, L, U, V> ContractThirdFourthWithFirstSecond<&Tenso
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank2<D, I, J, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank2<D, I, J, U::Output>;
     fn contract_third_fourth_with_first_second(
         self,
         tensor_rank_2: &TensorRank2<D, K, L, V>,
@@ -884,7 +837,7 @@ impl<const D: usize, I, J, K, L, U, V> ContractFirstSecondWithFirstSecond<&Tenso
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank2<D, K, L, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank2<D, K, L, U::Output>;
     fn contract_first_second_with_first_second(
         self,
         tensor_rank_2: &TensorRank2<D, I, J, V>,
@@ -898,7 +851,7 @@ impl<const D: usize, I, J, K, L, U, V> ContractFirstSecondWithFirstSecond<&Tenso
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank2<D, K, L, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank2<D, K, L, U::Output>;
     fn contract_first_second_with_first_second(
         self,
         tensor_rank_2: &TensorRank2<D, I, J, V>,
@@ -939,7 +892,7 @@ impl<const D: usize, I, J, K, L, M, N, U, V>
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank4<D, I, J, M, N, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank4<D, I, J, M, N, U::Output>;
     fn contract_third_fourth_with_first_second(
         self,
         tensor: &TensorRank4<D, K, L, M, N, V>,
@@ -1072,7 +1025,7 @@ impl<const D: usize, I, J, K, L, M, U, V> Mul<TensorRank2<D, L, M, V>>
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank4<D, I, J, K, M, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank4<D, I, J, K, M, U::Output>;
     fn mul(self, tensor_rank_2: TensorRank2<D, L, M, V>) -> Self::Output {
         self.into_iter()
             .map(|self_i| {
@@ -1090,7 +1043,7 @@ impl<const D: usize, I, J, K, L, M, U, V> Mul<&TensorRank2<D, L, M, V>>
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank4<D, I, J, K, M, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank4<D, I, J, K, M, U::Output>;
     fn mul(self, tensor_rank_2: &TensorRank2<D, L, M, V>) -> Self::Output {
         self.into_iter()
             .map(|self_i| {
@@ -1107,7 +1060,7 @@ impl<const D: usize, J, K, L, M, U, V> Mul<TensorRank4<D, M, J, K, L, V>> for Te
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank3<D, J, K, L, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank3<D, J, K, L, U::Output>;
     fn mul(self, tensor_rank_4: TensorRank4<D, M, J, K, L, V>) -> Self::Output {
         relabel_rank_3(canonical_rank_1_times_rank_4(
             self.canonical(),
@@ -1120,7 +1073,7 @@ impl<const D: usize, J, K, L, M, U, V> Mul<&TensorRank4<D, M, J, K, L, V>> for T
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank3<D, J, K, L, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank3<D, J, K, L, U::Output>;
     fn mul(self, tensor_rank_4: &TensorRank4<D, M, J, K, L, V>) -> Self::Output {
         relabel_rank_3(canonical_rank_1_times_rank_4(
             self.canonical(),
@@ -1133,7 +1086,7 @@ impl<const D: usize, J, K, L, M, U, V> Mul<TensorRank4<D, M, J, K, L, V>> for &T
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank3<D, J, K, L, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank3<D, J, K, L, U::Output>;
     fn mul(self, tensor_rank_4: TensorRank4<D, M, J, K, L, V>) -> Self::Output {
         relabel_rank_3(canonical_rank_1_times_rank_4(
             self.canonical(),
@@ -1146,7 +1099,7 @@ impl<const D: usize, J, K, L, M, U, V> Mul<&TensorRank4<D, M, J, K, L, V>> for &
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank3<D, J, K, L, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank3<D, J, K, L, U::Output>;
     fn mul(self, tensor_rank_4: &TensorRank4<D, M, J, K, L, V>) -> Self::Output {
         relabel_rank_3(canonical_rank_1_times_rank_4(
             self.canonical(),
@@ -1160,7 +1113,7 @@ impl<const D: usize, I, J, K, L, M, U, V> Mul<TensorRank4<D, M, J, K, L, V>>
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank4<D, I, J, K, L, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank4<D, I, J, K, L, U::Output>;
     fn mul(self, tensor_rank_4: TensorRank4<D, M, J, K, L, V>) -> Self::Output {
         relabel(canonical_rank_2_times_rank_4(
             self.canonical(),
@@ -1174,7 +1127,7 @@ impl<const D: usize, I, J, K, L, M, U, V> Mul<&TensorRank4<D, M, J, K, L, V>>
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank4<D, I, J, K, L, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank4<D, I, J, K, L, U::Output>;
     fn mul(self, tensor_rank_4: &TensorRank4<D, M, J, K, L, V>) -> Self::Output {
         relabel(canonical_rank_2_times_rank_4(
             self.canonical(),
@@ -1188,7 +1141,7 @@ impl<const D: usize, I, J, K, L, M, U, V> Mul<TensorRank4<D, M, J, K, L, V>>
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank4<D, I, J, K, L, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank4<D, I, J, K, L, U::Output>;
     fn mul(self, tensor_rank_4: TensorRank4<D, M, J, K, L, V>) -> Self::Output {
         relabel(canonical_rank_2_times_rank_4(
             self.canonical(),
@@ -1202,7 +1155,7 @@ impl<const D: usize, I, J, K, L, M, U, V> Mul<&TensorRank4<D, M, J, K, L, V>>
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank4<D, I, J, K, L, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank4<D, I, J, K, L, U::Output>;
     fn mul(self, tensor_rank_4: &TensorRank4<D, M, J, K, L, V>) -> Self::Output {
         relabel(canonical_rank_2_times_rank_4(
             self.canonical(),
@@ -1296,7 +1249,7 @@ impl<const D: usize, I, J, K, L, U, V> Mul<Quantity<V>> for TensorRank4<D, I, J,
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank4<D, I, J, K, L, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank4<D, I, J, K, L, U::Output>;
     fn mul(self, quantity: Quantity<V>) -> Self::Output {
         relabel(self.into_canonical() * quantity.value())
     }
@@ -1306,7 +1259,7 @@ impl<const D: usize, I, J, K, L, U, V> Mul<&Quantity<V>> for TensorRank4<D, I, J
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank4<D, I, J, K, L, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank4<D, I, J, K, L, U::Output>;
     fn mul(self, quantity: &Quantity<V>) -> Self::Output {
         self * *quantity
     }
@@ -1316,7 +1269,7 @@ impl<const D: usize, I, J, K, L, U, V> Mul<Quantity<V>> for &TensorRank4<D, I, J
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank4<D, I, J, K, L, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank4<D, I, J, K, L, U::Output>;
     fn mul(self, quantity: Quantity<V>) -> Self::Output {
         relabel(self.canonical().clone() * quantity.value())
     }
@@ -1326,7 +1279,7 @@ impl<const D: usize, I, J, K, L, U, V> Mul<&Quantity<V>> for &TensorRank4<D, I, 
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank4<D, I, J, K, L, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank4<D, I, J, K, L, U::Output>;
     fn mul(self, quantity: &Quantity<V>) -> Self::Output {
         self * *quantity
     }
@@ -1336,7 +1289,7 @@ impl<const D: usize, I, J, K, L, U, V> Div<Quantity<V>> for TensorRank4<D, I, J,
 where
     U: UnitDiv<V>,
 {
-    type Output = TensorRank4<D, I, J, K, L, <U as UnitDiv<V>>::Output>;
+    type Output = TensorRank4<D, I, J, K, L, U::Output>;
     fn div(self, quantity: Quantity<V>) -> Self::Output {
         relabel(self.into_canonical() / quantity.value())
     }
@@ -1544,5 +1497,5 @@ impl<const D: usize, I, J, K, L, U, T> Differentiable<T> for TensorRank4<D, I, J
 where
     U: UnitDiv<T>,
 {
-    type Derivative = TensorRank4<D, I, J, K, L, <U as UnitDiv<T>>::Output>;
+    type Derivative = TensorRank4<D, I, J, K, L, U::Output>;
 }

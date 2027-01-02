@@ -92,7 +92,7 @@ fn get_velocities_block() -> NodalVelocities<3> {
 macro_rules! setup_block {
     ($constitutive_model: expr, $constitutive_model_type: ident) => {
         fn get_block() -> Block<$constitutive_model_type, Element> {
-            Block::<$constitutive_model_type, Element>::from((
+            Block::from((
                 $constitutive_model,
                 get_element_face_connectivity(),
                 get_face_node_connectivity(),
@@ -101,7 +101,7 @@ macro_rules! setup_block {
             ))
         }
         fn get_block_transformed() -> Block<$constitutive_model_type, Element> {
-            Block::<$constitutive_model_type, Element>::from((
+            Block::from((
                 $constitutive_model,
                 get_element_face_connectivity(),
                 get_face_node_connectivity(),

@@ -31,7 +31,7 @@ where
     for<'a> &'a Matrix: Mul<&'a V, Output = Vector>,
     for<'a> &'a CscMatrix: Mul<&'a V, Output = Vector>,
     V: Erase<Erased = E> + Jacobian + Solution,
-    <V as Tensor>::Unit: UnitDiv<<V as Tensor>::Unit, Output = Dimensionless>,
+    V::Unit: UnitDiv<V::Unit, Output = Dimensionless>,
 {
     fn helmholtz_free_energy(
         &self,

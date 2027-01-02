@@ -53,24 +53,24 @@ where
                         coordinates.push(point);
                     }
                 }
-                "Triangles" => blocks.push(Connectivity::Triangular(
-                    read_elements::<3, _>(&mut tokens)?.into(),
-                )),
+                "Triangles" => {
+                    blocks.push(Connectivity::Triangular(read_elements(&mut tokens)?.into()))
+                }
                 "Quadrilaterals" => blocks.push(Connectivity::Quadrilateral(
-                    read_elements::<4, _>(&mut tokens)?.into(),
+                    read_elements(&mut tokens)?.into(),
                 )),
                 "Tetrahedra" => blocks.push(Connectivity::Tetrahedral(
-                    read_elements::<4, _>(&mut tokens)?.into(),
+                    read_elements(&mut tokens)?.into(),
                 )),
-                "Pyramids" => blocks.push(Connectivity::Pyramidal(
-                    read_elements::<5, _>(&mut tokens)?.into(),
-                )),
-                "Prisms" | "Pentahedra" => blocks.push(Connectivity::Wedge(
-                    read_elements::<6, _>(&mut tokens)?.into(),
-                )),
-                "Hexahedra" => blocks.push(Connectivity::Hexahedral(
-                    read_elements::<8, _>(&mut tokens)?.into(),
-                )),
+                "Pyramids" => {
+                    blocks.push(Connectivity::Pyramidal(read_elements(&mut tokens)?.into()))
+                }
+                "Prisms" | "Pentahedra" => {
+                    blocks.push(Connectivity::Wedge(read_elements(&mut tokens)?.into()))
+                }
+                "Hexahedra" => {
+                    blocks.push(Connectivity::Hexahedral(read_elements(&mut tokens)?.into()))
+                }
                 "Edges" => skip_records(&mut tokens, 3)?,
                 "Corners" | "Ridges" | "RequiredVertices" | "RequiredEdges" => {
                     skip_records(&mut tokens, 1)?

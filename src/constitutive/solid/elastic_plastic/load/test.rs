@@ -60,7 +60,7 @@ fn strain(state: &PlasticStateVariables) -> f64 {
 
 #[test]
 fn a_uniaxial_load_holds_one_component_and_a_biaxial_load_two() {
-    let times = [0.0, 1.0].map(Quantity::<Time>::new);
+    let times = [0.0, 1.0].map(Quantity::new);
     let (uniaxial, span) = Load::new(AppliedLoad::UniaxialStress(ramp, &times));
     assert_eq!(uniaxial.prescribed.len(), 1);
     assert_eq!(uniaxial.vector.len(), 4);
@@ -72,14 +72,14 @@ fn a_uniaxial_load_holds_one_component_and_a_biaxial_load_two() {
 
 #[test]
 fn the_local_constraint_is_empty() {
-    let times = [0.0, 1.0].map(Quantity::<Time>::new);
+    let times = [0.0, 1.0].map(Quantity::new);
     let (load, _) = Load::new(AppliedLoad::UniaxialStress(ramp, &times));
     assert_eq!(load.constraint.1.len(), 0);
 }
 
 #[test]
 fn advancing_sets_the_prescribed_values_at_the_time() -> Result<(), ConstitutiveError> {
-    let times = [0.0, 1.0].map(Quantity::<Time>::new);
+    let times = [0.0, 1.0].map(Quantity::new);
     let (mut load, _) = Load::new(AppliedLoad::UniaxialStress(ramp, &times));
     let (f, _) = advance(&mut load, 0.04)?;
     assert_eq!(load.vector[0], 1.04);
@@ -89,7 +89,7 @@ fn advancing_sets_the_prescribed_values_at_the_time() -> Result<(), Constitutive
 
 #[test]
 fn advancing_below_yield_leaves_the_plastic_state_alone() -> Result<(), ConstitutiveError> {
-    let times = [0.0, 1.0].map(Quantity::<Time>::new);
+    let times = [0.0, 1.0].map(Quantity::new);
     let (mut load, _) = Load::new(AppliedLoad::UniaxialStress(ramp, &times));
     let (_, state) = advance(&mut load, 0.04)?;
     assert_eq!(strain(&state), 0.0);
@@ -98,7 +98,7 @@ fn advancing_below_yield_leaves_the_plastic_state_alone() -> Result<(), Constitu
 
 #[test]
 fn advancing_past_yield_accumulates_plastic_strain() -> Result<(), ConstitutiveError> {
-    let times = [0.0, 1.0].map(Quantity::<Time>::new);
+    let times = [0.0, 1.0].map(Quantity::new);
     let (mut load, _) = Load::new(AppliedLoad::UniaxialStress(ramp, &times));
     let (_, state) = advance(&mut load, 0.8)?;
     assert!(strain(&state) > 0.0);

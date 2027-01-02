@@ -174,9 +174,9 @@ mod minimize {
 
 mod weight {
     use super::super::restart_if_unbounded;
-    use crate::{math::Quantity, units::Dimensionless};
+    use crate::math::Quantity;
     fn bounded(weight: f64) -> f64 {
-        restart_if_unbounded(Quantity::<Dimensionless>::new(weight)).value()
+        restart_if_unbounded(Quantity::new(weight)).value()
     }
     #[test]
     fn a_positive_weight_is_kept() {
@@ -200,19 +200,15 @@ mod units {
     use super::*;
     use crate::{
         math::Quantity,
-        units::{Dimensionless, Length, ReciprocalLength},
+        units::{Length, ReciprocalLength},
     };
     #[test]
     fn a_quantity_with_a_unit_is_minimized() -> Result<(), OptimizationError> {
         let x = ConjugateGradient::default().minimize(
-            |x: &Quantity<Length>| {
-                Ok(Quantity::<Dimensionless>::new(
-                    (x.value() - 1.0).powi(2) / 2.0,
-                ))
-            },
+            |x: &Quantity<Length>| Ok(Quantity::new((x.value() - 1.0).powi(2) / 2.0)),
             |x: &Quantity<Length>| Ok(Quantity::<ReciprocalLength>::new(x.value() - 1.0)),
             |_| Ok(()),
-            Quantity::<Length>::new(4.0),
+            Quantity::new(4.0),
             vec![EqualityConstraint::None],
             None,
         )?;

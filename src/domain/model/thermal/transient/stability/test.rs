@@ -31,7 +31,7 @@ type B = Block<Fourier, Quantity<VolumetricHeatCapacity>>;
 fn model() -> Model<B, 3> {
     let reference = COORDINATES.into();
     (
-        Block::<Fourier>::from((
+        Block::from((
             Fourier {
                 thermal_conductivity: PowerPerLengthTemperature::watts_per_meter_kelvin(50.0),
             },

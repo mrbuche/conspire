@@ -40,9 +40,9 @@ fn cloud<const D: usize>(seed: u64, count: usize) -> (Vec<Position<D>>, Vector) 
 
 fn reproduces<const D: usize>(degree: usize, count: usize) -> Result<(), AssertionError> {
     let (centers, weights) = cloud::<D>(1, count);
-    let point = position::<D>(from_fn(|k| 0.05 * (k as f64 + 1.0)));
+    let point = position(from_fn(|k| 0.05 * (k as f64 + 1.0)));
     let psi = moving_least_squares(&point, &centers, &weights, degree).unwrap();
-    let exponents = exponents::<D>(degree);
+    let exponents = exponents(degree);
     let target = monomials(&exponents, &components(&point));
     (0..exponents.len()).try_for_each(|m| {
         let sum: f64 = centers
@@ -74,12 +74,12 @@ fn counts_monomials() {
     assert_eq!(exponents::<2>(2).len(), 6);
     assert_eq!(exponents::<3>(1).len(), 4);
     assert_eq!(exponents::<3>(2).len(), 10);
-    assert_eq!(exponents::<2>(2)[0], [0, 0]);
+    assert_eq!(exponents(2)[0], [0, 0]);
 }
 
 #[test]
 fn degree_zero_is_normalized_weights() -> Result<(), AssertionError> {
-    let (centers, weights) = cloud::<2>(2, 7);
+    let (centers, weights) = cloud(2, 7);
     let psi = moving_least_squares(&position([0.0, 0.1]), &centers, &weights, 0).unwrap();
     let total: f64 = weights.iter().sum();
     psi.iter()
@@ -89,7 +89,7 @@ fn degree_zero_is_normalized_weights() -> Result<(), AssertionError> {
 
 #[test]
 fn zero_weight_gives_zero_basis() -> Result<(), AssertionError> {
-    let (centers, mut weights) = cloud::<2>(3, 9);
+    let (centers, mut weights) = cloud(3, 9);
     weights[4] = 0.0;
     let psi = moving_least_squares(&position([0.0, 0.0]), &centers, &weights, 1).unwrap();
     assert_eq!(psi[4], 0.0);
@@ -98,7 +98,7 @@ fn zero_weight_gives_zero_basis() -> Result<(), AssertionError> {
 
 #[test]
 fn invariant_to_shift_and_scale() -> Result<(), AssertionError> {
-    let (centers, weights) = cloud::<2>(4, 9);
+    let (centers, weights) = cloud(4, 9);
     let point = [0.02, -0.03];
     let base = moving_least_squares(&position(point), &centers, &weights, 2).unwrap();
     let (scale, shift) = (1.0e3, 5.0e5);
@@ -116,7 +116,7 @@ fn invariant_to_shift_and_scale() -> Result<(), AssertionError> {
 
 #[test]
 fn invariant_to_weight_scale() -> Result<(), AssertionError> {
-    let (centers, weights) = cloud::<2>(5, 9);
+    let (centers, weights) = cloud(5, 9);
     let origin = position([0.0, 0.0]);
     let base = moving_least_squares(&origin, &centers, &weights, 1).unwrap();
     let tiny: Vector = weights.iter().map(|w| w * 1e-12).collect();

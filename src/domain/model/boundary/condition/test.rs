@@ -80,7 +80,7 @@ fn of_the_constraints(
 fn what_is_given_as_prescribed_is_what_the_constraints_hold_at_a_value() {
     let sets = sets();
     let bottom = sets.by_name("bottom").unwrap();
-    let conditions = BoundaryConditions::<Solid<3>>::new()
+    let conditions = BoundaryConditions::new()
         .fix(Displacement::<0>, bottom)
         .fix_by(Enforcement::Multipliers, Displacement::<1>, bottom)
         .prescribe_nodes(Displacement::<2>, [4, 3], Length::meters(0.5))
@@ -93,7 +93,7 @@ fn what_is_given_as_prescribed_is_what_the_constraints_hold_at_a_value() {
         .prescribe_nodes_with(Displacement::<1>, [6, 1], |time| {
             Length::meters(time.value())
         });
-    let rows = Rows::<Solid<3>>::new(Enforcement::Elimination)
+    let rows = Rows::new(Enforcement::Elimination)
         .hold(20, Prescription::Initial)
         .hold(21, Prescription::Absolute(2.0));
     let conditions = (conditions, rows);
@@ -304,7 +304,7 @@ mod solve_with {
         }
     }
     fn solid() -> Dummy<NodalCoordinates<3>> {
-        Dummy(NodalCoordinates::<3>::from([[0.0, 0.0, 0.0]]))
+        Dummy(NodalCoordinates::from([[0.0, 0.0, 0.0]]))
     }
     fn coupled() -> Dummy<NodalStatesSolidThermal>
     where
@@ -330,7 +330,7 @@ mod solve_with {
         let fixed = super::BoundaryConditions::new().prescribe_node(
             Displacement::<1>,
             2,
-            crate::math::Quantity::<crate::units::Length>::new(0.25),
+            crate::math::Quantity::new(0.25),
         );
         assert_eq!(
             found(solid().root(&fixed, &(), Recorder)),

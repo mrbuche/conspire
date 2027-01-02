@@ -45,7 +45,7 @@ const TIGHT: Assert = Assert {
 fn expm_identity_is_e() -> Result<(), AssertionError> {
     TIGHT.eq_within_tols(
         &TensorRank2::<3, Current, Current>::identity().expm()?,
-        &(TensorRank2::<3, Current, Current>::identity() * core::f64::consts::E),
+        &(TensorRank2::identity() * core::f64::consts::E),
     )
 }
 
@@ -153,11 +153,7 @@ fn dexpm_taylor_reference(
 fn dexpm_nearly_repeated_eigenvalue_matches_the_taylor_series() -> Result<(), AssertionError> {
     for gap in [1e-13, 1e-11, 1e-9, 1e-7, 1e-5, 1e-3] {
         let tensor = from_eigenvalues([0.16, -0.08 + 0.5 * gap, -0.08 - 0.5 * gap]);
-        let direction = TensorRank2::<3, Current, Current>::from([
-            [0.3, 0.2, 0.1],
-            [0.2, -0.4, 0.05],
-            [0.1, 0.05, 0.1],
-        ]);
+        let direction = TensorRank2::from([[0.3, 0.2, 0.1], [0.2, -0.4, 0.05], [0.1, 0.05, 0.1]]);
         Assert {
             abs_tol: 1e-12,
             rel_tol: 1e-12,
@@ -261,7 +257,7 @@ fn dexpm_non_symmetric_matches_finite_difference_of_expm() -> Result<(), Asserti
 #[test]
 fn dexpm_zero_is_the_fourth_order_identity() -> Result<(), AssertionError> {
     let dexpm = TensorRank2::<3, Current, Current>::zero().dexpm()?;
-    let mut identity = TensorRank4::<3, Current, Current, Current, Current>::zero();
+    let mut identity = TensorRank4::zero();
     (0..3).for_each(|i| (0..3).for_each(|j| identity[i][j][i][j] = Quantity::new(1.0)));
     TIGHT.eq_within_tols(&dexpm, &identity)
 }
@@ -287,7 +283,7 @@ fn dexpm_inverts_dlogm() -> Result<(), AssertionError> {
             }
         }
     }
-    let mut identity = TensorRank4::<3, Current, Current, Current, Current>::zero();
+    let mut identity = TensorRank4::zero();
     (0..3).for_each(|i| (0..3).for_each(|j| identity[i][j][i][j] = Quantity::new(1.0)));
     Assert {
         abs_tol: 1e-8,
@@ -326,19 +322,12 @@ fn rate() -> TensorRank2<3, Current, Current> {
 
 #[test]
 fn dexpinv_at_zero_is_the_identity() -> Result<(), AssertionError> {
-    Assert::default().eq_within_tols(
-        TensorRank2::<3, Current, Current>::zero().dexpinv(&rate()),
-        &rate(),
-    )
+    Assert::default().eq_within_tols(TensorRank2::zero().dexpinv(&rate()), &rate())
 }
 
 #[test]
 fn dexpinv_is_the_right_trivialized_inverse() -> Result<(), AssertionError> {
-    let sigma = TensorRank2::<3, Current, Current>::from([
-        [0.0, 0.5, -0.25],
-        [-0.4, 0.0, 0.3],
-        [0.15, -0.1, 0.0],
-    ]) * 0.008;
+    let sigma = TensorRank2::from([[0.0, 0.5, -0.25], [-0.4, 0.0, 0.3], [0.15, -0.1, 0.0]]) * 0.008;
     let recovered = contract_third_fourth_indices(&sigma.dexpm()?, &sigma.dexpinv(&rate()));
     Assert {
         abs_tol: 1e-8,
@@ -351,11 +340,7 @@ fn dexpinv_is_the_right_trivialized_inverse() -> Result<(), AssertionError> {
 #[test]
 fn dexpinv_correction_is_non_trivial() {
     use crate::math::Tensor;
-    let sigma = TensorRank2::<3, Current, Current>::from([
-        [0.0, 0.4, -0.2],
-        [-0.3, 0.0, 0.5],
-        [0.1, -0.15, 0.0],
-    ]);
+    let sigma = TensorRank2::from([[0.0, 0.4, -0.2], [-0.3, 0.0, 0.5], [0.1, -0.15, 0.0]]);
     assert!((sigma.dexpinv(&rate()) - &rate()).norm().value() > 1e-2)
 }
 
@@ -369,11 +354,7 @@ fn rate_direction() -> TensorRank2<3, Current, Current> {
 
 #[test]
 fn dexpinv_tangent_matches_finite_difference() -> Result<(), AssertionError> {
-    let sigma = TensorRank2::<3, Current, Current>::from([
-        [0.0, 0.4, -0.2],
-        [-0.3, 0.0, 0.5],
-        [0.1, -0.15, 0.0],
-    ]);
+    let sigma = TensorRank2::from([[0.0, 0.4, -0.2], [-0.3, 0.0, 0.5], [0.1, -0.15, 0.0]]);
     let (d_sigma, d_rate) = (sigma_direction(), rate_direction());
     let step = crate::math::EPSILON * 0.5;
     let plus = (&sigma + (&d_sigma * step)).dexpinv(&(&rate() + (&d_rate * step)));

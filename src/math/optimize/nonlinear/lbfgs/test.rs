@@ -4,8 +4,7 @@ use crate::{
         Matrix, Quantity, Reference, Scalar, Tensor, TensorRank1Vec, Vector,
         assert::{Assert, AssertionError},
         optimize::{
-            Armijo, EqualityConstraint, NoSearch, Optimization, OptimizationError, Tolerances,
-            Wolfe,
+            EqualityConstraint, NoSearch, Optimization, OptimizationError, Tolerances, Wolfe,
         },
     },
     units::{Area, Dimensionless, Length},
@@ -58,7 +57,7 @@ fn rosenbrock_converges() -> Result<(), AssertionError> {
 
 #[test]
 fn converges_on_a_typed_problem_with_units() -> Result<(), AssertionError> {
-    let solution = LimitedMemoryBFGS::<Armijo, Length> {
+    let solution = LimitedMemoryBFGS {
         max_steps: 500,
         ..Default::default()
     }
@@ -77,7 +76,7 @@ fn converges_on_a_typed_problem_with_units() -> Result<(), AssertionError> {
             ))
         },
         |_| Ok(()),
-        TensorRank1Vec::<3, Reference, Length>::from([[0.0, 2.0, 5.0], [-3.0, 1.0, 0.5]]),
+        TensorRank1Vec::from([[0.0, 2.0, 5.0], [-3.0, 1.0, 0.5]]),
         Vec::new(),
         None,
     )?;
@@ -218,7 +217,7 @@ fn a_flat_function_gives_no_curvature_to_learn_from() -> Result<(), Optimization
         ..Default::default()
     };
     let descent = solver.descend(
-        |x: &Vector| Ok(Dimensionless::of(x.iter().sum::<Scalar>())),
+        |x: &Vector| Ok(Dimensionless::of(x.iter().sum())),
         |x: &Vector| Ok(x.iter().map(|_| 1.0).collect::<Vector>()),
         Vector::from([0.0, 0.0]),
         Vec::new(),
@@ -232,7 +231,7 @@ fn a_flat_function_gives_no_curvature_to_learn_from() -> Result<(), Optimization
 fn a_failing_function_is_an_error() {
     assert!(matches!(
         solver().descend(
-            |_: &Vector| Err::<Quantity, _>("broken".to_string()),
+            |_: &Vector| Err("broken".to_string()),
             bowl_gradient,
             Vector::from([0.0]),
             Vec::new(),

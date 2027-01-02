@@ -11,7 +11,7 @@ type GradientVector<const D: usize> = TensorRank1<D, Reference, ReciprocalLength
 /// weight of the point.
 #[inline]
 pub(crate) fn force<L, const D: usize>(
-    flux: &TensorRank1<D, Reference, <L as Diffusive>::Flux>,
+    flux: &TensorRank1<D, Reference, L::Flux>,
     gradient_vector: &GradientVector<D>,
     integration_weight: Quantity<Volume>,
 ) -> Quantity<L>
@@ -25,11 +25,11 @@ where
 /// functions and the weight of the point.
 #[inline]
 pub(crate) fn stiffness<L, const D: usize>(
-    tangent: &TensorRank2<D, Reference, Reference, <L as Diffusive>::Tangent>,
+    tangent: &TensorRank2<D, Reference, Reference, L::Tangent>,
     gradient_vector_a: &GradientVector<D>,
     gradient_vector_b: &GradientVector<D>,
     integration_weight: Quantity<Volume>,
-) -> Quantity<<L as Diffusive>::Stiffness>
+) -> Quantity<L::Stiffness>
 where
     L: Diffusive,
 {
@@ -56,8 +56,8 @@ where
         .map(|(flux, (gradient_vectors, &integration_weight))| {
             gradient_vectors
                 .into_iter()
-                .map(|gradient_vector| force::<L, D>(flux, gradient_vector, integration_weight))
-                .collect::<F>()
+                .map(|gradient_vector| force(flux, gradient_vector, integration_weight))
+                .collect()
         })
         .sum()
 }
@@ -96,9 +96,9 @@ where
                                 integration_weight,
                             )
                         })
-                        .collect::<R>()
+                        .collect()
                 })
-                .collect::<M>()
+                .collect()
         })
         .sum()
 }

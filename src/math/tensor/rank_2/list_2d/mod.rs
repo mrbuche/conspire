@@ -30,7 +30,7 @@ impl<const D: usize, I, J, K, const W: usize, const X: usize, U, V> Mul<TensorRa
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank2List2D<D, I, K, W, X, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank2List2D<D, I, K, W, X, U::Output>;
     fn mul(self, tensor_rank_2: TensorRank2<D, J, K, V>) -> Self::Output {
         self.iter()
             .map(|self_entry| {
@@ -48,7 +48,7 @@ impl<const D: usize, I, J, K, const W: usize, const X: usize, U, V> Mul<&TensorR
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank2List2D<D, I, K, W, X, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank2List2D<D, I, K, W, X, U::Output>;
     fn mul(self, tensor_rank_2: &TensorRank2<D, J, K, V>) -> Self::Output {
         self.iter()
             .map(|self_entry| {

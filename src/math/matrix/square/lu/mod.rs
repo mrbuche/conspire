@@ -91,7 +91,7 @@ impl LuDecomposition {
                         .for_each(|(row_k, column_k)| *row_k -= factor * column_k)
                 })
             } else {
-                let (quads, tail) = back[..count].as_chunks_mut::<4>();
+                let (quads, tail) = back[..count].as_chunks_mut();
                 quads.iter_mut().for_each(|[a, b, c, d]| {
                     let u = [-a[i], -b[i], -c[i], -d[i]];
                     simd::rank_one_quad(

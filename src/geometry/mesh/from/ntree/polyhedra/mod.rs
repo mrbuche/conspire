@@ -57,7 +57,7 @@ where
     U: Slot,
 {
     let (leaves, element_of) = leaves(tree);
-    let facets = Facets::<D>::new::<L, M, N, T, U, V>(tree, &leaves);
+    let facets = Facets::new(tree, &leaves);
     let mut elements_faces = vec![Vec::new(); leaves.len()];
     let mut faces_nodes = Vec::<Vec<usize>>::new();
     let mut emit = |corner: [usize; D],

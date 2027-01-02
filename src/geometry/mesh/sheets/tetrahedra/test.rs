@@ -168,7 +168,7 @@ fn random_labels_are_relabeled_until_nothing_is_pinched() {
 
 #[test]
 fn blocks_without_labels_or_tetrahedra_are_refused() {
-    let mut unlabeled = Mesh::<3>::from((
+    let mut unlabeled = Mesh::from((
         vec![Connectivity::Tetrahedral(vec![[0, 1, 2, 3]].into())],
         vec![[0.0; 3]; 4].into(),
     ));
@@ -179,6 +179,6 @@ fn blocks_without_labels_or_tetrahedra_are_refused() {
     blocks.push(Connectivity::Hexahedral(
         vec![[0, 1, 2, 3, 4, 5, 6, 7]].into(),
     ));
-    let mut mixed = Mesh::<3>::from((Connectivities::from((blocks, vec![0, 1, 2])), coordinates));
+    let mut mixed = Mesh::from((Connectivities::from((blocks, vec![0, 1, 2])), coordinates));
     assert!(mixed.resolve_pinches().is_err());
 }

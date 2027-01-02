@@ -14,7 +14,7 @@ use crate::{
         mesh::{Connectivity, Mesh},
     },
     math::{Quantity, Reference, Scalar, Tensor, TensorRank1List, TensorRank2},
-    units::{Area, Length, Volume},
+    units::{Area, Volume},
 };
 use core::array::from_fn;
 
@@ -202,7 +202,7 @@ impl<const D: usize> Verdict for Mesh<D> {
 }
 
 fn cross<const D: usize>(a: &Coordinate<D>, b: &Coordinate<D>) -> [Quantity<Area>; 3] {
-    let zero = Quantity::<Length>::default();
+    let zero = Quantity::default();
     let az = if D > 2 { a[2] } else { zero };
     let bz = if D > 2 { b[2] } else { zero };
     [

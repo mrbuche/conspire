@@ -21,7 +21,7 @@ use crate::{
             get_translation_rate_current_configuration, get_translation_reference_configuration,
         },
     },
-    units::{ForcePerLength, ForcePerVelocity, Length, Stress, Velocity, Viscosity},
+    units::{ForcePerLength, ForcePerVelocity, Stress, Viscosity},
     vem::{
         NodalCoordinates, NodalReferenceCoordinates, NodalVelocities,
         element::{
@@ -224,7 +224,7 @@ fn l_prism() -> Element {
                     .map(|&node| coordinates[node].clone())
                     .collect()
             })
-            .collect::<ElementNodalReferenceCoordinates>(),
+            .collect(),
         faces.as_slice(),
         nodes.as_slice(),
         faces_nodes.as_slice(),
@@ -513,13 +513,13 @@ fn velocities_hourglassed() -> NodalVelocities {
 
 fn moved(by: f64, node: usize, axis: usize) -> NodalCoordinates {
     let mut coordinates = coordinates_hourglassed();
-    coordinates[node][axis] += Quantity::<Length>::new(by);
+    coordinates[node][axis] += Quantity::new(by);
     coordinates
 }
 
 fn sped(by: f64, node: usize, axis: usize) -> NodalVelocities {
     let mut velocities = velocities_hourglassed();
-    velocities[node][axis] += Quantity::<Velocity>::new(by);
+    velocities[node][axis] += Quantity::new(by);
     velocities
 }
 

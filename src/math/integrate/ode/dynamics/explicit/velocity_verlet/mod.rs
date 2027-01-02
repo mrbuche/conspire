@@ -79,7 +79,7 @@ impl VelocityVerlet {
         }
         let t_0 = time[0];
         let t_f = time[time.len() - 1];
-        let dt_fixed = FixedStep::<T>::dt(self);
+        let dt_fixed = FixedStep::dt(self);
         let t_sol: Times<T>;
         if t_0 >= t_f {
             return Err(IntegrationError::InitialTimeNotLessThanFinalTime);

@@ -54,7 +54,7 @@ impl Decomposition {
         let node_labels = old_nodes
             .iter()
             .map(|&node| mesh.node_labels().map_or(node + 1, |labels| labels[node]))
-            .collect::<Vec<_>>();
+            .collect();
         let mut submesh: Mesh<D> = (
             Connectivities::from((blocks, block_labels)),
             coordinates,

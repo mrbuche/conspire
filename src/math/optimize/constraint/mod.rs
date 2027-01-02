@@ -83,7 +83,7 @@ impl EqualityConstraint {
         }
         let mut eliminated = BTreeMap::new();
         let mut multiplied = BTreeMap::new();
-        let mut rows = Vec::<(Matrix, Vector)>::new();
+        let mut rows = Vec::new();
         constraints
             .into_iter()
             .for_each(|constraint| match constraint {

@@ -42,7 +42,7 @@ impl<B> NodalAreas for Model<B, 3> {
             return Err("The side set has no faces on the mesh.".to_string());
         }
         let coordinates = &self.coordinates;
-        let mut areas = vec![Quantity::<Area>::new(0.0); coordinates.len()];
+        let mut areas = vec![Quantity::new(0.0); coordinates.len()];
         side_set
             .faces()
             .iter()

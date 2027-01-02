@@ -67,7 +67,7 @@ where
 
 #[test]
 fn the_forces_of_a_hexahedron_are_the_derivative_of_its_energy() -> Result<(), AssertionError> {
-    are_the_derivative_of_the_energy::<_, _, 8, 3, 8>(
+    are_the_derivative_of_the_energy(
         Hexahedron::from(ElementNodalReferenceCoordinates::from(HEXAHEDRON)),
         &neo_hookean(),
         pushed(HEXAHEDRON),
@@ -76,7 +76,7 @@ fn the_forces_of_a_hexahedron_are_the_derivative_of_its_energy() -> Result<(), A
 
 #[test]
 fn the_forces_of_a_quadrilateral_are_the_derivative_of_its_energy() -> Result<(), AssertionError> {
-    are_the_derivative_of_the_energy::<_, _, 4, 2, 4>(
+    are_the_derivative_of_the_energy(
         Quadrilateral::from((QUADRILATERAL.into(), Length::meters(0.3))),
         &PlaneStrain(neo_hookean()),
         pushed(QUADRILATERAL),
@@ -192,7 +192,7 @@ where
 #[test]
 fn the_stiffnesses_of_a_hexahedron_are_the_derivative_of_its_forces() -> Result<(), AssertionError>
 {
-    are_the_derivative_of_the_forces::<_, _, 8, 3, 8>(
+    are_the_derivative_of_the_forces(
         Hexahedron::from(ElementNodalReferenceCoordinates::from(HEXAHEDRON)),
         &neo_hookean(),
         pushed(HEXAHEDRON),
@@ -203,7 +203,7 @@ fn the_stiffnesses_of_a_hexahedron_are_the_derivative_of_its_forces() -> Result<
 #[test]
 fn the_stiffnesses_of_a_quadrilateral_are_the_derivative_of_its_forces()
 -> Result<(), AssertionError> {
-    are_the_derivative_of_the_forces::<_, _, 4, 2, 4>(
+    are_the_derivative_of_the_forces(
         Quadrilateral::from((QUADRILATERAL.into(), Length::meters(0.3))),
         &PlaneStrain(neo_hookean()),
         pushed(QUADRILATERAL),
@@ -214,7 +214,7 @@ fn the_stiffnesses_of_a_quadrilateral_are_the_derivative_of_its_forces()
 #[test]
 fn the_stiffnesses_of_a_model_that_is_not_hyperelastic_are_the_derivative_of_its_forces()
 -> Result<(), AssertionError> {
-    let stiffnesses = are_the_derivative_of_the_forces::<_, _, 8, 3, 8>(
+    let stiffnesses = are_the_derivative_of_the_forces(
         Hexahedron::from(ElementNodalReferenceCoordinates::from(HEXAHEDRON)),
         &almansi_hamel(),
         pushed(HEXAHEDRON),
@@ -228,7 +228,7 @@ fn the_stiffnesses_of_a_model_that_is_not_hyperelastic_are_the_derivative_of_its
             })
         })
     }));
-    are_the_derivative_of_the_forces::<_, _, 4, 2, 4>(
+    are_the_derivative_of_the_forces(
         Quadrilateral::from((QUADRILATERAL.into(), Length::meters(0.3))),
         &PlaneStrain(almansi_hamel()),
         pushed(QUADRILATERAL),
@@ -238,7 +238,7 @@ fn the_stiffnesses_of_a_model_that_is_not_hyperelastic_are_the_derivative_of_its
 
 #[test]
 fn the_stiffnesses_of_a_hyperelastic_model_are_symmetric() -> Result<(), AssertionError> {
-    let stiffnesses = are_the_derivative_of_the_forces::<_, _, 8, 3, 8>(
+    let stiffnesses = are_the_derivative_of_the_forces(
         Hexahedron::from(ElementNodalReferenceCoordinates::from(HEXAHEDRON)),
         &neo_hookean(),
         pushed(HEXAHEDRON),

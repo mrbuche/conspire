@@ -33,7 +33,7 @@ where
     for<'a> &'a Matrix: Mul<&'a V, Output = Vector>,
     for<'a> &'a CscMatrix: Mul<&'a V, Output = Vector>,
     V: Erase<Erased = E> + Jacobian + Solution,
-    <V as Tensor>::Unit: UnitDiv<<V as Tensor>::Unit, Output = Dimensionless>,
+    V::Unit: UnitDiv<V::Unit, Output = Dimensionless>,
 {
     fn internal_variables_initial(&self) -> InternalVariablesField<G, V> {
         self.elements()
@@ -61,7 +61,7 @@ where
                     step,
                 )
             })
-            .collect_at_items::<InternalVariablesField<G, V>>()
+            .collect_at_items()
             .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
     }
     fn internal_variables_root(
@@ -82,7 +82,7 @@ where
                     internal_variables_element,
                 )
             })
-            .collect_at_items::<InternalVariablesField<G, V>>()
+            .collect_at_items()
             .map_err(|error| ElementModelError::new(type_name::<Self>(), error))
     }
     fn nodal_forces_into(

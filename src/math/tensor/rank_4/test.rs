@@ -832,7 +832,7 @@ fn div_assign_tensor_rank_0_ref() {
 fn dyad_ij_kl() {
     let tensor_a = get_tensor_rank_2();
     let tensor_b = get_other_tensor_rank_2();
-    TensorRank4::<3, Current, Current, Current, Current>::dyad_ij_kl(&tensor_a, &tensor_b)
+    TensorRank4::dyad_ij_kl(&tensor_a, &tensor_b)
         .iter()
         .zip(tensor_a.iter())
         .for_each(|(tensor_rank_4_i, tensor_a_i)| {
@@ -856,7 +856,7 @@ fn dyad_ij_kl() {
 fn dyad_ik_jl() {
     let tensor_a = get_tensor_rank_2();
     let tensor_b = get_other_tensor_rank_2();
-    TensorRank4::<3, Current, Current, Current, Current>::dyad_ik_jl(&tensor_a, &tensor_b)
+    TensorRank4::dyad_ik_jl(&tensor_a, &tensor_b)
         .iter()
         .zip(tensor_a.iter())
         .for_each(|(tensor_rank_4_i, tensor_a_i)| {
@@ -880,7 +880,7 @@ fn dyad_ik_jl() {
 fn dyad_il_jk() {
     let tensor_a = get_tensor_rank_2();
     let tensor_b = get_other_tensor_rank_2();
-    TensorRank4::<3, Current, Current, Current, Current>::dyad_il_jk(&tensor_a, &tensor_b)
+    TensorRank4::dyad_il_jk(&tensor_a, &tensor_b)
         .iter()
         .zip(tensor_a.iter())
         .for_each(|(tensor_rank_4_i, tensor_a_i)| {
@@ -904,7 +904,7 @@ fn dyad_il_jk() {
 fn dyad_il_kj() {
     let tensor_a = get_tensor_rank_2();
     let tensor_b = get_other_tensor_rank_2();
-    TensorRank4::<3, Current, Current, Current, Current>::dyad_il_kj(&tensor_a, &tensor_b)
+    TensorRank4::dyad_il_kj(&tensor_a, &tensor_b)
         .iter()
         .zip(tensor_a.iter())
         .for_each(|(tensor_rank_4_i, tensor_a_i)| {

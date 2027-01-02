@@ -57,5 +57,5 @@ fn the_deformation_gradient_of_one_dimension_stretches_only_that_one() -> Result
 fn restricting_an_embedded_deformation_gradient_gives_it_back() -> Result<(), AssertionError> {
     let in_plane: TensorRank2<2, Current, Reference, Dimensionless> =
         [[1.2, 0.3], [-0.1, 0.9]].into();
-    Assert::default().eq_within_tols(deformation_gradient(&in_plane).restrict::<2>(), &in_plane)
+    Assert::default().eq_within_tols(deformation_gradient(&in_plane).restrict(), &in_plane)
 }

@@ -312,7 +312,7 @@ pub trait ConstrainAt<L> {
     {
         (
             self,
-            Timed::new::<C, I>(Target::Set(nodes), enforcement, component, value),
+            Timed::new(Target::Set(nodes), enforcement, component, value),
         )
     }
     /// Holds a component of the listed nodes at a value that is a function of time.
@@ -344,10 +344,7 @@ pub trait ConstrainAt<L> {
         C: Component<L, I> + Prescribable,
     {
         let target = Target::Nodes(nodes.into_iter().collect());
-        (
-            self,
-            Timed::new::<C, I>(target, enforcement, component, value),
-        )
+        (self, Timed::new(target, enforcement, component, value))
     }
 }
 

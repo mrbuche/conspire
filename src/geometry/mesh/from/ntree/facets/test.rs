@@ -41,7 +41,7 @@ fn leaf_polygons_enclose_each_leaf() {
     tree.subdivide(1).unwrap();
     tree.subdivide(9).unwrap();
     let (leaves, _) = leaves(&tree);
-    let facets = Facets::<3>::new(&tree, &leaves);
+    let facets = Facets::new(&tree, &leaves);
     let mut hanging = 0;
     leaves.iter().for_each(|&index| {
         let polygons = facets.leaf_polygons(&tree, index);
@@ -62,7 +62,7 @@ fn corners_are_the_leaf_corners() {
     let mut tree = octree(4);
     tree.subdivide(0).unwrap();
     let (leaves, _) = leaves(&tree);
-    let facets = Facets::<3>::new(&tree, &leaves);
+    let facets = Facets::new(&tree, &leaves);
     leaves.iter().for_each(|&index| {
         let node = &tree.nodes[index];
         let corner = [

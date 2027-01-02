@@ -57,7 +57,7 @@ mod consistent {
     use super::*;
     #[test]
     fn matches_the_closed_form_on_a_tetrahedron() -> Result<(), AssertionError> {
-        let element = Tetrahedron::<4>::from(tetrahedron_coordinates());
+        let element = Tetrahedron::from(tetrahedron_coordinates());
         let mass = DENSITY * element.volume();
         let expected: ElementNodalMasses<4> = (0..4)
             .map(|a| {
@@ -76,15 +76,12 @@ mod consistent {
     }
     mod quadrilateral {
         use super::*;
-        use crate::{
-            fem::element::planar::{PlanarElementNodalReferenceCoordinates, Quadrilateral},
-            units::Length,
-        };
+        use crate::fem::element::planar::{PlanarElementNodalReferenceCoordinates, Quadrilateral};
         const THICKNESS: f64 = 0.5;
         fn quadrilateral(coordinates: [[f64; 2]; 4]) -> Quadrilateral {
             (
-                PlanarElementNodalReferenceCoordinates::<4>::from(coordinates),
-                Quantity::<Length>::new(THICKNESS),
+                PlanarElementNodalReferenceCoordinates::from(coordinates),
+                Quantity::new(THICKNESS),
             )
                 .into()
         }
@@ -138,7 +135,7 @@ mod consistent {
             let row_sums: ElementNodalLumpedMasses<4> = element
                 .nodal_masses(&varying())
                 .iter()
-                .map(|row| row.iter().copied().sum::<Quantity<Mass>>())
+                .map(|row| row.iter().copied().sum())
                 .collect();
             Assert::default().eq_within_tols(
                 LumpedItem::<Density>::nodal_lumped(
@@ -304,7 +301,7 @@ mod consistent_three_dimensions {
     #[test]
     fn a_linear_wedge_matches_the_closed_form() -> Result<(), AssertionError> {
         let reference = Wedge::parametric_reference();
-        let element = Wedge::from(ElementNodalReferenceCoordinates::from(prism::<6>(from_fn(
+        let element = Wedge::from(ElementNodalReferenceCoordinates::from(prism(from_fn(
             |node| reference[node].clone().into(),
         ))));
         let mass = DENSITY * Volume::cubic_meters(3.0);
@@ -353,10 +350,7 @@ mod consistent_three_dimensions {
     #[test]
     fn the_row_sums_of_the_linear_elements_are_their_lumped_masses() -> Result<(), AssertionError> {
         let row_sums = |masses: &ElementNodalMasses<8>| -> ElementNodalLumpedMasses<8> {
-            masses
-                .iter()
-                .map(|row| row.iter().copied().sum::<Quantity<Mass>>())
-                .collect()
+            masses.iter().map(|row| row.iter().copied().sum()).collect()
         };
         let element = Hexahedron::from(hexahedron_coordinates());
         Assert::default().eq_within_tols(
@@ -364,15 +358,14 @@ mod consistent_three_dimensions {
             &row_sums(&element.nodal_masses(&uniform())),
         )?;
         let reference = Wedge::parametric_reference();
-        let coordinates =
-            ElementNodalReferenceCoordinates::<6>::from(prism::<6>(from_fn(|node| {
-                reference[node].clone().into()
-            })));
+        let coordinates = ElementNodalReferenceCoordinates::from(prism(from_fn(|node| {
+            reference[node].clone().into()
+        })));
         let wedge = Wedge::from(coordinates.clone());
         let wedge_row_sums: ElementNodalLumpedMasses<6> = wedge
             .nodal_masses(&uniform())
             .iter()
-            .map(|row| row.iter().copied().sum::<Quantity<Mass>>())
+            .map(|row| row.iter().copied().sum())
             .collect();
         Assert::default().eq_within_tols(
             LumpedItem::<Density>::nodal_lumped(&wedge, &uniform(), &coordinates),
@@ -414,11 +407,11 @@ mod lumped {
     }
     #[test]
     fn is_the_row_sum_of_the_consistent_mass() -> Result<(), AssertionError> {
-        let element = Tetrahedron::<4>::from(tetrahedron_coordinates());
+        let element = Tetrahedron::from(tetrahedron_coordinates());
         let row_sums: ElementNodalLumpedMasses<4> = element
             .nodal_masses(&varying())
             .iter()
-            .map(|row| row.iter().copied().sum::<Quantity<Mass>>())
+            .map(|row| row.iter().copied().sum())
             .collect();
         Assert::default().eq_within_tols(
             LumpedItem::<Density>::nodal_lumped(&element, &varying(), &tetrahedron_coordinates()),
@@ -427,7 +420,7 @@ mod lumped {
     }
     #[test]
     fn totals_the_mass_integrated_over_the_points() -> Result<(), AssertionError> {
-        let element = Tetrahedron::<4>::from(tetrahedron_coordinates());
+        let element = Tetrahedron::from(tetrahedron_coordinates());
         let expected = varying()
             .iter()
             .zip(element.integration_weights())
@@ -489,7 +482,7 @@ mod diagonally_scaled {
     }
     #[test]
     fn totals_the_mass_integrated_over_the_points() -> Result<(), AssertionError> {
-        let element = Tetrahedron::<4>::from(tetrahedron_coordinates());
+        let element = Tetrahedron::from(tetrahedron_coordinates());
         let expected = varying()
             .iter()
             .zip(element.integration_weights())

@@ -170,7 +170,7 @@ macro_rules! test_canonical {
             #[test]
             fn rkmk_dae_minimize_is_third_order() {
                 let load = |t: Quantity<Time>| 1.0 + 0.3 * t.value();
-                let span = [Quantity::<Time>::new(0.0), Quantity::<Time>::new(1.0)];
+                let span = [Quantity::new(0.0), Quantity::new(1.0)];
                 let (_, reference, _) = model()
                     .minimize(
                         AppliedLoad::UniaxialStress(load, &span),

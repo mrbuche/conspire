@@ -240,7 +240,7 @@ where
         k: &mut [Derivative<Y, T>],
         y_trial: &mut Y,
         z_trial: &mut Z,
-    ) -> Result<Quantity<<Y as Tensor>::Unit>, String> {
+    ) -> Result<Quantity<Y::Unit>, String> {
         Self::slopes_solve(
             &mut evolution,
             &mut solution,
@@ -270,7 +270,7 @@ where
         k: &mut [Derivative<Y, T>],
         y_trial: &Y,
         z_trial: &Z,
-        e: Quantity<<Y as Tensor>::Unit>,
+        e: Quantity<Y::Unit>,
     ) -> Result<(), String> {
         let relative = self.error_norm().apply(y_trial) * self.rel_tol();
         let tolerance = Quantity::new(self.abs_tol()).max(relative);
@@ -315,7 +315,7 @@ where
         k: &mut [Derivative<Y, T>],
         y_trial: &mut Y,
         z_trial: &mut Z,
-    ) -> Result<Quantity<<Y as Tensor>::Unit>, String> {
+    ) -> Result<Quantity<Y::Unit>, String> {
         Self::slopes_solve(
             &mut evolution,
             &mut solution,
@@ -345,7 +345,7 @@ where
         k: &mut [Derivative<Y, T>],
         y_trial: &Y,
         z_trial: &Z,
-        e: Quantity<<Y as Tensor>::Unit>,
+        e: Quantity<Y::Unit>,
     ) -> Result<(), String> {
         let relative = self.error_norm().apply(y_trial) * self.rel_tol();
         let tolerance = Quantity::new(self.abs_tol()).max(relative);

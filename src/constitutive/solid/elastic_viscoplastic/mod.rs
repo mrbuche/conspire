@@ -228,12 +228,12 @@ where
                 TensorRank2<3, Intermediate, Intermediate, Rate>,
                 Derivative<Y>,
             >,
-        > + Tensor<Unit = (Dimensionless, <Y as Tensor>::Unit)>,
+        > + Tensor<Unit = (Dimensionless, Y::Unit)>,
 {
     type Field = Product<Unimodular<Intermediate, Reference>, Flat<Y>>;
     type Drive = DeformationGradient;
     fn initial_state(&self) -> ViscoplasticStateVariables<Y> {
-        <Self as Viscoplastic<Y>>::initial_state(self)
+        Self::initial_state(self)
     }
     fn state_rate(
         &self,

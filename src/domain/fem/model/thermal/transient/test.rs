@@ -49,7 +49,7 @@ type B = Block<Fourier, Tetrahedron<4>, 4, 3, 4, 4, NoDensity, Quantity<Volumetr
 
 fn model() -> Model<B, 3> {
     (
-        Block::<Fourier, Tetrahedron<4>, 4, 3, 4, 4>::from((
+        Block::from((
             Fourier {
                 thermal_conductivity: PowerPerLengthTemperature::watts_per_meter_kelvin(50.0),
             },
@@ -229,9 +229,7 @@ mod integrate_temperatures {
     }
     #[test]
     fn temperatures_moved_with_the_body_leave_it_on_the_same_ramp() -> Result<(), AssertionError> {
-        use crate::fem::boundary::{
-            BoundaryConditions, ConstrainAt, Field, Temperature as Component,
-        };
+        use crate::fem::boundary::{BoundaryConditions, ConstrainAt, Temperature as Component};
         let model = model();
         let dt = step(&model);
         let rate = 2.0;
@@ -239,11 +237,9 @@ mod integrate_temperatures {
         let heating = NodalForcesThermal::from(core::array::from_fn::<_, NODES, _>(|node| {
             crate::units::Energy::joules(capacities[node].value() * rate) / Time::seconds(1.0)
         }));
-        let conditions = BoundaryConditions::<Field<Temperature>>::new().prescribe_nodes_with(
-            Component,
-            0..2,
-            |time| Temperature::kelvin(300.0 + rate * time.value()),
-        );
+        let conditions = BoundaryConditions::new().prescribe_nodes_with(Component, 0..2, |time| {
+            Temperature::kelvin(300.0 + rate * time.value())
+        });
         let (times, history, _) = model.integrate(
             Checked {
                 safety: SAFETY,
@@ -404,9 +400,7 @@ mod integrate_implicit {
     }
     #[test]
     fn temperatures_moved_with_the_body_leave_it_on_the_same_ramp() -> Result<(), AssertionError> {
-        use crate::fem::boundary::{
-            BoundaryConditions, ConstrainAt, Field, Temperature as Component,
-        };
+        use crate::fem::boundary::{BoundaryConditions, ConstrainAt, Temperature as Component};
         let model = model();
         let dt = 50.0 * limit(&model);
         let rate = 2.0;
@@ -414,11 +408,9 @@ mod integrate_implicit {
         let heating = NodalForcesThermal::from(core::array::from_fn::<_, NODES, _>(|node| {
             crate::units::Energy::joules(capacities[node].value() * rate) / Time::seconds(1.0)
         }));
-        let conditions = BoundaryConditions::<Field<Temperature>>::new().prescribe_nodes_with(
-            Component,
-            0..2,
-            |time| Temperature::kelvin(300.0 + rate * time.value()),
-        );
+        let conditions = BoundaryConditions::new().prescribe_nodes_with(Component, 0..2, |time| {
+            Temperature::kelvin(300.0 + rate * time.value())
+        });
         let (times, history, rates) = run(
             &model,
             Lumped,
@@ -441,7 +433,7 @@ mod integrate_implicit {
     fn temperatures_moved_with_the_body_by_multipliers_leave_it_on_the_same_ramp()
     -> Result<(), AssertionError> {
         use crate::fem::boundary::{
-            BoundaryConditions, ConstrainAt, Enforcement, Field, Temperature as Component,
+            BoundaryConditions, ConstrainAt, Enforcement, Temperature as Component,
         };
         let model = model();
         let dt = 50.0 * limit(&model);
@@ -450,7 +442,7 @@ mod integrate_implicit {
         let heating = NodalForcesThermal::from(core::array::from_fn::<_, NODES, _>(|node| {
             crate::units::Energy::joules(capacities[node].value() * rate) / Time::seconds(1.0)
         }));
-        let conditions = BoundaryConditions::<Field<Temperature>>::new().prescribe_nodes_with_by(
+        let conditions = BoundaryConditions::new().prescribe_nodes_with_by(
             Enforcement::Multipliers,
             Component,
             0..2,
@@ -473,10 +465,10 @@ mod integrate_implicit {
     #[test]
     fn the_explicit_integration_rejects_temperatures_held_by_multipliers() {
         use crate::fem::boundary::{
-            BoundaryConditions, ConstrainAt, Enforcement, Field, Temperature as Component,
+            BoundaryConditions, ConstrainAt, Enforcement, Temperature as Component,
         };
         let model = model();
-        let conditions = BoundaryConditions::<Field<Temperature>>::new().prescribe_nodes_with_by(
+        let conditions = BoundaryConditions::new().prescribe_nodes_with_by(
             Enforcement::Multipliers,
             Component,
             0..2,

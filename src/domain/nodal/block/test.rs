@@ -134,13 +134,13 @@ fn nodal_forces_and_stiffnesses_finite_difference()
     let coordinates = non_uniformly_deformed_coordinates(&reference_coordinates);
     let nodal_stiffnesses = block.nodal_stiffnesses(&coordinates)?;
     let number_of_nodes = reference_coordinates.len();
-    let mut finite_difference = NodalStiffnessesSolid::<3>::zero(number_of_nodes);
+    let mut finite_difference = NodalStiffnessesSolid::zero(number_of_nodes);
     (0..number_of_nodes).for_each(|node_b| {
         (0..3).for_each(|j| {
             let mut perturbed = coordinates.clone();
-            perturbed[node_b][j] += perturbation::<Length>(0.5 * EPSILON);
+            perturbed[node_b][j] += perturbation(0.5 * EPSILON);
             let forces_plus = block.nodal_forces(&perturbed).unwrap();
-            perturbed[node_b][j] -= perturbation::<Length>(EPSILON);
+            perturbed[node_b][j] -= perturbation(EPSILON);
             let forces_minus = block.nodal_forces(&perturbed).unwrap();
             (0..number_of_nodes).for_each(|node_a| {
                 (0..3).for_each(|i| {
@@ -167,13 +167,13 @@ fn nodal_forces_and_stiffnesses_finite_difference_solid_angle_weighting()
     let coordinates = non_uniformly_deformed_coordinates(&reference_coordinates);
     let nodal_stiffnesses = block.nodal_stiffnesses(&coordinates)?;
     let number_of_nodes = reference_coordinates.len();
-    let mut finite_difference = NodalStiffnessesSolid::<3>::zero(number_of_nodes);
+    let mut finite_difference = NodalStiffnessesSolid::zero(number_of_nodes);
     (0..number_of_nodes).for_each(|node_b| {
         (0..3).for_each(|j| {
             let mut perturbed = coordinates.clone();
-            perturbed[node_b][j] += perturbation::<Length>(0.5 * EPSILON);
+            perturbed[node_b][j] += perturbation(0.5 * EPSILON);
             let forces_plus = block.nodal_forces(&perturbed).unwrap();
-            perturbed[node_b][j] -= perturbation::<Length>(EPSILON);
+            perturbed[node_b][j] -= perturbation(EPSILON);
             let forces_minus = block.nodal_forces(&perturbed).unwrap();
             (0..number_of_nodes).for_each(|node_a| {
                 (0..3).for_each(|i| {
@@ -269,14 +269,14 @@ mod uniform {
     macro_rules! setup_block {
         ($constitutive_model: expr, $constitutive_model_type: ident) => {
             fn get_block() -> Block<$constitutive_model_type> {
-                Block::<$constitutive_model_type>::from((
+                Block::from((
                     $constitutive_model,
                     get_connectivity(),
                     &get_reference_coordinates_block(),
                 ))
             }
             fn get_block_transformed() -> Block<$constitutive_model_type> {
-                Block::<$constitutive_model_type>::from((
+                Block::from((
                     $constitutive_model,
                     get_connectivity(),
                     &get_reference_coordinates_transformed_block(),
@@ -510,7 +510,7 @@ mod solid_angle {
     macro_rules! setup_block {
         ($constitutive_model: expr, $constitutive_model_type: ident) => {
             fn get_block() -> Block<$constitutive_model_type> {
-                Block::<$constitutive_model_type>::from((
+                Block::from((
                     $constitutive_model,
                     get_connectivity(),
                     &get_reference_coordinates_block(),
@@ -518,7 +518,7 @@ mod solid_angle {
                 ))
             }
             fn get_block_transformed() -> Block<$constitutive_model_type> {
-                Block::<$constitutive_model_type>::from((
+                Block::from((
                     $constitutive_model,
                     get_connectivity(),
                     &get_reference_coordinates_transformed_block(),

@@ -2,8 +2,7 @@
 use crate::domain::boundary::{DeviceForce, DeviceLoads};
 use crate::{
     domain::{
-        ElementModel, Model, NodalAccelerations, NodalCoordinates, NodalReferenceCoordinates,
-        NodalVelocities,
+        ElementModel, Model, NodalCoordinates, NodalReferenceCoordinates, NodalVelocities,
         boundary::{
             Conservative, ConservativeAt, Layout, Load, LoadAt, LoadStiffness, LoadStiffnessAt,
             Loads, PowerAt, Solid, SolidThermal,
@@ -79,7 +78,7 @@ impl<L, T> Loads<L, T> {
             .coordinates
             .iter()
             .map(|_| acceleration.clone())
-            .collect::<NodalAccelerations<D>>();
+            .collect();
         self.nodal_forces(
             &model.coordinates,
             mass.masses(model).inertial_forces(&accelerations),
@@ -256,7 +255,7 @@ impl<L, T> Loads<L, T> {
         L: SolidLayout<D>,
     {
         let coordinates = model.coordinates();
-        let mut forces = NodalForcesSolid::<D>::zero(coordinates.len());
+        let mut forces = NodalForcesSolid::zero(coordinates.len());
         model.for_each_sample(coordinates, &mut |node, position, volume| {
             forces[node] += &field(position) * volume
         });

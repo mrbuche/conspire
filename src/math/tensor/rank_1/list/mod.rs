@@ -85,7 +85,7 @@ impl<const D: usize, I, J, const W: usize, U, V> Mul<TensorRank1List<D, J, W, V>
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank2<D, I, J, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank2<D, I, J, U::Output>;
     fn mul(self, tensor_rank_1_list: TensorRank1List<D, J, W, V>) -> Self::Output {
         self.into_iter()
             .zip(tensor_rank_1_list)
@@ -99,7 +99,7 @@ impl<const D: usize, I, J, const W: usize, U, V> Mul<&TensorRank1List<D, J, W, V
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank2<D, I, J, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank2<D, I, J, U::Output>;
     fn mul(self, tensor_rank_1_list: &TensorRank1List<D, J, W, V>) -> Self::Output {
         self.into_iter()
             .zip(tensor_rank_1_list.iter())
@@ -113,7 +113,7 @@ impl<const D: usize, I, J, const W: usize, U, V> Mul<TensorRank1List<D, J, W, V>
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank2<D, I, J, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank2<D, I, J, U::Output>;
     fn mul(self, tensor_rank_1_list: TensorRank1List<D, J, W, V>) -> Self::Output {
         self.iter()
             .zip(tensor_rank_1_list)
@@ -127,7 +127,7 @@ impl<const D: usize, I, J, const W: usize, U, V> Mul<&TensorRank1List<D, J, W, V
 where
     U: UnitMul<V>,
 {
-    type Output = TensorRank2<D, I, J, <U as UnitMul<V>>::Output>;
+    type Output = TensorRank2<D, I, J, U::Output>;
     fn mul(self, tensor_rank_1_list: &TensorRank1List<D, J, W, V>) -> Self::Output {
         self.iter()
             .zip(tensor_rank_1_list.iter())

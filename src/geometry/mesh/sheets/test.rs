@@ -82,14 +82,14 @@ fn random_labels_are_relabeled_until_nothing_is_pinched() {
 
 #[test]
 fn blocks_without_labels_or_hexahedra_are_refused() {
-    let mut unlabeled = Mesh::<3>::from((
+    let mut unlabeled = Mesh::from((
         vec![Connectivity::Hexahedral(
             vec![[0, 1, 2, 3, 4, 5, 6, 7]].into(),
         )],
         vec![[0.0; 3]; 8].into(),
     ));
     assert!(unlabeled.resolve_pinches().is_err());
-    let mut wedges = Mesh::<3>::from((
+    let mut wedges = Mesh::from((
         Connectivities::from((
             vec![Connectivity::Wedge(vec![[0, 1, 2, 3, 4, 5]].into())],
             vec![0],

@@ -50,7 +50,7 @@ fn number_of_nodes() {
 fn select_nodes() {
     let mesh = Mesh::from((
         vec![Connectivity::Triangular(vec![[0, 1, 2]].into())],
-        Coordinates::<3>::from([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]),
+        Coordinates::from([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]),
     ));
     assert_eq!(mesh.select_nodes(|x| x[0].value() > 0.5).nodes(), [1]);
     assert!(mesh.select_nodes(|x| x[2].value() > 0.5).nodes().is_empty());

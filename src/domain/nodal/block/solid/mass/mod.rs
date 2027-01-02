@@ -23,7 +23,7 @@ where
         item: usize,
         reference_coordinates: &NodalReferenceCoordinates<D>,
     ) -> Vec<Quantity<Mass>> {
-        self.shared_lumps::<Density>(item, reference_coordinates)
+        self.shared_lumps(item, reference_coordinates)
     }
 }
 

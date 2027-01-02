@@ -6,7 +6,7 @@ use crate::{
         assert::{AssertionError, perturbation},
     },
     physics::molecular::potential::{Harmonic, Morse, Potential},
-    units::{Force, Length, Temperature},
+    units::{Force, Length},
 };
 
 const NUM: usize = 333;
@@ -44,7 +44,7 @@ fn finite_difference() -> Result<(), AssertionError> {
     let a = 1.1;
     let x0 = 1.5;
     let x_max = x0 + 0.98 * 2.0_f64.ln() / a;
-    let t = Quantity::<Temperature>::new(1e-1);
+    let t = Quantity::new(1e-1);
     let potential = Harmonic {
         rest_length: x0,
         stiffness: e,

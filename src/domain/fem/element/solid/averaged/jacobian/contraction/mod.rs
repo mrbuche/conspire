@@ -42,7 +42,7 @@ where
             .iter()
             .enumerate()
             .map(|(point, deformation_gradient)| {
-                let inverse_transpose = deformation_gradient.restrict::<M>().inverse_transpose();
+                let inverse_transpose = deformation_gradient.restrict().inverse_transpose();
                 self.element
                     .gradient_vectors_at(point)
                     .iter()
@@ -136,9 +136,9 @@ where
                     let weight = self.element.integration_weight_at(point);
                     let scale = (averaged_jacobian / jacobian).powf(1.0 / M as f64);
                     let averaged_deformation_gradient = rescaled::<M>(deformation_gradient, scale);
-                    let first_piola_kirchhoff_stress = stress.restrict::<M>();
+                    let first_piola_kirchhoff_stress = stress.restrict();
                     let mean_pressure = (&first_piola_kirchhoff_stress
-                        * averaged_deformation_gradient.restrict::<M>().transpose())
+                        * averaged_deformation_gradient.restrict().transpose())
                     .trace()
                         / M as f64;
                     self.element
@@ -221,10 +221,9 @@ where
                     let weight = self.element.integration_weight_at(point);
                     let scale = (averaged_jacobian / jacobian).powf(1.0 / M as f64);
                     let averaged_deformation_gradient = rescaled::<M>(deformation_gradient, scale);
-                    let first_piola_kirchhoff_stress = stress.restrict::<M>();
-                    let tangent = restrict::<M, _>(tangent);
-                    let averaged_deformation_gradient =
-                        averaged_deformation_gradient.restrict::<M>();
+                    let first_piola_kirchhoff_stress = stress.restrict();
+                    let tangent = restrict(tangent);
+                    let averaged_deformation_gradient = averaged_deformation_gradient.restrict();
                     let mean_pressure = (&first_piola_kirchhoff_stress
                         * averaged_deformation_gradient.transpose())
                     .trace()
@@ -337,7 +336,7 @@ where
                     let scale = (averaged_jacobian / jacobian).powf(1.0 / M as f64);
                     let averaged_deformation_gradient =
                         rescaled::<M>(deformation_gradient, scale).restrict::<M>();
-                    let rate_tangent = restrict::<M, _>(rate_tangent);
+                    let rate_tangent = restrict(rate_tangent);
                     let on_gradient = rate_tangent
                         .clone()
                         .contract_third_fourth_with_first_second(&averaged_deformation_gradient);
@@ -495,12 +494,12 @@ where
                     let weight = self.element.integration_weight_at(point);
                     let scale = (averaged_jacobian / jacobian).powf(1.0 / M as f64);
                     let relative_rate = averaged_logarithmic_rate - logarithmic_rate;
-                    let first_piola_kirchhoff_stress = stress.restrict::<M>();
-                    let tangent = restrict::<M, _>(tangent);
-                    let rate_tangent = restrict::<M, _>(rate_tangent);
+                    let first_piola_kirchhoff_stress = stress.restrict();
+                    let tangent = restrict(tangent);
+                    let rate_tangent = restrict(rate_tangent);
                     let averaged_deformation_gradient =
                         rescaled::<M>(deformation_gradient, scale).restrict::<M>();
-                    let rate = rate.restrict::<M>();
+                    let rate = rate.restrict();
                     let mean_pressure = (&first_piola_kirchhoff_stress
                         * averaged_deformation_gradient.transpose())
                     .trace()

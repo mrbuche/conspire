@@ -19,7 +19,7 @@ pub struct Polyline {
 
 pub(super) fn chain(crossings: &[Crossing]) -> Result<Vec<Polyline>, &'static str> {
     let mut nodes = FxHashMap::<&Key, usize>::default();
-    let mut points = Vec::<&Coordinate<3>>::new();
+    let mut points = Vec::new();
     let mut incident = Vec::<Vec<(usize, usize)>>::new();
     let mut joined = FxHashSet::<[usize; 2]>::default();
     for (index, crossing) in crossings.iter().enumerate() {

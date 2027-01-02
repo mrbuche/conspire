@@ -4,7 +4,7 @@ use super::{
 };
 use crate::{
     math::{Quantity, Scalar},
-    units::{ForcePerLength, Mass, Rate, RateSquared, Time},
+    units::{ForcePerLength, Mass, RateSquared, Time},
 };
 
 fn springs(entries: &'static [Scalar]) -> impl Fn(usize, usize) -> Quantity<ForcePerLength> {
@@ -161,11 +161,7 @@ fn the_time_scale_is_the_reciprocal_root_of_the_eigenvalue() {
 #[test]
 fn the_diffusive_time_scale_is_the_reciprocal_of_the_eigenvalue() {
     assert!(
-        (diffusive_time_scale_from_eigenvalue(Quantity::<Rate>::new(4.0)).value() - 0.25).abs()
-            < 1e-14
+        (diffusive_time_scale_from_eigenvalue(Quantity::new(4.0)).value() - 0.25).abs() < 1e-14
     );
-    assert!(
-        diffusive_time_scale_from_eigenvalue(Quantity::<Rate>::new(-1.0)).value()
-            == Scalar::INFINITY
-    );
+    assert!(diffusive_time_scale_from_eigenvalue(Quantity::new(-1.0)).value() == Scalar::INFINITY);
 }

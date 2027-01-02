@@ -4,20 +4,13 @@ use crate::{
         Quantity,
         optimize::{EqualityConstraint, Prescription},
     },
-    units::Length,
 };
 
 #[test]
 fn a_runtime_number_of_nodes_may_be_held() {
     let rows = (0..4).fold(
         Rows::<Solid<3>>::new(Enforcement::Multipliers),
-        |rows, node| {
-            rows.add(
-                Displacement::<2>,
-                node,
-                Quantity::<Length>::new(node as f64),
-            )
-        },
+        |rows, node| rows.add(Displacement::<2>, node, Quantity::new(node as f64)),
     );
     let constraints = rows.constraint();
     assert_eq!(constraints.len(), 1);

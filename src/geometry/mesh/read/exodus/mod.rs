@@ -90,7 +90,7 @@ where
                 .get_variable::<i32>("ns_prop1", num_node_sets)?
                 .into_iter()
                 .map(|id| id as usize)
-                .collect::<Vec<_>>();
+                .collect();
             let node_sets = (1..=num_node_sets)
                 .map(|set| {
                     let num_nod_ns = netcdf.dimension_length(&format!("num_nod_ns{}", set))?;
@@ -159,12 +159,12 @@ fn read_primitive_block<const D: usize>(
     let flat =
         netcdf.get_variable::<i32>(&format!("connect{}", block), num_el_in_blk * num_nod_per_el)?;
     match (D, num_nod_per_el, elem_type) {
-        (3, 8, "hex8" | "hex") => Ok(Connectivity::Hexahedral(unflatten::<8>(&flat).into())),
-        (3, 6, "wedge6" | "wedge") => Ok(Connectivity::Wedge(unflatten::<6>(&flat).into())),
-        (3, 5, "pyramid5" | "pyramid") => Ok(Connectivity::Pyramidal(unflatten::<5>(&flat).into())),
-        (3, 4, "tet4" | "tetra") => Ok(Connectivity::Tetrahedral(unflatten::<4>(&flat).into())),
-        (_, 4, "quad4") => Ok(Connectivity::Quadrilateral(unflatten::<4>(&flat).into())),
-        (_, 3, "tri3") => Ok(Connectivity::Triangular(unflatten::<3>(&flat).into())),
+        (3, 8, "hex8" | "hex") => Ok(Connectivity::Hexahedral(unflatten(&flat).into())),
+        (3, 6, "wedge6" | "wedge") => Ok(Connectivity::Wedge(unflatten(&flat).into())),
+        (3, 5, "pyramid5" | "pyramid") => Ok(Connectivity::Pyramidal(unflatten(&flat).into())),
+        (3, 4, "tet4" | "tetra") => Ok(Connectivity::Tetrahedral(unflatten(&flat).into())),
+        (_, 4, "quad4") => Ok(Connectivity::Quadrilateral(unflatten(&flat).into())),
+        (_, 3, "tri3") => Ok(Connectivity::Triangular(unflatten(&flat).into())),
         _ => panic!("unknown element type: D={D}, N={num_nod_per_el}, elem_type={elem_type}"),
     }
 }
